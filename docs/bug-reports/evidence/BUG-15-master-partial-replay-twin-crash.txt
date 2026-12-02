@@ -1,0 +1,41 @@
+BUG-15 owner reproduction: keiro-dsl built from keiro master at 534a6568 (keiro-dsl 0.26.0.0 sources) in the project Nix shell, GHC 9.12.4, aarch64-darwin, 2026-12-02.
+Baseline: keiro-dsl/test/fixtures/reservation.keiro committed as svc.keiro in a scratch git repository.
+Candidate: the live Unrequested -- RequestTransferReservation edge gains one write (a different fold, so the old replay body has no live member left), and a replay-only edge keeps the old body under a narrower guard than the old one.
+
+$ git diff HEAD -- svc.keiro
+diff --git a/svc.keiro b/svc.keiro
+index f78d6d7..f010fd3 100644
+--- a/svc.keiro
++++ b/svc.keiro
+@@ -27,6 +27,11 @@ aggregate Reservation
+ 
+   Unrequested -- RequestTransferReservation -->
+     guard cmd.divertStatus != DivertStatus.TotalDivert || cmd.lifeCriticalOverride
++    write patientAcuity := cmd.patientAcuity
++    emit  TransferReservationCreated
++    goto  Held
++  replay-only Unrequested -- RequestTransferReservation -->
++    guard cmd.divertStatus != DivertStatus.TotalDivert
+     emit  TransferReservationCreated
+     goto  Held
+   Held -- ConfirmReservation --> emit TransferReservationConfirmed ; goto Confirmed
+
+$ keiro-dsl check svc.keiro   # candidate
+svc.keiro: language contract: effective keiro-dsl 4 (declared, compatibility-only, runtime semantics keiro-dsl/runtime-semantics/3); language-5 strict spec-surface validation is not applied — declare `language keiro-dsl 5` to adopt the published stable contract
+svc.keiro:40: warning[RmProjectionWithoutNode]: projection 'transfer_decisions' has no readmodel node; registration, schema identity, consistency, and rebuild helpers are unavailable
+OK
+exit=0
+
+$ keiro-dsl diff --since HEAD --report-out report.json svc.keiro
+svc.keiro: language contract: effective keiro-dsl 4 (declared, compatibility-only, runtime semantics keiro-dsl/runtime-semantics/3); language-5 strict spec-surface validation is not applied — declare `language keiro-dsl 5` to adopt the published stable contract
+keiro-dsl: Uncaught exception ghc-internal:GHC.Internal.Exception.ErrorCall:
+
+NonEmpty.fromList: empty list
+
+HasCallStack backtrace:
+  error, called at libraries/base/src/Data/List/NonEmpty.hs:271:15 in base-4.21.2.0-3513:Data.List.NonEmpty
+  fromList, called at src/Keiro/Dsl/Diff.hs:1986:42 in keiro-dsl-0.26.0.0-inplace:Keiro.Dsl.Diff
+
+exit=1
+$ ls report.json
+"report.json": No such file or directory (os error 2)

@@ -6,7 +6,7 @@ generated:
   by: process:claude-code
   at: "2026-12-02T20:42:08Z"
 bugId: BUG-16
-status: reported
+status: confirmed
 severity: degraded
 origin: mori://shinzui/keiei
 affects: mori://shinzui/keiro/packages/keiro-dsl
@@ -74,3 +74,31 @@ Either include every type a write expression's projections resolve to in the
 transducer import plan, or reject the projection in validation with a located
 diagnostic. In both cases replace the `error` call with a diagnostic that `check`
 reports and exits on.
+
+## Owner validation
+
+Confirmed on 2026-12-02 by the owning repository, on master at `534a6568`, by applying
+the reported edit to a disposable copy of Keiei's `domain/` directory. The edit,
+transcript and isolation runs are in
+[evidence/BUG-16-master-write-projection-import-crash.txt](evidence/BUG-16-master-write-projection-import-crash.txt).
+
+- The trigger is a register-rooted projection in a write expression. A mapped register
+  with `mapped(...)` construction and no projection passes. The same projection in a
+  guard passes. The bare write `write gapSize := reg.acceptedLevelHigh.value`
+  crashes, so the subtraction is not needed.
+- The cause is in the transducer import plan in `keiro-dsl/src/Keiro/Dsl/Scaffold.hs`.
+  `typedExpressionImportTypes`, which collects the owner types of roots and
+  projections, is applied to guards only. The write renderer
+  (`renderOutcomeKeikiTerm`, `renderStructuralProjectionTerm`) names the owner type of
+  a projection, so the name is rendered without having been planned.
+- `GoalRevision` appears in the message because the reproduction binds the register to
+  Keiei's existing one-field mapped record of that name. No type from another
+  aggregate is involved.
+- This is not an operator error. Mapped registers and projections are documented, and
+  the guard path accepts the same projection.
+
+Command-rooted projections, whole command fields of a mapped type and domain outcome
+expressions go through the same renderer and have not been tested.
+[ExecPlan 352](../plans/352-plan-transducer-imports-for-write-expression-root-types-to-fix-bug-16.md) plans the repair and probes those shapes first. It keeps
+the `error` call: once the plan is complete, a failed lookup there is a generator
+defect, not an author mistake.

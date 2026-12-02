@@ -46,6 +46,8 @@ steps in plans 299, 300, and 301 are still unchecked.
 | [BUG-12](12-ops-schema-verification-flags-keiro-managed-binding-view.md) | `fixed` | [311](../plans/311-recognise-runtime-managed-read-objects-in-schema-verification-to-fix-bug-12.md) | Registry-aware verification implemented; runtime, migration, operator, CLI, and full verification checks pass. `fixedVersion: unreleased`. [Original reproduction](evidence/BUG-12-master-binding-view-drift.txt). |
 | [BUG-13](13-versioned-cutover-deadline-surfaces-as-statement-timeout.md) | `confirmed` | [348](../plans/348-bound-versioned-cutover-lock-waits-without-leaking-transaction-timeouts-to-fix-bug-13-and-ir-47.md) | Unimplemented. The leaked transaction-local timeouts and both escape paths for 57014 reproduce on the 0029 helpers; the gate failure under load was not re-run. Same root cause as IR-47. [Owner reproduction](evidence/BUG-13-leaked-cutover-timeouts.txt). |
 | [BUG-14](14-untraced-timer-reschedule-clears-stored-trace-context.md) | `fixed` | [349](../plans/349-preserve-stored-timer-trace-context-across-untraced-reschedules-to-fix-bug-14.md) | Re-arm keeps the stored trace pair when untraced and replaces it when traced; the durable tracing regression failed before the fix, and the full suite and verification gate pass. `fixedVersion: unreleased`. [Original reproduction](evidence/BUG-14-untraced-reschedule-clears-trace-context.txt). |
+| [BUG-15](15-diff-crashes-on-an-empty-replay-body-list.md) | `confirmed` | [351](../plans/351-make-keiro-dsl-diff-total-over-empty-replay-body-lists-to-fix-bug-15.md) | Unimplemented. A removed replay body with a partial replay-only twin reproduces the crash on master from a reduced fixture; Keiei's own input was not re-run. [Owner reproduction](evidence/BUG-15-master-partial-replay-twin-crash.txt). |
+| [BUG-16](16-check-crashes-on-a-mapped-register-projection-in-a-write-expression.md) | `confirmed` | [352](../plans/352-plan-transducer-imports-for-write-expression-root-types-to-fix-bug-16.md) | Unimplemented. The reported edit reproduces the crash on master in a copy of Keiei's domain; the transducer import plan omits owner types named by write expressions. [Owner reproduction](evidence/BUG-16-master-write-projection-import-crash.txt). |
 
 BUG-10 was added on 2026-10-13 after the historical audit above. Its two failing
 assertions share one reproduction. Later that day the owning repository validated the
@@ -74,5 +76,6 @@ BUG-14's compiled regression reproduced the cleared pair through `scheduleTimerT
 with `fixedVersion: unreleased`.
 
 BUG-15 and BUG-16 were reported by Keiei on 2026-12-02 from its friction entries FRIC-11
-and FRIC-15. Both are `reported`: the partial calls were read in source, but neither crash
-has been reproduced by the owning repository and neither has a reduced fixture or a plan.
+and FRIC-15. The owning repository reproduced both on master the same day, set
+`confirmed`, and wrote plans 351 and 352. BUG-15's suggested fix of returning `Nothing`
+for an empty guard list is unsound and is recorded as such in the report.

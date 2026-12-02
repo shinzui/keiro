@@ -10,8 +10,9 @@ generated:
   by: claude-code/claude-fable-5-2
   at: 2026-12-02T20:42:08Z
 requestId: IR-68
-status: proposed
+status: accepted
 origin: mori://shinzui/keiei
+plan: docs/plans/353-report-at-check-time-a-same-event-guarded-pair-keiki-cannot-prove-disjoint.md
 acceptanceCriteria:
   - id: AC-1
     statement: A source in which two same-state edges emit the same event and are distinguished only by comparing a DSL-declared enum register does not pass strict check silently.
@@ -40,6 +41,28 @@ reviews:
 ---
 
 # Report at check time a guarded pair whose replay disjointness rests on an enum register
+
+## Status
+
+Accepted on 2026-12-02; [ExecPlan 353](../plans/353-report-at-check-time-a-same-event-guarded-pair-keiki-cannot-prove-disjoint.md) plans the first requested
+outcome, a `check` diagnostic, and is not yet implemented.
+
+The owning repository validated the request by reading both sources and did not execute
+it. Keiro lowers an enum register comparison to a comparison of wire text read through
+a projection witness (`renderOutcomeComparisonTerm` and `renderNominalProjectionTerm`
+in `keiro-dsl/src/Keiro/Dsl/Scaffold.hs`). Keiki's disjointness proof keeps only a
+bare register compared with a literal on a `Bool` or integral carrier, and drops a
+field projection with the exact text Keiei saw. `keiro-dsl` has no disjointness
+analysis of its own, so `check` cannot agree with Keiki today. This is not an operator
+error: a comparison on a DSL-declared enum register does not reach Keiki in a form its
+proof accepts, however the author writes it. Mapped structural enums were not examined.
+
+Two things follow for the plan. A closed enum domain alone would not make the pair
+prove disjoint, because the projection blocks the proof before the carrier is
+consulted; the second outcome below would also need a different lowering. And Keiki's
+rule is not specific to enums, so the diagnostic covers every same-state, same-mode
+pair with the same first event that Keiki would report. The plan's first milestone
+executes the enum and Bool cases before any diagnostic is written.
 
 Keiei's scalar audit tried to replace the `fallbackDeclared` Bool register on
 CapabilityContribution with a two-value enum. Two guarded edges in `AcceptedState`

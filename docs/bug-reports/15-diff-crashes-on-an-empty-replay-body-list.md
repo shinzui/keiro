@@ -6,7 +6,7 @@ generated:
   by: process:claude-code
   at: "2026-12-02T20:42:08Z"
 bugId: BUG-15
-status: reported
+status: confirmed
 severity: degraded
 origin: mori://shinzui/keiei
 affects: mori://shinzui/keiro/packages/keiro-dsl
@@ -83,3 +83,28 @@ gate, and the consumer cannot tell a breaking change from a comparator defect.
 Make `bodyGuardUnion` total by returning `Nothing` for an empty list, or have its
 callers handle the empty case explicitly, and add a comparator fixture whose changed
 family leaves an empty new or old body list.
+
+## Owner validation
+
+Confirmed on 2026-12-02 by the owning repository, on master at `534a6568`. The
+reduced input and transcript are in
+[evidence/BUG-15-master-partial-replay-twin-crash.txt](evidence/BUG-15-master-partial-replay-twin-crash.txt).
+Keiei's own revisions were not re-run; the reduced input matches its description.
+
+- The call path is the first of the two named above. For a `ReplayBodyRemoved` delta
+  the new member list is always empty, and `newUnion` is forced in the third
+  alternative of `coversBody`, through `unionWith`.
+- That alternative runs only when the new revision has a replay-only transition with
+  the removed body whose guard is neither equal to the computed twin's guard nor
+  implied by every old guard. A removed body with no replay-only transition, or with a
+  complete one, does not crash, which is why the existing tests pass.
+- The `NE.fromList` over `oldBodyMembers` cannot fail today, because `proposalForBody`
+  returns early when that list is empty.
+- This is not an operator error. Both revisions pass `check`, and keeping part of an
+  old replay body as a replay-only transition is the remedy `diff` itself advertises.
+
+The first "possible fix" above is unsound and must not be used. In this module
+`Nothing` is the true guard, and the union of no guards is false. Returning `Nothing`
+for an empty list would make a partial replay-only transition count as complete
+coverage and drop the `AggGuardTightened` advisory.
+[ExecPlan 351](../plans/351-make-keiro-dsl-diff-total-over-empty-replay-body-lists-to-fix-bug-15.md) plans the repair.

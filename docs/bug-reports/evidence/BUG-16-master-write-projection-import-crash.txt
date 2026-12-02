@@ -1,0 +1,74 @@
+BUG-16 owner reproduction: keiro-dsl built from keiro master at 534a6568 (keiro-dsl 0.26.0.0 sources) in the project Nix shell, GHC 9.12.4, aarch64-darwin, 2026-12-02.
+Input: a disposable copy of the Keiei domain/ directory (mori://shinzui/keiei at 23f7534, domain/ unmodified in its working tree), edited as below. GoalRevision is Keiei's existing one-field mapped structural record over Natural (domain/keiei/registers.keiro); no other CapabilityAssessment declaration uses it.
+
+$ keiro-dsl check domain/keiei.keiro-workspace --min-language 6 --deny-warnings   # unedited copy
+OK
+exit=0
+
+$ diff -u keiei/domain/keiei/capability-assessment.keiro domain/keiei/capability-assessment.keiro
+@@ -13,7 +13,7 @@
+     modelTopLevel Natural = 0
+     assessmentRevision Natural = 0
+     acceptedLevelLow Natural = 0
+-    acceptedLevelHigh Natural = 0
++    acceptedLevelHigh GoalRevision = initial
+     supportingCount Natural = 0
+     observedSupportingCount Natural = 0
+     opposingCount Natural = 0
+@@ -99,7 +99,7 @@
+       && reg.observedSupportingCount >= 1
+     write assessmentRevision := cmd.assessmentRevision
+     write acceptedLevelLow := cmd.acceptedLevelLow
+-    write acceptedLevelHigh := cmd.acceptedLevelHigh
++    write acceptedLevelHigh := mapped(cmd.acceptedLevelHigh)
+     write assessmentConfidence := cmd.acceptedConfidence
+     emit CapabilityAssessmentAccepted
+     goto AcceptedState
+@@ -115,7 +115,7 @@
+       && reg.observedSupportingCount >= 1
+     write assessmentRevision := cmd.assessmentRevision
+     write acceptedLevelLow := cmd.acceptedLevelLow
+-    write acceptedLevelHigh := cmd.acceptedLevelHigh
++    write acceptedLevelHigh := mapped(cmd.acceptedLevelHigh)
+     write assessmentConfidence := cmd.acceptedConfidence
+     emit CapabilityAssessmentAccepted
+     goto AcceptedState
+@@ -155,7 +155,7 @@
+   AcceptedState -- RecordCapabilityGap -->
+     guard cmd.capabilityAssessmentId == reg.capabilityAssessmentId
+       && cmd.requirementRevision >= 1
+-    write gapSize := cmd.targetLevel - reg.acceptedLevelHigh
++    write gapSize := cmd.targetLevel - reg.acceptedLevelHigh.value
+     emit CapabilityGapChanged
+     goto AcceptedState
+ 
+
+$ keiro-dsl check ...   # edited: mapped register, mapped(...) construction, projection in a write expression
+keiro-dsl: Uncaught exception ghc-internal:GHC.Internal.Exception.ErrorCall:
+
+validated aggregate Haskell reference failed: MissingHaskellReference "Keiei.CapabilityAssessment.Generated.Transducer" (HaskellReference {moduleName = "Keiei.Register", name = "GoalRevision", namespace = TypeNamespace, qualification = PreferUnqualified})
+
+HasCallStack backtrace:
+  error, called at src/Keiro/Dsl/Scaffold.hs:7599:6 in keiro-dsl-0.26.0.0-inplace:Keiro.Dsl.Scaffold
+
+exit=1
+
+Isolation, each starting from the edited copy:
+
+(a) write gapSize := cmd.targetLevel   (mapped register and mapped(...) kept, no projection)
+OK
+exit=0
+
+(b) as (a), plus the projection in the RecordCapabilityGap guard: && cmd.targetLevel >= reg.acceptedLevelHigh.value
+OK
+exit=0
+
+(c) write gapSize := reg.acceptedLevelHigh.value   (bare projection, no arithmetic)
+keiro-dsl: Uncaught exception ghc-internal:GHC.Internal.Exception.ErrorCall:
+
+validated aggregate Haskell reference failed: MissingHaskellReference "Keiei.CapabilityAssessment.Generated.Transducer" (HaskellReference {moduleName = "Keiei.Register", name = "GoalRevision", namespace = TypeNamespace, qualification = PreferUnqualified})
+
+HasCallStack backtrace:
+  error, called at src/Keiro/Dsl/Scaffold.hs:7599:6 in keiro-dsl-0.26.0.0-inplace:Keiro.Dsl.Scaffold
+
+exit=1
