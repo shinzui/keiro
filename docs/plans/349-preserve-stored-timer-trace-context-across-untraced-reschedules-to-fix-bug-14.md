@@ -16,6 +16,17 @@ provenance:
       at: 2026-11-21T15:29:11Z
       mode: "update"
       note: "Separate the untraced regression from the traced control and specify row, span and rollback evidence."
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-02T02:02:19Z
+      mode: "update"
+      note: "Apply review findings: doc-bundle and changelog steps, single-commit rule, guard test evidence, kept-link decision, prototype evidence."
+  reviews:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-02T02:02:19Z
+      verdict: "approved"
+      note: "Claims checked against the tree; both examples and the candidate statement prototyped (1 failure before, 843/843 after); findings applied in the same session."
 ---
 
 # Preserve stored timer trace context across untraced reschedules to fix BUG-14
@@ -66,7 +77,24 @@ and passes after it.
 
 ## Surprises & Discoveries
 
-(None yet.)
+- Plan review on 2026-12-02 prototyped both examples and the candidate statement in the
+  working tree at `122d9c81`, then reverted them; nothing from the prototype is
+  committed, so Milestones 1 and 2 are still to do. The examples compiled as specified,
+  with two import changes in `keiro/test/DurableTracingSpec.hs`: `TraceContext (..)`
+  from `Keiro.Integration.Event`, and `UTCTime (..)` and `fromGregorian` from
+  `Data.Time` for the fixed times. On the current statement the group reported 8
+  examples and 1 failure, the control passing and the regression failing with:
+
+  ```text
+  1) durable tracing keeps the creation link across an untraced timer re-arm
+       expected: Just (TraceContext {traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01", tracestate = Just "vendor=a"})
+        but got: Nothing
+  ```
+
+  With the candidate statement the whole `keiro-test` suite reported
+  `843 examples, 0 failures`, including both new examples and the `Rearm` guard example.
+  The implementer must reproduce both runs; this entry only shows that the plan's
+  predictions hold.
 
 
 ## Decision Log
@@ -96,6 +124,14 @@ and passes after it.
   Rationale: It uses `ON CONFLICT (timer_id) DO NOTHING`, so an existing row, including
   its trace columns, is never touched.
   Date: 2026-11-19
+
+- Decision: Accept that a kept link can name an earlier scheduler than the one that set
+  the current fire time and payload, and document it in the operations guide.
+  Rationale: The untraced request has no context to offer, so the alternatives are the
+  earlier link or no link. The data is advisory (ADR-59), and the earlier link still
+  leads to the trace that created the timer. A reader of the trace must not take it as
+  the origin of the current payload, which is why the guide says so.
+  Date: 2026-12-02
 
 
 ## Outcomes & Retrospective
@@ -132,8 +168,8 @@ request whose `traceContext` is `Nothing` sends two NULLs.
 `withTimerTraceContext` in the same file and `captureTimerTraceContext` in
 `keiro/src/Keiro/Timer.hs` fill a missing context from the current span; both leave the
 request unchanged when there is nothing to add. The callers that reach `scheduleTimerTx`
-are `keiro/src/Keiro/ProcessManager.hs` (lines near 592 and 736) and
-`keiro/src/Keiro/ProcessManager/Reaction.hs` (near line 547). Workflow sleeps in
+are `keiro/src/Keiro/ProcessManager.hs` (lines near 599, 610, 743 and 752) and
+`keiro/src/Keiro/ProcessManager/Reaction.hs` (near line 547, the `Rearm` follow-up). Workflow sleeps in
 `keiro/src/Keiro/Workflow/Sleep.hs` use `scheduleTimerOnceTx` and are not affected.
 
 The timer worker is `runTimerWorkerWith` in `keiro/src/Keiro/Timer.hs`. It claims one due
@@ -146,6 +182,13 @@ declared in `keiro/keiro.cabal`. The example "deduplicates first-event sleep as 
 leaves legacy timers unlinked" already schedules a timer with `Timer.scheduleTimerTx`,
 fires it with `Timer.runTimerWorkerWith`, finds the span with the local helper `named`,
 and checks links with `assertLinks`. Use it as the model for both new examples.
+
+One existing example in `keiro/test/Main.hs` already covers the re-arm guard: "preserves
+timer statement order, Once payloads, and later-source Rearm updates" (near line 5038).
+It cancels a timer and then re-arms it, and expects the row to stay `cancelled` with its
+first payload; it also re-arms a scheduled timer and expects the new fire time and
+payload. No existing example re-arms a timer and then inspects its trace columns, so no
+test depends on the current clearing behaviour.
 
 The documented behaviour is in `docs/user/operations.md` (the paragraph beginning "Timers
 persist creation context outside their opaque payload", near line 535) and in
@@ -201,7 +244,13 @@ exact single creation link.
 Run both examples on the current statement. The untraced regression must fail with
 `Nothing` in the fired row and the traced control must pass. Then set BUG-14's `status` to `in-progress` in
 `docs/bug-reports/14-untraced-timer-reschedule-clears-stored-trace-context.md`, update
-its row in `docs/bug-reports/index.md`, and add a line to `docs/bug-reports/log.md`.
+its row in `docs/bug-reports/index.md`, and add a line to `docs/bug-reports/log.md` with
+`okf log add docs/bug-reports -m "<message>"`.
+
+This milestone leaves `keiro-test` with one failing example. Copy the failure output into
+Surprises & Discoveries as the before-fix evidence, and do not commit until Milestone 2
+makes the suite pass: the examples and the statement change go in one commit, so that no
+commit on `master` has a red suite.
 
 ### Milestone 2: the statement
 
@@ -224,10 +273,23 @@ without a trace context keeps the stored one and a re-arm with one replaces it.
 
 In `docs/user/operations.md`, add to the timer tracing paragraph that re-arming a
 scheduled timer without a context keeps the stored creation context, and that a supplied
-context replaces it together with its `tracestate`. In ADR-60, extend the sentence about
-timers in the same way, advance its `timestamp`, and add a log entry with `okf log add`
-(see `okf log add --help`). Add a "Bug Fixes" entry for `keiro` under `## [Unreleased]`
-in `CHANGELOG.md`. Set BUG-14 to `fixed` with `fixedVersion: "unreleased"` and a
+context replaces it together with its `tracestate`. Say also what the kept link means:
+after an untraced re-arm the fire span links to the last scheduler that supplied a
+context, which may not be the one that set the current fire time and payload.
+
+`docs/user` and `docs/adr` are OKF bundles: directories of Markdown documents with YAML
+frontmatter and a `log.md`, validated by `okf validate` with `--log-enforce`.
+`operations.md` is document `DOC-15` of the first and ADR-60 belongs to the second. For
+each edited document, advance the `timestamp` in its frontmatter to the current UTC time
+and add a log entry to its bundle with `okf log add docs/user -m "<message>"` or
+`okf log add docs/adr -m "<message>"` (add `--preview` first to see the diff). In ADR-60,
+extend the sentence about timers with the same re-arm rule.
+
+Add the fix to both changelogs. In the root `CHANGELOG.md`, `## [Unreleased]` holds one
+bullet and no subsection; add a `### Bug Fixes` heading below that bullet with an entry
+that begins `**keiro**:`, as released sections do. In `keiro/CHANGELOG.md`,
+`## [Unreleased]` is empty; add `### Bug Fixes` with the same entry without the package
+prefix. Set BUG-14 to `fixed` with `fixedVersion: "unreleased"` and a
 `resolution` sentence, and update the bug-report index and log, following the shape of
 `docs/bug-reports/12-ops-schema-verification-flags-keiro-managed-binding-view.md`.
 
@@ -283,9 +345,12 @@ No other guarantee changes, and this must be stated with evidence when the plan 
 closed. The re-arm still updates `fire_at`, `payload`, `process_manager_name` and
 `correlation_id`, which the untraced regression checks through the returned row. A timer that is
 `firing`, `fired`, `cancelled` or `dead` is still not resurrected, because the `WHERE`
-guard restricts conflict updates to scheduled rows. Verify that predicate in the SQL
-diff. The lifecycle examples in `keiro/test/Main.hs` exercise claiming, cancellation
-and dead-lettering through their respective operations.
+guard restricts conflict updates to scheduled rows. The example "preserves timer
+statement order, Once payloads, and later-source Rearm updates" in `keiro/test/Main.hs`
+is the evidence: it re-arms a cancelled timer and expects the row unchanged. It must
+pass, and the SQL diff must leave the predicate untouched. The other lifecycle examples
+in that file exercise claiming, cancellation and dead-lettering through their own
+operations.
 Replay and wake identity are unaffected, because the trace columns are advisory (ADR-59)
 and no code reads them to decide behaviour.
 
@@ -297,7 +362,7 @@ not cover timer scheduling, so record statement shape as the available cost evid
 
 Binaries built before this fix still clear the context when they re-arm a timer. During
 a rolling deployment the stored context is safe only from schedulers that carry the fix.
-Say so in the changelog entry.
+Say so in both changelog entries.
 
 
 ## Idempotence and Recovery
@@ -328,3 +393,10 @@ Intention: intention_01m7rva7n0eyjr2gj8fa860bb6
 Revision (2026-11-21). Split preservation and replacement into independent examples,
 made the re-armed field assertions explicit, and aligned lifecycle and recovery
 claims with the SQL predicate and stored data.
+
+Revision (2026-12-02). Review against the working tree. Corrected the caller line
+references; named the existing `Rearm` example as the test evidence for the status
+guard; required one commit for the examples and the fix so no commit has a red suite;
+added the `timestamp` and log steps that the `docs/user` bundle needs, and the package
+changelog `keiro/CHANGELOG.md`; recorded the decision on what a kept link means; and
+recorded the prototype run that confirmed the before and after results.
