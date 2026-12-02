@@ -1,5 +1,8 @@
 # Bundle Update Log
 
+## 2026-12-02
+* **Update**: BUG-14 fixed on master under plan 349: an untraced re-arm keeps the stored traceparent/tracestate pair and a traced one replaces it; the durable tracing regression failed before the fix and the full keiro-test suite and just verify pass; fixedVersion is unreleased.
+
 ## 2026-11-19
 
 * **Update**: BUG-14 confirmed and tracked by ExecPlan 349: scheduleTimerStmt on master clears both trace columns on an untraced re-arm on PostgreSQL 18.6; the candidate statement keeps the stored pair and replaces it on a traced re-arm; transcript appended to the evidence file.

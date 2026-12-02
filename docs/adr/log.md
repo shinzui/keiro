@@ -1,5 +1,8 @@
 # Bundle Update Log
 
+## 2026-12-02
+* **Update**: ADR-60: re-arming a scheduled timer without a context keeps the stored traceparent/tracestate pair; a supplied context replaces both columns (plan 349, BUG-14).
+
 ## 2026-11-18
 
 * **Update**: ADR-43: delegatedDomainCommand acknowledges a replay-stable typed no-op with a completed inbox row under a marker-scoped reserved key, rechecks the marker after a no-op or rejection, and never acknowledges rejections or lost receipts (plan 344).

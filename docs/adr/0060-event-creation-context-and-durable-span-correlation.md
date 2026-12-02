@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Event creation context and durable span correlation
 description: Commands stamp W3C creation context once per run and durable consumers correlate through evaluated span identities without changing replay.
-timestamp: 2026-11-15T01:58:13Z
+timestamp: 2026-12-02T05:30:55Z
 docId: ADR-60
 status: Accepted
 date: 2026-11-14
@@ -82,6 +82,8 @@ transport scope. The exported Kafka helper is parent-and-link, preserving its pa
 behavior while adding the creation link; source adapters provide configurable policies.
 
 Timers persist request context in dedicated nullable columns, preserving explicit context.
+Re-arming a scheduled timer without a context keeps the stored `traceparent`/`tracestate`
+pair; a supplied context replaces both columns together (plan 349, BUG-14).
 Effectful schedulers capture before SQL only under configured tracing. An untraced worker selects the original fire/mark path directly. Firing opens a linked
 root that covers the action and mark-fired; dispatched commands inherit this live scope.
 

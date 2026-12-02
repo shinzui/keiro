@@ -2,7 +2,7 @@
 type: Runbook
 title: Operations
 description: Deploy and operate Keiro applications, workers, rebuilds, retries, and production checks.
-timestamp: 2026-11-17T21:10:00Z
+timestamp: 2026-12-02T05:30:55Z
 docId: DOC-15
 tags: [keiro, operations, deployment, runbook]
 generated:
@@ -537,6 +537,10 @@ Timers persist creation context outside their opaque payload. Set
 `fire` and mark-fired execute inside them. Process-manager and reaction schedulers capture
 only when their command tracer is configured; supplied `TimerRequest.traceContext` wins.
 Application scheduling can use `captureTimerTraceContext` before building its transaction.
+Re-arming a scheduled timer without a context keeps the stored creation context, and a
+supplied context replaces it together with its `tracestate`. After an untraced re-arm the
+fire span therefore links to the last scheduler that supplied a context, which may not be
+the one that set the current fire time and payload.
 Null legacy rows fire normally, with an unlinked span when tracing is enabled.
 
 `WorkflowRunOptions.tracer` stamps journal appends and opens root workflow spans.

@@ -79,9 +79,11 @@ and passes after it.
   re-arm and replaces it as a pair on a traced one. The whole `keiro-test` suite reported
   `843 examples, 0 failures`, including both new examples, the legacy unlinked-timer
   example and the `Rearm` guard example.
-- [ ] Milestone 3: Haddock, the operations guide, ADR-60 and the changelog state the
-  re-arm rule. BUG-14 is `fixed` with `fixedVersion: unreleased`, and
-  `nix develop -c just verify` passes.
+- [x] Milestone 3 (2026-12-02): the `scheduleTimerTx` Haddock, the operations guide
+  (DOC-15), ADR-60 and both changelogs state the re-arm rule; BUG-14 is `fixed` with
+  `fixedVersion: unreleased`, with its index row and the three bundle logs updated.
+  `nix develop -c just verify` exited 0 with these edits in the tree: every test suite
+  reported PASS and every OKF bundle validated.
 
 
 ## Surprises & Discoveries
@@ -159,7 +161,35 @@ and passes after it.
 
 ## Outcomes & Retrospective
 
-(To be filled during and after implementation.)
+Completed on 2026-12-02 in two commits: the examples and the statement change together,
+then the documentation and the BUG-14 closure. An untraced re-arm of a scheduled timer now
+keeps the stored `traceparent`/`tracestate` pair, so the `timer fire` span keeps its
+creation link; a traced re-arm replaces both columns together. The untraced regression
+failed before the change and passes after it, and the traced control passed on both runs.
+
+Evidence that no other guarantee changed:
+
+- Re-armed fields: the untraced regression asserts that the fired row carries the second
+  request's manager, correlation id, fire time and payload.
+- No resurrection: the SQL diff touches only the two trace assignments, leaving the
+  `WHERE keiro_timers.status = 'scheduled'` guard, the parameter list and the encoders
+  unchanged. The example "preserves timer statement order, Once payloads, and
+  later-source Rearm updates", which re-arms a cancelled timer, passes.
+- Untraced timers: "deduplicates first-event sleep as wake and leaves legacy timers
+  unlinked" passes, so a timer never given a context still fires with an unlinked span.
+- Workflow sleeps: `scheduleTimerOnceTx` is unchanged, and the sleep re-arm examples
+  ("does not postpone fire_at when a resume pass re-arms the sleep", "keeps a due
+  wake_after stable on re-arm and clears it on fire") pass.
+- Replay and wake identity: the trace columns are advisory (ADR-59) and nothing that
+  decides behaviour reads them; the full suite passes.
+- Cost: no gate measures timer scheduling (the `keiro-bench` release gates cover other
+  paths). The evidence is the statement's shape: it is still one primary-key upsert with
+  the same parameters, round trips and locks, and the new expressions read two columns of
+  the row the update already holds.
+
+Durable context is recorded in ADR-60, which now states the re-arm rule. No new ADR was
+needed. Lesson: the test helpers (`fireOnlyTimer`, `assertCreationLink`, `fixedTime`)
+make further timer-trace examples cheap to add if more re-arm paths need coverage.
 
 
 ## Context and Orientation

@@ -4,9 +4,11 @@ title: An untraced timer reschedule clears the stored trace context
 description: "scheduleTimerTx re-arms a scheduled timer with traceparent and tracestate set unconditionally from the new request, so a reschedule that carries no trace context overwrites the creation context with NULL and the eventual fire span is unlinked."
 generated:
   by: process:claude-code
-  at: "2026-11-19T02:28:18Z"
+  at: "2026-12-02T05:30:55Z"
 bugId: BUG-14
-status: confirmed
+status: fixed
+fixedVersion: "unreleased"
+resolution: "Plan 349 makes the scheduleTimerTx re-arm keep the stored traceparent/tracestate pair when the request supplies no context and replace both columns together when it supplies one."
 severity: degraded
 origin: mori://shinzui/keiro-runtime-patterns
 affects: mori://shinzui/keiro/packages/keiro
@@ -104,5 +106,16 @@ on a traced one. Both transcripts are appended to
 [evidence/BUG-14-untraced-reschedule-clears-trace-context.txt](evidence/BUG-14-untraced-reschedule-clears-trace-context.txt).
 The Haskell API path was not run; the first milestone of
 [ExecPlan 349](../plans/349-preserve-stored-timer-trace-context-across-untraced-reschedules-to-fix-bug-14.md)
-adds that failing example. Clearing the context is not intended: the operations guide
+added that failing example. Clearing the context is not intended: the operations guide
 says a supplied context wins and says nothing that lets an absent one erase it.
+
+## Resolution
+
+Fixed on master on 2026-12-02 under plan 349 with the statement from "Possible fix".
+The new `DurableTracingSpec` example "keeps the creation link across an untraced timer
+re-arm" failed on the old statement with `Nothing` in the fired row and passes now; the
+control "replaces the creation link across a traced timer re-arm" passes on both. The
+whole `keiro-test` suite and `nix develop -c just verify` pass. The fix is unreleased.
+Binaries built before it still clear the context when they re-arm, so during a rolling
+deployment the stored context is safe only from schedulers that carry the fix, and a
+pair already cleared is restored only by a later request that supplies one.

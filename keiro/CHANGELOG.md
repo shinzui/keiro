@@ -6,6 +6,14 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 
 ## [Unreleased]
 
+### Bug Fixes
+
+- Re-arming a scheduled timer without a trace context keeps its stored
+  `traceparent`/`tracestate` pair instead of clearing it, so the `timer fire` span
+  keeps its creation link; a supplied context still replaces the pair (BUG-14).
+  Binaries built before this fix still clear the context when they re-arm, so during
+  a rolling deployment the stored context is safe only from schedulers that carry it.
+
 ## 0.26.0.0 — 2026-11-18
 
 ### New Features

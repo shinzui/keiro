@@ -43,7 +43,7 @@ steps in plans 299, 300, and 301 are still unchecked.
 | [BUG-11](11-read-model-harness-imports-inconsistent-keyword-segment-name.md) | `fixed` | [310](../plans/310-derive-generated-declaration-stems-from-whole-logical-names-to-fix-bug-11.md) | Implemented; keyword-segment conformance suite compiles and the full verification gate passes. Fixed version: `unreleased`. |
 | [BUG-12](12-ops-schema-verification-flags-keiro-managed-binding-view.md) | `fixed` | [311](../plans/311-recognise-runtime-managed-read-objects-in-schema-verification-to-fix-bug-12.md) | Registry-aware verification implemented; runtime, migration, operator, CLI, and full verification checks pass. `fixedVersion: unreleased`. [Original reproduction](evidence/BUG-12-master-binding-view-drift.txt). |
 | [BUG-13](13-versioned-cutover-deadline-surfaces-as-statement-timeout.md) | `confirmed` | [348](../plans/348-bound-versioned-cutover-lock-waits-without-leaking-transaction-timeouts-to-fix-bug-13-and-ir-47.md) | Unimplemented. The leaked transaction-local timeouts and both escape paths for 57014 reproduce on the 0029 helpers; the gate failure under load was not re-run. Same root cause as IR-47. [Owner reproduction](evidence/BUG-13-leaked-cutover-timeouts.txt). |
-| [BUG-14](14-untraced-timer-reschedule-clears-stored-trace-context.md) | `confirmed` | [349](../plans/349-preserve-stored-timer-trace-context-across-untraced-reschedules-to-fix-bug-14.md) | Unimplemented. The statement on master clears both trace columns on an untraced re-arm on PostgreSQL 18.6; the candidate statement keeps the pair. [Reproduction](evidence/BUG-14-untraced-reschedule-clears-trace-context.txt). |
+| [BUG-14](14-untraced-timer-reschedule-clears-stored-trace-context.md) | `fixed` | [349](../plans/349-preserve-stored-timer-trace-context-across-untraced-reschedules-to-fix-bug-14.md) | Re-arm keeps the stored trace pair when untraced and replaces it when traced; the durable tracing regression failed before the fix, and the full suite and verification gate pass. `fixedVersion: unreleased`. [Original reproduction](evidence/BUG-14-untraced-reschedule-clears-trace-context.txt). |
 
 BUG-10 was added on 2026-10-13 after the historical audit above. Its two failing
 assertions share one reproduction. Later that day the owning repository validated the
@@ -67,3 +67,6 @@ BUG-13 and BUG-14 were reported from this repository on 2026-11-18 and 2026-11-1
 owning repository validated both on 2026-11-19, set `confirmed`, and wrote plans 348 and
 349. BUG-13's confirmation covers the defect in the helpers, reproduced with the
 migration SQL on a scratch database; the intermittent gate failure was not re-run.
+BUG-14's compiled regression reproduced the cleared pair through `scheduleTimerTx` on
+2026-12-02, and the pair-preserving statement landed the same day; status is `fixed`
+with `fixedVersion: unreleased`.

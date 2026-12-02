@@ -1,5 +1,8 @@
 # Keiro User Documentation Log
 
+## 2026-12-02
+* **Update**: DOC-15: the timer tracing paragraph states that an untraced re-arm keeps the stored creation context, a supplied one replaces it with its tracestate, and the kept link may name an earlier scheduler (plan 349, BUG-14).
+
 ## 2026-11-18
 
 * **Update**: DOC-10, DOC-11, DOC-29, and the API reference: document delegatedDomainCommand, its typed no-op inbox-row receipt, caller obligations, SELECT/INSERT privileges, the reserved key prefix and the retention horizon (plan 344).
