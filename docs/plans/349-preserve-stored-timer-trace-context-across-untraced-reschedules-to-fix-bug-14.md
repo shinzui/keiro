@@ -21,6 +21,11 @@ provenance:
       at: 2026-12-02T02:02:19Z
       mode: "update"
       note: "Apply review findings: doc-bundle and changelog steps, single-commit rule, guard test evidence, kept-link decision, prototype evidence."
+    - model: "claude-opus-5-5"
+      harness: "claude-code"
+      at: 2026-12-02T05:31:16Z
+      mode: "implement"
+      note: "Milestones 1-3 implemented: re-arm examples, pair-preserving statement, docs and BUG-14 closure"
   reviews:
     - model: "claude-fable-5-2"
       harness: "claude-code"
@@ -64,12 +69,16 @@ and passes after it.
 
 ## Progress
 
-- [ ] Milestone 1: a new `DurableTracingSpec` example fails on the current statement,
-  showing the fired row with no trace context after an untraced re-arm. The traced
-  replacement control passes, and BUG-14 moves to `in-progress`.
-- [ ] Milestone 2: `scheduleTimerStmt` keeps the stored pair on an untraced re-arm and
-  replaces it as a pair on a traced one. Both examples and the whole `keiro-test` suite
-  pass.
+- [x] Milestone 1 (2026-12-02): both examples added to `keiro/test/DurableTracingSpec.hs`.
+  On the unchanged statement the `/durable tracing/` group reported 8 examples and 1
+  failure: the traced control passed and the untraced regression failed with `Nothing`
+  in the fired row (output under Surprises & Discoveries). BUG-14 went from `confirmed`
+  straight to `fixed` in the closing documentation commit instead of passing through
+  `in-progress`, because the examples and the fix had to land in one commit anyway.
+- [x] Milestone 2 (2026-12-02): `scheduleTimerStmt` keeps the stored pair on an untraced
+  re-arm and replaces it as a pair on a traced one. The whole `keiro-test` suite reported
+  `843 examples, 0 failures`, including both new examples, the legacy unlinked-timer
+  example and the `Rearm` guard example.
 - [ ] Milestone 3: Haddock, the operations guide, ADR-60 and the changelog state the
   re-arm rule. BUG-14 is `fixed` with `fixedVersion: unreleased`, and
   `nix develop -c just verify` passes.
@@ -95,6 +104,20 @@ and passes after it.
   `843 examples, 0 failures`, including both new examples and the `Rearm` guard example.
   The implementer must reproduce both runs; this entry only shows that the plan's
   predictions hold.
+
+- Implementation on 2026-12-02 reproduced both runs. Before the statement change the
+  `/durable tracing/` group reported `8 examples, 1 failure`:
+
+  ```text
+  test/DurableTracingSpec.hs:182:30:
+  1) durable tracing keeps the creation link across an untraced timer re-arm
+       expected: Just (TraceContext {traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01", tracestate = Just "vendor=a"})
+        but got: Nothing
+  ```
+
+  After it the whole `keiro-test` suite reported `843 examples, 0 failures`. The fire
+  and stored-row checks are factored into three helpers at the bottom of the spec
+  (`fireOnlyTimer`, `assertCreationLink`, `fixedTime`) so both examples share them.
 
 
 ## Decision Log

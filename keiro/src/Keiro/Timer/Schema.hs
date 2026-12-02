@@ -551,7 +551,9 @@ anyStuckTimer = StuckTimerFilter Nothing Nothing
 -- | Schedule a timer inside the caller's transaction (typically a process
 -- manager's append). Upserts on 'timerId': a conflicting row is re-armed only
 -- while it is still @Scheduled@, so a timer that has already fired or been
--- cancelled is not resurrected.
+-- cancelled is not resurrected. A re-arm whose request carries no trace
+-- context keeps the stored @traceparent@ and @tracestate@; a re-arm that
+-- supplies one replaces both columns as a pair.
 scheduleTimerTx :: TimerRequest -> Tx.Transaction ()
 scheduleTimerTx request =
   Tx.statement
@@ -699,8 +701,10 @@ scheduleTimerStmt =
           correlation_id = EXCLUDED.correlation_id,
           fire_at = EXCLUDED.fire_at,
           payload = EXCLUDED.payload,
-          traceparent = EXCLUDED.traceparent,
-          tracestate = EXCLUDED.tracestate,
+          traceparent = COALESCE(EXCLUDED.traceparent, keiro_timers.traceparent),
+          tracestate = CASE WHEN EXCLUDED.traceparent IS NULL
+                            THEN keiro_timers.tracestate
+                            ELSE EXCLUDED.tracestate END,
           status = EXCLUDED.status,
           updated_at = now()
       WHERE keiro_timers.status = 'scheduled'

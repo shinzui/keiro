@@ -10,14 +10,14 @@ import Data.Aeson qualified as Aeson
 import Data.IORef (IORef, readIORef)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
-import Data.Time (getCurrentTime)
+import Data.Time (UTCTime (..), fromGregorian, getCurrentTime)
 import Data.UUID qualified as UUID
 import Data.Vector qualified as Vector
 import Effectful (Eff, IOE, (:>))
 import Effectful.Exception qualified as Exception
 import Keiro.Codec qualified
 import Keiro.Command (defaultRunCommandOptions, runCommand)
-import Keiro.Integration.Event (TraceContext)
+import Keiro.Integration.Event (TraceContext (..))
 import Keiro.Prelude (liftIO, (&), (.~), (^.))
 import Keiro.ProcessManager (PMCommand (..))
 import Keiro.ProcessManager.Reaction qualified as Reaction
@@ -172,6 +172,33 @@ spec fixture = describe "durable tracing" $ around (withFreshResourceStore fixtu
       assertRoot legacy
       assertLinks legacy []
 
+  it "keeps the creation link across an untraced timer re-arm" $ \(_, StoreRunner runStore) ->
+    withRecorder $ \tracer exported -> do
+      let original = Timer.TimerRequest (Timer.TimerId UUID.nil) "traced" "first" (fixedTime 0) (Aeson.String "first") (Just sourceContext)
+          rearm = Timer.TimerRequest (Timer.TimerId UUID.nil) "rearmed" "second" (fixedTime 60) (Aeson.String "second") Nothing
+      runStore (Store.runTransaction (Timer.scheduleTimerTx original)) `shouldReturn` Right ()
+      runStore (Store.runTransaction (Timer.scheduleTimerTx rearm)) `shouldReturn` Right ()
+      fired <- fireOnlyTimer (StoreRunner runStore) tracer
+      fired ^. #traceContext `shouldBe` Just sourceContext
+      fired ^. #processManagerName `shouldBe` "rearmed"
+      fired ^. #correlationId `shouldBe` "second"
+      fired ^. #fireAt `shouldBe` fixedTime 60
+      fired ^. #payload `shouldBe` Aeson.String "second"
+      fire <- named "timer fire rearmed" =<< readIORef exported
+      assertCreationLink fire sourceContext
+
+  it "replaces the creation link across a traced timer re-arm" $ \(_, StoreRunner runStore) ->
+    withRecorder $ \tracer exported -> do
+      let replacement = TraceContext "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01" Nothing
+          original = Timer.TimerRequest (Timer.TimerId UUID.nil) "traced" "first" (fixedTime 0) (Aeson.String "first") (Just sourceContext)
+          rearm = Timer.TimerRequest (Timer.TimerId UUID.nil) "rearmed" "second" (fixedTime 60) (Aeson.String "second") (Just replacement)
+      runStore (Store.runTransaction (Timer.scheduleTimerTx original)) `shouldReturn` Right ()
+      runStore (Store.runTransaction (Timer.scheduleTimerTx rearm)) `shouldReturn` Right ()
+      fired <- fireOnlyTimer (StoreRunner runStore) tracer
+      fired ^. #traceContext `shouldBe` Just replacement
+      fire <- named "timer fire rearmed" =<< readIORef exported
+      assertCreationLink fire replacement
+
   it "stamps explicitly traced signals, preserves first metadata on retry, and ignores ambient-only enablement" $ \(_, StoreRunner runStore) ->
     withRecorder $ \tracer exported -> do
       let name = WorkflowName "signalTrace"
@@ -267,6 +294,35 @@ spec fixture = describe "durable tracing" $ around (withFreshResourceStore fixtu
         resume <- named ("workflow " <> scenario) =<< readIORef exported
         links <- linksOf resume
         map roleOf links `shouldBe` [Just "origin"]
+
+-- | Creation context of the first scheduler in the timer re-arm examples.
+sourceContext :: TraceContext
+sourceContext = TraceContext "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01" (Just "vendor=a")
+
+-- | Whole-second UTC times survive the timestamptz round trip exactly.
+fixedTime :: Integer -> UTCTime
+fixedTime seconds = UTCTime (fromGregorian 2026 1 1) (fromInteger seconds)
+
+-- | Run the timer worker once with a cutoff after every fixed time and return
+-- the claimed row.
+fireOnlyTimer :: StoreRunner -> Tracer -> IO Timer.TimerRow
+fireOnlyTimer (StoreRunner runStore) tracer = do
+  result <-
+    runStore $
+      Timer.runTimerWorkerWith
+        Nothing
+        (Timer.defaultTimerWorkerOptions & #tracer .~ Just tracer)
+        (fixedTime 3600)
+        (const (pure Nothing))
+  case result of
+    Right (Just fired) -> pure fired
+    other -> fail ("timer worker did not fire the re-armed timer: " <> show other)
+
+-- | The span carries exactly one unlabelled creation link to @expected@.
+assertCreationLink :: ImmutableSpan -> TraceContext -> Expectation
+assertCreationLink sp expected = case Telemetry.creationLinkFromTraceContext expected of
+  Nothing -> expectationFailure "expected trace context does not decode"
+  Just link -> assertLinks sp [(Nothing, linkContext link)]
 
 withRecorder :: (Tracer -> IORef [ImmutableSpan] -> IO a) -> IO a
 withRecorder action = do
