@@ -1,5 +1,9 @@
 # Bundle Update Log
 
+## 2026-12-02
+
+* **Addition**: IR-68 requests that strict check and Keiki validation agree on a same-event guarded pair separated only by a DSL-declared enum register, after Keiei's check passed and its generated aggregate failed with an inversion ambiguity.
+
 ## 2026-11-28
 
 * **Addition**: IR-67 requests wire-aware classification of total nominal event field refinements after Keiei reproduced a v1 compatibility refusal with byte-identical old and new codecs.

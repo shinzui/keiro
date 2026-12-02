@@ -18,6 +18,8 @@ okf_version: "0.2"
 - [Operator schema verification flags Keiro's own external-read binding view as drift](12-ops-schema-verification-flags-keiro-managed-binding-view.md) - keiro-ops compares the live keiro schema against a migrations-only snapshot, so the binding view Keiro creates for every all-rows external-read contract is reported as drift and every mutating operator command refuses without --allow-schema-drift.
 - [A versioned-rebuild cutover deadline can surface as an untyped statement timeout](13-versioned-cutover-deadline-surfaces-as-statement-timeout.md) - Under load, resuming a versioned rebuild whose target relations are held past the cutover lock deadline returned UnexpectedServerError 57014 instead of VersionedCutoverDeadlineExceeded.
 - [An untraced timer reschedule clears the stored trace context](14-untraced-timer-reschedule-clears-stored-trace-context.md) - scheduleTimerTx re-arms a scheduled timer with trace columns taken unconditionally from the new request, so an untraced reschedule clears the creation context and the fire span is unlinked.
+- [keiro-dsl diff crashes on an empty replay body list and writes no report](15-diff-crashes-on-an-empty-replay-body-list.md) - The released compatibility comparator terminated with NonEmpty.fromList: empty list while comparing a changed aggregate fold, so the consumer received neither a verdict nor a JSON report.
+- [keiro-dsl check crashes on a mapped register projection used in a write expression](16-check-crashes-on-a-mapped-register-projection-in-a-write-expression.md) - Strict check terminated with an uncaught MissingHaskellReference raised from the scaffold planner when a write expression subtracted a field projected from a mapped structural register.
 
 ## Status and plan coverage
 
@@ -70,3 +72,7 @@ migration SQL on a scratch database; the intermittent gate failure was not re-ru
 BUG-14's compiled regression reproduced the cleared pair through `scheduleTimerTx` on
 2026-12-02, and the pair-preserving statement landed the same day; status is `fixed`
 with `fixedVersion: unreleased`.
+
+BUG-15 and BUG-16 were reported by Keiei on 2026-12-02 from its friction entries FRIC-11
+and FRIC-15. Both are `reported`: the partial calls were read in source, but neither crash
+has been reproduced by the owning repository and neither has a reduced fixture or a plan.

@@ -1,6 +1,8 @@
 # Bundle Update Log
 
 ## 2026-12-02
+* **Addition**: BUG-16 reported by Keiei: strict check ends in an uncaught MissingHaskellReference for a mapped register projection in a write expression; read in source, not reproduced by the owner.
+* **Addition**: BUG-15 reported by Keiei: keiro-dsl diff ends in NonEmpty.fromList on an empty replay body list and writes no report; read in source, not reproduced by the owner.
 * **Update**: BUG-14 fixed on master under plan 349: an untraced re-arm keeps the stored traceparent/tracestate pair and a traced one replaces it; the durable tracing regression failed before the fix and the full keiro-test suite and just verify pass; fixedVersion is unreleased.
 
 ## 2026-11-19
