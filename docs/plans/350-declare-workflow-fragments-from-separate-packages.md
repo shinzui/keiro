@@ -92,8 +92,10 @@ document whose `schema` is `keiro-dsl/service-topology/3`. The fifth ends with
 
 ## Progress
 
-- [ ] Milestone 1: a `workflow` benchmark family exists in `keiro-bench`, and
-  `just bench-regression workflow` passes against the commit that introduced it.
+- [x] Milestone 1 (2026-12-03) added four durable interpreter workloads and five
+  calibration samples. The reference commit `cadfa6ab` leaves `keiro/src/` untouched.
+  The four-case workflow guard passed on the original interpreter, the Python guard
+  and release tests passed, and strict ADR validation accepted 65 concepts.
 - [ ] Milestone 2: `recordWorkflow` runs a body of two steps and one await with no store and
   returns the three labels in order (IR-61 AC-3); the `workflow` guard still passes.
 - [ ] Milestone 3: candidate Language 6 parses, pretty-prints and validates `extension` body

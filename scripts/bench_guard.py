@@ -21,11 +21,15 @@ import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
-REFERENCE = "b8695a0d050c5b0db2f251887d43182da2b47eed"
+REFERENCE_SOURCES = {
+    **dict.fromkeys(("outbox", "inbox", "command", "projection", "read-model"),
+                    "b8695a0d050c5b0db2f251887d43182da2b47eed"),
+    "workflow": "cadfa6ab11c8b2e752ca7f7c944ae8bf82d4c7b0",
+}
 CEILING = 1.25
 MAX_AGE = 86400
 CONFIRM_SECONDS = 240
-GROUPS = ("outbox", "inbox", "command", "projection", "read-model")
+GROUPS = tuple(REFERENCE_SOURCES)
 
 
 def sha(path):
@@ -132,11 +136,11 @@ def environment():
                                  or k in ("PATH", "LANG", "TZ", "IN_NIX_SHELL"))}}
 
 
-def reference_binary(context):
+def reference_binary(source, context):
     build_context = {k: v for k, v in context.items() if k not in ("machine", "postgres", "environment")}
     build_context["environment"] = {k: v for k, v in context["environment"].items()
                                     if not k.startswith(("PG", "KEIRO"))}
-    key = digest({"source": REFERENCE, "build_environment": build_context})
+    key = digest({"source": source, "build_environment": build_context})
     cache = ROOT / "dist-newstyle/benchmark-reference" / key
     cache.parent.mkdir(parents=True, exist_ok=True)
     with (cache.parent / (key + ".lock")).open("w") as lock:
@@ -146,7 +150,7 @@ def reference_binary(context):
             metadata = json.loads(metadata_path.read_text())
             binary = cache / metadata["binary"]
             plan = cache / "dist-newstyle/cache/plan.json"
-            if (metadata["key"] == key and metadata["source"] == REFERENCE
+            if (metadata["key"] == key and metadata["source"] == source
                     and sha(binary) == metadata["binary_sha256"] and sha(plan) == metadata["plan_sha256"]):
                 return cache, binary, metadata
             raise ValueError("Reference cache integrity failed; refusing to use it")
@@ -154,11 +158,11 @@ def reference_binary(context):
         if cache.exists():
             shutil.rmtree(cache)
         cache.mkdir()
-        if subprocess.run(["git", "cat-file", "-e", REFERENCE + "^{commit}"], cwd=ROOT,
+        if subprocess.run(["git", "cat-file", "-e", source + "^{commit}"], cwd=ROOT,
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
-            if run(["git", "fetch", "origin", REFERENCE], ROOT, cache / "fetch.log"):
+            if run(["git", "fetch", "origin", source], ROOT, cache / "fetch.log"):
                 raise ValueError("Cannot obtain the pinned benchmark reference")
-        archive = subprocess.Popen(["git", "archive", REFERENCE], cwd=ROOT, stdout=subprocess.PIPE)
+        archive = subprocess.Popen(["git", "archive", source], cwd=ROOT, stdout=subprocess.PIPE)
         try:
             subprocess.run(["tar", "-x", "-C", str(cache)], stdin=archive.stdout, check=True)
         finally:
@@ -169,7 +173,7 @@ def reference_binary(context):
             raise ValueError("Reference build failed; see " + str(cache / "build.log"))
         binary = Path(output(["cabal", "list-bin", "keiro:bench:keiro-bench"], cache))
         plan = cache / "dist-newstyle/cache/plan.json"
-        metadata = {"key": key, "source": REFERENCE, "binary": str(binary.relative_to(cache)),
+        metadata = {"key": key, "source": source, "binary": str(binary.relative_to(cache)),
                     "binary_sha256": sha(binary), "plan_sha256": sha(plan), "build_environment": build_context}
         save(metadata_path, metadata)
         return cache, binary, metadata
@@ -235,7 +239,8 @@ def guard(group, target):
         raise RuntimeError("Candidate benchmark build failed")
     candidate = Path(output(["cabal", "list-bin", "keiro:bench:keiro-bench"]))
     candidate_sha256 = sha(candidate)
-    cache, reference, metadata = reference_binary(context)
+    source = REFERENCE_SOURCES[group]
+    cache, reference, metadata = reference_binary(source, context)
     save(target / "reference.json", metadata)
     shutil.copyfile(cache / "dist-newstyle/cache/plan.json", target / "reference-plan.json")
     shutil.copyfile(cache / "build.log", target / "reference-build.log")
@@ -278,7 +283,7 @@ def guard(group, target):
             case["historical_ratio"] = values[name].mean / historical[name].mean
         cases[name] = case
     result = {"schema": 1, "group": group, "status": "running", "ceiling": CEILING,
-              "reference_source": REFERENCE, "reference_reused": reused, "cases": cases,
+              "reference_source": source, "reference_reused": reused, "cases": cases,
               "candidate_sha256": candidate_sha256,
               "measurement_environment": context}
     save(target / "result.json", result)

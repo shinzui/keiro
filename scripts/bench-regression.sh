@@ -5,7 +5,7 @@
 #
 # Usage: scripts/bench-regression.sh [guard...]
 # With no arguments every guard runs. Guard names: producer-identity, outbox,
-# inbox, command, projection, read-model.
+# inbox, command, projection, read-model, workflow.
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
@@ -34,7 +34,7 @@ inconclusive=0
 
 wanted=("$@")
 if [ "${#wanted[@]}" -eq 0 ]; then
-  wanted=(producer-identity outbox inbox command projection read-model)
+  wanted=(producer-identity outbox inbox command projection read-model workflow)
 fi
 
 for guard in "${wanted[@]}"; do
@@ -42,7 +42,7 @@ for guard in "${wanted[@]}"; do
     producer-identity)
       run_guard producer-identity cabal bench keiro-bench --benchmark-options="-p producer-identity -j1 --time-mode wall --hide-progress --stdev 1 --timeout 120s +RTS -N2 -RTS"
       ;;
-    outbox|inbox|command|projection|read-model)
+    outbox|inbox|command|projection|read-model|workflow)
       if [ "$guard" = projection ]; then
         KEIRO_READ_MODEL_P95=1 run_guard "$guard" python3 scripts/bench_guard.py "$guard"
       else

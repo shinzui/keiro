@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Benchmark release gates require isolated fixed workloads and attributed baselines
 description: Release benchmark evidence uses isolated fixtures, fixed measured work, explicit growth bounds and reproducible baselines whose changes have attributed causes.
-timestamp: 2026-11-15T16:55:17Z
+timestamp: 2026-12-03T22:47:00Z
 docId: ADR-58
 status: Accepted
 date: 2026-10-21
@@ -22,9 +22,9 @@ interference cannot distinguish a runtime regression from a different workload.
 
 ## Decision
 
-Release candidates run the correctness gate followed by all six benchmark guards through
-`just release-gate`: five fixed workload families compared with the immutable baseline
-source measured in the current environment, and the producer same-process ratio guard. Retain the manifest, individual stage receipts and original checksum-verified logs,
+Release candidates run the correctness gate followed by all seven benchmark guards through
+`just release-gate`: six fixed workload families compared with their immutable baseline
+sources measured in the current environment, and the producer same-process ratio guard. Retain the manifest, individual stage receipts and original checksum-verified logs,
 tested source revision/tree and environment. Release preparation and verification share
 a workspace lock; failed preflight or correctness never starts benchmark work.
 A failed or inconclusive comparison is not acceptance. Implementation changes after a passing
@@ -35,7 +35,7 @@ gates and mandatory plan completions.
 Plan 326 replaces the original uninterrupted-log restriction with explicit resumable
 stage evidence. Preflight always runs, including registry connectivity, document and
 generated-inventory policy, packaging, blueprint entailments and dependency solving.
-Correctness and each of the six guards have separate receipts. Reuse requires identical
+Correctness and each of the seven guards have separate receipts. Reuse requires identical
 tracked source (excluding retained release evidence and Markdown ExecPlan and MasterPlan documents), resolved
 dependency plan, toolchain, relevant environment and local Cabal configuration, and the same
 PostgreSQL server/settings, within 24 hours. Any other documentation or source edit
@@ -52,9 +52,11 @@ or machine change. Exact released 0.24 and candidate 0.25 no-op controls both ex
 that historical threshold on Darwin 27.2 while the candidate/reference ratio is
 0.984. This observation concerns that case, not every workload.
 
-For the five CSV families, `scripts/bench_guard.py` builds original recording source
-`b8695a0d050c5b0db2f251887d43182da2b47eed` with the current Nix compiler and measures
-its unchanged workloads on this machine. Candidate means are compared with those
+For each CSV family, `scripts/bench_guard.py` builds its pinned recording source with
+the current Nix compiler and measures those workloads on this machine. The first
+five families use `b8695a0d050c5b0db2f251887d43182da2b47eed`. Workflow uses
+`cadfa6ab11c8b2e752ca7f7c944ae8bf82d4c7b0`, which added its four workloads before the recorder
+changed the runtime library. Candidate means are compared with those
 reference means at the existing 1.25 ceiling. Historical rows, measured quantities,
 RTS settings and in-run ratio assertions remain unchanged. Every required historical
 row needs complete candidate and reference estimates in the initial comparison or

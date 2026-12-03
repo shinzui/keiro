@@ -13,13 +13,13 @@ import bench_guard as guard
 
 class AcceptanceControls(unittest.TestCase):
     def exercise_guard(self, candidate_mean, reference_mean, case_count=1, initial_timeout=False,
-                       extra_reference_case=False):
+                       extra_reference_case=False, group="inbox"):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
-        baseline = root / "keiro/bench/baseline-inbox.csv"
+        baseline = root / f"keiro/bench/baseline-{group}.csv"
         baseline.parent.mkdir(parents=True)
-        names = ["All.inbox.case" + (str(i) if i else "") for i in range(case_count)]
+        names = [f"All.{group}.case" + (str(i) if i else "") for i in range(case_count)]
         baseline.write_text("Name,Mean (ps),2*Stdev (ps)\n" + "".join(f"{name},60,1\n" for name in names))
         original = baseline.read_bytes()
         candidate = root / "candidate"
@@ -51,11 +51,18 @@ class AcceptanceControls(unittest.TestCase):
         metadata = {"binary_sha256": guard.sha(reference)}
         with patch.object(guard, "ROOT", root), patch.object(guard, "environment", return_value={}), \
                 patch.object(guard, "run", return_value=0), patch.object(guard, "output", return_value=str(candidate)), \
-                patch.object(guard, "reference_binary", return_value=(cache, reference, metadata)), \
+                patch.object(guard, "reference_binary", return_value=(cache, reference, metadata)) as build_reference, \
                 patch.object(guard, "measure", side_effect=measure):
-            status = guard.guard("inbox", target)
+            status = guard.guard(group, target)
+        build_reference.assert_called_once_with(guard.REFERENCE_SOURCES[group], {})
         self.assertEqual(baseline.read_bytes(), original)
         return status, json.loads((target / "result.json").read_text()), target
+
+    def test_workflow_uses_its_own_reference_source(self):
+        status, result, _ = self.exercise_guard(100, 100, group="workflow")
+        self.assertEqual(status, 0)
+        self.assertEqual(result["reference_source"], guard.REFERENCE_SOURCES["workflow"])
+        self.assertNotEqual(result["reference_source"], guard.REFERENCE_SOURCES["inbox"])
 
     def test_whole_guard_accepts_host_drift_without_rewriting_baselines(self):
         status, result, _ = self.exercise_guard(100, 100)

@@ -199,7 +199,8 @@ haskell-test:
 # GUARD(name)=status line per guard plus BENCH_REGRESSION=PASSED|FAILED at the
 # end. The guards are timing-sensitive: run them on a quiet machine, with no
 # compiler, test suite, or other benchmark alongside. Pass guard names to run
-# a subset, e.g. `just bench-regression command inbox`.
+# a subset, e.g. `just bench-regression workflow`. Each of the six CSV families
+# has a pinned reference source. Producer identity is the seventh guard.
 [group('haskell')]
 bench-regression *guards:
     scripts/bench-regression.sh {{guards}}

@@ -1,5 +1,8 @@
 # Bundle Update Log
 
+## 2026-12-03
+* **Update**: ADR-58 adds the workflow release guard and pins an immutable recording source per CSV family.
+
 ## 2026-12-02
 * **Update**: ADR-60: re-arming a scheduled timer without a context keeps the stored traceparent/tracestate pair; a supplied context replaces both columns (plan 349, BUG-14).
 

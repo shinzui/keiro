@@ -86,7 +86,9 @@ class GateControls(unittest.TestCase):
     def test_fresh_forces_every_stage(self):
         self.assertEqual(self.gate().execute(), 0)
         self.assertEqual(self.gate(fresh=True).execute(), 0)
-        self.assertEqual(len(self.calls()), 14)
+        stages = ["correctness", *release.GUARDS]
+        self.assertIn("workflow", stages)
+        self.assertEqual(self.calls(), stages * 2)
 
     def test_changed_inputs_invalidate_correctness(self):
         self.assertEqual(self.gate().execute(), 0)

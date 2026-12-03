@@ -31,7 +31,7 @@ PACKAGES = (
     "keiro-core", "keiro", "keiro-pgmq", "keiro-migrations",
     "keiro-test-support", "keiro-dsl", "keiro-ops", "keiro-ops-http",
 )
-GUARDS = ("producer-identity", "outbox", "inbox", "command", "projection", "read-model")
+GUARDS = ("producer-identity", "outbox", "inbox", "command", "projection", "read-model", "workflow")
 SCHEMA = 1
 MAX_AGE = 24 * 60 * 60
 
