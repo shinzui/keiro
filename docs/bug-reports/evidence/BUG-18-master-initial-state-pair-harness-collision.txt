@@ -1,0 +1,35 @@
+BUG-18 reproduction: keiro-dsl built from keiro master at 11659d15 (keiro-dsl 0.26.0.0 sources) in the project Nix shell, GHC 9.12.4, aarch64-darwin, 2026-12-02.
+
+$ cat svc.keiro
+language keiro-dsl 6
+context initial-pair
+
+aggregate Gate
+  regs
+    flag Bool = False
+  states Open Done
+
+  command Decide { note:Text }
+  event Decided = fields(Decide)
+
+  Open -- Decide -->
+    guard reg.flag == true
+    emit Decided
+    goto Done
+
+  Open -- Decide -->
+    guard reg.flag == false
+    emit Decided
+    goto Open
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
+
+$ keiro-dsl check svc.keiro --min-language 6
+svc.keiro:17: error[GeneratedOccurrenceCollision]: logical declarations 'Decide', 'Decide' normalize to the same Haskell occurrence 'acceptDecide' in generated.initialpair.gate.harness (ValueSpace)
+  svc.keiro:12: note: 'Decide' also normalizes here
+svc.keiro:17: error[GeneratedOccurrenceCollision]: logical declarations 'Decide', 'Decide' normalize to the same Haskell occurrence 'forwardReplayDecide' in generated.initialpair.gate.harness (ValueSpace)
+  svc.keiro:12: note: 'Decide' also normalizes here
+svc.keiro:1: error[GeneratedPlanningInvariantViolation]: validated service failed an internal scaffold-planning invariant: error: generated Haskell name invariant violated -- refusing to scaffold; nothing was written |   Generated/InitialPair/Gate/Harness.hs:37: repeated top-level type signature 'acceptDecide' (first declared at line 31) |   Generated/InitialPair/Gate/Harness.hs:64: repeated top-level type signature 'forwardReplayDecide' (first declared at line 45)
+exit=1
+
+Control: the same pair out of a non-initial state (add states Empty, a Start command and event, and Empty -- Start --> emit Started ; goto Open) passes check; see the BoolPair aggregate in keiro-dsl/test/fixtures/replay-disjointness.keiro.

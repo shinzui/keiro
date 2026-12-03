@@ -1,5 +1,9 @@
 # Bundle Update Log
 
+## 2026-12-03
+
+* **Update**: IR-68 in progress: plan 353's first milestone executed the premise in a compiled suite; Keiki reports the enum pair and five other shapes that check passes, and proves the Bool pair; the check diagnostic is not implemented.
+
 ## 2026-12-02
 
 * **Update**: IR-68 accepted after source validation in Keiro and Keiki; plan 353 plans a check warning for every same-event guarded pair Keiki cannot prove disjoint, starting with a compiled characterization.

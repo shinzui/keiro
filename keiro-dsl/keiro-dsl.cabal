@@ -2494,6 +2494,103 @@ test-suite keiro-dsl-conformance-mapped-register-construction
     text >=2.1 && <2.2,
     time >=1.12 && <1.15,
 
+-- IR-68: pins which same-event guarded pairs Keiki's default validation
+-- reports as InversionAmbiguity on generated transducers.
+test-suite keiro-dsl-conformance-replay-disjointness
+  import: warnings, generated-output
+  default-extensions: OverloadedLabels
+  type: exitcode-stdio-1.0
+  hs-source-dirs: test/conformance-replay-disjointness
+  main-is: Main.hs
+  other-modules:
+    Generated.ReplayDisjointness.BehaviorSourceMap
+    Generated.ReplayDisjointness.BoolPair.BehaviorContract
+    Generated.ReplayDisjointness.BoolPair.Codec
+    Generated.ReplayDisjointness.BoolPair.Domain
+    Generated.ReplayDisjointness.BoolPair.EventStream
+    Generated.ReplayDisjointness.BoolPair.Harness
+    Generated.ReplayDisjointness.BoolPair.Projection
+    Generated.ReplayDisjointness.BoolPair.Transducer
+    Generated.ReplayDisjointness.BoolUnderOr.BehaviorContract
+    Generated.ReplayDisjointness.BoolUnderOr.Codec
+    Generated.ReplayDisjointness.BoolUnderOr.Domain
+    Generated.ReplayDisjointness.BoolUnderOr.EventStream
+    Generated.ReplayDisjointness.BoolUnderOr.Harness
+    Generated.ReplayDisjointness.BoolUnderOr.Projection
+    Generated.ReplayDisjointness.BoolUnderOr.Transducer
+    Generated.ReplayDisjointness.CommandOnly.BehaviorContract
+    Generated.ReplayDisjointness.CommandOnly.Codec
+    Generated.ReplayDisjointness.CommandOnly.Domain
+    Generated.ReplayDisjointness.CommandOnly.EventStream
+    Generated.ReplayDisjointness.CommandOnly.Harness
+    Generated.ReplayDisjointness.CommandOnly.Projection
+    Generated.ReplayDisjointness.CommandOnly.Transducer
+    Generated.ReplayDisjointness.CrossMode.BehaviorContract
+    Generated.ReplayDisjointness.CrossMode.Codec
+    Generated.ReplayDisjointness.CrossMode.Domain
+    Generated.ReplayDisjointness.CrossMode.EventStream
+    Generated.ReplayDisjointness.CrossMode.Harness
+    Generated.ReplayDisjointness.CrossMode.Projection
+    Generated.ReplayDisjointness.CrossMode.Transducer
+    Generated.ReplayDisjointness.EnumPair.BehaviorContract
+    Generated.ReplayDisjointness.EnumPair.Codec
+    Generated.ReplayDisjointness.EnumPair.Domain
+    Generated.ReplayDisjointness.EnumPair.EventStream
+    Generated.ReplayDisjointness.EnumPair.Harness
+    Generated.ReplayDisjointness.EnumPair.Projection
+    Generated.ReplayDisjointness.EnumPair.Transducer
+    Generated.ReplayDisjointness.IdPair.BehaviorContract
+    Generated.ReplayDisjointness.IdPair.Codec
+    Generated.ReplayDisjointness.IdPair.Domain
+    Generated.ReplayDisjointness.IdPair.EventStream
+    Generated.ReplayDisjointness.IdPair.Harness
+    Generated.ReplayDisjointness.IdPair.Projection
+    Generated.ReplayDisjointness.IdPair.Transducer
+    Generated.ReplayDisjointness.Inspection
+    Generated.ReplayDisjointness.NaturalOverlap.BehaviorContract
+    Generated.ReplayDisjointness.NaturalOverlap.Codec
+    Generated.ReplayDisjointness.NaturalOverlap.Domain
+    Generated.ReplayDisjointness.NaturalOverlap.EventStream
+    Generated.ReplayDisjointness.NaturalOverlap.Harness
+    Generated.ReplayDisjointness.NaturalOverlap.Projection
+    Generated.ReplayDisjointness.NaturalOverlap.Transducer
+    Generated.ReplayDisjointness.NaturalSplit.BehaviorContract
+    Generated.ReplayDisjointness.NaturalSplit.Codec
+    Generated.ReplayDisjointness.NaturalSplit.Domain
+    Generated.ReplayDisjointness.NaturalSplit.EventStream
+    Generated.ReplayDisjointness.NaturalSplit.Harness
+    Generated.ReplayDisjointness.NaturalSplit.Projection
+    Generated.ReplayDisjointness.NaturalSplit.Transducer
+    Generated.ReplayDisjointness.Nominals
+    Generated.ReplayDisjointness.Nominals.Internal
+    Generated.ReplayDisjointness.ReplayAudit
+    Generated.ReplayDisjointness.TextPair.BehaviorContract
+    Generated.ReplayDisjointness.TextPair.Codec
+    Generated.ReplayDisjointness.TextPair.Domain
+    Generated.ReplayDisjointness.TextPair.EventStream
+    Generated.ReplayDisjointness.TextPair.Harness
+    Generated.ReplayDisjointness.TextPair.Projection
+    Generated.ReplayDisjointness.TextPair.Transducer
+    ReplayDisjointness.BoolPair.BehaviorHoles
+    ReplayDisjointness.BoolUnderOr.BehaviorHoles
+    ReplayDisjointness.CommandOnly.BehaviorHoles
+    ReplayDisjointness.CrossMode.BehaviorHoles
+    ReplayDisjointness.EnumPair.BehaviorHoles
+    ReplayDisjointness.IdPair.BehaviorHoles
+    ReplayDisjointness.NaturalOverlap.BehaviorHoles
+    ReplayDisjointness.NaturalSplit.BehaviorHoles
+    ReplayDisjointness.TextPair.BehaviorHoles
+
+  build-depends:
+    aeson >=2.2 && <2.3,
+    base >=4.21 && <5,
+    containers >=0.6 && <0.8,
+    deepseq >=1.4 && <1.6,
+    keiki >=0.9 && <0.10,
+    keiro,
+    text >=2.1 && <2.2,
+    time >=1.12 && <1.15,
+
 test-suite keiro-dsl-conformance-mapped-structural-enum-equality
   import: warnings, generated-output
   default-extensions: OverloadedLabels

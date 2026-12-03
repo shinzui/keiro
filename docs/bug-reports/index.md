@@ -20,6 +20,8 @@ okf_version: "0.2"
 - [An untraced timer reschedule clears the stored trace context](14-untraced-timer-reschedule-clears-stored-trace-context.md) - scheduleTimerTx re-arms a scheduled timer with trace columns taken unconditionally from the new request, so an untraced reschedule clears the creation context and the fire span is unlinked.
 - [keiro-dsl diff crashes on an empty replay body list and writes no report](15-diff-crashes-on-an-empty-replay-body-list.md) - The released compatibility comparator terminated with NonEmpty.fromList: empty list while comparing a changed aggregate fold, so the consumer received neither a verdict nor a JSON report.
 - [keiro-dsl check crashes on a mapped register projection used in a write expression](16-check-crashes-on-a-mapped-register-projection-in-a-write-expression.md) - Strict check terminated with an uncaught MissingHaskellReference raised from the scaffold planner when a write expression subtracted a field projected from a mapped structural register.
+- [A transducer with only register-rooted nominal comparisons imports names it does not use](17-transducer-imports-unused-names-for-register-rooted-nominal-guards.md) - The generated transducer imports RegFieldsOf, and parse<Id> for a guard literal, when no command-rooted alias or parsed literal uses them, so it fails to compile under -Werror.
+- [Two guarded transitions for one command out of the initial state are refused by a generated-name collision](18-initial-state-guarded-pair-refused-by-harness-name-collision.md) - check refuses two transitions for one command out of the initial state with a harness name collision and an internal planning invariant, while the same pair out of any other state passes.
 
 ## Status and plan coverage
 
@@ -48,6 +50,8 @@ steps in plans 299, 300, and 301 are still unchecked.
 | [BUG-14](14-untraced-timer-reschedule-clears-stored-trace-context.md) | `fixed` | [349](../plans/349-preserve-stored-timer-trace-context-across-untraced-reschedules-to-fix-bug-14.md) | Re-arm keeps the stored trace pair when untraced and replaces it when traced; the durable tracing regression failed before the fix, and the full suite and verification gate pass. `fixedVersion: unreleased`. [Original reproduction](evidence/BUG-14-untraced-reschedule-clears-trace-context.txt). |
 | [BUG-15](15-diff-crashes-on-an-empty-replay-body-list.md) | `fixed` | [351](../plans/351-make-keiro-dsl-diff-total-over-empty-replay-body-lists-to-fix-bug-15.md) | The comparator classifies a removed replay body beside a partial replay-only twin and writes the report; the unit and command-line regressions failed before the fix. `fixedVersion: unreleased`. [Owner reproduction](evidence/BUG-15-master-partial-replay-twin-crash.txt). |
 | [BUG-16](16-check-crashes-on-a-mapped-register-projection-in-a-write-expression.md) | `fixed` | [352](../plans/352-plan-transducer-imports-for-write-expression-root-types-to-fix-bug-16.md) | `check` refuses a projected field in a write expression with a located error instead of crashing; Keiki admits projections in guards only, so the source is unsupported. `fixedVersion: unreleased`. [Owner reproduction](evidence/BUG-16-master-write-projection-import-crash.txt). |
+| [BUG-17](17-transducer-imports-unused-names-for-register-rooted-nominal-guards.md) | `confirmed` | No plan for this failure | Open; found and reproduced by the owning repository while building plan 353's characterization suite. [Reproduction](evidence/BUG-17-master-unused-transducer-imports.txt). |
+| [BUG-18](18-initial-state-guarded-pair-refused-by-harness-name-collision.md) | `confirmed` | No plan for this failure | Open; found and reproduced by the owning repository while building plan 353's characterization suite. [Reproduction](evidence/BUG-18-master-initial-state-pair-harness-collision.txt). |
 
 BUG-10 was added on 2026-10-13 after the historical audit above. Its two failing
 assertions share one reproduction. Later that day the owning repository validated the
@@ -82,3 +86,7 @@ for an empty guard list is unsound and is recorded as such in the report.
 Both were fixed the same day. BUG-16 was resolved by refusing the source, not by accepting
 it as its plan first intended: Keiki's default validation refuses a projection in an
 edge update.
+
+BUG-17 and BUG-18 were found by the owning repository on 2026-12-03 (UTC) while building the
+replay disjointness characterization suite of plan 353. Both reproduce from reduced
+specifications; neither has a plan. The suite's fixture is shaped to avoid both.

@@ -10,7 +10,7 @@ generated:
   by: claude-code/claude-fable-5-2
   at: 2026-12-02T20:42:08Z
 requestId: IR-68
-status: accepted
+status: in-progress
 origin: mori://shinzui/keiei
 plan: docs/plans/353-report-at-check-time-a-same-event-guarded-pair-keiki-cannot-prove-disjoint.md
 acceptanceCriteria:
@@ -63,6 +63,13 @@ consulted; the second outcome below would also need a different lowering. And Ke
 rule is not specific to enums, so the diagnostic covers every same-state, same-mode
 pair with the same first event that Keiki would report. The plan's first milestone
 executes the enum and Bool cases before any diagnostic is written.
+
+Executed on 2026-12-03 (UTC) under the plan's first milestone. The compiled suite
+`keiro-dsl-conformance-replay-disjointness` runs Keiki 0.9 default validation on
+generated transducers for nine guarded pairs from
+`keiro-dsl/test/fixtures/replay-disjointness.keiro`. The enum pair is reported with the
+text above and the Bool pair is clean. Six of the nine pairs are reported by Keiki, and
+all nine pass `check --deny-warnings`. The diagnostic itself is not implemented.
 
 Keiei's scalar audit tried to replace the `fallbackDeclared` Bool register on
 CapabilityContribution with a two-value enum. Two guarded edges in `AcceptedState`

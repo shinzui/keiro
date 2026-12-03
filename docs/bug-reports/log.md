@@ -1,5 +1,9 @@
 # Bundle Update Log
 
+## 2026-12-03
+* **Addition**: BUG-18 found by the owner: two guarded transitions for one command out of the initial state are refused by a harness name collision and an internal planning invariant; reproduced, no plan.
+* **Addition**: BUG-17 found by the owner: a transducer whose guards have only register-rooted nominal comparisons imports RegFieldsOf, and parse<Id> for a guard literal, unused; reproduced, no plan.
+
 ## 2026-12-02
 * **Update**: BUG-16 fixed on master under plan 352: check refuses a projected field in a write expression with AggregateExpressionWriteProjectionUnsupported; accepting the source was abandoned because Keiki reports ProjectionOutsideGuard; fixedVersion is unreleased.
 * **Update**: BUG-15 fixed on master under plan 351: the comparator keeps an absent live guard union distinct from the true guard, reports AggGuardTightened beside a partial replay-only twin and writes the report; fixedVersion is unreleased.

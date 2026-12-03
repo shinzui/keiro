@@ -1,0 +1,259 @@
+language keiro-dsl 6
+context replay-disjointness
+
+# IR-68 characterization. Each aggregate holds one pair of transitions out of
+# one state with the same first emitted event. The compiled suite
+# keiro-dsl-conformance-replay-disjointness records whether Keiki's default
+# validation reports InversionAmbiguity for the pair.
+
+id CaseId prefix=case
+enum Fallback { Declared=declared Undeclared=undeclared }
+
+# Keiei's working form: complementary comparisons on a Bool register.
+aggregate BoolPair
+  regs
+    flag Bool = False
+  states Empty Open Done
+
+  command Start { note:Text }
+  command Decide { note:Text }
+  event Started = fields(Start)
+  event Decided = fields(Decide)
+
+  Empty -- Start -->
+    emit Started
+    goto Open
+
+  Open -- Decide -->
+    guard reg.flag == true
+    emit Decided
+    goto Done
+
+  Open -- Decide -->
+    guard reg.flag == false
+    emit Decided
+    goto Open
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
+
+# Keiei's failing form: the same pair over a two-value DSL enum register. As in
+# Keiei, each guard also relates a command field to the register.
+aggregate EnumPair
+  regs
+    fallback Fallback = Undeclared
+  states Empty Open Done
+
+  command Start { note:Text }
+  command Decide { note:Text fallback:Fallback }
+  event Started = fields(Start)
+  event Decided = fields(Decide)
+
+  Empty -- Start -->
+    emit Started
+    goto Open
+
+  Open -- Decide -->
+    guard cmd.fallback == reg.fallback
+      && reg.fallback == Fallback.Declared
+    emit Decided
+    goto Done
+
+  Open -- Decide -->
+    guard cmd.fallback == reg.fallback
+      && reg.fallback == Fallback.Undeclared
+    emit Decided
+    goto Open
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
+
+# Disjoint ranges on an integral register.
+aggregate NaturalSplit
+  regs
+    count Natural = 0
+  states Empty Open Done
+
+  command Start { note:Text }
+  command Decide { note:Text }
+  event Started = fields(Start)
+  event Decided = fields(Decide)
+
+  Empty -- Start -->
+    emit Started
+    goto Open
+
+  Open -- Decide -->
+    guard reg.count == 0
+    emit Decided
+    goto Done
+
+  Open -- Decide -->
+    guard reg.count >= 1
+    emit Decided
+    goto Open
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
+
+# Overlapping ranges on an integral register.
+aggregate NaturalOverlap
+  regs
+    count Natural = 0
+  states Empty Open Done
+
+  command Start { note:Text }
+  command Decide { note:Text }
+  event Started = fields(Start)
+  event Decided = fields(Decide)
+
+  Empty -- Start -->
+    emit Started
+    goto Open
+
+  Open -- Decide -->
+    guard reg.count >= 1
+    emit Decided
+    goto Done
+
+  Open -- Decide -->
+    guard reg.count >= 2
+    emit Decided
+    goto Open
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
+
+# Different literals of a Text register.
+aggregate TextPair
+  regs
+    label Text = "a"
+  states Empty Open Done
+
+  command Start { note:Text }
+  command Decide { note:Text }
+  event Started = fields(Start)
+  event Decided = fields(Decide)
+
+  Empty -- Start -->
+    emit Started
+    goto Open
+
+  Open -- Decide -->
+    guard reg.label == "a"
+    emit Decided
+    goto Done
+
+  Open -- Decide -->
+    guard reg.label == "b"
+    emit Decided
+    goto Open
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
+
+# An identifier register compared with a command field, equal and not equal.
+aggregate IdPair
+  regs
+    caseId CaseId = placeholder
+  states Empty Open Done
+
+  command Start { note:Text }
+  command Decide { note:Text caseId:CaseId }
+  event Started = fields(Start)
+  event Decided = fields(Decide)
+
+  Empty -- Start -->
+    emit Started
+    goto Open
+
+  Open -- Decide -->
+    guard cmd.caseId == reg.caseId
+    emit Decided
+    goto Done
+
+  Open -- Decide -->
+    guard cmd.caseId != reg.caseId
+    emit Decided
+    goto Open
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
+
+# Separated only by a command field.
+aggregate CommandOnly
+  regs
+    flag Bool = False
+  states Empty Open Done
+
+  command Start { note:Text }
+  command Decide { urgent:Bool }
+  event Started = fields(Start)
+  event Decided = fields(Decide)
+
+  Empty -- Start -->
+    emit Started
+    goto Open
+
+  Open -- Decide -->
+    guard cmd.urgent == true
+    emit Decided
+    goto Done
+
+  Open -- Decide -->
+    guard cmd.urgent == false
+    emit Decided
+    goto Open
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
+
+# A Bool comparison under a disjunction on one side.
+aggregate BoolUnderOr
+  regs
+    flag Bool = False
+    other Bool = False
+  states Empty Open Done
+
+  command Start { note:Text }
+  command Decide { note:Text }
+  event Started = fields(Start)
+  event Decided = fields(Decide)
+
+  Empty -- Start -->
+    emit Started
+    goto Open
+
+  Open -- Decide -->
+    guard reg.flag == true || reg.other == true
+    emit Decided
+    goto Done
+
+  Open -- Decide -->
+    guard reg.flag == false && reg.other == false
+    emit Decided
+    goto Open
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
+
+# The enum pair with one live and one replay-only transition.
+aggregate CrossMode
+  regs
+    fallback Fallback = Undeclared
+  states Empty Open Done
+
+  command Start { note:Text }
+  command Decide { note:Text fallback:Fallback }
+  event Started = fields(Start)
+  event Decided = fields(Decide)
+
+  Empty -- Start -->
+    emit Started
+    goto Open
+
+  Open -- Decide -->
+    guard cmd.fallback == reg.fallback
+      && reg.fallback == Fallback.Declared
+    emit Decided
+    goto Done
+
+  replay-only Open -- Decide -->
+    guard cmd.fallback == reg.fallback
+      && reg.fallback == Fallback.Undeclared
+    emit Decided
+    goto Open
+
+  wire kind=ctorName fields=camelCase schemaVersion=1

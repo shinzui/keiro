@@ -1,0 +1,55 @@
+BUG-17 reproduction: keiro-dsl built from keiro master at 11659d15 (keiro-dsl 0.26.0.0 sources) in the project Nix shell, GHC 9.12.4, aarch64-darwin, 2026-12-02.
+
+$ cat svc.keiro
+language keiro-dsl 6
+context unused-import
+
+enum Fallback { Declared=declared Undeclared=undeclared }
+
+aggregate Gate
+  regs
+    fallback Fallback = Undeclared
+  states Empty Open Done
+
+  command Start { note:Text }
+  command Decide { note:Text }
+  event Started = fields(Start)
+  event Decided = fields(Decide)
+
+  Empty -- Start -->
+    emit Started
+    goto Open
+
+  Open -- Decide -->
+    guard reg.fallback == Fallback.Declared
+    emit Decided
+    goto Done
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
+
+$ keiro-dsl check svc.keiro --min-language 6 --deny-warnings
+OK
+
+$ keiro-dsl scaffold svc.keiro --out out && grep -n "RegFieldsOf\|regProj\|inpProj" out/Generated/UnusedImport/Gate/Transducer.hs
+20:import Keiki.Generics (RegFieldsOf)
+39:        let registerFallback = K.regProj GeneratedNominals.fallbackEqualityWitness (#fallback :: K.Index GateRegs Fallback)
+
+The same shape compiled inside the keiro-dsl package, whose generated-output stanza uses -Werror (first attempt at keiro-dsl-conformance-replay-disjointness, before its fixture was reshaped):
+
+test/conformance-replay-disjointness/Generated/ReplayDisjointness/EnumPair/Transducer.hs:20:1: error: [GHC-66111] [-Wunused-imports, Werror=unused-imports]
+    The import of ‘Keiki.Generics’ is redundant
+      except perhaps to import instances from ‘Keiki.Generics’
+    To import instances alone, use: import Keiki.Generics()
+   |
+20 | import Keiki.Generics (RegFieldsOf)
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+test/conformance-replay-disjointness/Generated/ReplayDisjointness/IdPair/Transducer.hs:14:55: error: [GHC-38856] [-Wunused-imports, Werror=unused-imports]
+    The import of ‘parseCaseId’
+    from module ‘Generated.ReplayDisjointness.Nominals’ is redundant
+   |
+14 | import Generated.ReplayDisjointness.Nominals (CaseId, parseCaseId)
+   |                                                       ^^^^^^^^^^^
+
+The IdPair aggregate at that point compared an identifier register with a literal in each guard:
+    guard reg.caseId == CaseId("case_01h455vb4pex5vsknk084sn02q")

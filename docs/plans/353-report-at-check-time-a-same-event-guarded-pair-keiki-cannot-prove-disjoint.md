@@ -10,6 +10,12 @@ provenance:
     model: "claude-fable-5-2"
     harness: "claude-code"
     at: 2026-12-02T21:40:29Z
+  revisions:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-03T02:57:58Z
+      mode: "implement"
+      note: "Milestone 1 characterization suite added; enum pair reported, Bool pair clean"
 ---
 
 # Report at check time a same-event guarded pair Keiki cannot prove disjoint
@@ -44,9 +50,13 @@ on the two fixtures in Concrete Steps.
 
 ## Progress
 
-- [ ] Milestone 1 (prototype): a compiled characterization suite records, for a matrix
-  of guarded pairs, whether Keiki's default validation reports `InversionAmbiguity` on
-  the generated transducer. The enum pair is reported and the Bool pair is not.
+- [x] Milestone 1 (prototype, 2026-12-03 UTC): the compiled suite
+  `keiro-dsl-conformance-replay-disjointness` pins Keiki's answer for nine guarded
+  pairs. The enum pair is reported and the Bool pair is clean, so the prototype is
+  promoted. All nine pass `check --deny-warnings` today. Three planned rows are not yet
+  characterized: a consumer-bound enum, a mapped structural enum, and a hole-owned
+  transition; they need hand-written binding or hole modules and belong at the start of
+  Milestone 2. The table is in Surprises & Discoveries.
 - [ ] Milestone 2: `check` raises the new warning for every matrix row Keiki reports
   and for no row Keiki proves; the rule reports nothing on the repository's existing
   specifications; `nix develop -c just verify` passes.
@@ -55,6 +65,51 @@ on the two fixtures in Concrete Steps.
 
 
 ## Surprises & Discoveries
+
+- Milestone 1 result. Keiki 0.9 default validation on the generated transducers, from
+  `nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-replay-disjointness
+  --test-show-details=direct`. Every row passes `check --deny-warnings` on master.
+
+  ```text
+  bool-register-complement             clean
+  enum-register-constructors           InversionAmbiguity: register proof blocked by unsupported equality conjunct: field projection (TFieldProj)
+  natural-register-disjoint-ranges     clean
+  natural-register-overlapping-ranges  InversionAmbiguity: shared-register necessary conditions are satisfiable
+  text-register-literals               InversionAmbiguity: register proof blocked by unsupported register carrier Text at position 0
+  id-register-against-command-field    InversionAmbiguity: register proof blocked by unsupported equality conjunct: field projection (TFieldProj)
+  command-field-only                   InversionAmbiguity: register proof blocked by unsupported equality conjunct: input-field read (TInpCtorField)
+  bool-register-under-disjunction      InversionAmbiguity: register proof blocked by unsupported disjunction conjunct (POr)
+  enum-register-live-and-replay-only   clean
+  ```
+
+  The enum row is Keiei's failure with the exact text it recorded, so IR-68's premise
+  holds on current sources. Six of nine rows are reported by Keiki and pass `check`,
+  which confirms that the gap is not specific to enums.
+
+- The overlapping-range row also gets a second Keiki warning, `NondeterministicPair`
+  ("edges #0 and #1 ... have overlapping guards"). `check` does not report that
+  either. It is a different finding from replay ambiguity, about live dispatch, and
+  is outside IR-68; Milestone 2 should decide whether to leave it alone or note it.
+
+- In the enum row the guard is `cmd.fallback == reg.fallback && reg.fallback ==
+  Fallback.Declared`, as in Keiei, not the bare register comparison. The bare form does
+  not compile inside this package: see the next item.
+
+- Two generator defects were found while building the suite and are filed, not fixed:
+  [BUG-17](../bug-reports/17-transducer-imports-unused-names-for-register-rooted-nominal-guards.md)
+  (an aggregate whose guards have only register-rooted enum or identifier comparisons
+  gets unused `RegFieldsOf` and `parse<Id>` imports, an error under the package's
+  `-Werror` for generated code) and
+  [BUG-18](../bug-reports/18-initial-state-guarded-pair-refused-by-harness-name-collision.md)
+  (two guarded transitions for one command out of the initial state are refused by a
+  harness name collision). The fixture avoids both: every aggregate has a separate
+  initial state `Empty`, and every enum or identifier guard also reads a command field.
+  Milestone 2's fixtures must do the same until those are fixed.
+
+- A third case of the same gap was fixed under plan 352: a projected field in a write
+  expression passed `check` and was refused by Keiki as `ProjectionOutsideGuard`. That
+  one is now a `check` error. It suggests treating "which Keiki default-validation
+  warnings can `check` predict" as the real question behind this plan.
 
 - The enum pair fails in Keiki for a reason that a closed enum domain alone would not
   remove. Keiro lowers an enum comparison to a comparison of wire text read through a

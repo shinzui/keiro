@@ -1990,6 +1990,7 @@ main = hspec $ do
             "language-zero.keiro",
             "mapped-register-construction.keiro",
             "mapped-write-projection.keiro",
+            "replay-disjointness.keiro",
             "mapped-structural-enum-equality.keiro",
             "mapped-structural-enum-equality-history/guarded.keiro",
             "mapped-structural-enum-equality-history/data-only.keiro",
