@@ -340,9 +340,18 @@ The aggregate declaration is opt-in. Once present, every live transition has
 exactly one outcome clause. `accepted` requires at least one emitted event.
 `rejected` and `no-op` require an eventless, write-free self-loop; replay-only
 transitions have no outcome. Rejection and no-op reasons use the same typed
-scalar expression scope as guards and writes: literals, enum/ID values,
-command fields, pre-command registers, arithmetic, and checked mapped
-projections. The expression must resolve to the declared result type.
+scalar expression scope as guards: literals, enum/ID values, command fields,
+pre-command registers, arithmetic, and checked mapped projections. The
+expression must resolve to the declared result type.
+
+A `write` expression has the same scope without projections. A projected field
+such as `reg.limits.ceiling` or `cmd.limits.ceiling` can be read in a guard or
+an outcome reason, but not in a write, including under arithmetic: Keiki
+supports field projections in guards only and its default validation refuses
+one in an edge update. `check` reports
+`AggregateExpressionWriteProjectionUnsupported` at the projection. Write from a
+direct scalar command field or register instead, or copy the whole mapped value
+with `write limits := cmd.limits`.
 
 Scaffolding exports
 `Generated.<Context>.<Aggregate>.EventStream.<aggregate>DomainCommandHandler`.

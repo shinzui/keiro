@@ -1989,6 +1989,7 @@ main = hspec $ do
             "language-v1.keiro",
             "language-zero.keiro",
             "mapped-register-construction.keiro",
+            "mapped-write-projection.keiro",
             "mapped-structural-enum-equality.keiro",
             "mapped-structural-enum-equality-history/guarded.keiro",
             "mapped-structural-enum-equality-history/data-only.keiro",
@@ -3691,6 +3692,41 @@ main = hspec $ do
       transducer `shouldSatisfy` T.isInfixOf "registerValuesFooBar = K.regProj"
       transducer `shouldSatisfy` T.isInfixOf "commandValuesFooBar2 = K.inpProj"
       transducer `shouldSatisfy` T.isInfixOf "registerValuesFooBar2 = K.regProj"
+
+    it "refuses a projected field in a write expression at the projection (BUG-16)" $ do
+      source <- readTestText "test/fixtures/mapped-write-projection.keiro"
+      let writeLine = "    write ceiling := reg.limits.ceiling\n"
+          variant body = T.replace writeLine body source
+          writeCodes spec = [diagnostic.code | diagnostic <- validateSpec spec, diagnostic.code == AggregateExpressionWriteProjectionUnsupported]
+          refused =
+            [ ("register-rooted projection", writeLine),
+              ("command-rooted projection", "    write ceiling := cmd.limits.ceiling\n"),
+              ("projection hidden under arithmetic", "    write ceiling := cmd.amount + reg.limits.ceiling\n"),
+              -- Before the fix this shape passed check, because the guard
+              -- planned the import, and failed Keiki validation after scaffold.
+              ("projection whose owner a guard also names", "    guard cmd.limits.ceiling >= reg.limits.ceiling\n" <> writeLine)
+            ]
+          admitted =
+            [ ("whole mapped command field", "    write limits := cmd.limits\n"),
+              ("direct scalar roots", "    write ceiling := reg.ceiling + cmd.amount\n"),
+              ("projection in the guard only", "    guard cmd.limits.ceiling >= reg.limits.ceiling\n    write ceiling := cmd.amount\n")
+            ]
+      forM_ refused $ \(label, body) -> do
+        spec <- parseInlineSpec ("<mapped-write-projection " <> label <> ">") (variant body)
+        unless (writeCodes spec == [AggregateExpressionWriteProjectionUnsupported]) $
+          expectationFailure (label <> ": expected one write-projection refusal, got " <> show (errorCodes spec))
+      forM_ admitted $ \(label, body) -> do
+        spec <- parseInlineSpec ("<mapped-write-projection " <> label <> ">") (variant body)
+        unless (null (errorCodes spec)) $
+          expectationFailure (label <> ": expected no errors, got " <> show (errorCodes spec))
+        -- Force the transducer text: planning must not fail for admitted shapes.
+        T.length (generatedTextEndingIn "Transducer.hs" (scaffoldModules (defaultContext (spec.context)) spec)) `shouldSatisfy` (> 0)
+      located <- parseInlineSpec "<mapped-write-projection located>" source
+      [ (diagnostic.line, diagnostic.severity)
+        | diagnostic <- validateSpec located,
+          diagnostic.code == AggregateExpressionWriteProjectionUnsupported
+        ]
+        `shouldBe` [(29, Error)]
 
     it "keeps evolution identity independent of module layout but sensitive to checked behavior" $ do
       source <- readTestText "test/fixtures/aggregate-scalar-expressions-v2.keiro"

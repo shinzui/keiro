@@ -1,0 +1,33 @@
+language keiro-dsl 6
+context mapped-write-projection
+
+# BUG-16: a projected field read by a write expression. Keiki admits field
+# projections in guards only, so check must refuse this at the projection.
+mapped structural record Limits {
+  haskell package=keiro-dsl module=Conformance.MappedWriteProjection.Domain type=Limits
+  binding = "Conformance.MappedWriteProjection.Bindings.limitsBinding"
+  binding-version = "1"
+  canonical-type = "mapped-write-projection.Limits.v1"
+  fixtures = "Conformance.MappedWriteProjection.Bindings.limitsCases"
+  initial = "Conformance.MappedWriteProjection.Bindings.initialLimits"
+  wire object constructor=Limits unknown-fields=reject {
+    minimum as "minimum" : Integer required
+    ceiling as "ceiling" : Natural required
+  }
+}
+
+aggregate Gauge
+  regs
+    limits Limits = initial
+    ceiling Natural = 0
+  states Open
+
+  command Observe { amount:Natural limits:Limits }
+  event Observed = fields(Observe)
+
+  Open -- Observe -->
+    write ceiling := reg.limits.ceiling
+    emit Observed
+    goto Open
+
+  wire kind=ctorName fields=camelCase schemaVersion=1

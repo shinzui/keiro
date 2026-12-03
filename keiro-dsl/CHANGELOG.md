@@ -6,6 +6,21 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- A projected field in a `write` expression is now an error. Keiki supports
+  field projections in guards only, and its default validation reports
+  `ProjectionOutsideGuard` for one in an edge update. Before this release such
+  a source crashed `check` when no guard named the projected type, and
+  otherwise passed `check` and `scaffold` and failed validation of the
+  generated aggregate. Sources that relied on the second case with non-default
+  Keiki validation options no longer pass `check`. Projections in guards and
+  outcome reasons are unchanged.
+- `Keiro.Dsl.Expression.ExpressionDiagnosticCode` gains
+  `ScalarWriteProjectionUnsupported` and `Keiro.Dsl.Validate.DiagnosticCode`
+  gains `AggregateExpressionWriteProjectionUnsupported`; exhaustive matches on
+  either type need the new constructor.
+
 ### Fixed
 
 - `keiro-dsl diff` no longer ends in `NonEmpty.fromList: empty list` when an old
@@ -13,6 +28,10 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
   replay-only transition. The comparator reports `AggGuardTightened` with the
   computed replay-only twin and writes the report. A partial replay-only
   transition is still not treated as coverage (BUG-15).
+- `keiro-dsl check` no longer ends in an uncaught `MissingHaskellReference`
+  when a write expression reads a projected field of a mapped register or
+  command field. It reports the new error
+  `AggregateExpressionWriteProjectionUnsupported` at the projection (BUG-16).
 
 ## 0.26.0.0 — 2026-11-18
 

@@ -148,6 +148,7 @@ data ExpressionDiagnosticCode
   | ScalarWriteTargetUnknown
   | ScalarMappedLiftUnsupported
   | ScalarMappedLiftProjectionUnsupported
+  | ScalarWriteProjectionUnsupported
   | ScalarWriteInitialUnsupported
   | ScalarWriteInitialShadowed
   | ScalarWriteTypeMismatch
@@ -364,7 +365,7 @@ resolveWriteExpr environment registerName expression =
                     ((.loc) resolved)
                     ScalarOperatorUnsupported
                     "comparison and Boolean operators are guard predicates and cannot be written as scalar terms"
-              | otherwise -> Right resolved
+              | otherwise -> resolved <$ validateWriteTerm resolved
           writeDiagnostic diagnostic
             | (.code) diagnostic `elem` [ScalarOperandTypeMismatch, ScalarNominalTypeMismatch] =
                 replaceExpressionDiagnostic
@@ -408,6 +409,22 @@ validateLiftChild expression = case expression.node of
   where
     recurse left right = validateLiftChild left >> validateLiftChild right
     predicate = failure expression.loc ScalarOperatorUnsupported "comparison and Boolean operators are guard predicates and cannot be written as scalar terms"
+
+-- | Keiki admits field projections in guards only: its default validation
+-- reports @ProjectionOutsideGuard@ for a projection in an edge update, so the
+-- generated aggregate would be refused after scaffolding (BUG-16). Refuse the
+-- source here, at the projection, including one hidden under arithmetic.
+validateWriteTerm :: TypedScalarExpr -> Either (NonEmpty ExpressionDiagnostic) ()
+validateWriteTerm expression = case expression.node of
+  TypedProject {} ->
+    failure
+      expression.loc
+      ScalarWriteProjectionUnsupported
+      "write expressions cannot read a projected field; projections are supported only in guards. Write from a direct scalar command field or register instead"
+  TypedAdd _ left right -> validateWriteTerm left >> validateWriteTerm right
+  TypedSubtract _ left right -> validateWriteTerm left >> validateWriteTerm right
+  TypedMultiply _ left right -> validateWriteTerm left >> validateWriteTerm right
+  _ -> pure ()
 
 replaceExpressionDiagnostic :: ExpressionDiagnosticCode -> Text -> ExpressionDiagnostic -> ExpressionDiagnostic
 replaceExpressionDiagnostic code message diagnostic =

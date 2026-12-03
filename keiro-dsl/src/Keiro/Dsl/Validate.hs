@@ -612,6 +612,8 @@ data DiagnosticCode
     AggGuardRemedyUnavailable
   | AggregateExpressionMappedLiftUnsupported
   | AggregateExpressionMappedLiftProjectionUnsupported
+  | -- BUG-16: Keiki admits field projections in guards only.
+    AggregateExpressionWriteProjectionUnsupported
   | MappedWriteLiftInvalid
   | AggregateExpressionWriteInitialUnsupported
   | AggregateExpressionWriteInitialShadowed
@@ -1054,6 +1056,7 @@ validateAggregateTypes languageContract typeGraphResult spec = case Nominal.reso
       ScalarWriteTargetUnknown -> AggregateExpressionWriteTargetUnknown
       ScalarMappedLiftUnsupported -> AggregateExpressionMappedLiftUnsupported
       ScalarMappedLiftProjectionUnsupported -> AggregateExpressionMappedLiftProjectionUnsupported
+      ScalarWriteProjectionUnsupported -> AggregateExpressionWriteProjectionUnsupported
       ScalarWriteInitialUnsupported -> AggregateExpressionWriteInitialUnsupported
       ScalarWriteInitialShadowed -> AggregateExpressionWriteInitialShadowed
       ScalarWriteTypeMismatch -> AggregateExpressionWriteTypeMismatch

@@ -1,6 +1,7 @@
 # Keiro User Documentation Log
 
 ## 2026-12-02
+* **Update**: DOC-27: write expressions cannot read a projected field; the outcome paragraph no longer says writes share the projection scope of guards, and names AggregateExpressionWriteProjectionUnsupported (plan 352, BUG-16).
 * **Update**: DOC-15: the timer tracing paragraph states that an untraced re-arm keeps the stored creation context, a supplied one replaces it with its tracestate, and the kept link may name an earlier scheduler (plan 349, BUG-14).
 
 ## 2026-11-18
