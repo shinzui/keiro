@@ -9,6 +9,7 @@ requestId: IR-16
 status: completed
 origin: mori://shinzui/mori
 plan: docs/plans/190-guarantee-idiomatic-haskell-names-for-generated-declarations.md
+completedAt: 2026-08-10T04:03:47Z
 relatedPlans:
   - docs/plans/310-derive-generated-declaration-stems-from-whole-logical-names-to-fix-bug-11.md
 reviews:

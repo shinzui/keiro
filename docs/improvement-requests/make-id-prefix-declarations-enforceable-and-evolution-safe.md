@@ -9,6 +9,7 @@ requestId: IR-14
 status: completed
 origin: mori://shinzui/mori
 plan: docs/plans/171-enforce-versioned-id-prefix-domains-across-construction-decode-replay-and-evolution.md
+completedAt: 2026-08-10T04:03:47Z
 reviews:
   - kind: model
     reviewer: codex

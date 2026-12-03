@@ -10,6 +10,7 @@ requestId: IR-20
 status: completed
 origin: mori://shinzui/keiro
 plan: docs/masterplans/32-build-typed-projection-catalogs-and-safe-coordinated-rebuilds.md
+completedAt: 2026-08-10T04:03:47Z
 reviews:
   - kind: model
     reviewer: codex

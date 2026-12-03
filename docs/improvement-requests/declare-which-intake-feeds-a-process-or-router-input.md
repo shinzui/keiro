@@ -9,6 +9,8 @@ description: >-
 timestamp: 2026-11-17T16:45:04Z
 requestId: IR-63
 status: completed
+plan: docs/plans/341-declare-and-check-the-intake-that-feeds-a-process-or-router-input-and-export-it-as-a-topology-edge.md
+completedAt: 2026-11-17T16:48:00Z
 origin: mori://shinzui/mori
 relatedPlans:
   - mori://shinzui/mori/masterplans/45-expose-keiro-service-topology-through-a-mori-extension-and-the-http-api

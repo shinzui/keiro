@@ -9,6 +9,7 @@ requestId: IR-4
 status: completed
 origin: mori://shinzui/mori
 plan: docs/plans/157-unify-aggregate-type-capabilities-and-lower-time-and-natural.md
+completedAt: 2026-08-10T04:03:47Z
 reviews:
   - kind: model
     reviewer: codex

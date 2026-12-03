@@ -9,6 +9,7 @@ requestId: IR-35
 status: completed
 origin: mori://shinzui/kioku
 plan: docs/plans/270-expose-reason-bearing-dead-timer-inspection-and-bounded-reads.md
+completedAt: 2026-09-08T14:28:25Z
 reviews:
   - kind: model
     reviewer: codex

@@ -9,6 +9,7 @@ requestId: IR-13
 status: completed
 origin: mori://shinzui/mori
 plan: docs/plans/159-generate-complete-reachable-state-holes-and-spec-behavioral-conformance.md
+completedAt: 2026-08-10T04:03:47Z
 reviews:
   - kind: model
     reviewer: codex

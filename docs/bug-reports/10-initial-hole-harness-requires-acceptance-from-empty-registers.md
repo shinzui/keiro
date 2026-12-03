@@ -11,7 +11,7 @@ severity: unusable
 origin: mori://shinzui/rei/plans/272-separate-rei-command-invariants-from-asynchronous-query-projections
 affects: mori://shinzui/keiro/packages/keiro-dsl
 affectedVersion: "0.20.0.0"
-fixedVersion: "unreleased"
+fixedVersion: "0.21.0.0"
 resolution: Hole-owned live initial harness rows now execute exactly one history-backed witness through the generated behavior contract, enforcing exact edge attribution, expected emissions, persisted-codec replay, and final register equality.
 environment: Rei revision eaa401e1e9ea21c4b7fdcfb445461b2891c5cb14, Language 6 workspace with 33 members, released DSL 0.20.0.0, GHC 9.12.4 in the Nix development shell on aarch64-darwin.
 observed: The generated whole-service conformance suite fails acceptClearProperty and forwardReplayClearProperty because both step from the empty initial value map, while the live clear hole correctly requires membership and its history-backed behavior witness passes.
@@ -43,8 +43,8 @@ runtime guard and history-backed behavior tests pass. Severity describes that
 unusable gate; no data loss or runtime rejection defect is observed. No sanctioned
 gate workaround is known. The owner has now reproduced the defect in
 `keiro-dsl-conformance-history-dependent-holes`: both initial clear rows fail
-while its history-backed behavior report passes. The repair passed the owning repository's full verification gate and is `fixed`
-with `fixedVersion: unreleased`.
+while its history-backed behavior report passes. The repair passed the owning repository's full verification gate and is `fixed`.
+It first shipped in keiro-dsl 0.21.0.0 (audited 2026-12-03).
 
 ## Observed reproduction
 
@@ -154,9 +154,11 @@ generated probe shape by scaffolding a minimal hole-owned initial self-loop with
 0.20.0.0 generator. The generated whole-service conformance package composes only
 `harnessAssertions`, so the consumer's behavior witnesses never run in that gate. The compiled fixture and generated whole-service package now reproduce both
 failing clear rows in this repository, while the fixture's behavior report passes.
-BUG-10 is `fixed` with `fixedVersion: unreleased`: the aggregate and generated
+BUG-10 is `fixed`: the aggregate and generated
 whole-service proofs pass, all eight dishonest-witness mutations fail by name,
 repeat scaffolding is byte-stable, and `nix develop -c just verify` records
 `EXIT=0`. Generated-owned probes, replay/wire semantics, fold fingerprints, and
-snapshot identity are preserved. A released repair must still be adopted in
+snapshot identity are preserved. The repair commits (plan 309, through `dd7244f4`) are
+contained in the `keiro-dsl-0.21.0.0` tag, and keiro-dsl 0.21.0.0 is on Hackage, so
+`fixedVersion` is `0.21.0.0` (audited 2026-12-03). The released repair must still be adopted in
 `mori://shinzui/rei` and its full `keiro-gate` rerun.

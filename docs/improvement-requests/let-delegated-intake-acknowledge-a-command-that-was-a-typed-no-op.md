@@ -11,6 +11,7 @@ requestId: IR-65
 status: completed
 origin: mori://tan/agent-reputation-service
 plan: docs/plans/344-let-delegated-intake-acknowledge-a-command-that-was-a-typed-no-op.md
+completedAt: 2026-11-19T00:02:43Z
 relatedPlans:
   - mori://tan/agent-reputation-service/plans/10-record-invitation-delivery-outcomes-from-notification-hub
   - mori://tan/agent-reputation-service/plans/8-resolve-invitations-from-registration-service-v2-completion-events
@@ -63,6 +64,8 @@ reviews:
 
 Completed on 2026-11-18 by
 [ExecPlan 344](../plans/344-let-delegated-intake-acknowledge-a-command-that-was-a-typed-no-op.md).
+The implementation commits are contained in the keiro-0.26.0.0 tag, whose changelog records
+`delegatedDomainCommand` (audited 2026-12-03).
 `Keiro.Inbox.Delegated.delegatedDomainCommand` runs one typed domain command. It
 acknowledges an accepted decision by its marker event. It acknowledges a replay-stable
 `DomainNoOp` only after committing a completed inbox row under the reserved key

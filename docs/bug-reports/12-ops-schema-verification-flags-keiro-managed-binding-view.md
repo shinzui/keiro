@@ -7,7 +7,7 @@ generated:
   at: "2026-10-14T04:03:39Z"
 bugId: BUG-12
 status: fixed
-fixedVersion: "unreleased"
+fixedVersion: "0.21.0.0"
 resolution: "Plan 311 makes schema verification consult Keiro-managed binding-view registry rows while preserving ordinary drift and missing-privilege fallback."
 severity: degraded
 origin: mori://tan/notification-render-service
@@ -149,5 +149,7 @@ Plan 311 is implemented and the full `nix develop -c just verify` gate passed on
 restricted roles, absent registries, and preserved drift), real all-rows runtime
 reconciliation, and operator executable mutation gating. The built migration CLI
 also succeeds for every registered lifecycle state and rejects an unregistered
-neighbour. The fix is on master and remains unreleased; installed binaries need
-rebuilding against the fixed migration library.
+neighbour. When the plan completed the fix was on master and unreleased. The fix commits
+`b13d814d` and `943a2a09` are contained in the 0.21.0.0 tags of keiro-migrations and
+keiro-ops, and the keiro-ops 0.21.0.0 changelog records the registry-aware check, so `fixedVersion` is
+`0.21.0.0` (audited 2026-12-03). Installed binaries need rebuilding against 0.21.0.0 or later.

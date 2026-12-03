@@ -9,6 +9,7 @@ description: >-
 timestamp: 2026-11-16T04:40:00Z
 requestId: IR-61
 status: proposed
+plan: docs/plans/350-declare-workflow-fragments-from-separate-packages.md
 origin: mori://shinzui/shikigami
 acceptanceCriteria:
   - id: AC-1
@@ -44,6 +45,11 @@ reviews:
 
 Proposed. It does not block its origin: Shikigami carries a per-package golden label inventory
 until keiro can see these labels.
+
+Planning (audited 2026-12-03):
+[ExecPlan 350](../plans/350-declare-workflow-fragments-from-separate-packages.md), written on
+2026-11-21, is the implementation plan for this request. None of its milestones has started, and
+the plan does not record an acceptance decision, so the request remains `proposed`.
 
 ## Context and evidence
 

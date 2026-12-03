@@ -8,6 +8,7 @@ description: >-
 timestamp: 2026-08-05T04:15:24Z
 requestId: IR-17
 status: superseded
+supersededBy: mori://shinzui/keiki/okf/improvement-requests/concepts/IR-5
 origin: mori://shinzui/mori
 reviews:
   - kind: model

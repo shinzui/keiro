@@ -11,7 +11,7 @@ severity: degraded
 origin: mori://tan/notification-render-service
 affects: mori://shinzui/keiro
 affectedVersion: "0.18.0.0"
-fixedVersion: "unreleased"
+fixedVersion: "0.21.0.0"
 resolution: Generated declarations and harness imports now share stems derived from whole logical names, while the scaffolder refuses provably absent plain-value imports between generated modules.
 environment: Released keiro-dsl and keiro 0.18.0.0; GHC 9.12.4 on aarch64 Darwin; accepted Language-4 reproduction and Language-6 consumer workspace.
 observed: The generated ReadModel exports validateCustomtypeReadModel, but ReadModelHarness imports validateCustomTypeReadModel. GHC rejects the import with GHC-61689. validate_recipient_type has the same mismatch.
@@ -210,3 +210,9 @@ export list proves it absent. The new
 runtime-record, and queue-policy checks, and the full Nix-shell `just verify`
 gate passes. Existing create-once consumer holes with affected names require
 manual source renames after re-scaffolding, as documented in the user reference.
+
+## Release (audited 2026-12-03)
+
+The repair commit `3081a9b2` is contained in the `keiro-dsl-0.21.0.0` tag, the keiro-dsl
+0.21.0.0 changelog records the fix for BUG-11 under plan 310, and keiro-dsl 0.21.0.0 is on
+Hackage. `fixedVersion` is therefore `0.21.0.0`.

@@ -9,6 +9,7 @@ requestId: IR-15
 status: completed
 origin: mori://shinzui/keiro
 plan: docs/plans/229-eliminate-repeated-suffix-scans-from-keiro-dsl-source-span-capture.md
+completedAt: 2026-08-10T14:53:47Z
 reviews:
   - kind: model
     reviewer: codex

@@ -9,6 +9,7 @@ requestId: IR-36
 status: completed
 origin: mori://shinzui/kioku
 plan: docs/plans/272-support-atomic-guarded-dead-timer-resume.md
+completedAt: 2026-09-08T14:28:25Z
 reviews:
   - kind: model
     reviewer: codex

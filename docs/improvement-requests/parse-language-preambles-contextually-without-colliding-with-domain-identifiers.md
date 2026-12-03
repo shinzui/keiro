@@ -9,6 +9,7 @@ requestId: IR-11
 status: completed
 origin: mori://shinzui/mori
 plan: docs/plans/167-parse-keiro-language-preambles-and-feature-gates-from-grammar-context.md
+completedAt: 2026-08-10T04:03:47Z
 reviews:
   - kind: model
     reviewer: codex

@@ -9,6 +9,7 @@ requestId: IR-1
 status: completed
 origin: mori://shinzui/mori
 plan: docs/masterplans/25-structural-consumer-type-ergonomics-and-soundness-preserving-adoption-for-keiro-dsl.md
+completedAt: 2026-08-10T04:03:47Z
 relatedPlans:
   - docs/plans/287-support-nominal-ids-inside-structural-mapped-types.md
   - docs/plans/288-complete-nominal-id-support-across-contracts-expressions-nested-enums-and-direct-optional-fields.md

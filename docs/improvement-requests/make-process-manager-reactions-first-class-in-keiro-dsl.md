@@ -9,6 +9,7 @@ requestId: IR-39
 status: completed
 origin: mori://shinzui/keiro
 plan: docs/plans/273-make-process-manager-reactions-first-class-in-keiro-dsl.md
+completedAt: 2026-09-16T04:40:09Z
 relatedPlans:
   - docs/plans/279-harden-process-manager-reaction-apis-before-dsl-generation.md
 reviews:

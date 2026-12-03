@@ -9,6 +9,7 @@ timestamp: 2026-08-12T02:19:21Z
 requestId: IR-24
 status: completed
 plan: docs/masterplans/38-finalize-projection-ownership-and-query-freshness-before-stable-language-5.md
+completedAt: 2026-08-12T22:21:14Z
 origin: mori://tan/notification-render-service
 reviews:
   - kind: model

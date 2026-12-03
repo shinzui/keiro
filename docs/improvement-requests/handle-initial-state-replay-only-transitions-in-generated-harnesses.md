@@ -10,6 +10,7 @@ requestId: IR-18
 status: completed
 origin: mori://shinzui/mori
 plan: docs/plans/191-unify-generated-transition-layout-for-replay-only-conformance.md
+completedAt: 2026-08-10T04:03:47Z
 relatedPlans:
   - docs/plans/309-prove-hole-owned-initial-edges-through-history-backed-witnesses-in-generated-harnesses-to-fix-bug-10.md
 reviews:

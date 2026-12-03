@@ -16,7 +16,9 @@ resolution: >-
   absent, omitted key or null read as absent) and `discriminator from envelope`, whose
   generated `parse<Contract>PayloadAs` takes the envelope's event type and joins an envelope
   through keiro-core's `decodeJsonIntegrationEventWith`; ADR-65 records the decisions and the
-  conformance suite keiro-dsl-conformance-contract-foreign-event proves AC-1 and AC-2.
+  conformance suite keiro-dsl-conformance-contract-foreign-event proves AC-1 and AC-2. The
+  implementation commits are contained in the keiro-dsl-0.26.0.0 and keiro-core-0.26.0.0 tags,
+  whose changelogs record the change.
 origin: mori://tan/agent-reputation-service
 relatedPlans:
   - mori://tan/agent-reputation-service/plans/8-resolve-invitations-from-registration-service-v2-completion-events

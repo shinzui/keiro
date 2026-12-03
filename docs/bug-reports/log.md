@@ -1,6 +1,12 @@
 # Bundle Update Log
 
 ## 2026-12-03
+
+* **Update**: BUG-10, BUG-11 and BUG-12 fixedVersion unreleased → 0.21.0.0: the plan 309, 310 and 311 fix commits (dd7244f4, 3081a9b2, b13d814d/943a2a09) are contained in the 0.21.0.0 tags of keiro-dsl, keiro-migrations and keiro-ops, the keiro-dsl and keiro-ops changelogs record the fixes, and keiro-dsl 0.21.0.0 is on Hackage. Current-status prose and the index table now say so.
+
+
+* **Status audit**: Reconciled all 19 reports against plan progress, current source and the keiro 0.21.0.0–0.26.0.0 release tags. No lifecycle status changed: BUG-3 to BUG-9 remain reported (plans 299, 300 and 301 are unstarted; BUG-3, BUG-8 and BUG-9 have no plan, and the BUG-9 Show rendering is still in Keiro.Ops.Pgmq), BUG-13 remains confirmed with plan 348 unstarted, and BUG-14 to BUG-19 remain fixed and unreleased because no release tag contains their fix commits.
+
 * **Update**: BUG-18 fixed on master under plan 355: one acceptance probe and one forward/replay probe per command; a hole-owned transition sharing its command with another initial transition is still refused.
 * **Update**: BUG-17 fixed on master under plan 354: RegFieldsOf is imported only for a command-rooted alias and parse<Id> only for a parsed literal.
 * **Addition**: BUG-19 found by the owner and fixed under plan 354: a transition that reads only registers bound the command payload as d unused.

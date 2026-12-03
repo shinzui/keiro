@@ -9,6 +9,7 @@ requestId: IR-9
 status: completed
 origin: mori://shinzui/keiro
 plan: docs/plans/230-make-declarative-dynamic-router-fan-out-first-class-in-keiro-dsl.md
+completedAt: 2026-08-11T03:58:28Z
 reviews:
   - kind: model
     reviewer: codex

@@ -9,6 +9,7 @@ requestId: IR-6
 status: completed
 origin: mori://shinzui/keiro
 plan: docs/plans/192-decouple-wire-keys-from-generated-haskell-selectors-with-field-aliases.md
+completedAt: 2026-08-10T04:03:47Z
 reviews:
   - kind: model
     reviewer: codex

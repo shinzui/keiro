@@ -9,6 +9,7 @@ requestId: IR-2
 status: completed
 origin: mori://shinzui/mori
 plan: docs/plans/168-give-shared-workspace-nominal-declarations-one-generated-haskell-owner.md
+completedAt: 2026-08-10T04:03:47Z
 reviews:
   - kind: model
     reviewer: codex

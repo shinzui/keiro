@@ -27,7 +27,8 @@ okf_version: "0.2"
 ## Status and plan coverage
 
 Audited on 2026-09-30 against plan progress, recorded validation, current source,
-and implementation commits. All seven reports have valid lifecycle statuses under
+and implementation commits, and re-audited on 2026-12-03 against release tags and
+plan progress for all nineteen reports. All nineteen reports have valid lifecycle statuses under
 `mori/bug-reports-profile.dhall`. Plan coverage is recorded separately from the bug
 status: an unimplemented plan does not make a report `in-progress` or `fixed`.
 `confirmed` requires reproduction by the owning repository; the local reproduction
@@ -44,9 +45,9 @@ steps in plans 299, 300, and 301 are still unchecked.
 | [BUG-7](7-pre-handler-dead-letter-has-no-process-span.md) | `reported` | [301](../plans/301-trace-pre-handler-dead-letters-on-the-continuous-job-worker-to-fix-bug-7.md) | Unimplemented; 0/12 progress items checked. |
 | [BUG-8](8-child-completion-crash-strands-the-waiting-parent.md) | `reported` | No plan for this failure | Open; reported from the Kenshou child completion crash-window scenario. |
 | [BUG-9](9-pgmq-dlq-read-json-renders-message-id-with-show.md) | `reported` | No plan for this failure | Open; reported from the Kenshou operator cross-check scenario. |
-| [BUG-10](10-initial-hole-harness-requires-acceptance-from-empty-registers.md) | `fixed` | [309](../plans/309-prove-hole-owned-initial-edges-through-history-backed-witnesses-in-generated-harnesses-to-fix-bug-10.md) | Completed; history-backed initial-hole acceptance and persisted-codec replay pass aggregate and whole-service proofs, all eight witness mutations fail by name, and the full verification gate passes. Fixed version: `unreleased`. |
-| [BUG-11](11-read-model-harness-imports-inconsistent-keyword-segment-name.md) | `fixed` | [310](../plans/310-derive-generated-declaration-stems-from-whole-logical-names-to-fix-bug-11.md) | Implemented; keyword-segment conformance suite compiles and the full verification gate passes. Fixed version: `unreleased`. |
-| [BUG-12](12-ops-schema-verification-flags-keiro-managed-binding-view.md) | `fixed` | [311](../plans/311-recognise-runtime-managed-read-objects-in-schema-verification-to-fix-bug-12.md) | Registry-aware verification implemented; runtime, migration, operator, CLI, and full verification checks pass. `fixedVersion: unreleased`. [Original reproduction](evidence/BUG-12-master-binding-view-drift.txt). |
+| [BUG-10](10-initial-hole-harness-requires-acceptance-from-empty-registers.md) | `fixed` | [309](../plans/309-prove-hole-owned-initial-edges-through-history-backed-witnesses-in-generated-harnesses-to-fix-bug-10.md) | Completed; history-backed initial-hole acceptance and persisted-codec replay pass aggregate and whole-service proofs, all eight witness mutations fail by name, and the full verification gate passes. Fixed version: `0.21.0.0`. |
+| [BUG-11](11-read-model-harness-imports-inconsistent-keyword-segment-name.md) | `fixed` | [310](../plans/310-derive-generated-declaration-stems-from-whole-logical-names-to-fix-bug-11.md) | Implemented; keyword-segment conformance suite compiles and the full verification gate passes. Fixed version: `0.21.0.0`. |
+| [BUG-12](12-ops-schema-verification-flags-keiro-managed-binding-view.md) | `fixed` | [311](../plans/311-recognise-runtime-managed-read-objects-in-schema-verification-to-fix-bug-12.md) | Registry-aware verification implemented; runtime, migration, operator, CLI, and full verification checks pass. `fixedVersion: 0.21.0.0`. [Original reproduction](evidence/BUG-12-master-binding-view-drift.txt). |
 | [BUG-13](13-versioned-cutover-deadline-surfaces-as-statement-timeout.md) | `confirmed` | [348](../plans/348-bound-versioned-cutover-lock-waits-without-leaking-transaction-timeouts-to-fix-bug-13-and-ir-47.md) | Unimplemented. The leaked transaction-local timeouts and both escape paths for 57014 reproduce on the 0029 helpers; the gate failure under load was not re-run. Same root cause as IR-47. [Owner reproduction](evidence/BUG-13-leaked-cutover-timeouts.txt). |
 | [BUG-14](14-untraced-timer-reschedule-clears-stored-trace-context.md) | `fixed` | [349](../plans/349-preserve-stored-timer-trace-context-across-untraced-reschedules-to-fix-bug-14.md) | Re-arm keeps the stored trace pair when untraced and replaces it when traced; the durable tracing regression failed before the fix, and the full suite and verification gate pass. `fixedVersion: unreleased`. [Original reproduction](evidence/BUG-14-untraced-reschedule-clears-trace-context.txt). |
 | [BUG-15](15-diff-crashes-on-an-empty-replay-body-list.md) | `fixed` | [351](../plans/351-make-keiro-dsl-diff-total-over-empty-replay-body-lists-to-fix-bug-15.md) | The comparator classifies a removed replay body beside a partial replay-only twin and writes the report; the unit and command-line regressions failed before the fix. `fixedVersion: unreleased`. [Owner reproduction](evidence/BUG-15-master-partial-replay-twin-crash.txt). |
@@ -60,18 +61,18 @@ assertions share one reproduction. Later that day the owning repository validate
 generator diagnosis from source and wrote plan 309. Its compiled aggregate and
 generated whole-service fixtures reproduce the two failures, while its behavior
 report passes. Plan 309's repair now passes the full verification gate and all
-witness mutations, so BUG-10 is `fixed` with `fixedVersion: unreleased`. It is separate from
+witness mutations, so BUG-10 is `fixed`; the repair first shipped in 0.21.0.0. It is separate from
 completed IR-18's replay-only mode/layout repair.
 
 BUG-11 was merged from GitHub PR #6 on 2026-10-13. The owning repository reproduced
 it on master the same day, set `confirmed`, and wrote plan 310. The compiled
 Language 6 regression reproduced GHC-61689 before the repair; it and the full
-verification gate now pass. The report is `fixed` with `fixedVersion: unreleased`.
+verification gate now pass. The report is `fixed`; the repair first shipped in 0.21.0.0.
 
 BUG-12 was merged from GitHub PR #7 on 2026-10-13. The owning repository confirmed the
 cause from master source the same day and wrote plan 311. The compiled owner fixture
 reproduced the exact binding-view drift on 2026-10-14. Registry-aware verification
-and the full gate now pass; status is `fixed` with `fixedVersion: unreleased`.
+and the full gate now pass; status is `fixed`, and the repair first shipped in 0.21.0.0.
 
 BUG-13 and BUG-14 were reported from this repository on 2026-11-18 and 2026-11-19. The
 owning repository validated both on 2026-11-19, set `confirmed`, and wrote plans 348 and

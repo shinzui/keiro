@@ -9,6 +9,7 @@ requestId: IR-12
 status: completed
 origin: mori://shinzui/mori
 plan: docs/plans/170-make-nominal-id-and-enum-equality-exact-in-aggregate-expressions.md
+completedAt: 2026-08-10T04:03:47Z
 reviews:
   - kind: model
     reviewer: codex

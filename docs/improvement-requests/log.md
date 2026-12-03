@@ -2,6 +2,18 @@
 
 ## 2026-12-03
 
+* **Validation**: Pinned-profile OKF validation passes all 70 concepts. Native Mori validation reports 63 findings, down from 87: every remaining one is a pre-existing missing generated provenance field, which this audit does not invent.
+
+
+* **Metadata**: Added completedAt to 23 completed requests from the commit that recorded each completion: c0d10a78 for IR-1, IR-2, IR-4, IR-6, IR-11 to IR-14, IR-16 and IR-18 to IR-20; 78da1d1a IR-9; 8d1cd74a IR-15; 3513cf1e IR-23 and IR-24; 3837e1ea IR-32; 240e7203 IR-35 and IR-36; 987f8f92 IR-39; e8277410 IR-62; e7221bbf IR-63; 99a6b8b3 IR-65. IR-17 records supersededBy mori://shinzui/keiki/okf/improvement-requests/concepts/IR-5, which its supersession evidence names. IR-64 and IR-65 record that they shipped in the 0.26.0.0 release.
+
+
+* **Plan links**: IR-61 links its implementation plan 350 and stays proposed: no milestone has started and no acceptance is recorded. IR-62 links MasterPlan 48 (children 338 and 339) and IR-63 links plan 341, as their Status sections already stated.
+
+
+* **Status audit**: Reconciled all 70 requests against owner plans, current source and the 0.21.0.0–0.26.0.0 release tags. No lifecycle status changed. IR-5, IR-47 (plans 296, 348 unstarted), IR-7 (plan 232 baseline still deferred), IR-10 (plan 271 evaluation open), IR-33, IR-34, IR-40, IR-49 and IR-68 (plan 353 at 1/3) keep their statuses; IR-66, IR-67, IR-69 and IR-70 have no plan or implementation.
+
+
 * **Addition**: IR-70 requests that behavior coverage prove a command cell total when its guards form a nested partition, after Kawa's three-guard Source cells reported 12 passing witnesses as unverified.
 * **Addition**: IR-69 requests generated producer drafts, catalog writers, scoped rebuilds and dispatch over an application-owned SQL fact source, after Kawa's intake and projection slices both needed adapters for its SQL ledger.
 * **Update**: IR-68 in progress: plan 353's first milestone executed the premise in a compiled suite; Keiki reports the enum pair and five other shapes that check passes, and proves the Bool pair; the check diagnostic is not implemented.

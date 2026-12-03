@@ -9,6 +9,8 @@ description: >-
 timestamp: 2026-11-17T16:14:02Z
 requestId: IR-62
 status: completed
+plan: docs/masterplans/48-export-a-keiki-verified-service-topology-from-keiro-dsl-and-declare-intake-sources.md
+completedAt: 2026-11-17T16:15:49Z
 origin: mori://shinzui/mori
 relatedPlans:
   - mori://shinzui/mori/masterplans/45-expose-keiro-service-topology-through-a-mori-extension-and-the-http-api

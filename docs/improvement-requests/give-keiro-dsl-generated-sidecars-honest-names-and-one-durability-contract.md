@@ -10,6 +10,7 @@ requestId: IR-19
 status: completed
 origin: mori://shinzui/keiro
 plan: docs/plans/198-rename-keiro-dsl-sidecars-to-explicit-slot-ledger-names-with-one-durability-contract.md
+completedAt: 2026-08-10T04:03:47Z
 reviews:
   - kind: model
     reviewer: codex
