@@ -103,6 +103,13 @@ suite passes (982 examples); regenerating the corpus changed no tracked generate
 The event-stream case has no fixture of its own.
 
 
+Verification on 2026-12-03 (UTC): all 66 `keiro-dsl` test suites ran; 65 passed and
+`keiro-dsl-test` had two failures (the conformance baseline entry and the plan 191
+example), both fixed, after which `keiro-dsl-test` passed alone (982 examples). The 65
+compiled suites were not re-run after those two test-only edits.
+`just release-static generated-name-policy conformance-corpus-policy` passes on the
+committed tree. The full `just verify` was not run.
+
 ## Context and Orientation
 
 `keiro-dsl` (package directory `keiro-dsl/`) turns a `.keiro` specification into Haskell
