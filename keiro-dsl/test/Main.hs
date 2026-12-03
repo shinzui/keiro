@@ -9806,6 +9806,15 @@ main = hspec $ do
           finding.detail `shouldSatisfy` T.isInfixOf (renderTransition (replayEdge aOrB))
         findings -> expectationFailure ("expected one removed-body finding, got " <> show findings)
       guardFindings oldUnion (withFamily [replayEdge aOrB]) `shouldBe` []
+      -- BUG-15: the body has no live member left and the replay-only twin
+      -- covers only part of it. The union of no live guards is false, so the
+      -- partial twin must not count as coverage.
+      forM_ [a, EAnd a b] $ \partialGuard ->
+        case guardFindings oldUnion (withFamily [replayEdge partialGuard]) of
+          [finding] -> do
+            finding.code `shouldBe` AggGuardTightened
+            finding.detail `shouldSatisfy` T.isInfixOf (renderTransition (replayEdge aOrB))
+          findings -> expectationFailure ("expected one removed-body finding beside a partial twin, got " <> show findings)
 
       let mismatchedCoverage =
             [ ("writes", transitionWithWrites [] (replayEdge exactRemovedRegion)),

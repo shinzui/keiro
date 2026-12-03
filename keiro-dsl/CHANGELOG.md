@@ -6,6 +6,14 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `keiro-dsl diff` no longer ends in `NonEmpty.fromList: empty list` when an old
+  replay body has no live transition left and the candidate keeps part of it as a
+  replay-only transition. The comparator reports `AggGuardTightened` with the
+  computed replay-only twin and writes the report. A partial replay-only
+  transition is still not treated as coverage (BUG-15).
+
 ## 0.26.0.0 — 2026-11-18
 
 ### Breaking Changes

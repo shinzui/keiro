@@ -407,6 +407,22 @@ else
   echo "FAIL: hand-simplified replay twin did not suppress the guard-history finding"; exit 1
 fi
 
+# BUG-15: the old replay body has no live member left and a replay-only edge
+# keeps only part of it. The comparator must classify it and write the report.
+cp "$FIX/reservation-body-removed-partial-twin.keiro" "$GUARD_BODY/service.keiro"
+REMOVED_BODY_REPORT="$GUARD_BODY/removed-body-report.json"
+rm -f "$REMOVED_BODY_REPORT"
+if output="$("$EXE" diff --since HEAD --report-out "$REMOVED_BODY_REPORT" "$GUARD_BODY/service.keiro" 2>&1)" \
+    && [[ "$output" == *"[AggGuardTightened]"* \
+    && "$output" == *"replay-only Unrequested -- RequestTransferReservation"* \
+    && "$output" != *"NonEmpty.fromList"* ]] \
+    && grep -q '"code":"AggGuardTightened"' "$REMOVED_BODY_REPORT"; then
+  echo "ok: removed replay body beside a partial replay twin is classified and reported"
+else
+  echo "$output"
+  echo "FAIL: removed replay body beside a partial replay twin crashed or was treated as covered"; exit 1
+fi
+
 echo "== 20) unavailable remedies stay advisory and are selectively deniable =="
 UNAVAILABLE="$DEMO/guard-remedy-unavailable"
 mkdir -p "$UNAVAILABLE"

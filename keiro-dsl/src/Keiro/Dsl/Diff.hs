@@ -1884,21 +1884,21 @@ guardTighteningDiff env oldAgg newAgg = concatMap classifyFamily (Map.toAscList 
       | (.bodyStatus) bodyDelta `notElem` [ReplayBodyChanged, ReplayBodyRemoved] = Nothing
       | otherwise = do
           oldMembers <- NE.nonEmpty (sortOn canonicalTransition ((.oldBodyMembers) bodyDelta))
-          let oldUnion = bodyGuardUnion (NE.toList oldMembers)
-              newUnion = bodyGuardUnion ((.newBodyMembers) bodyDelta)
-              twinGuard = case (.bodyStatus) bodyDelta of
-                ReplayBodyRemoved -> oldUnion
-                ReplayBodyChanged ->
-                  case newUnion of
-                    Nothing -> oldUnion
-                    Just newGuard -> Just (maybe (complementExpr newGuard) (\oldGuard -> EAnd oldGuard (complementExpr newGuard)) oldUnion)
-                _ -> oldUnion
+          let oldUnion = bodyGuardUnion oldMembers
+              -- A removed body has no live member. Its live union is false,
+              -- which 'Maybe Expr' cannot say ('Nothing' is the true guard),
+              -- so absence stays explicit in 'LiveBodyUnion' (BUG-15).
+              liveUnion = maybe LiveBodyAbsent (LiveBodyUnion . bodyGuardUnion) (NE.nonEmpty ((.newBodyMembers) bodyDelta))
+              twinGuard = case liveUnion of
+                LiveBodyAbsent -> oldUnion
+                LiveBodyUnion Nothing -> oldUnion
+                LiveBodyUnion (Just newGuard) -> Just (maybe (complementExpr newGuard) (\oldGuard -> EAnd oldGuard (complementExpr newGuard)) oldUnion)
               twin = replaceTransitionGuardAndMode twinGuard TmReplayOnly (NE.head oldMembers)
-          if coveredByCandidate bodyDelta newUnion twin
+          if coveredByCandidate bodyDelta oldMembers liveUnion twin
             then Nothing
             else Just GuardProposal {proposalBody = bodyDelta, proposalTwin = twin}
 
-    coveredByCandidate bodyDelta newUnion twin =
+    coveredByCandidate bodyDelta oldMembers liveUnion twin =
       null ((.newValidationErrors) env)
         && any coversBody candidateReplayBodies
       where
@@ -1909,16 +1909,17 @@ guardTighteningDiff env oldAgg newAgg = concatMap classifyFamily (Map.toAscList 
             replayBodyKey transition == (.bodyKey) bodyDelta
           ]
         oldAlternatives =
-          NE.toList
-            (guardAlternatives (NE.fromList (map (.guard) ((.oldBodyMembers) bodyDelta))))
+          NE.toList (guardAlternatives (NE.map (.guard) oldMembers))
         coversBody transition =
           guardsCanonicalEqual ((.guard) transition) ((.guard) twin)
             || all (\oldGuard -> guardImplies oldGuard ((.guard) transition)) oldAlternatives
             || all (\oldGuard -> guardImplies oldGuard (unionWith ((.guard) transition))) oldAlternatives
-        unionWith replayGuard = case (newUnion, replayGuard) of
-          (Nothing, _) -> Nothing
+        -- With no live member the union is the replay guard alone.
+        unionWith replayGuard = case (liveUnion, replayGuard) of
+          (LiveBodyAbsent, _) -> replayGuard
+          (LiveBodyUnion Nothing, _) -> Nothing
           (_, Nothing) -> Nothing
-          (Just live, Just replay) -> Just (EOr live replay)
+          (LiveBodyUnion (Just live), Just replay) -> Just (EOr live replay)
 
     renderProposal proposal =
       case Map.lookup (canonicalTransition ((.proposalTwin) proposal)) proposalResults of
@@ -1982,8 +1983,14 @@ guardTighteningDiff env oldAgg newAgg = concatMap classifyFamily (Map.toAscList 
 
     familySubject key = (.familySource) key <> " -- " <> (.familyCommand) key
 
-bodyGuardUnion :: [Transition] -> Maybe Expr
-bodyGuardUnion transitions = guardUnion (NE.fromList (map (.guard) transitions))
+-- | The live guard union of one replay body in the candidate. 'LiveBodyAbsent'
+-- is the false union of no members; 'LiveBodyUnion Nothing' is the true guard.
+data LiveBodyUnion
+  = LiveBodyAbsent
+  | LiveBodyUnion !(Maybe Expr)
+
+bodyGuardUnion :: NE.NonEmpty Transition -> Maybe Expr
+bodyGuardUnion transitions = guardUnion (NE.map (.guard) transitions)
 
 guardsCanonicalEqual :: Maybe Expr -> Maybe Expr -> Bool
 guardsCanonicalEqual left right = maybe "" canonicalExpr left == maybe "" canonicalExpr right
