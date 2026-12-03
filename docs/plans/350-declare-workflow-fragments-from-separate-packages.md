@@ -96,8 +96,10 @@ document whose `schema` is `keiro-dsl/service-topology/3`. The fifth ends with
   calibration samples. The reference commit `cadfa6ab` leaves `keiro/src/` untouched.
   The four-case workflow guard passed on the original interpreter, the Python guard
   and release tests passed, and strict ADR validation accepted 65 concepts.
-- [ ] Milestone 2: `recordWorkflow` runs a body of two steps and one await with no store and
-  returns the three labels in order (IR-61 AC-3); the `workflow` guard still passes.
+- [x] Milestone 2 (2026-12-03) verified AC-3 with nine database-free examples,
+  including the ordered two-step and one-await trace. The runtime suite passed
+  all 843 examples, replay compatibility passed, and the four-case workflow
+  guard passed against the pre-recorder reference.
 - [ ] Milestone 3: candidate Language 6 parses, pretty-prints and validates `extension` body
   items and `fragment` nodes. Language 5 rejects the new constructs and still accepts
   their spellings as ordinary identifiers.
@@ -171,6 +173,11 @@ one shaped the design.
   ships `test/golden/labels.txt`, and `domain/shikigami/agent-run.keiro` declares
   `shikigami.agent-run` in Language 6. Shikigami pins keiro 0.22.0.0, so it must upgrade to
   use this.
+
+- The parser benchmark failed in preflight on its existing Language 5 type-graph
+  fixture. Its projection owner used legacy `feed` and its read model used legacy
+  `consistency` and `feed`. Updating those clauses to `delivery` and `freshness`
+  before measuring gave 28 passing baseline cases with the original parser.
 
 
 ## Decision Log

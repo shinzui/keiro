@@ -6,6 +6,11 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 
 ## [Unreleased]
 
+### New Features
+
+- `Keiro.Workflow.Recording` runs a workflow body with an in-memory journal and
+  returns its ordered step, await, and patch encounters.
+
 ### Bug Fixes
 
 - Re-arming a scheduled timer without a trace context keeps its stored

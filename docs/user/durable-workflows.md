@@ -7,7 +7,7 @@ tags: [keiro, workflows, durability, reference]
 generated:
   by: human:nadeem
   at: 2026-08-14T15:06:34Z
-timestamp: 2026-11-05T14:17:25Z
+timestamp: 2026-12-03T23:01:00Z
 ---
 
 # Durable Workflows
@@ -99,6 +99,20 @@ cancelChild     :: (IOE :> es, Store :> es) => ChildHandle a -> Eff es Bool
 - `spawnChild` records a child handle in the parent journal; `awaitChild` blocks
   the parent until the child completes. **Use a `WorkflowId` for the child that is
   distinct from the parent's** (discovery groups by `workflow_id`).
+
+## Record journal keys in unit tests
+
+Use `Keiro.Workflow.Recording.recordWorkflow` with `runPureEff` when the body
+uses pure effects. Supply the workflow name and ID with
+`defaultRecordingOptions`. Preload any step or await results the test should
+replay and set the effective patch set for the simulated generation. The trace
+returns raw journal keys in encounter order, including keys read from the
+preload. `recordedKeys` returns distinct keys in first-encounter order.
+
+An unresolved await ends the recording at that label and skips its arming
+action. The recording models one invocation with an in-memory journal. Use
+the durable runner to exercise the step-index fallback, leases, cancellation,
+and arming actions. Helpers whose types require `Store` still need a handler.
 
 ## Versioning and rotation
 
