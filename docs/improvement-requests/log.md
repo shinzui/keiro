@@ -2,6 +2,8 @@
 
 ## 2026-12-03
 
+* **Addition**: IR-70 requests that behavior coverage prove a command cell total when its guards form a nested partition, after Kawa's three-guard Source cells reported 12 passing witnesses as unverified.
+* **Addition**: IR-69 requests generated producer drafts, catalog writers, scoped rebuilds and dispatch over an application-owned SQL fact source, after Kawa's intake and projection slices both needed adapters for its SQL ledger.
 * **Update**: IR-68 in progress: plan 353's first milestone executed the premise in a compiled suite; Keiki reports the enum pair and five other shapes that check passes, and proves the Bool pair; the check diagnostic is not implemented.
 
 ## 2026-12-02
