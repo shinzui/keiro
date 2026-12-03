@@ -325,6 +325,7 @@ benchmark keiro-bench
     InboxDelegatedBench
     ProducerIdentityBench
     ReadModelBench
+    WorkflowBench
 
   ghc-options:
     -threaded

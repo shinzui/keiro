@@ -117,6 +117,7 @@ import Streamly.Data.Stream qualified as Streamly
 import System.Environment (lookupEnv)
 import System.IO (hFlush, stdout)
 import Test.Tasty.Bench (Benchmark, bcompareWithin, bench, bgroup, defaultMain, nfIO)
+import WorkflowBench (workflowBenchmark)
 import "hasql-transaction" Hasql.Transaction qualified as Tx
 import Prelude
 
@@ -195,6 +196,7 @@ ordinaryMain =
                             else
                               defaultMain
                                 ( selectedDurableBenchmarks fixture
+                                    <> [workflowBenchmark (withFreshResourceStore fixture . (. fst))]
                                     <> selectedTracingBenchmarks fixture
                                     <> benchmarks store runner outboxStore inboxStore rebuildStore metrics (inboxDelegatedBenchmarks delegatedStore metrics)
                                     <> [selectedWithCleanup readModelSetup probeReadModelCounts (\model -> readModelBenchmarks model !! groupIndex) | groupIndex <- [0 .. 2]]

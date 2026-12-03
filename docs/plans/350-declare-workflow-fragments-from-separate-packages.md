@@ -21,6 +21,11 @@ provenance:
       at: 2026-11-21T16:16:14Z
       mode: "update"
       note: "Apply review findings to workspace and Git loading, recording conformance, frozen grammar, benchmark and topology checks, and recovery."
+    - model: "gpt-6.2-sol"
+      harness: "codex-cli"
+      at: 2026-12-03T22:46:21Z
+      mode: "implement"
+      note: "Establish the durable workflow benchmark and implement the workflow fragment milestones."
   reviews:
     - model: "gpt-6.2-astra"
       harness: "codex-cli"

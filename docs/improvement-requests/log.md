@@ -2,6 +2,9 @@
 
 ## 2026-12-03
 
+* **Update**: IR-61 entered implementation under ExecPlan 350 with the durable workflow benchmark reference.
+
+
 * **Validation**: Pinned-profile OKF validation passes all 70 concepts. Native Mori validation reports 63 findings, down from 87: every remaining one is a pre-existing missing generated provenance field, which this audit does not invent.
 
 
