@@ -1,6 +1,8 @@
 # Bundle Update Log
 
 ## 2026-12-02
+* **Update**: BUG-16 fixed on master under plan 352: check refuses a projected field in a write expression with AggregateExpressionWriteProjectionUnsupported; accepting the source was abandoned because Keiki reports ProjectionOutsideGuard; fixedVersion is unreleased.
+* **Update**: BUG-15 fixed on master under plan 351: the comparator keeps an absent live guard union distinct from the true guard, reports AggGuardTightened beside a partial replay-only twin and writes the report; fixedVersion is unreleased.
 * **Update**: BUG-16 confirmed on master: a register-rooted projection in a write expression names an owner type the transducer import plan never collected; plan 352 plans the repair.
 * **Update**: BUG-15 confirmed on master from a reduced fixture: a removed replay body with a partial replay-only twin forces the empty guard union; the suggested Nothing fix is unsound; plan 351 plans the repair.
 * **Addition**: BUG-16 reported by Keiei: strict check ends in an uncaught MissingHaskellReference for a mapped register projection in a write expression; read in source, not reproduced by the owner.

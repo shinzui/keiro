@@ -6,7 +6,9 @@ generated:
   by: process:claude-code
   at: "2026-12-02T20:42:08Z"
 bugId: BUG-16
-status: confirmed
+status: fixed
+fixedVersion: "unreleased"
+resolution: "Plan 352 makes check refuse a projected field in a write expression with the located error AggregateExpressionWriteProjectionUnsupported. The source is not supported: Keiki admits field projections in guards only and its default validation reports ProjectionOutsideGuard for one in an edge update."
 severity: degraded
 origin: mori://shinzui/keiei
 affects: mori://shinzui/keiro/packages/keiro-dsl
@@ -102,3 +104,24 @@ expressions go through the same renderer and have not been tested.
 [ExecPlan 352](../plans/352-plan-transducer-imports-for-write-expression-root-types-to-fix-bug-16.md) plans the repair and probes those shapes first. It keeps
 the `error` call: once the plan is complete, a failed lookup there is a generator
 defect, not an author mistake.
+
+## Resolution
+
+Fixed on master on 2026-12-02 under [ExecPlan 352](../plans/352-plan-transducer-imports-for-write-expression-root-types-to-fix-bug-16.md), by the second of
+the two outcomes the report allowed: the source is unsupported and validation now
+refuses it. The reported edit gets
+
+```text
+domain/keiei/capability-assessment.keiro:158: error[AggregateExpressionWriteProjectionUnsupported]: write expressions cannot read a projected field; projections are supported only in guards. Write from a direct scalar command field or register instead
+```
+
+The owner validation above concluded that the source should be accepted. That was
+wrong. With the import planned, a compiled suite showed the generated transducer
+computes and replays the right values, but Keiki 0.9.1.0 default validation reports
+`ProjectionOutsideGuard` for each projected write, so the generated aggregate would
+have been refused after scaffolding. Keiei's workaround, keeping the value on a
+primitive register, is therefore the supported form and not a stopgap.
+
+On master before the fix, the same projection passed `check` and `scaffold` whenever a
+guard in the aggregate named the projected type, and failed only in the generated
+harness. The refusal covers that case as well.

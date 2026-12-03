@@ -6,7 +6,9 @@ generated:
   by: process:claude-code
   at: "2026-12-02T20:42:08Z"
 bugId: BUG-15
-status: confirmed
+status: fixed
+fixedVersion: "unreleased"
+resolution: "Plan 351 makes the guard-tightening comparator explicit about a replay body with no live member: its live guard union is false, so a partial replay-only transition is not coverage and diff reports AggGuardTightened with the computed twin and writes the report."
 severity: degraded
 origin: mori://shinzui/keiei
 affects: mori://shinzui/keiro/packages/keiro-dsl
@@ -108,3 +110,12 @@ The first "possible fix" above is unsound and must not be used. In this module
 for an empty list would make a partial replay-only transition count as complete
 coverage and drop the `AggGuardTightened` advisory.
 [ExecPlan 351](../plans/351-make-keiro-dsl-diff-total-over-empty-replay-body-lists-to-fix-bug-15.md) plans the repair.
+
+## Resolution
+
+Fixed on master on 2026-12-02 under [ExecPlan 351](../plans/351-make-keiro-dsl-diff-total-over-empty-replay-body-lists-to-fix-bug-15.md). The reduced
+input above now ends with `[AggGuardTightened]`, the computed replay-only twin for the
+whole old guard, exit zero and a written report. The regression in
+`keiro-dsl/test/Main.hs` and the new case in `keiro-dsl/test/diff-test.sh` both failed
+with the exception before the change. A partial replay-only twin is still not treated
+as coverage.

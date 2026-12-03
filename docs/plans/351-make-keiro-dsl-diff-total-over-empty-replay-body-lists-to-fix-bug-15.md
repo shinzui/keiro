@@ -10,6 +10,12 @@ provenance:
     model: "claude-fable-5-2"
     harness: "claude-code"
     at: 2026-12-02T21:40:29Z
+  revisions:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-03T02:10:14Z
+      mode: "implement"
+      note: "Comparator made total over absent live members; regressions added"
 ---
 
 # Make keiro-dsl diff total over empty replay body lists to fix BUG-15
@@ -36,13 +42,15 @@ in Concrete Steps: it crashes before the change and prints the advisory after it
 
 ## Progress
 
-- [ ] Milestone 1: a regression in `keiro-dsl/test/Main.hs` and a case in
-  `keiro-dsl/test/diff-test.sh` fail on master with the `NonEmpty.fromList` exception.
-- [ ] Milestone 2: the comparator is total over empty replay body lists; both
-  regressions pass, the partial twin is still reported as not covering, and
-  `nix develop -c just verify` passes.
-- [ ] Milestone 3: BUG-15 is `fixed` with `fixedVersion: unreleased`, and the
-  `keiro-dsl` changelog names the fix.
+- [x] Milestone 1 (2026-12-02): the new assertions in "classifies whole unions and
+  requires complete replay-only coverage" failed on master with `NonEmpty.fromList:
+  empty list` at `src/Keiro/Dsl/Diff.hs:1986:42`, and the new `diff-test.sh` case
+  failed against the unfixed executable.
+- [x] Milestone 2 (2026-12-02): the comparator is total. The unit example and all 33
+  `diff-test.sh` cases pass, and `keiro-dsl-test` passes. Gate evidence is in Outcomes
+  & Retrospective.
+- [x] Milestone 3 (2026-12-02): BUG-15 is `fixed` with `fixedVersion: unreleased` and
+  the changelog names the fix.
 
 
 ## Surprises & Discoveries
@@ -90,7 +98,36 @@ in Concrete Steps: it crashes before the change and prints the advisory after it
 
 ## Outcomes & Retrospective
 
-(To be filled during and after implementation.)
+Completed on 2026-12-02. `guardTighteningDiff` now carries the candidate's live guard
+union as `LiveBodyUnion`, whose `LiveBodyAbsent` case is the false union of no members,
+and `bodyGuardUnion` takes a `NonEmpty`. The hand reproduction prints `[AggGuardTightened]`
+with the twin for the whole old guard, exits zero and writes the report.
+
+Guarantees, with evidence. A partial replay-only twin is still not coverage: the new
+assertions cover a removed body beside the partial guards `a` and `a && b`, and the
+existing assertion for a changed body beside a partial twin is unchanged and passes. A
+complete twin still suppresses the advisory: `guardFindings oldUnion (withFamily
+[replayEdge aOrB])` stays `[]`. No classification code, report field or exit rule
+changed: the other 32 `diff-test.sh` cases and the report goldens pass unchanged. For a
+changed body the computed twin guard is the same expression as before; only the
+absent case took a new path, and it yields the old union as `ReplayBodyRemoved` did.
+There is no runtime or performance surface.
+
+`nix develop -c just verify` ran every recipe up to `conformance-corpus-policy` successfully
+and stopped there only because that recipe requires corpus paths to be committed and
+the BUG-16 fixture was still untracked. After the commit, the recipes from
+`conformance-corpus-policy` to the end of `_verify`, and `cabal test
+keiro-migrations-test`, were run directly and passed. The gate was not re-run from the
+start after the commit.
+`keiro-dsl/test/diff-test.sh` is in no gate; it was run by hand.
+
+`canonicalUnion` in `unionPreserved` was left as it is: its list always comes from a
+`NonEmpty`. No ADR was needed; the change restores behaviour ADR-2 and ADR-4 describe.
+
+One thing this plan did not foresee: changing line numbers in `Diff.hs` makes
+`keiro-dsl/record-field-migration-0.15.md` stale, which `just record-migration-policy`
+rejects. It was regenerated in the BUG-16 commit with
+`python3 scripts/generate-record-migration-manifests.py`.
 
 
 ## Context and Orientation
