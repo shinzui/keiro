@@ -1,0 +1,228 @@
+keiro-dsl scaffold record v1
+spec: keiro-dsl/test/fixtures/replay-disjointness.keiro
+module-root: (none)
+layout: prefixed
+source-language {"declaredLanguageVersion":6,"effectiveLanguageVersion":6,"sourceForm":"declared"}
+semantic-contract {"languageSupport":"candidate","languageVersion":6,"runtimeSemantics":"keiro-dsl/runtime-semantics/5"}
+naming-edition idiomatic-v2
+module-role {"family":"BehaviorSourceMap","kind":"generated","ownerKind":"context","ownerName":"context replay-disjointness behavior source map","path":"Generated/ReplayDisjointness/BehaviorSourceMap.hs"}
+module-role {"family":"Nominals","kind":"generated","ownerKind":"context","ownerName":"context replay-disjointness generated nominal declarations","path":"Generated/ReplayDisjointness/Nominals.hs"}
+module-role {"family":"Internal","kind":"generated","ownerKind":"context","ownerName":"context replay-disjointness generated nominal ID internals","path":"Generated/ReplayDisjointness/Nominals/Internal.hs"}
+module-role {"family":"ReplayAudit","kind":"generated","ownerKind":"context","ownerName":"context replay-disjointness replay-audit assembly","path":"Generated/ReplayDisjointness/ReplayAudit.hs"}
+module-role {"family":"Inspection","kind":"generated","ownerKind":"context","ownerName":"context replay-disjointness inspection catalog","path":"Generated/ReplayDisjointness/Inspection.hs"}
+module-role {"family":"Domain","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate BoolPair (line 13)","path":"Generated/ReplayDisjointness/BoolPair/Domain.hs"}
+module-role {"family":"Codec","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate BoolPair (line 13)","path":"Generated/ReplayDisjointness/BoolPair/Codec.hs"}
+module-role {"family":"Transducer","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate BoolPair (line 13)","path":"Generated/ReplayDisjointness/BoolPair/Transducer.hs"}
+module-role {"family":"BehaviorContract","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate BoolPair (line 13)","path":"Generated/ReplayDisjointness/BoolPair/BehaviorContract.hs"}
+module-role {"family":"BehaviorHoles","kind":"hole","ownerKind":"aggregate","ownerName":"aggregate behavior witnesses BoolPair (line 13)","path":"ReplayDisjointness/BoolPair/BehaviorHoles.hs"}
+module-role {"family":"EventStream","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate BoolPair (line 13)","path":"Generated/ReplayDisjointness/BoolPair/EventStream.hs"}
+module-role {"family":"Projection","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate BoolPair (line 13)","path":"Generated/ReplayDisjointness/BoolPair/Projection.hs"}
+module-role {"family":"Harness","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate BoolPair (line 13)","path":"Generated/ReplayDisjointness/BoolPair/Harness.hs"}
+module-role {"family":"Domain","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate EnumPair (line 41)","path":"Generated/ReplayDisjointness/EnumPair/Domain.hs"}
+module-role {"family":"Codec","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate EnumPair (line 41)","path":"Generated/ReplayDisjointness/EnumPair/Codec.hs"}
+module-role {"family":"Transducer","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate EnumPair (line 41)","path":"Generated/ReplayDisjointness/EnumPair/Transducer.hs"}
+module-role {"family":"BehaviorContract","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate EnumPair (line 41)","path":"Generated/ReplayDisjointness/EnumPair/BehaviorContract.hs"}
+module-role {"family":"BehaviorHoles","kind":"hole","ownerKind":"aggregate","ownerName":"aggregate behavior witnesses EnumPair (line 41)","path":"ReplayDisjointness/EnumPair/BehaviorHoles.hs"}
+module-role {"family":"EventStream","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate EnumPair (line 41)","path":"Generated/ReplayDisjointness/EnumPair/EventStream.hs"}
+module-role {"family":"Projection","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate EnumPair (line 41)","path":"Generated/ReplayDisjointness/EnumPair/Projection.hs"}
+module-role {"family":"Harness","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate EnumPair (line 41)","path":"Generated/ReplayDisjointness/EnumPair/Harness.hs"}
+module-role {"family":"Domain","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate NaturalSplit (line 70)","path":"Generated/ReplayDisjointness/NaturalSplit/Domain.hs"}
+module-role {"family":"Codec","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate NaturalSplit (line 70)","path":"Generated/ReplayDisjointness/NaturalSplit/Codec.hs"}
+module-role {"family":"Transducer","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate NaturalSplit (line 70)","path":"Generated/ReplayDisjointness/NaturalSplit/Transducer.hs"}
+module-role {"family":"BehaviorContract","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate NaturalSplit (line 70)","path":"Generated/ReplayDisjointness/NaturalSplit/BehaviorContract.hs"}
+module-role {"family":"BehaviorHoles","kind":"hole","ownerKind":"aggregate","ownerName":"aggregate behavior witnesses NaturalSplit (line 70)","path":"ReplayDisjointness/NaturalSplit/BehaviorHoles.hs"}
+module-role {"family":"EventStream","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate NaturalSplit (line 70)","path":"Generated/ReplayDisjointness/NaturalSplit/EventStream.hs"}
+module-role {"family":"Projection","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate NaturalSplit (line 70)","path":"Generated/ReplayDisjointness/NaturalSplit/Projection.hs"}
+module-role {"family":"Harness","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate NaturalSplit (line 70)","path":"Generated/ReplayDisjointness/NaturalSplit/Harness.hs"}
+module-role {"family":"Domain","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate NaturalOverlap (line 97)","path":"Generated/ReplayDisjointness/NaturalOverlap/Domain.hs"}
+module-role {"family":"Codec","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate NaturalOverlap (line 97)","path":"Generated/ReplayDisjointness/NaturalOverlap/Codec.hs"}
+module-role {"family":"Transducer","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate NaturalOverlap (line 97)","path":"Generated/ReplayDisjointness/NaturalOverlap/Transducer.hs"}
+module-role {"family":"BehaviorContract","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate NaturalOverlap (line 97)","path":"Generated/ReplayDisjointness/NaturalOverlap/BehaviorContract.hs"}
+module-role {"family":"BehaviorHoles","kind":"hole","ownerKind":"aggregate","ownerName":"aggregate behavior witnesses NaturalOverlap (line 97)","path":"ReplayDisjointness/NaturalOverlap/BehaviorHoles.hs"}
+module-role {"family":"EventStream","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate NaturalOverlap (line 97)","path":"Generated/ReplayDisjointness/NaturalOverlap/EventStream.hs"}
+module-role {"family":"Projection","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate NaturalOverlap (line 97)","path":"Generated/ReplayDisjointness/NaturalOverlap/Projection.hs"}
+module-role {"family":"Harness","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate NaturalOverlap (line 97)","path":"Generated/ReplayDisjointness/NaturalOverlap/Harness.hs"}
+module-role {"family":"Domain","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate TextPair (line 124)","path":"Generated/ReplayDisjointness/TextPair/Domain.hs"}
+module-role {"family":"Codec","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate TextPair (line 124)","path":"Generated/ReplayDisjointness/TextPair/Codec.hs"}
+module-role {"family":"Transducer","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate TextPair (line 124)","path":"Generated/ReplayDisjointness/TextPair/Transducer.hs"}
+module-role {"family":"BehaviorContract","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate TextPair (line 124)","path":"Generated/ReplayDisjointness/TextPair/BehaviorContract.hs"}
+module-role {"family":"BehaviorHoles","kind":"hole","ownerKind":"aggregate","ownerName":"aggregate behavior witnesses TextPair (line 124)","path":"ReplayDisjointness/TextPair/BehaviorHoles.hs"}
+module-role {"family":"EventStream","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate TextPair (line 124)","path":"Generated/ReplayDisjointness/TextPair/EventStream.hs"}
+module-role {"family":"Projection","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate TextPair (line 124)","path":"Generated/ReplayDisjointness/TextPair/Projection.hs"}
+module-role {"family":"Harness","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate TextPair (line 124)","path":"Generated/ReplayDisjointness/TextPair/Harness.hs"}
+module-role {"family":"Domain","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate IdPair (line 151)","path":"Generated/ReplayDisjointness/IdPair/Domain.hs"}
+module-role {"family":"Codec","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate IdPair (line 151)","path":"Generated/ReplayDisjointness/IdPair/Codec.hs"}
+module-role {"family":"Transducer","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate IdPair (line 151)","path":"Generated/ReplayDisjointness/IdPair/Transducer.hs"}
+module-role {"family":"BehaviorContract","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate IdPair (line 151)","path":"Generated/ReplayDisjointness/IdPair/BehaviorContract.hs"}
+module-role {"family":"BehaviorHoles","kind":"hole","ownerKind":"aggregate","ownerName":"aggregate behavior witnesses IdPair (line 151)","path":"ReplayDisjointness/IdPair/BehaviorHoles.hs"}
+module-role {"family":"EventStream","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate IdPair (line 151)","path":"Generated/ReplayDisjointness/IdPair/EventStream.hs"}
+module-role {"family":"Projection","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate IdPair (line 151)","path":"Generated/ReplayDisjointness/IdPair/Projection.hs"}
+module-role {"family":"Harness","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate IdPair (line 151)","path":"Generated/ReplayDisjointness/IdPair/Harness.hs"}
+module-role {"family":"Domain","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate CommandOnly (line 178)","path":"Generated/ReplayDisjointness/CommandOnly/Domain.hs"}
+module-role {"family":"Codec","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate CommandOnly (line 178)","path":"Generated/ReplayDisjointness/CommandOnly/Codec.hs"}
+module-role {"family":"Transducer","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate CommandOnly (line 178)","path":"Generated/ReplayDisjointness/CommandOnly/Transducer.hs"}
+module-role {"family":"BehaviorContract","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate CommandOnly (line 178)","path":"Generated/ReplayDisjointness/CommandOnly/BehaviorContract.hs"}
+module-role {"family":"BehaviorHoles","kind":"hole","ownerKind":"aggregate","ownerName":"aggregate behavior witnesses CommandOnly (line 178)","path":"ReplayDisjointness/CommandOnly/BehaviorHoles.hs"}
+module-role {"family":"EventStream","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate CommandOnly (line 178)","path":"Generated/ReplayDisjointness/CommandOnly/EventStream.hs"}
+module-role {"family":"Projection","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate CommandOnly (line 178)","path":"Generated/ReplayDisjointness/CommandOnly/Projection.hs"}
+module-role {"family":"Harness","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate CommandOnly (line 178)","path":"Generated/ReplayDisjointness/CommandOnly/Harness.hs"}
+module-role {"family":"Domain","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate BoolUnderOr (line 205)","path":"Generated/ReplayDisjointness/BoolUnderOr/Domain.hs"}
+module-role {"family":"Codec","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate BoolUnderOr (line 205)","path":"Generated/ReplayDisjointness/BoolUnderOr/Codec.hs"}
+module-role {"family":"Transducer","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate BoolUnderOr (line 205)","path":"Generated/ReplayDisjointness/BoolUnderOr/Transducer.hs"}
+module-role {"family":"BehaviorContract","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate BoolUnderOr (line 205)","path":"Generated/ReplayDisjointness/BoolUnderOr/BehaviorContract.hs"}
+module-role {"family":"BehaviorHoles","kind":"hole","ownerKind":"aggregate","ownerName":"aggregate behavior witnesses BoolUnderOr (line 205)","path":"ReplayDisjointness/BoolUnderOr/BehaviorHoles.hs"}
+module-role {"family":"EventStream","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate BoolUnderOr (line 205)","path":"Generated/ReplayDisjointness/BoolUnderOr/EventStream.hs"}
+module-role {"family":"Projection","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate BoolUnderOr (line 205)","path":"Generated/ReplayDisjointness/BoolUnderOr/Projection.hs"}
+module-role {"family":"Harness","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate BoolUnderOr (line 205)","path":"Generated/ReplayDisjointness/BoolUnderOr/Harness.hs"}
+module-role {"family":"Domain","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate CrossMode (line 233)","path":"Generated/ReplayDisjointness/CrossMode/Domain.hs"}
+module-role {"family":"Codec","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate CrossMode (line 233)","path":"Generated/ReplayDisjointness/CrossMode/Codec.hs"}
+module-role {"family":"Transducer","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate CrossMode (line 233)","path":"Generated/ReplayDisjointness/CrossMode/Transducer.hs"}
+module-role {"family":"BehaviorContract","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate CrossMode (line 233)","path":"Generated/ReplayDisjointness/CrossMode/BehaviorContract.hs"}
+module-role {"family":"BehaviorHoles","kind":"hole","ownerKind":"aggregate","ownerName":"aggregate behavior witnesses CrossMode (line 233)","path":"ReplayDisjointness/CrossMode/BehaviorHoles.hs"}
+module-role {"family":"EventStream","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate CrossMode (line 233)","path":"Generated/ReplayDisjointness/CrossMode/EventStream.hs"}
+module-role {"family":"Projection","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate CrossMode (line 233)","path":"Generated/ReplayDisjointness/CrossMode/Projection.hs"}
+module-role {"family":"Harness","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate CrossMode (line 233)","path":"Generated/ReplayDisjointness/CrossMode/Harness.hs"}
+generated Generated/ReplayDisjointness/BehaviorSourceMap.hs
+generated Generated/ReplayDisjointness/Nominals.hs
+generated Generated/ReplayDisjointness/Nominals/Internal.hs
+generated Generated/ReplayDisjointness/ReplayAudit.hs
+generated Generated/ReplayDisjointness/Inspection.hs
+generated Generated/ReplayDisjointness/BoolPair/Domain.hs
+generated Generated/ReplayDisjointness/BoolPair/Codec.hs
+generated Generated/ReplayDisjointness/BoolPair/Transducer.hs
+generated Generated/ReplayDisjointness/BoolPair/BehaviorContract.hs
+hole ReplayDisjointness/BoolPair/BehaviorHoles.hs
+generated Generated/ReplayDisjointness/BoolPair/EventStream.hs
+generated Generated/ReplayDisjointness/BoolPair/Projection.hs
+generated Generated/ReplayDisjointness/BoolPair/Harness.hs
+generated Generated/ReplayDisjointness/EnumPair/Domain.hs
+generated Generated/ReplayDisjointness/EnumPair/Codec.hs
+generated Generated/ReplayDisjointness/EnumPair/Transducer.hs
+generated Generated/ReplayDisjointness/EnumPair/BehaviorContract.hs
+hole ReplayDisjointness/EnumPair/BehaviorHoles.hs
+generated Generated/ReplayDisjointness/EnumPair/EventStream.hs
+generated Generated/ReplayDisjointness/EnumPair/Projection.hs
+generated Generated/ReplayDisjointness/EnumPair/Harness.hs
+generated Generated/ReplayDisjointness/NaturalSplit/Domain.hs
+generated Generated/ReplayDisjointness/NaturalSplit/Codec.hs
+generated Generated/ReplayDisjointness/NaturalSplit/Transducer.hs
+generated Generated/ReplayDisjointness/NaturalSplit/BehaviorContract.hs
+hole ReplayDisjointness/NaturalSplit/BehaviorHoles.hs
+generated Generated/ReplayDisjointness/NaturalSplit/EventStream.hs
+generated Generated/ReplayDisjointness/NaturalSplit/Projection.hs
+generated Generated/ReplayDisjointness/NaturalSplit/Harness.hs
+generated Generated/ReplayDisjointness/NaturalOverlap/Domain.hs
+generated Generated/ReplayDisjointness/NaturalOverlap/Codec.hs
+generated Generated/ReplayDisjointness/NaturalOverlap/Transducer.hs
+generated Generated/ReplayDisjointness/NaturalOverlap/BehaviorContract.hs
+hole ReplayDisjointness/NaturalOverlap/BehaviorHoles.hs
+generated Generated/ReplayDisjointness/NaturalOverlap/EventStream.hs
+generated Generated/ReplayDisjointness/NaturalOverlap/Projection.hs
+generated Generated/ReplayDisjointness/NaturalOverlap/Harness.hs
+generated Generated/ReplayDisjointness/TextPair/Domain.hs
+generated Generated/ReplayDisjointness/TextPair/Codec.hs
+generated Generated/ReplayDisjointness/TextPair/Transducer.hs
+generated Generated/ReplayDisjointness/TextPair/BehaviorContract.hs
+hole ReplayDisjointness/TextPair/BehaviorHoles.hs
+generated Generated/ReplayDisjointness/TextPair/EventStream.hs
+generated Generated/ReplayDisjointness/TextPair/Projection.hs
+generated Generated/ReplayDisjointness/TextPair/Harness.hs
+generated Generated/ReplayDisjointness/IdPair/Domain.hs
+generated Generated/ReplayDisjointness/IdPair/Codec.hs
+generated Generated/ReplayDisjointness/IdPair/Transducer.hs
+generated Generated/ReplayDisjointness/IdPair/BehaviorContract.hs
+hole ReplayDisjointness/IdPair/BehaviorHoles.hs
+generated Generated/ReplayDisjointness/IdPair/EventStream.hs
+generated Generated/ReplayDisjointness/IdPair/Projection.hs
+generated Generated/ReplayDisjointness/IdPair/Harness.hs
+generated Generated/ReplayDisjointness/CommandOnly/Domain.hs
+generated Generated/ReplayDisjointness/CommandOnly/Codec.hs
+generated Generated/ReplayDisjointness/CommandOnly/Transducer.hs
+generated Generated/ReplayDisjointness/CommandOnly/BehaviorContract.hs
+hole ReplayDisjointness/CommandOnly/BehaviorHoles.hs
+generated Generated/ReplayDisjointness/CommandOnly/EventStream.hs
+generated Generated/ReplayDisjointness/CommandOnly/Projection.hs
+generated Generated/ReplayDisjointness/CommandOnly/Harness.hs
+generated Generated/ReplayDisjointness/BoolUnderOr/Domain.hs
+generated Generated/ReplayDisjointness/BoolUnderOr/Codec.hs
+generated Generated/ReplayDisjointness/BoolUnderOr/Transducer.hs
+generated Generated/ReplayDisjointness/BoolUnderOr/BehaviorContract.hs
+hole ReplayDisjointness/BoolUnderOr/BehaviorHoles.hs
+generated Generated/ReplayDisjointness/BoolUnderOr/EventStream.hs
+generated Generated/ReplayDisjointness/BoolUnderOr/Projection.hs
+generated Generated/ReplayDisjointness/BoolUnderOr/Harness.hs
+generated Generated/ReplayDisjointness/CrossMode/Domain.hs
+generated Generated/ReplayDisjointness/CrossMode/Codec.hs
+generated Generated/ReplayDisjointness/CrossMode/Transducer.hs
+generated Generated/ReplayDisjointness/CrossMode/BehaviorContract.hs
+hole ReplayDisjointness/CrossMode/BehaviorHoles.hs
+generated Generated/ReplayDisjointness/CrossMode/EventStream.hs
+generated Generated/ReplayDisjointness/CrossMode/Projection.hs
+generated Generated/ReplayDisjointness/CrossMode/Harness.hs
+id-domain id-domain|name=CaseId|contract=keiro-dsl/id-domain/typeid-v7/1|prefix=case|separator=_|json=canonical-json-text
+nominal-equality nominal-equality|name=CaseId|contract=keiro-dsl/nominal-equality/2|key=Text|domain=typeid-v7-text:case:keiro-dsl/id-domain/typeid-v7/1|owner=generated
+nominal-equality nominal-equality|name=Fallback|contract=keiro-dsl/nominal-equality/1|key=Text|domain=finite-text:declared,undeclared|owner=generated
+behavior {"aggregate":"CommandOnly","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-01ebb8437242b938","kind":"required-rejection","outputs":[],"source":"Empty"}
+behavior {"aggregate":"BoolUnderOr","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-0cffc133b755e243","kind":"required-rejection","outputs":[],"source":"Done"}
+behavior {"aggregate":"CommandOnly","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-0e46dbefeb4aa8a5","kind":"required-rejection","outputs":[],"source":"Done"}
+behavior {"aggregate":"IdPair","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-154657004bd217c7","kind":"required-rejection","outputs":[],"source":"Done"}
+behavior {"aggregate":"TextPair","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-21d07c1f154c7694","kind":"required-rejection","outputs":[],"source":"Empty"}
+behavior {"aggregate":"BoolUnderOr","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-259160592c4962c4","kind":"live-transition","outputs":[{"command":"Start","ownership":"generated-command-identity"}],"source":"Empty"}
+behavior {"aggregate":"IdPair","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-2ed8263f8e3f9885","kind":"required-rejection","outputs":[],"source":"Open"}
+behavior {"aggregate":"CrossMode","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-2f9c1bdbdddb7e85","kind":"required-rejection","outputs":[],"source":"Done"}
+behavior {"aggregate":"TextPair","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-35fc85fa1e77d957","kind":"required-rejection","outputs":[],"source":"Open"}
+behavior {"aggregate":"NaturalSplit","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-389d61d60885a1e9","kind":"live-transition","outputs":[{"command":"Decide","ownership":"generated-command-identity"}],"source":"Open"}
+behavior {"aggregate":"IdPair","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-3bfb2a21dabb972c","kind":"live-transition","outputs":[{"command":"Decide","ownership":"generated-command-identity"}],"source":"Open"}
+behavior {"aggregate":"BoolUnderOr","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-3fcf44729e6cbdfd","kind":"required-rejection","outputs":[],"source":"Done"}
+behavior {"aggregate":"NaturalSplit","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-405e529e248bc7e4","kind":"required-rejection","outputs":[],"source":"Empty"}
+behavior {"aggregate":"CrossMode","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-41ee8c44a74aff98","kind":"required-rejection","outputs":[],"source":"Empty"}
+behavior {"aggregate":"NaturalSplit","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-4349906ec43c9f95","kind":"live-transition","outputs":[{"command":"Decide","ownership":"generated-command-identity"}],"source":"Open"}
+behavior {"aggregate":"EnumPair","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-4982df74ea6a7ffc","kind":"live-transition","outputs":[{"command":"Start","ownership":"generated-command-identity"}],"source":"Empty"}
+behavior {"aggregate":"IdPair","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-4a0f2e866b6372b0","kind":"live-transition","outputs":[{"command":"Decide","ownership":"generated-command-identity"}],"source":"Open"}
+behavior {"aggregate":"CrossMode","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-51e8a5f5bff7fc4b","kind":"required-rejection","outputs":[],"source":"Open"}
+behavior {"aggregate":"TextPair","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-584f48d63618d2e2","kind":"live-transition","outputs":[{"command":"Decide","ownership":"generated-command-identity"}],"source":"Open"}
+behavior {"aggregate":"CommandOnly","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-589326f079810e4b","kind":"required-rejection","outputs":[],"source":"Done"}
+behavior {"aggregate":"BoolUnderOr","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-616e846297afe4d6","kind":"live-transition","outputs":[{"command":"Decide","ownership":"generated-command-identity"}],"source":"Open"}
+behavior {"aggregate":"EnumPair","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-61ed39a40a960626","kind":"live-transition","outputs":[{"command":"Decide","ownership":"generated-command-identity"}],"source":"Open"}
+behavior {"aggregate":"EnumPair","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-6982cbdaf75e441f","kind":"required-rejection","outputs":[],"source":"Done"}
+behavior {"aggregate":"NaturalOverlap","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-6fe6943f5c9752df","kind":"required-rejection","outputs":[],"source":"Empty"}
+behavior {"aggregate":"IdPair","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-72e99479b7da157e","kind":"required-rejection","outputs":[],"source":"Empty"}
+behavior {"aggregate":"NaturalOverlap","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-74c98403481ba7e2","kind":"live-transition","outputs":[{"command":"Decide","ownership":"generated-command-identity"}],"source":"Open"}
+behavior {"aggregate":"TextPair","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-7af54792afc23b3f","kind":"required-rejection","outputs":[],"source":"Done"}
+behavior {"aggregate":"NaturalSplit","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-8189371618219b6f","kind":"required-rejection","outputs":[],"source":"Done"}
+behavior {"aggregate":"NaturalOverlap","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-847aaf51e88a3d9c","kind":"required-rejection","outputs":[],"source":"Done"}
+behavior {"aggregate":"NaturalSplit","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-8912766b89654ab2","kind":"live-transition","outputs":[{"command":"Start","ownership":"generated-command-identity"}],"source":"Empty"}
+behavior {"aggregate":"IdPair","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-8db6810a351f3a18","kind":"live-transition","outputs":[{"command":"Start","ownership":"generated-command-identity"}],"source":"Empty"}
+behavior {"aggregate":"CrossMode","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-8fa7f253b9d13f7d","kind":"live-transition","outputs":[{"command":"Decide","ownership":"generated-command-identity"}],"source":"Open"}
+behavior {"aggregate":"CommandOnly","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-9ca548568c799d2a","kind":"live-transition","outputs":[{"command":"Decide","ownership":"generated-command-identity"}],"source":"Open"}
+behavior {"aggregate":"NaturalOverlap","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-a17d937c313df085","kind":"live-transition","outputs":[{"command":"Decide","ownership":"generated-command-identity"}],"source":"Open"}
+behavior {"aggregate":"BoolUnderOr","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-a4014723f9fac0e3","kind":"required-rejection","outputs":[],"source":"Open"}
+behavior {"aggregate":"NaturalSplit","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-a80702155d5e7811","kind":"required-rejection","outputs":[],"source":"Done"}
+behavior {"aggregate":"TextPair","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-a95169b236ca19ea","kind":"live-transition","outputs":[{"command":"Start","ownership":"generated-command-identity"}],"source":"Empty"}
+behavior {"aggregate":"EnumPair","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-aa822293b0018e9d","kind":"required-rejection","outputs":[],"source":"Open"}
+behavior {"aggregate":"BoolPair","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-ad9ce5e838a5c887","kind":"required-rejection","outputs":[],"source":"Empty"}
+behavior {"aggregate":"BoolUnderOr","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-afb3b1f1dfb6d360","kind":"required-rejection","outputs":[],"source":"Empty"}
+behavior {"aggregate":"BoolPair","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-b061aa52cb99cba8","kind":"required-rejection","outputs":[],"source":"Done"}
+behavior {"aggregate":"TextPair","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-b46fd97324dd0af7","kind":"live-transition","outputs":[{"command":"Decide","ownership":"generated-command-identity"}],"source":"Open"}
+behavior {"aggregate":"TextPair","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-b71db49b87ef6a01","kind":"required-rejection","outputs":[],"source":"Done"}
+behavior {"aggregate":"BoolPair","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-b8cc29603a8b4154","kind":"required-rejection","outputs":[],"source":"Done"}
+behavior {"aggregate":"BoolPair","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-bc303bc240f21108","kind":"required-rejection","outputs":[],"source":"Open"}
+behavior {"aggregate":"BoolPair","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-bd3300e022a147f0","kind":"live-transition","outputs":[{"command":"Decide","ownership":"generated-command-identity"}],"source":"Open"}
+behavior {"aggregate":"CrossMode","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-c30b50ee5831776d","kind":"replay-transition","outputs":[{"command":"Decide","ownership":"generated-command-identity"}],"source":"Open"}
+behavior {"aggregate":"EnumPair","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-c4e628ad40ad6ebd","kind":"required-rejection","outputs":[],"source":"Done"}
+behavior {"aggregate":"CommandOnly","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-c8efde557e82e01d","kind":"live-transition","outputs":[{"command":"Decide","ownership":"generated-command-identity"}],"source":"Open"}
+behavior {"aggregate":"CommandOnly","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-d0a31e940d7be654","kind":"live-transition","outputs":[{"command":"Start","ownership":"generated-command-identity"}],"source":"Empty"}
+behavior {"aggregate":"CommandOnly","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-d45877df3a256aeb","kind":"required-rejection","outputs":[],"source":"Open"}
+behavior {"aggregate":"NaturalOverlap","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-d61fb2a3b0926c70","kind":"required-rejection","outputs":[],"source":"Open"}
+behavior {"aggregate":"IdPair","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-d94c0732aef9e925","kind":"required-rejection","outputs":[],"source":"Done"}
+behavior {"aggregate":"NaturalOverlap","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-db316e9a36f934b0","kind":"required-rejection","outputs":[],"source":"Done"}
+behavior {"aggregate":"BoolPair","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-de3ad56313f2d77f","kind":"live-transition","outputs":[{"command":"Decide","ownership":"generated-command-identity"}],"source":"Open"}
+behavior {"aggregate":"EnumPair","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-e82f351b11f6ebc6","kind":"required-rejection","outputs":[],"source":"Empty"}
+behavior {"aggregate":"CrossMode","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-e842de4d2d790e88","kind":"live-transition","outputs":[{"command":"Start","ownership":"generated-command-identity"}],"source":"Empty"}
+behavior {"aggregate":"BoolUnderOr","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-e966c113020a10e6","kind":"live-transition","outputs":[{"command":"Decide","ownership":"generated-command-identity"}],"source":"Open"}
+behavior {"aggregate":"EnumPair","command":"Decide","evidence":"generated-authoritative","key":"behavior-v1-ea4d19ffe12d3249","kind":"live-transition","outputs":[{"command":"Decide","ownership":"generated-command-identity"}],"source":"Open"}
+behavior {"aggregate":"CrossMode","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-f04402542c8fc1ab","kind":"required-rejection","outputs":[],"source":"Done"}
+behavior {"aggregate":"NaturalSplit","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-f1485aceb7ef73a7","kind":"required-rejection","outputs":[],"source":"Open"}
+behavior {"aggregate":"NaturalOverlap","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-f6e9de8219b2bddb","kind":"live-transition","outputs":[{"command":"Start","ownership":"generated-command-identity"}],"source":"Empty"}
+behavior {"aggregate":"BoolPair","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-f9312cfede2a0f0f","kind":"live-transition","outputs":[{"command":"Start","ownership":"generated-command-identity"}],"source":"Empty"}
+semantic-impact {"declarations":[],"mappedSurfaceEvidenceVersion":1,"serviceInventory":[]}
