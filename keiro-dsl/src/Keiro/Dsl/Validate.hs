@@ -30,7 +30,7 @@ where
 import Data.Bits (xor)
 import Data.Char (isControl, isSpace, ord, toLower)
 import Data.Graph (SCC (..), stronglyConnComp)
-import Data.List (nub, sortOn)
+import Data.List (inits, nub, sortOn)
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -2126,16 +2126,30 @@ validateNames languageContract typeGraphResult spec =
                       HaskellName.line = locLine ((.loc) aggregate)
                     }
           ]
+        -- The harness names its initial-edge probes by command. Generated
+        -- transitions for one command share one acceptance probe and one
+        -- forward/replay probe, so only the first of them plans the names; a
+        -- hole-owned transition has its own witness and plans its own.
         transitionHelpers =
           concat
-            [ [helperOccurrence "accept" ("accept" <> commandName) transition]
-                <> [helperOccurrence "hole witness" ("holeWitness" <> commandName) transition | (.implementation) transition == HoleImplementation]
-                <> [helperOccurrence "forward/replay" ("forwardReplay" <> commandName) transition | not (null ((.emits) transition))]
-            | transition <- (.transitions) aggregate,
-              (.source) transition == initialState,
-              (.mode) transition == TmLive,
+            [ [helperOccurrence "accept" ("accept" <> commandName) transition | plansAccept]
+                <> [helperOccurrence "hole witness" ("holeWitness" <> commandName) transition | holeOwned]
+                <> [helperOccurrence "forward/replay" ("forwardReplay" <> commandName) transition | plansReplay]
+            | (earlier, transition) <- zip (inits initialLiveTransitions) initialLiveTransitions,
               let commandName = (.command) transition
+                  holeOwned = (.implementation) transition == HoleImplementation
+                  generatedSiblings = [sibling | sibling <- earlier, (.command) sibling == commandName, (.implementation) sibling /= HoleImplementation]
+                  plansAccept = holeOwned || null generatedSiblings
+                  plansReplay =
+                    not (null ((.emits) transition))
+                      && (holeOwned || all (null . (.emits)) generatedSiblings)
             ]
+        initialLiveTransitions =
+          [ transition
+          | transition <- (.transitions) aggregate,
+            (.source) transition == initialState,
+            (.mode) transition == TmLive
+          ]
         sampleConstants = map idSampleOccurrence generatedIds <> maybe [] (pure . timeSampleOccurrence) timeSample
         resolvedHarnessFields =
           [ (field, resolvedType)

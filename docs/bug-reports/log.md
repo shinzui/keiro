@@ -1,6 +1,9 @@
 # Bundle Update Log
 
 ## 2026-12-03
+* **Update**: BUG-18 fixed on master under plan 355: one acceptance probe and one forward/replay probe per command; a hole-owned transition sharing its command with another initial transition is still refused.
+* **Update**: BUG-17 fixed on master under plan 354: RegFieldsOf is imported only for a command-rooted alias and parse<Id> only for a parsed literal.
+* **Addition**: BUG-19 found by the owner and fixed under plan 354: a transition that reads only registers bound the command payload as d unused.
 * **Addition**: BUG-18 found by the owner: two guarded transitions for one command out of the initial state are refused by a harness name collision and an internal planning invariant; reproduced, no plan.
 * **Addition**: BUG-17 found by the owner: a transducer whose guards have only register-rooted nominal comparisons imports RegFieldsOf, and parse<Id> for a guard literal, unused; reproduced, no plan.
 

@@ -16,6 +16,11 @@ provenance:
       at: 2026-12-03T02:57:58Z
       mode: "implement"
       note: "Milestone 1 characterization suite added; enum pair reported, Bool pair clean"
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-03T04:21:09Z
+      mode: "update"
+      note: "Recorded the conformance-baseline omission in milestone 1 and that BUG-17 and BUG-18 are fixed"
 ---
 
 # Report at check time a same-event guarded pair Keiki cannot prove disjoint
@@ -105,6 +110,11 @@ on the two fixtures in Concrete Steps.
   harness name collision). The fixture avoids both: every aggregate has a separate
   initial state `Empty`, and every enum or identifier guard also reads a command field.
   Milestone 2's fixtures must do the same until those are fixed.
+  Update, 2026-12-03 (UTC): both are fixed under plans
+  [354](354-emit-transducer-imports-only-for-names-the-module-uses-to-fix-bug-17.md) and
+  [355](355-probe-an-initial-state-command-once-so-guarded-initial-pairs-scaffold-to-fix-bug-18.md),
+  so Milestone 2's fixtures need not avoid these shapes. The characterization fixture
+  was left as it is.
 
 - Adding a conformance suite needs four things the plan did not list. The fixture must
   be named in the source-language inventory example in `keiro-dsl/test/Main.hs`. The
@@ -114,6 +124,13 @@ on the two fixtures in Concrete Steps.
   must be regenerated with `python3 scripts/generate-record-migration-manifests.py`.
   And the corpus policy refuses to run with uncommitted corpus paths, so commit before
   running `just verify`.
+
+- Correction, 2026-12-03 (UTC): Milestone 1 as committed (`8fc53572`) broke one
+  example of `keiro-dsl-test`, "conformance baseline accounts for every compiled
+  conformance component and primary generated banner", because the suite was not listed
+  in `keiro-dsl/test/conformance-baseline.json`. Only the inventory example had been
+  run, not the whole unit suite. The entry was added under plan 354. A fifth
+  requirement for adding a conformance suite is therefore an entry in that file.
 
 - Verification of Milestone 1: the new suite and the inventory example pass, and
   `just release-static generated-name-policy conformance-corpus-policy` passes on the

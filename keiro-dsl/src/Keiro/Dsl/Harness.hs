@@ -41,7 +41,7 @@ module Keiro.Dsl.Harness
   )
 where
 
-import Data.List (find, sortOn)
+import Data.List (find, nub, sortOn)
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
@@ -842,15 +842,15 @@ emitHarness goldens a =
       ++ [ "  , (\"golden round-trip: " <> (.name) e <> "\", roundTrips sampleEvent" <> (.name) e <> ")"
          | e <- (.events) a
          ]
-      ++ [ "  , (\"accepts " <> (.command) t <> " from " <> initialVertex a <> "\", accept" <> (.command) t <> ")"
-         | t <- map (.transition) (initialLiveTransitionEntries a)
+      ++ [ "  , (\"accepts " <> command <> " from " <> initialVertex a <> "\", accept" <> command <> ")"
+         | command <- probeCommands (initialLiveTransitionEntries a)
          ]
       ++ [ "  ]"
          ]
       ++ ["  ++ mappedConformanceAssertions" | hasMappedHarness a]
       ++ ["  ++ nominalConformanceAssertions" | hasNominalHarness a]
-      ++ [ "  ++ forwardReplay" <> (.command) t
-         | t <- map (.transition) (filter (not . null . (.emits) . (.transition)) (initialLiveTransitionEntries a))
+      ++ [ "  ++ forwardReplay" <> command
+         | command <- probeCommands (filter (not . null . (.emits) . (.transition)) (initialLiveTransitionEntries a))
          ]
       ++ ( if null upcastEvents
              then []
@@ -866,9 +866,9 @@ emitHarness goldens a =
       ++ witnessSharedDeclarations
       ++ harnessSampleDeclarations a
       ++ concatMap (sampleEventDecl a) ((.events) a)
-      ++ concatMap (acceptDecl a . (.transition)) (initialSyntheticProbeEntries a)
+      ++ concatMap (acceptDecl a) (initialSyntheticProbeGroups a)
       ++ concatMap (witnessAcceptDecl a) (initialWitnessProbeEntries a)
-      ++ concatMap (forwardReplayDecl a) replayTransitions
+      ++ concatMap (forwardReplayDecl a) replayGroups
       ++ concatMap (witnessForwardReplayDecl a) witnessReplayEntries
       ++ concatMap (upcastDecl goldens a) upcastEvents
       ++ mappedHarnessDeclarations a
@@ -880,12 +880,12 @@ emitHarness goldens a =
         then ["  -- clock-free: spec samples no wall clock (verified at scaffold time)"]
         else ["  , (\"clock-free: spec samples no wall clock\", False)"]
     upcastEvents = [e | e <- (.events) a, (.upcastFrom) e /= Nothing]
-    replayTransitions =
-      [ t
-      | entry <- initialSyntheticProbeEntries a,
-        let t = (.transition) entry,
-        not (null ((.emits) t))
+    replayGroups =
+      [ (emitter, any (null . (.emits)) group)
+      | group <- initialSyntheticProbeGroups a,
+        emitter : _ <- [filter (not . null . (.emits)) (NE.toList group)]
       ]
+    replayTransitions = map fst replayGroups
     witnessReplayEntries = filter (not . null . (.emits) . (.transition)) (initialWitnessProbeEntries a)
     witnessSharedDeclarations =
       if null (initialWitnessProbeEntries a)
@@ -1049,6 +1049,24 @@ initialSyntheticProbeEntries :: Agg -> [TransitionLayoutEntry]
 initialSyntheticProbeEntries =
   filter ((/= HoleImplementation) . (.implementation) . (.transition)) . initialLiveTransitionEntries
 
+-- | Synthetic probes grouped by command, in declaration order. Probe helpers
+-- are named by command, so several guarded transitions for one command out of
+-- the initial vertex share one acceptance probe and one forward/replay probe
+-- (BUG-18).
+initialSyntheticProbeGroups :: Agg -> [NE.NonEmpty Transition]
+initialSyntheticProbeGroups a =
+  [ first NE.:| rest
+  | command <- probeCommands entries,
+    first : rest <- [[t | t <- transitions, (.command) t == command]]
+  ]
+  where
+    entries = initialSyntheticProbeEntries a
+    transitions = map (.transition) entries
+
+-- | The distinct commands of some initial edges, in declaration order.
+probeCommands :: [TransitionLayoutEntry] -> [Name]
+probeCommands = nub . map ((.command) . (.transition))
+
 initialWitnessProbeEntries :: Agg -> [TransitionLayoutEntry]
 initialWitnessProbeEntries =
   filter ((== HoleImplementation) . (.implementation) . (.transition)) . initialLiveTransitionEntries
@@ -1138,38 +1156,69 @@ harnessSampleDeclarations aggregate =
           ]
       | otherwise = []
 
-acceptDecl :: Agg -> Transition -> [Text]
-acceptDecl a t =
+-- | One acceptance probe per command. A command with several guarded
+-- transitions out of the initial vertex is accepted when some transition's own
+-- sample steps to that transition's target: the guards choose between them, so
+-- at most the ones whose guard the sample and the initial registers satisfy can
+-- fire.
+acceptDecl :: Agg -> NE.NonEmpty Transition -> [Text]
+acceptDecl a (t NE.:| []) =
   [ "",
     "accept" <> (.command) t <> " :: Bool",
     "accept" <> (.command) t <> " =",
-    "  case step " <> lowerFirst ((.name) a) <> "Transducer (" <> initialVertex a <> ", initial" <> (.name) a <> "Regs) " <> cmdSample <> " of",
+    "  case step " <> lowerFirst ((.name) a) <> "Transducer (" <> initialVertex a <> ", initial" <> (.name) a <> "Regs) " <> probeCommandSample a t <> " of",
     "    Just (v, _, _) -> v == " <> vertexCtor a ((.goto) t),
     "    Nothing -> False"
   ]
-  where
-    cmdSample = case [c | c <- (.commands) a, (.name) c == (.command) t] of
-      (c : _) -> "(" <> commandCtorExpr a t c <> ")"
-      [] -> "(error \"no command\")"
+acceptDecl a group@(t NE.:| _) =
+  [ "",
+    "-- Several guarded transitions leave " <> initialVertex a <> " for this command; the probe",
+    "-- passes when one of them fires on its own sample and reaches its target.",
+    "accept" <> (.command) t <> " :: Bool",
+    "accept" <> (.command) t <> " =",
+    "  or"
+  ]
+    ++ zipWith
+      (\lead member -> "    " <> lead <> " lands " <> probeCommandSample a member <> " " <> vertexCtor a ((.goto) member))
+      ("[" : repeat ",")
+      (NE.toList group)
+    ++ [ "    ]",
+         "  where",
+         "    lands command target =",
+         "      case step " <> lowerFirst ((.name) a) <> "Transducer (" <> initialVertex a <> ", initial" <> (.name) a <> "Regs) command of",
+         "        Just (v, _, _) -> v == target",
+         "        Nothing -> False"
+       ]
 
-forwardReplayDecl :: Agg -> Transition -> [Text]
-forwardReplayDecl a t =
+probeCommandSample :: Agg -> Transition -> Text
+probeCommandSample a t = case [c | c <- (.commands) a, (.name) c == (.command) t] of
+  (c : _) -> "(" <> commandCtorExpr a t c <> ")"
+  [] -> "(error \"no command\")"
+
+-- | The forward/replay probe for a command, driven by the sample of its first
+-- emitting transition. When a sibling transition for the same command emits
+-- nothing, the step may take that sibling; there is then no chain to replay and
+-- the probe contributes no rows.
+forwardReplayDecl :: Agg -> (Transition, Bool) -> [Text]
+forwardReplayDecl a (t, siblingEmitsNothing) =
   [ "",
     "-- forward/replay equality (plan 147): cross the persisted codec boundary,",
     "-- replay the emitted chain, and compare the final vertex and every register.",
     helperName <> " :: [(String, Bool)]",
     helperName <> " =",
     "  case step " <> transducer <> " (" <> initial <> ", " <> initialRegs <> ") " <> cmdSample <> " of",
-    "    Nothing -> [(prefix <> \"forward step accepted\", False)]",
-    "    Just (forwardVertex, " <> forwardRegsName <> ", emitted) ->",
-    "      case mapM (\\event -> parse" <> nm <> "Event (eventType " <> codec <> " event) (encode" <> nm <> "Event event)) emitted of",
-    "        Left _ -> [(prefix <> \"emitted chain decodes\", False)]",
-    "        Right decodedEvents ->",
-    "          case applyEventsEither " <> transducer <> " (" <> initial <> ", " <> initialRegs <> ") decodedEvents of",
-    "            Left _ -> [(prefix <> \"replay succeeds\", False)]",
-    "            Right (replayVertex, " <> replayRegsName <> ") ->",
-    "              [ (prefix <> \"final vertex\", replayVertex == forwardVertex)"
+    "    Nothing -> [(prefix <> \"forward step accepted\", False)]"
   ]
+    ++ ["    Just (_, _, []) -> []" | siblingEmitsNothing]
+    ++ [ "    Just (forwardVertex, " <> forwardRegsName <> ", emitted) ->",
+         "      case mapM (\\event -> parse" <> nm <> "Event (eventType " <> codec <> " event) (encode" <> nm <> "Event event)) emitted of",
+         "        Left _ -> [(prefix <> \"emitted chain decodes\", False)]",
+         "        Right decodedEvents ->",
+         "          case applyEventsEither " <> transducer <> " (" <> initial <> ", " <> initialRegs <> ") decodedEvents of",
+         "            Left _ -> [(prefix <> \"replay succeeds\", False)]",
+         "            Right (replayVertex, " <> replayRegsName <> ") ->",
+         "              [ (prefix <> \"final vertex\", replayVertex == forwardVertex)"
+       ]
     ++ [ "              , (prefix <> \"register " <> (.name) reg <> "\", (replayRegs ! #" <> (.name) reg <> ") == (forwardRegs ! #" <> (.name) reg <> "))"
        | reg <- (.regs) a
        ]
@@ -1186,9 +1235,7 @@ forwardReplayDecl a t =
     initialRegs = "initial" <> nm <> "Regs"
     forwardRegsName = if null ((.regs) a) then "_forwardRegs" else "forwardRegs"
     replayRegsName = if null ((.regs) a) then "_replayRegs" else "replayRegs"
-    cmdSample = case [c | c <- (.commands) a, (.name) c == (.command) t] of
-      (c : _) -> "(" <> commandCtorExpr a t c <> ")"
-      [] -> "(error \"no command\")"
+    cmdSample = probeCommandSample a t
 
 -- | @(<Ctor> (<Ctor>Data v1 v2 …))@ with positional sample field values.
 ctorExpr :: Agg -> ResolvedCtor -> Text

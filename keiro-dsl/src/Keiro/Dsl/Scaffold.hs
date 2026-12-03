@@ -8987,6 +8987,34 @@ typedConsumerLiteralNominals expression = case (.node) expression of
         | ConsumerNominal {} <- (.ownership) nominal -> [nominal]
       _ -> []
 
+-- | Generated nominal literals rendered through 'renderKeikiLiteral', which
+-- for an enforced ID calls @parse\<Name\>@. A literal that is a direct
+-- comparison operand lowers to its wire text instead and names no parser, so
+-- counting it imports @parse\<Name\>@ unused (BUG-17).
+typedParsedLiteralNominals :: TypedScalarExpr -> [ResolvedNominalType]
+typedParsedLiteralNominals expression = case (.node) expression of
+  TypedEqual left right -> concatMap operand [left, right]
+  TypedNotEqual left right -> concatMap operand [left, right]
+  TypedCompare _ left right -> concatMap operand [left, right]
+  _ -> own <> concatMap typedParsedLiteralNominals (typedExpressionChildren expression)
+  where
+    operand child = case ((.valueType) child, (.node) child) of
+      (AggregateNominal _, TypedLiteral {}) -> []
+      _ -> typedParsedLiteralNominals child
+    own = case ((.valueType) expression, (.node) expression) of
+      (AggregateNominal nominal, TypedLiteral {})
+        | GeneratedNominal <- (.ownership) nominal -> [nominal]
+      _ -> []
+
+-- | Whether an alias reads a command field. Only those aliases are annotated
+-- with @RegFieldsOf \<Command\>Data@; a register-rooted alias names the
+-- register file instead (BUG-17).
+commandRootedProjection :: ProjectionAliasTarget -> Bool
+commandRootedProjection = \case
+  StructuralProjectionAlias ScalarCommandRoot {} _ -> True
+  NominalProjectionAlias _ ScalarCommandRoot {} -> True
+  _ -> False
+
 typedGeneratedNominals :: TypedScalarExpr -> [ResolvedNominalType]
 typedGeneratedNominals expression = own <> concatMap typedGeneratedNominals (typedExpressionChildren expression)
   where
@@ -9466,7 +9494,7 @@ emitGeneratedTransducer aggregate =
       ++ ["import " <> (.holePrefix) aggregate <> ".Holes qualified as Holes" | transducerUsesHoles aggregate]
       ++ ["import Data.Text qualified as T" | anyHoleOwned aggregate]
       ++ ["import Keiki.Builder ((=:))" | any (not . null . (.writes) . snd) (transitionEntries aggregate)]
-      ++ ["import Keiki.Generics (RegFieldsOf)" | not (null projectionAliases)]
+      ++ ["import Keiki.Generics (RegFieldsOf)" | any commandRootedProjection projectionTargets]
       ++ ["import Keiro.Snapshot.Codec (FoldVersion (..))" | anyHoleOwned aggregate]
       ++ [ "",
            lowerFirst ((.name) aggregate) <> "Transducer",
@@ -9527,14 +9555,9 @@ emitGeneratedTransducer aggregate =
         )
     consumerLiteralNominals = nub [nominal | expression <- resolvedExpressions, nominal <- typedConsumerLiteralNominals expression]
     importPlan = transducerImportPlan aggregate expressionImportTypes consumerLiteralNominals (concatMap typedWriteValueReferences resolvedExpressions)
-    -- Only a literal names `parse<Id>`; see 'generatedNominalTypeImportsWithParsers'.
+    -- Only a parsed literal names `parse<Id>`; see 'typedParsedLiteralNominals'.
     generatedLiteralNominals =
-      stableNominals
-        [ nominal
-        | expression <- resolvedExpressions,
-          literal <- typedExpressionLiterals expression,
-          nominal <- typedGeneratedNominals literal
-        ]
+      stableNominals (concatMap typedParsedLiteralNominals resolvedExpressions)
     generatedProjectedNominals =
       stableNominals
         [ nominal
@@ -9782,8 +9805,7 @@ generatedOnCmdBlock importPlan aggregate resolvedTransitions index transition =
             any (anyTypedExpression usesCommand) (maybe [] pure resolved.guard <> map snd resolved.writes)
               || any outputUsesPayload (zip [1 ..] transition.emits)
         | otherwise ->
-            isJust ((.guard) resolved)
-              || not (null ((.writes) resolved))
+            any readsPayloadBinder (maybe [] pure ((.guard) resolved) <> map snd ((.writes) resolved))
               || any outputUsesPayload (zip [1 ..] ((.emits) transition))
       HoleImplementation -> True
       LegacyHoleImplementation -> True
@@ -9798,6 +9820,26 @@ generatedOnCmdBlock importPlan aggregate resolvedTransitions index transition =
     outputUsesPayload (emitIndex, _) = case outputMappingFor aggregate index emitIndex of
       GeneratedCommandIdentity _ fields -> not (null fields)
       HandOwnedEventOutput {} -> True
+
+-- | Whether a guard or write renders a direct read of the command payload
+-- binder (@d.field@). This follows 'renderKeikiPredicate' and
+-- 'renderKeikiTerm': a command field is read through the binder unless it is
+-- a comparison operand that lowers to a projection alias, and a projected
+-- field always goes through an alias. A guard or write that reads only
+-- registers leaves the binder unused (BUG-19).
+readsPayloadBinder :: TypedScalarExpr -> Bool
+readsPayloadBinder expression = case (.node) expression of
+  TypedEqual left right -> any operand [left, right]
+  TypedNotEqual left right -> any operand [left, right]
+  TypedCompare _ left right -> any operand [left, right]
+  TypedRoot ScalarCommandRoot {} -> True
+  _ -> any readsPayloadBinder (typedExpressionChildren expression)
+  where
+    operand child = case ((.valueType) child, (.node) child) of
+      (AggregateStructuralEnum {}, TypedRoot {}) -> False
+      (AggregateNominal nominal, TypedRoot {})
+        | nominalComparisonProjection nominal -> False
+      _ -> readsPayloadBinder child
 
 renderProjectionAliasBinding :: HaskellImportPlan -> Agg -> Transition -> ProjectionAlias -> Text
 renderProjectionAliasBinding importPlan aggregate transition alias =
@@ -9972,12 +10014,7 @@ emitEventStream a =
             <> [nominal | expression <- outcomeExpressions, nominal <- typedGeneratedNominals expression]
         )
     generatedLiteralNominals =
-      stableNominals
-        [ nominal
-        | expression <- outcomeExpressions,
-          literal <- typedExpressionLiterals expression,
-          nominal <- typedGeneratedNominals literal
-        ]
+      stableNominals (concatMap typedParsedLiteralNominals outcomeExpressions)
     generatedOutcomeNominalImports =
       generatedNominalTypeImportsWithParsers
         (aggregateCheckedService a)

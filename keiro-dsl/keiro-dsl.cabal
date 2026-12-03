@@ -2494,6 +2494,71 @@ test-suite keiro-dsl-conformance-mapped-register-construction
     text >=2.1 && <2.2,
     time >=1.12 && <1.15,
 
+-- BUG-17 and BUG-18: guarded pairs out of the initial state, and transducers
+-- whose nominal guards need neither RegFieldsOf nor an ID parser.
+test-suite keiro-dsl-conformance-initial-guarded-pair
+  import: warnings, generated-output
+  default-extensions: OverloadedLabels
+  type: exitcode-stdio-1.0
+  hs-source-dirs: test/conformance-initial-guarded-pair
+  main-is: Main.hs
+  other-modules:
+    Generated.InitialGuardedPair.BehaviorSourceMap
+    Generated.InitialGuardedPair.CommandSplit.BehaviorContract
+    Generated.InitialGuardedPair.CommandSplit.Codec
+    Generated.InitialGuardedPair.CommandSplit.Domain
+    Generated.InitialGuardedPair.CommandSplit.EventStream
+    Generated.InitialGuardedPair.CommandSplit.Harness
+    Generated.InitialGuardedPair.CommandSplit.Projection
+    Generated.InitialGuardedPair.CommandSplit.Transducer
+    Generated.InitialGuardedPair.EnumRegisterGuard.BehaviorContract
+    Generated.InitialGuardedPair.EnumRegisterGuard.Codec
+    Generated.InitialGuardedPair.EnumRegisterGuard.Domain
+    Generated.InitialGuardedPair.EnumRegisterGuard.EventStream
+    Generated.InitialGuardedPair.EnumRegisterGuard.Harness
+    Generated.InitialGuardedPair.EnumRegisterGuard.Projection
+    Generated.InitialGuardedPair.EnumRegisterGuard.Transducer
+    Generated.InitialGuardedPair.IdLiteralGuard.BehaviorContract
+    Generated.InitialGuardedPair.IdLiteralGuard.Codec
+    Generated.InitialGuardedPair.IdLiteralGuard.Domain
+    Generated.InitialGuardedPair.IdLiteralGuard.EventStream
+    Generated.InitialGuardedPair.IdLiteralGuard.Harness
+    Generated.InitialGuardedPair.IdLiteralGuard.Projection
+    Generated.InitialGuardedPair.IdLiteralGuard.Transducer
+    Generated.InitialGuardedPair.Inspection
+    Generated.InitialGuardedPair.Nominals
+    Generated.InitialGuardedPair.Nominals.Internal
+    Generated.InitialGuardedPair.RegisterSplit.BehaviorContract
+    Generated.InitialGuardedPair.RegisterSplit.Codec
+    Generated.InitialGuardedPair.RegisterSplit.Domain
+    Generated.InitialGuardedPair.RegisterSplit.EventStream
+    Generated.InitialGuardedPair.RegisterSplit.Harness
+    Generated.InitialGuardedPair.RegisterSplit.Projection
+    Generated.InitialGuardedPair.RegisterSplit.Transducer
+    Generated.InitialGuardedPair.ReplayAudit
+    Generated.InitialGuardedPair.SilentSibling.BehaviorContract
+    Generated.InitialGuardedPair.SilentSibling.Codec
+    Generated.InitialGuardedPair.SilentSibling.Domain
+    Generated.InitialGuardedPair.SilentSibling.EventStream
+    Generated.InitialGuardedPair.SilentSibling.Harness
+    Generated.InitialGuardedPair.SilentSibling.Projection
+    Generated.InitialGuardedPair.SilentSibling.Transducer
+    InitialGuardedPair.CommandSplit.BehaviorHoles
+    InitialGuardedPair.EnumRegisterGuard.BehaviorHoles
+    InitialGuardedPair.IdLiteralGuard.BehaviorHoles
+    InitialGuardedPair.RegisterSplit.BehaviorHoles
+    InitialGuardedPair.SilentSibling.BehaviorHoles
+
+  build-depends:
+    aeson >=2.2 && <2.3,
+    base >=4.21 && <5,
+    containers >=0.6 && <0.8,
+    deepseq >=1.4 && <1.6,
+    keiki >=0.9 && <0.10,
+    keiro,
+    text >=2.1 && <2.2,
+    time >=1.12 && <1.15,
+
 -- IR-68: pins which same-event guarded pairs Keiki's default validation
 -- reports as InversionAmbiguity on generated transducers.
 test-suite keiro-dsl-conformance-replay-disjointness

@@ -1,0 +1,27 @@
+BUG-19 reproduction: keiro-dsl built from keiro master at b23957d5 plus the BUG-17 and BUG-18 fixes of plans 354 and 355 (the shape needs BUG-18's fix only because this reduction puts the pair in the initial state; the binder defect is independent of it), in the project Nix shell, GHC 9.12.4, aarch64-darwin, 2026-12-03 UTC.
+
+Source (aggregate SilentSibling of keiro-dsl/test/fixtures/initial-guarded-pair.keiro):
+
+  Open -- Touch -->
+    guard reg.flag == false
+    goto Open
+
+Generated before the fix:
+
+      B.onCmd inCtorTouch $ \d -> B.do
+        B.requireGuard $
+          B.reg @"flag" .== K.lit False
+        B.noEmit
+        B.goto SilentSiblingOpen
+
+$ nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-initial-guarded-pair
+
+test/conformance-initial-guarded-pair/Generated/InitialGuardedPair/SilentSibling/Transducer.hs:35:30: error: [GHC-40910] [-Wunused-matches, Werror=unused-matches]
+    Defined but not used: ‘d’
+   |
+35 |       B.onCmd inCtorTouch $ \d -> B.do
+   |                              ^
+
+Generated after the fix:
+
+      B.onCmd inCtorTouch $ \_d -> B.do

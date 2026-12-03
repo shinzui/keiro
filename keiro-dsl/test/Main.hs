@@ -1991,6 +1991,7 @@ main = hspec $ do
             "mapped-register-construction.keiro",
             "mapped-write-projection.keiro",
             "replay-disjointness.keiro",
+            "initial-guarded-pair.keiro",
             "mapped-structural-enum-equality.keiro",
             "mapped-structural-enum-equality-history/guarded.keiro",
             "mapped-structural-enum-equality-history/data-only.keiro",
@@ -3694,6 +3695,42 @@ main = hspec $ do
       transducer `shouldSatisfy` T.isInfixOf "commandValuesFooBar2 = K.inpProj"
       transducer `shouldSatisfy` T.isInfixOf "registerValuesFooBar2 = K.regProj"
 
+    it "admits guarded transitions for one command out of the initial state (BUG-18)" $ do
+      source <- readTestText "test/fixtures/initial-guarded-pair.keiro"
+      spec <- parseInlineSpec "<initial-guarded-pair>" source
+      errorCodes spec `shouldBe` []
+      let modules = scaffoldModules (defaultContext (spec.context)) spec
+          harness = generatedTextEndingIn "RegisterSplit/Harness.hs" modules
+          count needle = T.count needle harness
+      -- One probe of each kind for the command, not one per transition.
+      count "\nacceptDecide :: Bool\n" `shouldBe` 1
+      count "\nforwardReplayDecide :: [(String, Bool)]\n" `shouldBe` 1
+      count "\"accepts Decide from RegisterSplitOpen\"" `shouldBe` 1
+      harness `shouldSatisfy` T.isInfixOf "lands (Decide (DecideData \"sample-note\")) RegisterSplitDone"
+      harness `shouldSatisfy` T.isInfixOf "lands (Decide (DecideData \"sample-note\")) RegisterSplitOpen"
+      -- A sibling that emits nothing may be the one the sample takes.
+      generatedTextEndingIn "SilentSibling/Harness.hs" modules `shouldSatisfy` T.isInfixOf "    Just (_, _, []) -> []"
+      harness `shouldNotSatisfy` T.isInfixOf "    Just (_, _, []) -> []"
+      -- A hole-owned transition keeps its own witness probe, so sharing the
+      -- command with another initial transition is still refused, and located.
+      holeOwned <- parseInlineSpec "<initial-guarded-pair hole-owned>" (T.replace "    guard reg.flag == false\n    emit Decided\n    goto Open\n" "    implementation hole\n    emit Decided\n    goto Open\n" source)
+      [diagnostic.code | diagnostic <- validateSpec holeOwned, diagnostic.code == GeneratedOccurrenceCollision] `shouldNotBe` []
+
+    it "imports and binds only what a register-only guard uses (BUG-17, BUG-19)" $ do
+      source <- readTestText "test/fixtures/initial-guarded-pair.keiro"
+      spec <- parseInlineSpec "<initial-guarded-pair>" source
+      let modules = scaffoldModules (defaultContext (spec.context)) spec
+          enumGuard = generatedTextEndingIn "EnumRegisterGuard/Transducer.hs" modules
+          idGuard = generatedTextEndingIn "IdLiteralGuard/Transducer.hs" modules
+          silent = generatedTextEndingIn "SilentSibling/Transducer.hs" modules
+      enumGuard `shouldSatisfy` T.isInfixOf "K.regProj GeneratedNominals."
+      enumGuard `shouldNotSatisfy` T.isInfixOf "RegFieldsOf"
+      idGuard `shouldNotSatisfy` T.isInfixOf "RegFieldsOf"
+      idGuard `shouldNotSatisfy` T.isInfixOf "parseCaseId"
+      -- The guarded transition that emits and writes nothing never reads the command.
+      silent `shouldSatisfy` T.isInfixOf "B.onCmd inCtorTouch $ \\_d -> B.do\n        B.requireGuard $\n          B.reg @\"flag\" .== K.lit False\n        B.noEmit"
+      silent `shouldSatisfy` T.isInfixOf "B.onCmd inCtorTouch $ \\d -> B.do"
+
     it "refuses a projected field in a write expression at the projection (BUG-16)" $ do
       source <- readTestText "test/fixtures/mapped-write-projection.keiro"
       let writeLine = "    write ceiling := reg.limits.ceiling\n"
@@ -4212,21 +4249,27 @@ main = hspec $ do
         unless (secondCode == ExitSuccess) (expectationFailure (secondOut <> secondErr))
         treeSnapshot out `shouldReturn` firstTree
 
+    -- Generated transitions for one command share one probe (BUG-18). A
+    -- hole-owned transition keeps its own witness probe, so it still collides.
     it "refuses duplicate live initial harness helpers with both source locations" $ do
-      spec <-
-        parseInlineSpec "<initial-helper-collision>" $
-          T.unlines
-            [ "language keiro-dsl 4",
-              "context helper-collision",
-              "aggregate Journey",
-              "  regs",
-              "  states Empty Active",
-              "  command Start { current:Bool }",
-              "  event Started = fields(Start)",
-              "  Empty -- Start --> guard cmd.current == true ; emit Started ; goto Active",
-              "  Empty -- Start --> guard cmd.current == false ; emit Started ; goto Active"
-            ]
-      let collisions = [diagnostic | diagnostic <- validateSpec spec, (.code) diagnostic == GeneratedOccurrenceCollision]
+      let journey secondBody =
+            parseInlineSpec "<initial-helper-collision>" $
+              T.unlines
+                [ "language keiro-dsl 4",
+                  "context helper-collision",
+                  "aggregate Journey",
+                  "  regs",
+                  "  states Empty Active",
+                  "  command Start { current:Bool }",
+                  "  event Started = fields(Start)",
+                  "  Empty -- Start --> guard cmd.current == true ; emit Started ; goto Active",
+                  "  Empty -- Start --> " <> secondBody <> " ; emit Started ; goto Active"
+                ]
+          collisionsOf candidate = [diagnostic | diagnostic <- validateSpec candidate, (.code) diagnostic == GeneratedOccurrenceCollision]
+      generated <- journey "guard cmd.current == false"
+      collisionsOf generated `shouldBe` []
+      spec <- journey "implementation hole"
+      let collisions = collisionsOf spec
       map (.line) collisions `shouldBe` [9, 9]
       collisions `shouldSatisfy` all (elem (8, "'Start' also normalizes here") . (.relatedLocations))
 

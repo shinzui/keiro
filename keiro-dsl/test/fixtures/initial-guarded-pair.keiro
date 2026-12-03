@@ -1,0 +1,118 @@
+language keiro-dsl 6
+context initial-guarded-pair
+
+# Regression fixture for BUG-17 and BUG-18. The generated modules compile under
+# the package's -Werror and each generated harness must pass.
+
+id CaseId prefix=case
+enum Fallback { Declared=declared Undeclared=undeclared }
+
+# BUG-18: two guarded transitions for one command out of the initial state,
+# separated by a Bool register. Both emit the same event.
+aggregate RegisterSplit
+  regs
+    flag Bool = False
+  states Open Done
+
+  command Decide { note:Text }
+  event Decided = fields(Decide)
+
+  Open -- Decide -->
+    guard reg.flag == true
+    emit Decided
+    goto Done
+
+  Open -- Decide -->
+    guard reg.flag == false
+    emit Decided
+    goto Open
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
+
+# BUG-18: the same shape separated by a command field, with different events.
+aggregate CommandSplit
+  regs
+    seen Bool = False
+  states Open Fast Slow
+
+  command Decide { urgent:Bool }
+  event DecidedFast = fields(Decide)
+  event DecidedSlow = fields(Decide)
+
+  Open -- Decide -->
+    guard cmd.urgent == true
+    emit DecidedFast
+    goto Fast
+
+  Open -- Decide -->
+    guard cmd.urgent == false
+    emit DecidedSlow
+    goto Slow
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
+
+# BUG-18: one of the pair emits nothing, and it is the one the sample takes.
+aggregate SilentSibling
+  regs
+    flag Bool = False
+  states Open Done
+
+  command Touch { note:Text }
+  event Touched = fields(Touch)
+
+  Open -- Touch -->
+    guard reg.flag == true
+    emit Touched
+    goto Done
+
+  Open -- Touch -->
+    guard reg.flag == false
+    goto Open
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
+
+# BUG-17: the only projection alias is register-rooted (a bare enum register
+# compared with a constructor), so the transducer must not import RegFieldsOf.
+aggregate EnumRegisterGuard
+  regs
+    fallback Fallback = Declared
+  states Empty Open Done
+
+  command Start { note:Text }
+  command Decide { note:Text }
+  event Started = fields(Start)
+  event Decided = fields(Decide)
+
+  Empty -- Start -->
+    emit Started
+    goto Open
+
+  Open -- Decide -->
+    guard reg.fallback == Fallback.Declared
+    emit Decided
+    goto Done
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
+
+# BUG-17: an identifier literal as a comparison operand lowers to wire text, so
+# the transducer must not import parseCaseId.
+aggregate IdLiteralGuard
+  regs
+    caseId CaseId = placeholder
+  states Empty Open Done
+
+  command Start { note:Text }
+  command Decide { note:Text }
+  event Started = fields(Start)
+  event Decided = fields(Decide)
+
+  Empty -- Start -->
+    emit Started
+    goto Open
+
+  Open -- Decide -->
+    guard reg.caseId == CaseId("case_01h455vb4pex5vsknk084sn02q")
+    emit Decided
+    goto Done
+
+  wire kind=ctorName fields=camelCase schemaVersion=1

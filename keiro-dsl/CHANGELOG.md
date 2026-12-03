@@ -23,6 +23,18 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
 
 ### Fixed
 
+- Two or more guarded transitions for one command out of the initial state now
+  pass `check` and scaffold. They were refused with `GeneratedOccurrenceCollision`
+  and `GeneratedPlanningInvariantViolation` because the generated harness named
+  one probe per transition by command. The harness now has one acceptance probe
+  and one forward/replay probe per command. A hole-owned initial transition that
+  shares its command with another initial transition is still refused. Generated
+  harnesses for a command with a single initial transition are unchanged.
+- Generated transducers no longer contain names they do not use, which failed
+  under `-Werror`: `import Keiki.Generics (RegFieldsOf)` when every projection
+  alias is register-rooted, `parse<Id>` for an identifier literal that is a
+  comparison operand (also in the event-stream module), and the payload binder
+  `d` for a guarded or writing transition that never reads the command.
 - `keiro-dsl diff` no longer ends in `NonEmpty.fromList: empty list` when an old
   replay body has no live transition left and the candidate keeps part of it as a
   replay-only transition. The comparator reports `AggGuardTightened` with the

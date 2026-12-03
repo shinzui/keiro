@@ -6,7 +6,9 @@ generated:
   by: process:claude-code
   at: "2026-12-03T02:57:21Z"
 bugId: BUG-17
-status: confirmed
+status: fixed
+fixedVersion: "unreleased"
+resolution: "Plan 354 imports RegFieldsOf only when an alias is command-rooted and parse<Id> only for a literal rendered through the parser."
 severity: degraded
 origin: mori://shinzui/keiro
 affects: mori://shinzui/keiro/packages/keiro-dsl
@@ -30,7 +32,7 @@ reviews:
     provider: anthropic
     model: claude-fable-5-2
     effort: unspecified
-    context: "Owner report. The RegFieldsOf import was reproduced from the reduced specification with the built executable; both GHC errors were observed when compiling an earlier form of keiro-dsl/test/fixtures/replay-disjointness.keiro inside the keiro-dsl package. The cause was read in keiro-dsl/src/Keiro/Dsl/Scaffold.hs. No fix has been attempted and there is no plan."
+    context: "Owner report. The RegFieldsOf import was reproduced from the reduced specification with the built executable; both GHC errors were observed when compiling an earlier form of keiro-dsl/test/fixtures/replay-disjointness.keiro inside the keiro-dsl package. The cause was read in keiro-dsl/src/Keiro/Dsl/Scaffold.hs."
 ---
 
 # A transducer with only register-rooted nominal comparisons imports names it does not use
@@ -75,3 +77,17 @@ suites do not show it because their nominal guards also read a command field.
 Emit the `RegFieldsOf` import only when some alias is command-rooted, and the
 `parse<Id>` import only for literals the renderer passes to the parser. Add a
 conformance aggregate whose only guard is a register-rooted nominal comparison.
+
+## Resolution
+
+Fixed on master on 2026-12-03 (UTC) under [ExecPlan 354](../plans/354-emit-transducer-imports-only-for-names-the-module-uses-to-fix-bug-17.md), as the
+possible fix describes. `commandRootedProjection` decides the `RegFieldsOf` import and
+`typedParsedLiteralNominals` decides the parser import, in the transducer and in the
+event-stream module, which had the same literal rule. The compiled suite
+`keiro-dsl-conformance-initial-guarded-pair` contains an aggregate for each import
+(`EnumRegisterGuard`, `IdLiteralGuard`) and builds under the package's `-Werror`.
+The 63 existing conformance suites regenerate byte-for-byte unchanged.
+
+The same suite found a third unused name of this kind,
+[BUG-19](19-transducer-binds-the-command-payload-unused-for-a-register-only-transition.md),
+fixed under the same plan.

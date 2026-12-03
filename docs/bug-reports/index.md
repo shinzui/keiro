@@ -22,6 +22,7 @@ okf_version: "0.2"
 - [keiro-dsl check crashes on a mapped register projection used in a write expression](16-check-crashes-on-a-mapped-register-projection-in-a-write-expression.md) - Strict check terminated with an uncaught MissingHaskellReference raised from the scaffold planner when a write expression subtracted a field projected from a mapped structural register.
 - [A transducer with only register-rooted nominal comparisons imports names it does not use](17-transducer-imports-unused-names-for-register-rooted-nominal-guards.md) - The generated transducer imports RegFieldsOf, and parse<Id> for a guard literal, when no command-rooted alias or parsed literal uses them, so it fails to compile under -Werror.
 - [Two guarded transitions for one command out of the initial state are refused by a generated-name collision](18-initial-state-guarded-pair-refused-by-harness-name-collision.md) - check refuses two transitions for one command out of the initial state with a harness name collision and an internal planning invariant, while the same pair out of any other state passes.
+- [A transition that reads only registers binds the command payload unused](19-transducer-binds-the-command-payload-unused-for-a-register-only-transition.md) - The generated transducer names the payload binder d for any guarded or writing transition, so one that never reads the command fails to compile under -Werror.
 
 ## Status and plan coverage
 
@@ -50,8 +51,9 @@ steps in plans 299, 300, and 301 are still unchecked.
 | [BUG-14](14-untraced-timer-reschedule-clears-stored-trace-context.md) | `fixed` | [349](../plans/349-preserve-stored-timer-trace-context-across-untraced-reschedules-to-fix-bug-14.md) | Re-arm keeps the stored trace pair when untraced and replaces it when traced; the durable tracing regression failed before the fix, and the full suite and verification gate pass. `fixedVersion: unreleased`. [Original reproduction](evidence/BUG-14-untraced-reschedule-clears-trace-context.txt). |
 | [BUG-15](15-diff-crashes-on-an-empty-replay-body-list.md) | `fixed` | [351](../plans/351-make-keiro-dsl-diff-total-over-empty-replay-body-lists-to-fix-bug-15.md) | The comparator classifies a removed replay body beside a partial replay-only twin and writes the report; the unit and command-line regressions failed before the fix. `fixedVersion: unreleased`. [Owner reproduction](evidence/BUG-15-master-partial-replay-twin-crash.txt). |
 | [BUG-16](16-check-crashes-on-a-mapped-register-projection-in-a-write-expression.md) | `fixed` | [352](../plans/352-plan-transducer-imports-for-write-expression-root-types-to-fix-bug-16.md) | `check` refuses a projected field in a write expression with a located error instead of crashing; Keiki admits projections in guards only, so the source is unsupported. `fixedVersion: unreleased`. [Owner reproduction](evidence/BUG-16-master-write-projection-import-crash.txt). |
-| [BUG-17](17-transducer-imports-unused-names-for-register-rooted-nominal-guards.md) | `confirmed` | No plan for this failure | Open; found and reproduced by the owning repository while building plan 353's characterization suite. [Reproduction](evidence/BUG-17-master-unused-transducer-imports.txt). |
-| [BUG-18](18-initial-state-guarded-pair-refused-by-harness-name-collision.md) | `confirmed` | No plan for this failure | Open; found and reproduced by the owning repository while building plan 353's characterization suite. [Reproduction](evidence/BUG-18-master-initial-state-pair-harness-collision.txt). |
+| [BUG-17](17-transducer-imports-unused-names-for-register-rooted-nominal-guards.md) | `fixed` | [354](../plans/354-emit-transducer-imports-only-for-names-the-module-uses-to-fix-bug-17.md) | Imports follow use; compiled regression in `keiro-dsl-conformance-initial-guarded-pair`. [Reproduction](evidence/BUG-17-master-unused-transducer-imports.txt). |
+| [BUG-18](18-initial-state-guarded-pair-refused-by-harness-name-collision.md) | `fixed` | [355](../plans/355-probe-an-initial-state-command-once-so-guarded-initial-pairs-scaffold-to-fix-bug-18.md) | One probe per command; a hole-owned transition sharing its command is still refused. [Reproduction](evidence/BUG-18-master-initial-state-pair-harness-collision.txt). |
+| [BUG-19](19-transducer-binds-the-command-payload-unused-for-a-register-only-transition.md) | `fixed` | [354](../plans/354-emit-transducer-imports-only-for-names-the-module-uses-to-fix-bug-17.md) | Found by the BUG-17/18 regression suite and fixed with it. [Reproduction](evidence/BUG-19-master-unused-payload-binder.txt). |
 
 BUG-10 was added on 2026-10-13 after the historical audit above. Its two failing
 assertions share one reproduction. Later that day the owning repository validated the
@@ -89,4 +91,6 @@ edge update.
 
 BUG-17 and BUG-18 were found by the owning repository on 2026-12-03 (UTC) while building the
 replay disjointness characterization suite of plan 353. Both reproduce from reduced
-specifications; neither has a plan. The suite's fixture is shaped to avoid both.
+specifications. Both were fixed the same day under plans 354 and 355, whose regression
+suite found BUG-19, fixed under plan 354. One part of BUG-18 remains: a hole-owned
+initial transition that shares its command with another is still refused.

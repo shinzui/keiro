@@ -238,7 +238,13 @@ Scaffolding emits one live `acceptStart` probe. A live initial edge declared
 the generated behavior contract. Its forward/replay rows are labelled
 `hole witness filled` and `hole witness verified`; the contract checks exact
 edge attribution, emitted values, persisted-codec decoding, final vertex, and
-every register. Generated-owned initial edges retain their synthetic probes. The replay-only sibling is
+every register. Generated-owned initial edges retain their synthetic probes. Several
+generated live edges for one command out of the initial state share one
+`accept<Command>` probe and one `forwardReplay<Command>` probe: acceptance passes
+when one of the edges fires on its own sample command and reaches its target, so
+it does not show that every guarded edge is reachable. A hole-owned initial edge
+cannot share its command with another live initial edge; `check` reports
+`GeneratedOccurrenceCollision`. The replay-only sibling is
 proved through its generated `ReplayWitness`, not through `step`. An initial
 replay-only command with no live sibling likewise receives replay evidence but
 no `accept<Command>` helper. Generated predicate verification and behavior
