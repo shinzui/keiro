@@ -174,6 +174,7 @@ haskell-build:
 
 [group('haskell')]
 haskell-test:
+    cabal test keiro:test:workflow-recording-test
     cabal test keiro-test
     cabal test keiro-retention
     cabal test keiro-pgmq-test
