@@ -106,6 +106,20 @@ on the two fixtures in Concrete Steps.
   initial state `Empty`, and every enum or identifier guard also reads a command field.
   Milestone 2's fixtures must do the same until those are fixed.
 
+- Adding a conformance suite needs four things the plan did not list. The fixture must
+  be named in the source-language inventory example in `keiro-dsl/test/Main.hs`. The
+  suite's `keiro-dsl-ledger.*.txt` and `keiro-dsl-cabal-fragment.*.txt` are matched by
+  `.gitignore` and must be added with `git add -f`, or `just conformance-corpus-policy`
+  reports that no plan entry regenerates the suite. `keiro-dsl/generated-haskell-edition-idiomatic-v2.md`
+  must be regenerated with `python3 scripts/generate-record-migration-manifests.py`.
+  And the corpus policy refuses to run with uncommitted corpus paths, so commit before
+  running `just verify`.
+
+- Verification of Milestone 1: the new suite and the inventory example pass, and
+  `just release-static generated-name-policy conformance-corpus-policy` passes on the
+  committed tree. No file under `keiro-dsl/src` changed in this milestone, and the full
+  `just verify` was not re-run after it.
+
 - A third case of the same gap was fixed under plan 352: a projected field in a write
   expression passed `check` and was refused by Keiki as `ProjectionOutsideGuard`. That
   one is now a `check` error. It suggests treating "which Keiki default-validation
