@@ -1,0 +1,60 @@
+{
+  "edges": [],
+  "effectiveSemanticContract": {
+    "languageSupport": "candidate",
+    "languageVersion": 6,
+    "runtimeSemantics": "keiro-dsl/runtime-semantics/5"
+  },
+  "generator": {
+    "tool": "keiro-dsl",
+    "version": "<version>"
+  },
+  "members": [
+    {
+      "declaredLanguageVersion": 6,
+      "effectiveLanguageVersion": 6,
+      "path": "workflow-fragments.keiro",
+      "sha256": "sha256:a20e1287d2cd04e474f633ef6a47f53e8ecc8d3af16c11acab70eaaf3939394b"
+    }
+  ],
+  "nodes": [
+    {
+      "context": "fixture-agent",
+      "details": {
+        "input": "RunJob",
+        "output": "RunResult",
+        "stableName": "fixture.agent-run",
+        "steps": [
+          {
+            "form": "step",
+            "label": "open-session"
+          },
+          {
+            "form": "extension",
+            "label": "flows",
+            "rule": "prefixed"
+          },
+          {
+            "form": "extension",
+            "label": "openFlows",
+            "rule": "open"
+          },
+          {
+            "form": "step",
+            "label": "record-finish"
+          }
+        ]
+      },
+      "kind": "workflow",
+      "line": 4,
+      "member": "workflow-fragments.keiro",
+      "name": "AgentRun"
+    }
+  ],
+  "schema": "keiro-dsl/service-topology/2",
+  "service": "workflow-fragments",
+  "source": {
+    "kind": "source",
+    "path": "workflow-fragments.keiro"
+  }
+}

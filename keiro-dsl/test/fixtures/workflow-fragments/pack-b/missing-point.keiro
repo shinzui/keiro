@@ -1,0 +1,8 @@
+language keiro-dsl 6
+context reports-pack
+
+fragment ReportFlows
+  name "reports"
+  of "fixture.agent-run" at missing
+  body
+    child reports-generate id input via reportId -> Report

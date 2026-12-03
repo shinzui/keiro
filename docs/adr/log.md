@@ -1,6 +1,12 @@
 # Bundle Update Log
 
 ## 2026-12-03
+
+* **Addition**: ADR-66 records fragment ownership, composition validation, evolution verdicts and database-free recording.
+
+
+* **Update**: ADR-62 adds schema /3 for workflow fragments and extension points.
+
 * **Update**: ADR-58 adds the workflow release guard and pins an immutable recording source per CSV family.
 
 ## 2026-12-02

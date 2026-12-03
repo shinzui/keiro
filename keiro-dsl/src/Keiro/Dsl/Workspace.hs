@@ -66,6 +66,7 @@ module Keiro.Dsl.Workspace
     oneMemberWorkspace,
     oneMemberParsedWorkspace,
     oneMemberParsedDocumentWorkspace,
+    emptyWorkspaceBaseline,
     checkedWorkspace,
     checkWorkspace,
     checkWorkspaceForService,
@@ -763,6 +764,35 @@ oneMemberWithIndex path parsedSource sourceIndex =
     service = checkedSource parsedSource
     spec = (.spec) parsedSource
     relative = takeFileName path
+
+-- | The sound old side when every current member is new at the adoption ref.
+emptyWorkspaceBaseline :: WorkspaceSpec -> WorkspaceSpec
+emptyWorkspaceBaseline workspace =
+  WorkspaceSpec
+    { service = workspace.service,
+      manifestPath = workspace.manifestPath,
+      languageContract = workspace.languageContract,
+      context = workspace.context,
+      runtimePackage = workspace.runtimePackage,
+      moduleRoot = workspace.moduleRoot,
+      layout = workspace.layout,
+      members = [],
+      mergedSpec =
+        Spec
+          { context = workspace.mergedSpec.context,
+            moduleRoot = workspace.mergedSpec.moduleRoot,
+            layout = workspace.mergedSpec.layout,
+            ids = [],
+            enums = [],
+            rules = [],
+            nominalScalars = workspace.mergedSpec.nominalScalars,
+            mapped = [],
+            nodes = []
+          },
+      sourceIndex = emptySemanticSourceIndex,
+      lineMap = LineMap [],
+      ownership = OwnershipIndex mempty mempty
+    }
 
 -- | Recover the contract-preserving semantic input from a composed workspace.
 -- Composition has already proved that every member selects this one effective
@@ -1639,6 +1669,10 @@ instance HasLocs WireField
 instance HasLocs WireSource
 
 instance HasLocs WireSpec
+
+instance HasLocs ExtensionRule
+
+instance HasLocs FragmentNode
 
 instance HasLocs WorkflowNode
 

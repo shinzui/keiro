@@ -59,6 +59,56 @@ patch.
 Workflow behavior remains hand-owned. The scaffold generates durable facts and
 runtime wiring, not the workflow's business body.
 
+## Workflow fragments
+
+Candidate Language 6 lets a host workflow declare named extension points and
+lets separate packages declare the labels their code journals there.
+
+```text
+workflow AgentRun
+  name "agent.run"
+  in RunJob
+  out RunResult
+  id from input via runJobId
+  body
+    step open-session -> SessionId
+    extension flows prefixed
+    step finish -> RunResult
+```
+
+The fragment lives in the package that implements it. The string after `of`
+matches the host's stable `name`.
+
+```text
+language keiro-dsl 6
+context examples-pack
+
+fragment ExamplesFlows
+  name "examples"
+  of "agent.run" at flows
+  body
+    step examples-classify -> Classification
+    await examples-review -> ReviewDecision
+    patch examples-audit-v1 {
+      step examples-audit -> AuditRecord
+    }
+```
+
+A fragment may declare steps, awaits, sleeps, children and nested patches.
+The host owns rotation. For a `prefixed` point, each declared label and patch
+ID starts with the fragment's stable name followed by a hyphen. An open point
+allows any valid label. Every fragment of a workflow shares its journal, so
+labels and patch IDs must be unique across all of that workflow's points.
+
+The composing executable calls fragment code at the indicated point, checks
+its composition with `keiro-dsl check`, includes the selected fragments'
+patches in `WorkflowRunOptions.activePatches`, and signals their awaits in
+application code. A DSL `signal` operation targets an await declared by the
+host workflow. Generated `FragmentFacts` lists the declared body and each
+kind of label in order. Use the facts with the recording interpreter to test
+a hand-written body. [Composition files](keiro-dsl-cli.md#composition-files),
+[recording journal keys](durable-workflows.md#record-journal-keys-in-unit-tests).
+
 ## Operations
 
 Operations name application entry points. Four shapes are supported. Operation

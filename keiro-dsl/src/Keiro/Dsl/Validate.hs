@@ -20,6 +20,10 @@ module Keiro.Dsl.Validate
     runtimeTimerStatuses,
     canonicalEnvelopeHeaders,
     validateService,
+    validateFragment,
+    FragmentDiagnostic (..),
+    validateFragmentNames,
+    validateFragmentsAgainstHost,
     validateSpec,
     derivedQueueTrio,
     sagaCategoryError,
@@ -165,8 +169,6 @@ data DiagnosticCode
   | ProcessInputChanged
   | WorkflowShapeChanged
   | WorkflowBodyChanged
-  | WorkflowStableNameChanged
-  | WorkflowPatchRemoved
   | WorkflowContinueSeedChanged
   | WqOrderingChanged
   | WqProvisionChanged
@@ -623,6 +625,22 @@ data DiagnosticCode
     -- that accepts every named event.
     InputSourceUnresolvedIntake
   | InputSourceEventNotAccepted
+  | WorkflowExtensionDuplicate
+  | WorkflowExtensionNotTopLevel
+  | FragmentItemNotAllowed
+  | FragmentDuplicateName
+  | FragmentHostUnresolved
+  | FragmentExtensionPointUnresolved
+  | FragmentLabelCollision
+  | FragmentPatchCollision
+  | FragmentLabelPrefixRequired
+  | WorkflowExtensionPointAdded
+  | WorkflowExtensionPointRemoved
+  | WorkflowExtensionRuleChanged
+  | FragmentStableNameChanged
+  | CompositionMembershipChanged
+  | WorkflowStableNameChanged
+  | WorkflowPatchRemoved
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | Which command pipeline can actually produce a given 'DiagnosticCode'.
@@ -771,6 +789,11 @@ diagnosticOrigin diagnosticCode = case diagnosticCode of
   VersionBumped -> DiffDiagnostic
   WireSpecChanged -> DiffDiagnostic
   WorkflowBodyChanged -> DiffDiagnostic
+  WorkflowExtensionPointAdded -> DiffDiagnostic
+  WorkflowExtensionPointRemoved -> DiffDiagnostic
+  WorkflowExtensionRuleChanged -> DiffDiagnostic
+  FragmentStableNameChanged -> DiffDiagnostic
+  CompositionMembershipChanged -> DiffDiagnostic
   WorkflowContinueSeedChanged -> DiffDiagnostic
   WorkflowEvolutionGuardAdded -> DiffDiagnostic
   WorkflowPatchRemoved -> DiffDiagnostic
@@ -868,7 +891,7 @@ validateSpec = validateService . legacyCheckedService
 
 validateCheckedSpec :: EffectiveLanguageContract -> Either (NE.NonEmpty TypeGraphError) TypeGraph -> ProjectionSupplyAnalysis -> Spec -> [Diagnostic]
 validateCheckedSpec languageContract typeGraphResult supplyAnalysis spec =
-  sortOn (.line) (validateNames languageContract typeGraphResult spec ++ validateMapped languageContract typeGraphResult spec ++ validateNominal languageContract spec ++ validateAggregateTypes languageContract typeGraphResult spec ++ specLevelRules languageContract supplyAnalysis spec ++ concatMap (validateNode languageContract typeGraphResult supplyAnalysis spec) ((.nodes) spec))
+  sortOn (.line) (validateNames languageContract typeGraphResult spec ++ validateMapped languageContract typeGraphResult spec ++ validateNominal languageContract spec ++ validateAggregateTypes languageContract typeGraphResult spec ++ specLevelRules languageContract supplyAnalysis spec ++ validateSpecFragments spec ++ concatMap (validateNode languageContract typeGraphResult supplyAnalysis spec) ((.nodes) spec))
 
 -- | Rules added before language 4 ships consult the effective semantic
 -- contract, not the numeric source spelling. Versions 1 through 3 retain their
@@ -1915,6 +1938,7 @@ validateNames languageContract typeGraphResult spec =
       NExternalRead externalRead -> pascalizedNodeName "external read" (externalReadNodeIdentity externalRead) ((.loc) externalRead)
       NProjectionOwner owner -> pascalizedNodeName "projection owner" ((.name) owner) ((.loc) owner)
       NWorkflow workflow -> workflowNames workflow
+      NFragment fragment -> pascalizedNodeName "fragment" fragment.id fragment.loc
       NOperation _ -> []
 
     aggregateNames aggregate =
@@ -2057,9 +2081,10 @@ validateNames languageContract typeGraphResult spec =
         Left _ -> (.context) spec
 
     nodeModuleOccurrences =
-      [ HaskellName.plannedOccurrence contextSegment HaskellName.ModuleSpace "" rendered site
+      [ HaskellName.plannedOccurrence contextSegment HaskellName.ModuleSpace role rendered site
       | node <- (.nodes) spec,
         let (category, raw, anchor) = nodeNameAndLoc node,
+        let role = if category == "fragment" then "FragmentFacts" else "",
         let site = nameSite HaskellName.NodeModuleSite category raw anchor,
         Right derived <- [HaskellName.deriveHaskellName HaskellName.LogicalIdentifier site],
         let rendered = HaskellName.renderUpperCamelName ((.upperCamel) derived)
@@ -2296,6 +2321,7 @@ validateNames languageContract typeGraphResult spec =
       NExternalRead value -> ("external-read", externalReadNodeIdentity value, (.loc) value)
       NProjectionOwner value -> ("projection-owner", (.name) value, (.loc) value)
       NWorkflow value -> ("workflow", (.id) value, workflowNodeLoc value)
+      NFragment value -> ("fragment", value.id, value.loc)
       NOperation value -> ("operation", (.name) value, (.loc) value)
 
     collisionDiagnostic (HaskellName.NormalizedNameCollision key sites) =
@@ -2458,6 +2484,7 @@ nodeIdentity (NRebuildGroup groupNode) = ("rebuild-group", (.name) groupNode, (.
 nodeIdentity (NProjectionRevision revision) = ("projection-revision", (.name) revision, (.loc) revision)
 nodeIdentity (NExternalRead externalRead) = ("external-read", externalReadNodeIdentity externalRead, (.loc) externalRead)
 nodeIdentity (NProjectionOwner owner) = ("projection-owner", (.name) owner, (.loc) owner)
+nodeIdentity (NFragment f) = ("fragment", f.id, f.loc)
 nodeIdentity (NWorkflow w) = ("workflow", (.id) w, workflowNodeLoc w)
 nodeIdentity (NOperation o) = ("operation", (.name) o, (.loc) o)
 
@@ -2481,6 +2508,7 @@ validateNode languageContract _typeGraphResult _supplyAnalysis spec (NRebuildGro
 validateNode languageContract _typeGraphResult _supplyAnalysis spec (NProjectionRevision revision) = validateProjectionRevision languageContract spec revision
 validateNode languageContract _typeGraphResult _supplyAnalysis spec (NExternalRead externalRead) = validateExternalRead languageContract spec externalRead
 validateNode languageContract _typeGraphResult supplyAnalysis spec (NProjectionOwner owner) = validateProjectionOwner languageContract supplyAnalysis spec owner
+validateNode _ _ _ _ (NFragment f) = validateFragment f
 validateNode _languageContract _typeGraphResult _supplyAnalysis _spec (NWorkflow w) = validateWorkflow w
 validateNode _languageContract _typeGraphResult _supplyAnalysis spec (NOperation o) = validateOperation spec o
 
@@ -2610,33 +2638,31 @@ validateContract languageContract spec contract =
 
 -- | Workflow replay keys, patch guards, rotation, and injected inputs must be unambiguous.
 validateWorkflow :: WorkflowNode -> [Diagnostic]
-validateWorkflow w = duplicateLabels ++ sleepFields ++ patchDuplicates ++ patchIds ++ continuePositions ++ idField
+validateWorkflow w =
+  workflowReplayKeyDiagnostics ("workflow '" <> w.id <> "'") w.body
+    ++ sleepFields
+    ++ continuePositions
+    ++ idField
+    ++ extensionPoints
   where
-    inputFields = map (.name) ((.inputFields) w)
-    labelledItems = workflowLabelledItems ((.body) w)
-    patchItems = workflowPatchItems ((.body) w)
-    duplicateLabels =
-      [ mkErr (locLine (wfBodyLoc item)) WorkflowDuplicateLabel $
-          "workflow '" <> (.id) w <> "' declares label '" <> label <> "' more than once; labels key deterministic replay, so a duplicate label replays the first occurrence's journaled result"
-      | (label, item) <- duplicatesBy fst labelledItems
-      ]
+    inputFields = map (.name) w.inputFields
+    labelledItems = workflowLabelledItems w.body
     sleepFields =
       [ mkErr (locLine loc) WorkflowSleepDelayUnresolved $
           "workflow '" <> (.id) w <> "' sleep '" <> label <> "' references undeclared input field '" <> delay <> "'"
       | WfSleep label delay loc <- map snd labelledItems,
         delay `notElem` inputFields
       ]
-    patchDuplicates =
-      [ mkErr (locLine loc) WorkflowPatchDuplicate $
-          "workflow '" <> (.id) w <> "' declares patch id '" <> patchId <> "' more than once; patch decisions journal under one stable key"
-      | (patchId, _, loc) <- duplicatesBy (\(patchId, _, _) -> patchId) patchItems
+    extensionPoints =
+      [ mkErr (locLine loc) WorkflowExtensionDuplicate $
+          "workflow '" <> w.id <> "' declares extension point '" <> point <> "' more than once"
+      | (point, _, loc) <- duplicatesBy (\(point, _, _) -> point) (workflowExtensionPoints w.body)
       ]
-    patchIds =
-      [ mkErr (locLine loc) WorkflowPatchIdInvalid $
-          "workflow '" <> (.id) w <> "' patch id '" <> patchId <> "' contains ':'; the runtime reserves that separator for the patch journal-key prefix"
-      | (patchId, _, loc) <- patchItems,
-        ":" `T.isInfixOf` patchId
-      ]
+        ++ [ mkErr (locLine loc) WorkflowExtensionNotTopLevel $
+               "workflow '" <> w.id <> "' declares extension point '" <> point <> "' inside a patch"
+           | WfPatch _ patchBody _ <- w.body,
+             WfExtension point _ loc <- flattenWorkflowBody patchBody
+           ]
     continuePositions =
       [ mkErr (locLine loc) WorkflowContinueAsNewNotTerminal $
           "workflow '" <> (.id) w <> "' continueAsNew must be the last top-level body item and may not appear inside a patch"
@@ -2651,6 +2677,28 @@ validateWorkflow w = duplicateLabels ++ sleepFields ++ patchDuplicates ++ patchI
             ]
       _ -> []
 
+workflowReplayKeyDiagnostics :: Text -> [WfBodyItem] -> [Diagnostic]
+workflowReplayKeyDiagnostics owner body = duplicateLabels ++ patchDuplicates ++ patchIds
+  where
+    labelledItems = workflowLabelledItems body
+    patchItems = workflowPatchItems body
+    duplicateLabels =
+      [ mkErr (locLine (wfBodyLoc item)) WorkflowDuplicateLabel $
+          owner <> " declares label '" <> label <> "' more than once; labels key deterministic replay, so a duplicate label replays the first occurrence's journaled result"
+      | (label, item) <- duplicatesBy fst labelledItems
+      ]
+    patchDuplicates =
+      [ mkErr (locLine loc) WorkflowPatchDuplicate $
+          owner <> " declares patch id '" <> patchId <> "' more than once; patch decisions journal under one stable key"
+      | (patchId, _, loc) <- duplicatesBy (\(patchId, _, _) -> patchId) patchItems
+      ]
+    patchIds =
+      [ mkErr (locLine loc) WorkflowPatchIdInvalid $
+          owner <> " patch id '" <> patchId <> "' contains ':'; the runtime reserves that separator for the patch journal-key prefix"
+      | (patchId, _, loc) <- patchItems,
+        ":" `T.isInfixOf` patchId
+      ]
+
 wfBodyLoc :: WfBodyItem -> Loc
 wfBodyLoc (WfStep _ _ loc) = loc
 wfBodyLoc (WfAwait _ _ loc) = loc
@@ -2658,6 +2706,7 @@ wfBodyLoc (WfSleep _ _ loc) = loc
 wfBodyLoc (WfChild _ _ _ loc) = loc
 wfBodyLoc (WfPatch _ _ loc) = loc
 wfBodyLoc (WfContinueAsNew _ loc) = loc
+wfBodyLoc (WfExtension _ _ loc) = loc
 
 workflowLabelledItems :: [WfBodyItem] -> [(Name, WfBodyItem)]
 workflowLabelledItems = concatMap go
@@ -2668,12 +2717,148 @@ workflowLabelledItems = concatMap go
     go item@(WfChild label _ _ _) = [(label, item)]
     go (WfPatch _ items _) = workflowLabelledItems items
     go WfContinueAsNew {} = []
+    go WfExtension {} = []
 
 workflowPatchItems :: [WfBodyItem] -> [(Name, [WfBodyItem], Loc)]
 workflowPatchItems = concatMap go
   where
     go (WfPatch patchId items loc) = (patchId, items, loc) : workflowPatchItems items
     go _ = []
+
+workflowExtensionPoints :: [WfBodyItem] -> [(Name, ExtensionRule, Loc)]
+workflowExtensionPoints body = [(point, rule, loc) | WfExtension point rule loc <- body]
+
+flattenWorkflowBody :: [WfBodyItem] -> [WfBodyItem]
+flattenWorkflowBody = concatMap $ \case
+  patchItem@(WfPatch _ body _) -> patchItem : flattenWorkflowBody body
+  item -> [item]
+
+-- | Check the rules that are independent of the host's declaration.
+validateFragment :: FragmentNode -> [Diagnostic]
+validateFragment fragment =
+  workflowReplayKeyDiagnostics owner fragment.body
+    ++ [ mkErr (locLine (wfBodyLoc item)) FragmentItemNotAllowed $
+           owner <> " cannot declare " <> spelling
+       | item <- flattenWorkflowBody fragment.body,
+         spelling <- case item of
+           WfContinueAsNew {} -> ["continueAsNew"]
+           WfExtension {} -> ["extension"]
+           _ -> []
+       ]
+  where
+    owner = "fragment '" <> fragment.id <> "'"
+
+-- | Locations retain their owning unit through composition validation. A
+-- workspace resolves the locations through its own merged line map.
+data FragmentDiagnostic origin = FragmentDiagnostic
+  { primary :: !(origin, Loc),
+    code :: !DiagnosticCode,
+    message :: !Text,
+    related :: !(Maybe (origin, Loc))
+  }
+  deriving stock (Eq, Show)
+
+validateFragmentNames :: [(origin, FragmentNode)] -> [FragmentDiagnostic origin]
+validateFragmentNames fragments =
+  [ FragmentDiagnostic
+      primary
+      FragmentDuplicateName
+      ("fragment name '" <> stable <> "' is already declared for workflow '" <> host <> "'")
+      (Just other)
+  | ((host, stable), primary, other) <-
+      duplicatesWithFirst
+        [((f.host, f.stable), (origin, f.loc)) | (origin, f) <- fragments]
+  ]
+
+-- | Check fragments already selected by the host workflow's stable name.
+validateFragmentsAgainstHost ::
+  (origin, WorkflowNode) ->
+  [(origin, FragmentNode)] ->
+  [FragmentDiagnostic origin]
+validateFragmentsAgainstHost (hostOrigin, host) fragments =
+  concatMap checkFragment fragments
+    ++ collisions FragmentLabelCollision "label" labels
+    ++ collisions FragmentPatchCollision "patch id" patches
+  where
+    points = Map.fromList [(point, rule) | (point, rule, _) <- workflowExtensionPoints host.body]
+    inputFields = map (.name) host.inputFields
+    labels body = [(label, wfBodyLoc item) | (label, item) <- workflowLabelledItems body]
+    patches body = [(patchId, loc) | (patchId, _, loc) <- workflowPatchItems body]
+    collisions code kind keys =
+      [ FragmentDiagnostic
+          primary
+          code
+          ("workflow '" <> host.stable <> "' already declares " <> kind <> " '" <> key <> "'")
+          (Just other)
+      | (key, primary, other) <-
+          duplicatesWithFirst
+            (entries hostOrigin host.body ++ concatMap (\(origin, f) -> entries origin f.body) fragments)
+      ]
+      where
+        -- Within one declaration, the local check owns repeated keys.
+        entries origin body = [(key, (origin, loc)) | (key, loc) <- uniqueKeys (keys body)]
+    checkFragment (origin, f) =
+      pointIssues
+        ++ [ FragmentDiagnostic
+               (origin, loc)
+               WorkflowSleepDelayUnresolved
+               ("fragment '" <> f.id <> "' sleep '" <> label <> "' references undeclared workflow input field '" <> delay <> "'")
+               Nothing
+           | (_, WfSleep label delay loc) <- workflowLabelledItems f.body,
+             delay `notElem` inputFields
+           ]
+      where
+        pointIssues = case Map.lookup f.point points of
+          Nothing ->
+            [ FragmentDiagnostic
+                (origin, f.loc)
+                FragmentExtensionPointUnresolved
+                ("workflow '" <> host.stable <> "' has no extension point '" <> f.point <> "'")
+                Nothing
+            ]
+          Just ExtensionOpen -> []
+          Just ExtensionPrefixed ->
+            [ FragmentDiagnostic
+                (origin, loc)
+                FragmentLabelPrefixRequired
+                ("fragment '" <> f.id <> "' requires prefix '" <> f.stable <> "-' on '" <> key <> "'")
+                Nothing
+            | (key, loc) <- labels f.body ++ patches f.body,
+              not ((f.stable <> "-") `T.isPrefixOf` key)
+            ]
+
+uniqueKeys :: (Ord key) => [(key, value)] -> [(key, value)]
+uniqueKeys = go Set.empty
+  where
+    go _ [] = []
+    go seen (entry@(key, _) : rest)
+      | Set.member key seen = go seen rest
+      | otherwise = entry : go (Set.insert key seen) rest
+
+duplicatesWithFirst :: (Ord key) => [(key, value)] -> [(key, value, value)]
+duplicatesWithFirst = go Map.empty
+  where
+    go _ [] = []
+    go seen ((key, value) : rest) = case Map.lookup key seen of
+      Just first -> (key, value, first) : go seen rest
+      Nothing -> go (Map.insert key value seen) rest
+
+validateSpecFragments :: Spec -> [Diagnostic]
+validateSpecFragments spec =
+  map toDiagnostic $
+    validateFragmentNames fragments
+      ++ concat
+        [ validateFragmentsAgainstHost ((), host) selected
+        | NWorkflow host <- spec.nodes,
+          let selected = filter ((== host.stable) . (.host) . snd) fragments,
+          not (null selected)
+        ]
+  where
+    fragments = [((), f) | NFragment f <- spec.nodes]
+    toDiagnostic issue =
+      (mkErr (locLine (snd issue.primary)) issue.code issue.message)
+        { relatedLocations = [(locLine loc, "also declared here") | Just ((), loc) <- [issue.related]]
+        }
 
 -- | Pair every rotation with whether it is the final top-level item.
 workflowContinueItems :: [WfBodyItem] -> [(Bool, Loc)]

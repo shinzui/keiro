@@ -6,6 +6,12 @@ All notable changes to `keiro-ops` are recorded here. The format follows
 
 ## [Unreleased]
 
+### New Features
+
+- Mount service topology schema `keiro-dsl/service-topology/3`, including
+  workflow-fragment nodes and extends edges.
+
+
 ## 0.26.0.0 — 2026-11-18
 
 ### Breaking Changes

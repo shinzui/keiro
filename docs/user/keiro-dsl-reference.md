@@ -7,7 +7,7 @@ tags: [keiro, dsl, language-5, language-6, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5-5
   at: 2026-11-18T18:28:55Z
-timestamp: 2026-11-18T18:28:55Z
+timestamp: 2026-12-03T23:01:00Z
 ---
 
 # Keiro DSL Reference
@@ -104,13 +104,19 @@ declarations and any combination of these node families:
 | `workqueue` | PGMQ payload, ordering, provisioning, retry, and DLQ policy. |
 | `dispatch` | Read-model-driven fan-out and deduplicated queue enqueueing. |
 | `readmodel` | Registered SQL query identity, shape, and query freshness. |
-| `workflow` | Durable named steps, waits, sleeps, children, patches, and rotation. |
+| `workflow` | Durable named steps, waits, sleeps, children, patches, rotation, and extension points. |
+| `fragment` | Ordered body items from a separate package at one extension point of a host workflow. Candidate Language 6. |
 | `operation` | Named command, query, signal, or workflow-run entry point. |
 
 The language deliberately separates declarative facts from hand-owned behavior.
 For example, an aggregate transition can declare a guard and register writes
 that Keiro can generate, while a router resolver, read-model SQL body, workflow
 body, or explicitly opaque transition stays in a create-once Haskell module.
+
+Candidate Language 6 adds `extension <point> [prefixed]` as a top-level
+workflow body item. A fragment uses `fragment <Identifier>`,
+`name "<wire-word>"`, `of "<workflow stable name>" at <point>`, and `body`
+followed by its ordered body items. [Workflow fragments](keiro-dsl-workflows-and-operations.md#workflow-fragments)
 
 ## Quick start
 

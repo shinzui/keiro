@@ -8,12 +8,13 @@ import Data.Aeson ((.:), (.=))
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Text qualified as AesonText
 import Data.Aeson.Types qualified as AesonTypes
+import Data.Bifunctor (bimap)
 import Data.ByteString qualified as BS
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.List (isPrefixOf)
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
@@ -21,6 +22,7 @@ import Data.Text.Lazy.IO qualified as TLIO
 import Keiro.Dsl.BehaviorCoverage qualified as Behavior
 import Keiro.Dsl.BehaviorSourceMap qualified as BehaviorSource
 import Keiro.Dsl.CheckReport qualified as CheckReport
+import Keiro.Dsl.Composition qualified as Composition
 import Keiro.Dsl.CoordinationImpact (CoordinationImpact (..), CoordinationSeverity (..), coordinationImpact)
 import Keiro.Dsl.Coverage qualified as Coverage
 import Keiro.Dsl.Diff (Change (..), CompatibilitySurface, diffSources, gateWith, gatedBreaking)
@@ -39,10 +41,10 @@ import Keiro.Dsl.Scaffold (Context (..), ScaffoldModule (..), codecComparisonBan
 import Keiro.Dsl.ScaffoldRun (checkIndexedServiceDiagnostics, executeServiceScaffoldWithRuntimePackageAndMigrations, planIndexedServiceScaffoldWithRuntimePackageAndGoldens, renderRefusals, renderScaffoldReport)
 import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..), checkedLanguageContract, checkedSource, checkedSpec, languageContractNotice)
 import Keiro.Dsl.Skeleton (skeletonFor)
-import Keiro.Dsl.SourceIndex (ParsedSourceDocument (..), SemanticSourceIndex, emptySemanticSourceIndex)
+import Keiro.Dsl.SourceIndex (ParsedSourceDocument (..), SemanticSourceIndex)
 import Keiro.Dsl.Topology (TopologySourceKind (..), buildServiceTopology, encodeServiceTopology, memberDigest, renderTopologyError)
 import Keiro.Dsl.Validate (Diagnostic (..), DiagnosticCode (..), DiagnosticOrigin (..), Severity (..), diagnosticCodeText, diagnosticOrigin, minimumLanguageDiagnostics, parseDiagnosticCode, renderDiagnostic, validateService)
-import Keiro.Dsl.Workspace (ContentSource (..), LineMap (..), OwnershipIndex (..), WorkspaceDiagnostic (..), WorkspaceFailure (..), WorkspaceFile (..), WorkspaceLocation (..), WorkspaceManifest (..), WorkspaceMember (..), WorkspaceMemberRef (..), WorkspaceSpec (..), checkWorkspace, checkWorkspaceForService, checkedWorkspace, fileContentSource, isWorkspacePath, loadWorkspace, nodeOwner, oneMemberParsedDocumentWorkspace, parseWorkspaceManifest, renderWorkspaceDiagnostic, renderWorkspaceFailure, renderWorkspaceManifest, workspaceDisplayPath)
+import Keiro.Dsl.Workspace (ContentSource (..), LineMap (..), OwnershipIndex (..), WorkspaceDiagnostic (..), WorkspaceFailure (..), WorkspaceFile (..), WorkspaceLocation (..), WorkspaceManifest (..), WorkspaceMember (..), WorkspaceMemberRef (..), WorkspaceSpec (..), checkWorkspace, checkWorkspaceForService, checkedWorkspace, emptyWorkspaceBaseline, fileContentSource, isWorkspacePath, loadWorkspace, nodeOwner, oneMemberParsedDocumentWorkspace, parseWorkspaceManifest, renderWorkspaceDiagnostic, renderWorkspaceFailure, renderWorkspaceManifest, workspaceDisplayPath)
 import Keiro.Dsl.WorkspaceDiff (WorkspaceChange (..), WorkspaceMeta (..), diffWorkspaces, renderWorkspaceFinding, workspaceDiffReportWithImpacts)
 import Keiro.Dsl.WorkspaceScaffold (WorkspacePlan (..), executeWorkspaceScaffoldWithMigrations, planWorkspaceScaffoldWithRuntimePackageAndGoldens, renderWorkspaceScaffoldReport)
 import Numeric.Natural (Natural)
@@ -51,6 +53,7 @@ import System.Directory (canonicalizePath, createDirectory, createDirectoryIfMis
 import System.Exit (ExitCode (..), exitFailure, exitSuccess, exitWith)
 import System.FilePath (addTrailingPathSeparator, isAbsolute, makeRelative, normalise, takeDirectory, takeFileName, (</>))
 import System.IO (hPutStrLn, stderr)
+import System.IO.Error (tryIOError)
 import System.Process (readProcessWithExitCode)
 import Text.Read (readMaybe)
 
@@ -561,6 +564,17 @@ writeWorkspaceRefusalReport subject options failure = case failure of
     enforcement = checkReportEnforcement options
 
 run :: Command -> IO ()
+run (Check fp options) | Composition.isCompositionPath fp = runCompositionCheck fp options
+run (Diff fp ref goldens replayImpact gate explain report coverage denyCodes)
+  | Composition.isCompositionPath fp = do
+      when
+        (any isJust [() <$ goldens, () <$ replayImpact, () <$ report, () <$ coverage])
+        (refuseComposition fp "diff report, golden, replay-impact and coverage options apply to individual units")
+      runCompositionDiff fp ref gate explain denyCodes
+run requested
+  | Just fp <- compositionInput requested,
+    Composition.isCompositionPath fp =
+      refuseComposition fp "composition files support check and diff; run this command on an individual unit"
 run (Pretty fp) = run (Parse fp)
 -- Workspace dispatch. A @FILE@ ending in @.keiro-workspace@ is a workspace
 -- manifest; everything else takes the untouched single-file path below.
@@ -1383,34 +1397,148 @@ loadAdoptionBaseline oldSource manifestPath currentManifest newWorkspace = do
       result <- (.csRead) oldSource ((.path) member)
       pure (member, either (const False) (const True) result)
 
--- | The sound old side when every current member is new at the adoption ref.
-emptyWorkspaceBaseline :: WorkspaceSpec -> WorkspaceSpec
-emptyWorkspaceBaseline workspace =
-  WorkspaceSpec
-    { service = workspace.service,
-      manifestPath = workspace.manifestPath,
-      languageContract = workspace.languageContract,
-      context = workspace.context,
-      runtimePackage = workspace.runtimePackage,
-      moduleRoot = workspace.moduleRoot,
-      layout = workspace.layout,
-      members = [],
-      mergedSpec =
-        Spec
-          { context = workspace.mergedSpec.context,
-            moduleRoot = workspace.mergedSpec.moduleRoot,
-            layout = workspace.mergedSpec.layout,
-            ids = [],
-            enums = [],
-            rules = [],
-            nominalScalars = workspace.mergedSpec.nominalScalars,
-            mapped = [],
-            nodes = []
-          },
-      sourceIndex = emptySemanticSourceIndex,
-      lineMap = LineMap [],
-      ownership = OwnershipIndex mempty mempty
-    }
+-------------------------------------------------------------------------------
+-- Executable compositions
+-------------------------------------------------------------------------------
+
+compositionInput :: Command -> Maybe FilePath
+compositionInput = \case
+  Parse fp -> Just fp
+  Pretty fp -> Just fp
+  Inspect fp _ -> Just fp
+  Topology fp _ _ -> Just fp
+  BehaviorObligations fp _ -> Just fp
+  Scaffold fp _ _ _ _ _ _ _ _ _ _ -> Just fp
+  _ -> Nothing
+
+refuseComposition :: FilePath -> String -> IO a
+refuseComposition fp reason = hPutStrLn stderr (fp <> ": " <> reason) >> exitFailure
+
+runCompositionCheck :: FilePath -> CheckOptions -> IO ()
+runCompositionCheck fp options = do
+  when
+    (options.checkEmit || options.checkExplainBindings || any isJust [() <$ options.checkCoverage, () <$ options.checkMinLanguage, () <$ options.checkReportOut])
+    (refuseComposition fp "check output, coverage and language options apply to individual units")
+  validateCheckDenyCodes options
+  composition <- requireComposition (Composition.loadComposition (fileContentSource (takeDirectory fp)) fp)
+  let diagnostics = Composition.checkComposition composition
+      denied = deniedWorkspaceWarningCodes options diagnostics
+  mapM_ (TIO.hPutStrLn stderr . renderWorkspaceDiagnostic fp) diagnostics
+  emitDeniedWarningSummary denied
+  if any ((== Error) . (.severity)) diagnostics || not (null denied)
+    then exitFailure
+    else putStrLn "OK"
+
+requireComposition :: IO (Either Composition.CompositionFailure a) -> IO a
+requireComposition load =
+  load >>= \case
+    Left failure -> mapM_ (TIO.hPutStrLn stderr) failure.messages >> exitFailure
+    Right loaded -> pure loaded
+
+runCompositionDiff ::
+  FilePath ->
+  String ->
+  [CompatibilitySurface] ->
+  Bool ->
+  [DiagnosticCode] ->
+  IO ()
+runCompositionDiff fp ref gatedSurfaces explain denyCodes = do
+  dir <- canonicalizePath (takeDirectory fp)
+  root <- requireGit =<< git dir ["rev-parse", "--show-toplevel"]
+  commit <- requireGit =<< git root ["rev-parse", "--verify", "--end-of-options", ref <> "^{commit}"]
+  let base = makeRelative root dir
+      repositoryPath = Composition.resolveCompositionPath base
+      currentSource = ContentSource $ \relative -> do
+        let rel = repositoryPath relative
+        case insideRepository rel of
+          Left reason -> pure (Left reason)
+          Right () -> do
+            let full = root </> rel
+            canonical <- canonicalizePath full
+            case insideRepository (makeRelative root canonical) of
+              Left _ -> pure (Left (separateRepository rel))
+              Right () -> do
+                enclosing <- existingDirectory (takeDirectory canonical)
+                enclosingRoot <- git enclosing ["rev-parse", "--show-toplevel"]
+                case enclosingRoot of
+                  Right enclosingPath | trim enclosingPath == root -> (.csRead) (fileContentSource root) rel
+                  _ -> pure (Left (separateRepository rel))
+      oldSource = ContentSource $ \relative -> do
+        let path = repositoryPath relative
+        historicalBlob root commit path >>= \case
+          Left reason -> pure (Left reason)
+          Right Nothing -> pure (Left ("no file at " <> T.pack (commit <> ":" <> path)))
+          Right (Just blob) -> do
+            attempt <- tryIOError (git root ["cat-file", "blob", blob])
+            pure (bimap T.pack T.pack (either (Left . show) id attempt))
+      exists relative = fmap isJust <$> historicalBlob root commit (repositoryPath relative)
+  current <- requireComposition (Composition.loadComposition currentSource fp)
+  checkDiffComposition (Composition.checkComposition current)
+  previousExists <- either (refuseComposition fp . T.unpack) pure =<< exists (takeFileName fp)
+  previous <-
+    if previousExists
+      then do
+        composition <- requireComposition (Composition.loadComposition oldSource fp)
+        checkDiffComposition (Composition.checkComposition composition)
+        pure composition
+      else do
+        composition <- requireComposition (Composition.loadCompositionBaseline oldSource exists current)
+        checkDiffComposition (Composition.checkCompositionUnits composition)
+        pure composition
+  case Composition.diffCompositions previous current of
+    Left surfaceError -> TIO.hPutStrLn stderr (renderFoldSurfaceError surfaceError) >> exitFailure
+    Right workspaceChanges -> do
+      let changes = map (.change) workspaceChanges
+          denied = deniedDiffWarningCodes denyCodes changes
+      mapM_ (TIO.putStrLn . renderWorkspaceFinding) workspaceChanges
+      when explain $ mapM_ (TIO.putStrLn . renderExplainBlock) (filter shouldExplain changes)
+      emitDeniedDiffSummary denied
+      when (any (gatedBreaking (gateWith gatedSurfaces)) changes || not (null denied)) exitFailure
+  where
+    requireGit = either (refuseComposition fp) (pure . trim)
+    checkDiffComposition diagnostics = do
+      mapM_ (TIO.hPutStrLn stderr . renderWorkspaceDiagnostic fp) diagnostics
+      when (any ((== Error) . (.severity)) diagnostics) exitFailure
+    existingDirectory path = do
+      exists <- doesDirectoryExist path
+      if exists || takeDirectory path == path then pure path else existingDirectory (takeDirectory path)
+
+insideRepository :: FilePath -> Either T.Text ()
+insideRepository path
+  | isAbsolute path || path == ".." || "../" `isPrefixOf` path = Left (separateRepository path)
+  | otherwise = Right ()
+
+separateRepository :: FilePath -> T.Text
+separateRepository path =
+  "unit path '" <> T.pack path <> "' is outside the composition's Git repository; run diff on each unit in its own repository and check on the composition"
+
+-- A missing tree entry is distinct from a Git failure, directory, symlink,
+-- submodule or unreadable object. Adoption can skip only the missing entry.
+historicalBlob :: FilePath -> String -> FilePath -> IO (Either T.Text (Maybe String))
+historicalBlob root commit path = case insideRepository path of
+  Left reason -> pure (Left reason)
+  Right () -> do
+    result <- git root ["--literal-pathspecs", "ls-tree", "-z", "--full-tree", commit, "--", path]
+    case result of
+      Left reason -> pure (Left (T.pack reason))
+      Right "" -> probeParents (takeDirectory path)
+      Right entry -> pure $ case treeEntry entry of
+        (mode, "blob", blob) | mode == "100644" || mode == "100755" -> Right (Just blob)
+        ("160000", _, _) -> Left (separateRepository path)
+        _ -> Left ("expected a regular file at " <> T.pack (commit <> ":" <> path))
+  where
+    treeEntry entry = case words (takeWhile (/= '\t') entry) of
+      [mode, kind, objectId] -> (mode, kind, objectId)
+      _ -> ("", "", "")
+    probeParents parent
+      | parent == "." = pure (Right Nothing)
+      | otherwise = do
+          result <- git root ["--literal-pathspecs", "ls-tree", "-z", "--full-tree", commit, "--", parent]
+          case result of
+            Left reason -> pure (Left (T.pack reason))
+            Right entry -> case treeEntry entry of
+              ("160000", _, _) -> pure (Left (separateRepository path))
+              _ -> probeParents (takeDirectory parent)
 
 workspaceGoldenRoot :: FilePath -> FilePath -> FilePath
 workspaceGoldenRoot manifestPath requested

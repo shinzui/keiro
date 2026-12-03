@@ -31,6 +31,7 @@ extra-source-files:
   test/**/*.hs
   test/**/*.json
   test/**/*.keiro
+  test/**/*.keiro-composition
   test/**/*.keiro-workspace
   test/**/*.md
   test/**/*.sh
@@ -105,6 +106,7 @@ library
     Keiro.Dsl.CanonicalEncoding
     Keiro.Dsl.CheckReport
     Keiro.Dsl.CodecCompare
+    Keiro.Dsl.Composition
     Keiro.Dsl.ConformancePackage
     Keiro.Dsl.ConsumerTypePlan
     Keiro.Dsl.CoordinationImpact
@@ -234,6 +236,7 @@ test-suite keiro-dsl-test
     Keiro.Dsl.MappedRegisterConstruction
     Keiro.Dsl.MappedStructuralEnumEquality
     Keiro.Dsl.TopologySpec
+    Keiro.Dsl.WorkflowFragmentSpec
     Paths_keiro_dsl
 
   build-depends:
@@ -2688,4 +2691,19 @@ test-suite keiro-dsl-conformance-mapped-structural-enum-equality
     deepseq >=1.4 && <1.6,
     keiki >=0.9 && <0.10,
     keiro,
+    text >=2.1 && <2.2,
+
+test-suite keiro-dsl-conformance-workflow-fragment
+  import: warnings, generated-output
+  type: exitcode-stdio-1.0
+  hs-source-dirs: test/conformance-workflow-fragment
+  main-is: Main.hs
+  other-modules: Generated.ExamplesPack.ExamplesFlows.FragmentFacts
+  build-depends:
+    aeson >=2.2.2 && <2.3,
+    base >=4.21 && <5,
+    containers >=0.6 && <0.8,
+    effectful-core >=2.6 && <2.8,
+    hspec >=2.11 && <2.12,
+    keiro ^>=0.26.0.0,
     text >=2.1 && <2.2,

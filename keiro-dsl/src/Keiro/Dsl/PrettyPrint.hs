@@ -332,6 +332,7 @@ docNode (NProjectionRevision revision) = docProjectionRevision revision
 docNode (NExternalRead externalRead) = docExternalRead externalRead
 docNode (NProjectionOwner owner) = docProjectionOwner owner
 docNode (NWorkflow w) = docWorkflow w
+docNode (NFragment f) = docFragment f
 docNode (NOperation o) = docOperation o
 
 docWorkflow :: WorkflowNode -> Doc ann
@@ -344,18 +345,34 @@ docWorkflow w =
       indent 2 ("id from input" <> maybe mempty (\f -> "." <> pretty f) ((.idField) w) <+> "via" <+> pretty ((.idVia) w)),
       indent 2 "body"
     ]
-      ++ map (indent 4 . bodyItem) ((.body) w)
+      ++ map (indent 4 . docWfBodyItem) ((.body) w)
   where
     inFieldsDoc = case (.inputFields) w of
       [] -> mempty
       fs -> " " <> braced (map docField fs)
-    bodyItem (WfStep l r _) = "step" <+> pretty l <+> "->" <+> pretty r
-    bodyItem (WfAwait l r _) = "await" <+> pretty l <+> "->" <+> pretty r
-    bodyItem (WfSleep l a _) = "sleep" <+> pretty l <+> "after" <+> pretty a
-    bodyItem (WfChild l v r _) = "child" <+> pretty l <+> "id input via" <+> pretty v <+> "->" <+> pretty r
-    bodyItem (WfPatch patchId items _) =
-      vsep $ ["patch" <+> pretty patchId <+> "{"] ++ map (indent 2 . bodyItem) items ++ ["}"]
-    bodyItem (WfContinueAsNew seedType _) = "continueAsNew" <+> pretty seedType
+
+docFragment :: FragmentNode -> Doc ann
+docFragment f =
+  vsep $
+    [ "fragment" <+> pretty f.id,
+      indent 2 ("name" <+> dquoted f.stable),
+      indent 2 ("of" <+> dquoted f.host <+> "at" <+> pretty f.point),
+      indent 2 "body"
+    ]
+      ++ map (indent 4 . docWfBodyItem) f.body
+
+docWfBodyItem :: WfBodyItem -> Doc ann
+docWfBodyItem (WfStep l r _) = "step" <+> pretty l <+> "->" <+> pretty r
+docWfBodyItem (WfAwait l r _) = "await" <+> pretty l <+> "->" <+> pretty r
+docWfBodyItem (WfSleep l a _) = "sleep" <+> pretty l <+> "after" <+> pretty a
+docWfBodyItem (WfChild l v r _) = "child" <+> pretty l <+> "id input via" <+> pretty v <+> "->" <+> pretty r
+docWfBodyItem (WfPatch patchId items _) =
+  vsep $ ["patch" <+> pretty patchId <+> "{"] ++ map (indent 2 . docWfBodyItem) items ++ ["}"]
+docWfBodyItem (WfContinueAsNew seedType _) = "continueAsNew" <+> pretty seedType
+docWfBodyItem (WfExtension point rule _) =
+  "extension" <+> pretty point <> case rule of
+    ExtensionOpen -> mempty
+    ExtensionPrefixed -> " prefixed"
 
 docOperation :: OperationNode -> Doc ann
 docOperation o =

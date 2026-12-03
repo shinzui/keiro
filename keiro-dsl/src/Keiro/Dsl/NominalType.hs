@@ -234,7 +234,8 @@ resolveNominalTypes spec = do
         <> [((.name) value, "nominal scalar", (.loc) value) | value <- (.nominalScalars) spec]
         <> [(mappedName value, "mapped", mappedLoc value) | value <- (.mapped) spec]
         <> [((.name) value, "rule", (.loc) value) | value <- (.rules) spec]
-        <> [(name, kind <> " node", loc) | node <- (.nodes) spec, let (kind, name, loc) = nodeIdentityLocal node]
+        -- Fragment IDs name a generated facts module, outside the type namespace.
+        <> [(name, kind <> " node", loc) | node <- (.nodes) spec, let (kind, name, loc) = nodeIdentityLocal node, kind /= "fragment"]
 
     registerInitialErrors registry =
       [ NominalMissingRegisterInitial typeName ((.loc) register) ((.name) register)
@@ -303,6 +304,7 @@ nodeIdentityLocal = \case
   NProjectionRevision value -> ("projection-revision", (.name) value, (.loc) value)
   NExternalRead value -> ("external-read", externalReadNodeIdentity value, (.loc) value)
   NProjectionOwner value -> ("projection-owner", (.name) value, (.loc) value)
+  NFragment value -> ("fragment", (.id) value, (.loc) value)
   NWorkflow value -> ("workflow", (.id) value, workflowNodeLoc value)
   NOperation value -> ("operation", (.name) value, (.loc) value)
 

@@ -7,7 +7,7 @@ tags: [keiro, dsl, cli, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5
   at: 2026-09-28T00:00:00Z
-timestamp: 2026-11-17T19:20:00Z
+timestamp: 2026-12-03T23:01:00Z
 ---
 
 # Keiro DSL Command Reference
@@ -17,6 +17,38 @@ the project compiler, PostgreSQL, and Z3 used by the tests.
 
 This page describes every `keiro-dsl` command and its options. It is part of the [Keiro DSL Reference](keiro-dsl-reference.md), which
 introduces the language, its versions, and source file structure.
+
+## Composition files
+
+A `.keiro-composition` file lists the host and fragment units selected by one
+executable. A unit is a `.keiro` source or a `.keiro-workspace` manifest.
+Paths are relative to the composition file and may contain `..`.
+Each fragment path is selected once. Lines may contain `#` comments.
+
+```text
+composition agent
+host ../host/service.keiro-workspace
+fragments ../examples/examples.keiro
+fragments ../reports/reports.keiro
+```
+
+Run these commands from the executable's repository.
+
+```bash
+keiro-dsl check deploy/agent.keiro-composition
+keiro-dsl diff --since HEAD --explain deploy/agent.keiro-composition
+```
+
+`check` validates each selected unit and then checks host resolution, labels,
+patch IDs and extension rules across units. A collision cites both declarations.
+`diff` uses the manifest and units at the previous Git revision. When adopting
+a new manifest, it compares each already tracked unit with its previous
+contents. The diff supports `--gate`, `--deny` and `--explain`.
+
+When a unit has its own Git repository, run `diff` in that repository and
+`check` over the composition. Run service-specific check reports, language
+and coverage options, diff reports, golden generation, replay-impact output,
+and other subcommands on individual units.
 
 ## Command reference
 

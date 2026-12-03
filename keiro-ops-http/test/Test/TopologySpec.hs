@@ -26,6 +26,7 @@ import Network.Wai (Application, requestHeaders, requestMethod)
 import Network.Wai.Test
 import Options.Applicative qualified as Options
 import System.Directory (getTemporaryDirectory, removeFile)
+import System.Environment (lookupEnv)
 import System.Exit (ExitCode (..))
 import System.IO (hClose, openBinaryTempFile)
 import System.Process (readProcessWithExitCode)
@@ -55,6 +56,18 @@ spec fixture = describe "service topology over HTTP" $ do
       small <- opsApplication (limitedTo (ByteString.length spacedDocument - 1)) mounted store
       oversized <- call small methodGet "/topology/show" []
       assertError oversized status413 "inspection_result_too_large"
+
+    it "returns the exact mounted /3 bytes" $ \store -> do
+      directory <- lookupEnv "KEIRO_TOPOLOGY_FIXTURES"
+      case directory of
+        Nothing -> pendingWith "set KEIRO_TOPOLOGY_FIXTURES to the producer goldens"
+        Just root -> do
+          bytes <- ByteString.readFile (root <> "/workflow-fragments.topology.golden.json")
+          document <- decoded bytes
+          app <- opsApplication defaultOpsHttpConfig (Ops.emptyAppHooks {Ops.serviceTopology = Just document}) store
+          shown <- call app methodGet "/topology/show" []
+          simpleStatus shown `shouldBe` status200
+          LazyByteString.toStrict (simpleBody shown) `shouldBe` bytes
 
     it "is a read, hook-gated, and carries CORS for an allowed origin" $ \store -> do
       document <- decoded spacedDocument

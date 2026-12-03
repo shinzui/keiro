@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: The service topology is a versioned keiro-owned contract emitted under the lowest sufficient schema id
 description: keiro-dsl topology publishes a canonical, digest-stamped document of a service's declarations and relations whose compatibility policy keiro owns, and each document carries the lowest schema id able to represent it.
-timestamp: 2026-11-17T21:10:00Z
+timestamp: 2026-12-03T23:01:00Z
 docId: ADR-62
 status: Accepted
 date: 2026-11-17
@@ -36,15 +36,20 @@ records the sha256 of its exact bytes. That is what lets `topology --check FILE`
 with the command, so they cannot disagree on the bytes.
 
 Compatibility policy: within one schema id keiro may add object fields, and consumers must
-ignore fields they do not know. A new node kind, a new relation or a changed meaning requires
+ignore fields they do not know. A new node kind, relation, closed step form or changed meaning requires
 a new schema id, and a consumer must reject an id, kind or relation it does not know.
 
 A document is emitted under the lowest schema id able to represent it.
 `keiro-dsl/service-topology/1` covers the seventeen node kinds (including the projection
-catalog) and twenty-two relations. `keiro-dsl/service-topology/2` adds only the `feeds`
-relation (ADR-64) and is emitted only when a document contains one. Every other service keeps
-a byte-identical `/1` document, so existing consumers keep working and fail closed only on
-documents they could not represent.
+catalog) and twenty-two relations. `keiro-dsl/service-topology/2` adds the `feeds`
+relation (ADR-64). `keiro-dsl/service-topology/3` adds the `workflow-fragment`
+node kind, the `extends` relation, and the `extension` step form. A service
+uses `/3` when it declares an extension point or a fragment. Existing services
+without those declarations keep the same `/1` or `/2` bytes.
+
+An `extends` edge links two nodes in one document. A fragment always carries
+the host's stable name so a consumer can join separate service documents.
+[Workflow fragment contract](0066-workflow-fragments-declare-separately-owned-journal-labels.md).
 
 ## Consequences
 

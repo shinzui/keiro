@@ -178,6 +178,19 @@ one shaped the design.
   fixture. Its projection owner used legacy `feed` and its read model used legacy
   `consistency` and `feed`. Updating those clauses to `delivery` and `freshness`
   before measuring gave 28 passing baseline cases with the original parser.
+  The post-change run also passed all 28 cases. The highest candidate/reference
+  mean ratio was 1.005. The means below are milliseconds in the benchmark's
+  ascending fixture order.
+
+  | Cases | Before | After |
+  | --- | --- | --- |
+  | Surface parser | 2.187, 4.219, 8.194, 15.963 | 2.154, 3.982, 7.684, 15.178 |
+  | Compatibility parser | 2.886, 5.661, 10.924, 21.330 | 2.864, 5.691, 10.870, 20.573 |
+  | Workspace load | 620.466, 610.061, 633.112, 619.087 | 589.668, 606.846, 595.156, 614.376 |
+  | Domain outcome check | 0.235, 0.768, 3.333, 14.824 | 0.228, 0.702, 3.233, 13.998 |
+  | Domain outcome generation | 0.429, 1.350, 5.231, 26.388 | 0.416, 1.195, 5.135, 25.748 |
+  | Type-graph service check | 0.101, 0.244, 0.867, 0.953 | 0.097, 0.232, 0.813, 0.901 |
+  | Type-graph scaffold plan | 7.292, 23.489, 136.675, 238.751 | 7.120, 23.208, 135.337, 235.260 |
 
 
 ## Decision Log
@@ -825,8 +838,8 @@ sites for CLI diff output, including sites from removed files. Test two declarat
 the same local line in different units so line numbers alone cannot identify an owner.
 
 ```text
-keiro-dsl/test/fixtures/workflow-fragments/pack-b/reports-collision.keiro:7: error[FragmentLabelCollision]: ...
-  keiro-dsl/test/fixtures/workflow-fragments/pack-a/examples.keiro:6: note: also declared here
+keiro-dsl/test/fixtures/workflow-fragments/pack-b/reports-collision.keiro:8: error[FragmentLabelCollision]: ...
+  keiro-dsl/test/fixtures/workflow-fragments/pack-a/examples.keiro:8: note: also declared here
 ```
 
 Run composition validation before returning a successful CLI diff verdict. For example,

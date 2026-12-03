@@ -104,7 +104,7 @@ import Keiro.Dsl.FoldFingerprint (FoldSurfaceError, aggregateFoldSurfaceForServi
 import Keiro.Dsl.GeneratedHaskellLanguage (idiomaticV2LabelMigrations)
 import Keiro.Dsl.Goldens (GoldenPayload)
 import Keiro.Dsl.Grammar (EmitNode (..), Loc (..), Node (..), OperationNode (..), PgmqDispatchNode (..), Spec (..))
-import Keiro.Dsl.Harness (harnessForServiceWithGoldens, harnessProcessForService, harnessReadModelForService, harnessRouterForService, harnessWorkflow)
+import Keiro.Dsl.Harness (harnessForServiceWithGoldens, harnessFragment, harnessProcessForService, harnessReadModelForService, harnessRouterForService, harnessWorkflow)
 import Keiro.Dsl.HaskellName (currentGeneratedHaskellNamingEdition)
 import Keiro.Dsl.HaskellName qualified as HaskellName
 import Keiro.Dsl.HaskellSourceMove
@@ -352,6 +352,7 @@ scaffoldServiceModulesWithBehaviorSource goldens sourceEntries ctx service =
             NProjectionRevision _ -> []
             NExternalRead _ -> []
             NProjectionOwner _ -> []
+            NFragment fragment -> harnessFragment ctx fragment
             NWorkflow workflow -> harnessWorkflow ctx workflow
             NEmit _ -> []
             NPgmqDispatch _ -> []
@@ -2070,7 +2071,7 @@ renderScaffoldReport report =
         id
         [ moduleNameOf ((.path) m)
         | (m, _) <- dispositions,
-          any (`T.isSuffixOf` moduleNameOf ((.path) m)) [".Harness", ".ProcessHarness", ".WorkflowFacts"]
+          any (`T.isSuffixOf` moduleNameOf ((.path) m)) [".Harness", ".ProcessHarness", ".WorkflowFacts", ".FragmentFacts"]
         ]
     harnessLine = case harnesses of
       [] -> "harness:  (none emitted)"

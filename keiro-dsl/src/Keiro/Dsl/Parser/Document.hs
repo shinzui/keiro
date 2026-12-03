@@ -19,7 +19,7 @@ import Keiro.Dsl.Parser.Preamble
 import Keiro.Dsl.Parser.ProjectionCatalog (pExternalRead, pProjectionOwner, pProjectionRevision, pProjectionTarget, pRebuildGroup)
 import Keiro.Dsl.Parser.Queue (pPgmqDispatch, pWorkqueue)
 import Keiro.Dsl.Parser.ReadModel (pReadModel)
-import Keiro.Dsl.Parser.Workflow (pOperation, pWorkflow)
+import Keiro.Dsl.Parser.Workflow (pFragment, pOperation, pWorkflow)
 import Keiro.Dsl.Source
 import Keiro.Dsl.Syntax
 import Text.Megaparsec
@@ -142,7 +142,8 @@ pTopItem context laterPreambleCode =
              plain (SurfaceNode . NProjectionRevision <$> pProjectionRevision context),
              plain (SurfaceNode . NExternalRead <$> pExternalRead context),
              plain (SurfaceNode . NProjectionOwner <$> pProjectionOwner context),
-             plain (SurfaceNode . NWorkflow <$> pWorkflow),
+             plain (SurfaceNode . NWorkflow <$> pWorkflow context),
+             plain (SurfaceNode . NFragment <$> pFragment context),
              plain (SurfaceNode . NOperation <$> pOperation),
              do
                (aggregate, elements) <- pAggregate context

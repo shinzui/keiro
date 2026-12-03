@@ -122,6 +122,7 @@ harnessModuleName ctx = \case
   NProcess process -> genPrefixFor ctx ((.id) process) <> ".ProcessHarness"
   NRouter router -> genPrefixFor ctx ((.id) router) <> ".RouterHarness"
   NReadModel readModel -> genPrefixFor ctx (pascal ((.name) readModel)) <> ".ReadModelHarness"
+  NFragment fragment -> genPrefixFor ctx ((.id) fragment) <> ".FragmentFacts"
   NWorkflow workflow -> genPrefixFor ctx ((.id) workflow) <> ".WorkflowFacts"
   node -> error ("service harness requested a module for unsupported node " <> show (nodeIdentity node))
 

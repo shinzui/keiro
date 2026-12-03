@@ -7,7 +7,7 @@ tags: [keiro, dsl, validation, evolution, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5-5
   at: 2026-11-18T21:30:13Z
-timestamp: 2026-11-18T21:30:13Z
+timestamp: 2026-12-03T23:01:00Z
 ---
 
 # Keiro DSL Validation and Evolution
@@ -160,6 +160,30 @@ Do not treat a green parse as semantic validation, a green check as proof of
 hand-owned behavior, or finite fixtures as proof of every possible consumer
 value. The toolchain makes each remaining obligation explicit so CI and rollout
 policy can own it at the correct boundary.
+
+## Workflow fragment diagnostics
+
+`WorkflowExtensionDuplicate` identifies a repeated point and
+`WorkflowExtensionNotTopLevel` identifies a point inside a patch.
+`FragmentItemNotAllowed` identifies extension and rotation items in a fragment.
+`FragmentDuplicateName` identifies a repeated stable fragment name for one host.
+Ordinary workflow label and patch ID checks apply within each fragment.
+
+When the host is available, the checker can also report
+`FragmentExtensionPointUnresolved`, `FragmentLabelCollision`,
+`FragmentPatchCollision`, `FragmentLabelPrefixRequired` and
+`WorkflowSleepDelayUnresolved`. A composition reports `FragmentHostUnresolved`
+when a selected fragment names a workflow outside the host unit.
+
+Adding an extension point is additive (`WorkflowExtensionPointAdded`).
+Removing it is breaking (`WorkflowExtensionPointRemoved`). Moving it is a
+breaking `WorkflowBodyChanged`, and changing its prefix rule is advisory
+(`WorkflowExtensionRuleChanged`). Body changes in a fragment follow exactly
+the host's body classification. Adding a fragment is additive, removing it
+is breaking, and moving it to a different workflow or point is breaking.
+`FragmentStableNameChanged` is advisory, with independent findings for
+label changes. Adding or removing a fragment unit in a composition, or
+changing the host path, gives an advisory `CompositionMembershipChanged`.
 
 ## Authoring checklist
 

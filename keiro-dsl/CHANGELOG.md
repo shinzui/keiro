@@ -6,6 +6,18 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
 
 ## [Unreleased]
 
+### New Features
+
+- Candidate Language 6 adds workflow extension points and separately owned
+  fragments. Check selected units with a composition and diff each fragment's
+  ordered body with the same workflow evolution rules. Scaffold emits
+  `FragmentFacts` for recording tests. Topology schema `/3` exports the new
+  declarations.
+- Exhaustive matches must handle `NFragment`, `WfExtension`,
+  `WorkflowFragmentSyntax`, `WorkflowFragmentKind`, `Extends` and the new
+  fragment, extension and composition `DiagnosticCode` constructors.
+
+
 ### Breaking Changes
 
 - A projected field in a `write` expression is now an error. Keiki supports

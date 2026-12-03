@@ -47,6 +47,7 @@ topologySpec = describe "service topology" $ do
   freshnessCheckTests
   machineTests
   feedsTests
+  fragmentTests
   liveJoinTests
 
 --------------------------------------------------------------------------------
@@ -73,7 +74,8 @@ libraryTests = do
                    "rebuild-group",
                    "projection-owner",
                    "projection-revision",
-                   "external-read"
+                   "external-read",
+                   "workflow-fragment"
                  ]
     map relationText allRelations
       `shouldBe` [ "dispatches",
@@ -98,7 +100,8 @@ libraryTests = do
                    "backed-by",
                    "exposes",
                    "compatible-with",
-                   "feeds"
+                   "feeds",
+                   "extends"
                  ]
 
   it "digests the exact member bytes" $
@@ -560,6 +563,52 @@ feedsTests = do
           normalize sourced `shouldBe` withoutPositions unsourced
           length (edgeObjects sourced) `shouldBe` length (edgeObjects unsourced) + 1
         _ -> expectationFailure "expected two documents"
+
+fragmentTests :: Spec
+fragmentTests = do
+  forM_ ["workflow-fragments", "workflow-fragment-only"] $ \fixture ->
+    it ("exports " <> fixture <> " with the schema /3 golden bytes") $ do
+      let base = "test/fixtures/topology/" <> fixture
+      (exitCode, bytes, stderrText) <- runTopology [base <> ".keiro"]
+      stderrText `shouldBe` ""
+      exitCode `shouldBe` ExitSuccess
+      assertMatchesByteGolden (base <> ".topology.golden.json") (withVersionPlaceholder bytes)
+      document <- maybe (fail "invalid topology JSON") pure (decodeDocument bytes)
+      field "schema" document `shouldBe` Just (String "keiro-dsl/service-topology/3")
+      let extensions = filter ((== "extends") . relationOf) (edgeObjects document)
+      if fixture == "workflow-fragments"
+        then
+          map (\edge -> (endpoint "from" edge, endpoint "to" edge, attribute "point" edge)) extensions
+            `shouldBe` [(("workflow-fragment", "ExamplesFlows"), ("workflow", "AgentRun"), Just (String "flows"))]
+        else extensions `shouldBe` []
+
+  it "uses /3 for extension points alone and keeps the extension rule" $ do
+    source <- resolveTestPath "test/fixtures/topology/workflow-fragments.keiro" >>= BS.readFile
+    let host = fst (T.breakOn "\nfragment " (TE.decodeUtf8 source))
+    topology <- inlineTopology "workflow-fragments.keiro" host
+    topologySchemaId topology `shouldBe` "keiro-dsl/service-topology/3"
+    [ (textField "label" item, textField "rule" item)
+      | node <- topology.nodes,
+        item <- listField "steps" (Object node.details),
+        textField "form" item == "extension"
+      ]
+      `shouldBe` [("flows", "prefixed"), ("openFlows", "open")]
+
+  it "preserves feeds when a service also declares a fragment" $ do
+    sourced <- resolveTestPath "test/fixtures/topology/incident-command-sourced.keiro" >>= BS.readFile
+    fragment <- resolveTestPath "test/fixtures/topology/workflow-fragment-only.keiro" >>= BS.readFile
+    let combined = TE.decodeUtf8 sourced <> "\n" <> T.unlines (drop 3 (T.lines (TE.decodeUtf8 fragment)))
+    topology <- inlineTopology "incident-command-sourced.keiro" combined
+    topologySchemaId topology `shouldBe` "keiro-dsl/service-topology/3"
+    length (filter ((== Feeds) . (.relation)) topology.edges) `shouldBe` 1
+
+  it "ignores declaration order apart from positions and the member digest" $ do
+    source <- resolveTestPath "test/fixtures/topology/workflow-fragments.keiro" >>= BS.readFile
+    let (preamble, declarations) = T.breakOn "\nworkflow " (TE.decodeUtf8 source)
+        (workflow, fragment) = T.breakOn "\nfragment " declarations
+    original <- inlineTopology "workflow-fragments.keiro" (TE.decodeUtf8 source)
+    reordered <- inlineTopology "workflow-fragments.keiro" (preamble <> fragment <> workflow)
+    withoutPositions (serviceTopologyValue reordered) `shouldBe` withoutPositions (serviceTopologyValue original)
 
 --------------------------------------------------------------------------------
 -- Plan 343: fields a consumer joins to live data

@@ -184,6 +184,8 @@ module Keiro.Dsl.Grammar
     -- * The workflow/operation nodes (EP-6)
     WfBodyItem (..),
     WorkflowNode (..),
+    ExtensionRule (..),
+    FragmentNode (..),
     workflowNodeLoc,
     OperationShape (..),
     OperationNode (..),
@@ -1623,6 +1625,22 @@ data WfBodyItem
     WfPatch !Name ![WfBodyItem] !Loc
   | -- | @continueAsNew <SeedType>@ — rotate after the terminal top-level item.
     WfContinueAsNew !Name !Loc
+  | -- | @extension <point> [prefixed]@ — an attachment point with no journal entry.
+    WfExtension !Name !ExtensionRule !Loc
+  deriving stock (Eq, Show, Generic)
+
+data ExtensionRule = ExtensionOpen | ExtensionPrefixed
+  deriving stock (Eq, Show, Generic)
+
+-- | A separately declared sequence of body items at a workflow extension point.
+data FragmentNode = FragmentNode
+  { id :: !Name,
+    stable :: !Text,
+    host :: !Text,
+    point :: !Name,
+    body :: ![WfBodyItem],
+    loc :: !Loc
+  }
   deriving stock (Eq, Show, Generic)
 
 -- | A durable @workflow@ node.
@@ -1685,6 +1703,7 @@ data Node
   | NExternalRead ExternalReadNode
   | NProjectionOwner ProjectionOwnerNode
   | NWorkflow WorkflowNode
+  | NFragment FragmentNode
   | NOperation OperationNode
   deriving stock (Eq, Show, Generic)
 

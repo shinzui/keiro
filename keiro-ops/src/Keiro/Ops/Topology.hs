@@ -89,13 +89,14 @@ supportedServiceTopologySchemaIds = Map.keys vocabularies
 data Vocabulary = Vocabulary {nodeKinds :: !(Set Text), relations :: !(Set Text)}
 
 -- Copied from @$defs.nodeKind.enum@ and @$defs.relation.enum@ in
--- @docs/user/schemas/keiro-dsl-service-topology-{1,2}.schema.json@ so a host
+-- @docs/user/schemas/keiro-dsl-service-topology-{1,2,3}.schema.json@ so a host
 -- needs only the document. A new schema id or vocabulary requires a change here.
 vocabularies :: Map.Map Text Vocabulary
 vocabularies =
   Map.fromList
     [ ("keiro-dsl/service-topology/1", Vocabulary kinds relationsOne),
-      ("keiro-dsl/service-topology/2", Vocabulary kinds (Set.insert "feeds" relationsOne))
+      ("keiro-dsl/service-topology/2", Vocabulary kinds relationsTwo),
+      ("keiro-dsl/service-topology/3", Vocabulary (Set.insert "workflow-fragment" kinds) (Set.insert "extends" relationsTwo))
     ]
   where
     kinds =
@@ -118,6 +119,7 @@ vocabularies =
           "projection-revision",
           "external-read"
         ]
+    relationsTwo = Set.insert "feeds" relationsOne
     relationsOne =
       Set.fromList
         [ "dispatches",

@@ -79,6 +79,8 @@ frontendProfilesSpec = do
               MappedRegisterConstructionSyntax -> version 6
               DelegatedInboxSyntax -> version 6
               ProcessReactionSyntax -> version 6
+              InputSourceSyntax -> version 6
+              WorkflowFragmentSyntax -> version 6
               WorkqueueFifoHeadsSyntax -> version 6
               ContractDeclaredIdSyntax -> version 6
               ContractListFieldSyntax -> version 6
@@ -209,6 +211,9 @@ featureCases =
     FeatureCase SeparatedProjectionQueryPolicySyntax "freshness" separatedProjectionQueryPolicyBody,
     FeatureCase DelegatedInboxSyntax "idempotence" delegatedInboxFeatureBody,
     FeatureCase ProcessReactionSyntax "reactions" processReactionFeatureBody,
+    FeatureCase InputSourceSyntax "from" (featureBody InputSourceSyntax),
+    FeatureCase WorkflowFragmentSyntax "fragment" (featureBody WorkflowFragmentSyntax),
+    FeatureCase WorkflowFragmentSyntax "extension" extensionFeatureBody,
     FeatureCase WorkqueueFifoHeadsSyntax "fifo-heads" (featureBody WorkqueueFifoHeadsSyntax),
     FeatureCase ContractDeclaredIdSyntax "ProfileId" (featureBody ContractDeclaredIdSyntax),
     FeatureCase ContractListFieldSyntax "List" (featureBody ContractListFieldSyntax),
@@ -219,6 +224,19 @@ featureCases =
     FeatureCase TextSetSyntax "Set" (featureBody TextSetSyntax),
     FeatureCase RefinedBase16Syntax "refined" (featureBody RefinedBase16Syntax)
   ]
+
+extensionFeatureBody :: Text
+extensionFeatureBody =
+  T.unlines
+    [ "context profile",
+      "workflow Host",
+      "  name \"profile.host\"",
+      "  in Input",
+      "  out Output",
+      "  id from input via inputId",
+      "  body",
+      "    extension main"
+    ]
 
 featureBody :: LanguageFeature -> Text
 featureBody = \case
@@ -289,6 +307,8 @@ featureBody = \case
   SeparatedProjectionQueryPolicySyntax -> separatedProjectionQueryPolicyBody
   DelegatedInboxSyntax -> delegatedInboxFeatureBody
   ProcessReactionSyntax -> processReactionFeatureBody
+  InputSourceSyntax -> T.replace "input ProfileInput :" "input ProfileInput from intake profilesInbox event ProfileChanged :" declarativeRouterFeatureBody
+  WorkflowFragmentSyntax -> T.unlines ["context profile", "fragment Pack", "  name \"pack\"", "  of \"profile.host\" at main", "  body", "    step inspect -> Result"]
   WorkqueueFifoHeadsSyntax ->
     T.unlines
       [ "context profile",
@@ -383,7 +403,7 @@ featureBody = \case
       ]
 
 allFeatures :: [LanguageFeature]
-allFeatures = [MappedRegisterConstructionSyntax, ContractListFieldSyntax, ContractOptionalFieldSyntax, ContractEnvelopeDiscriminatorSyntax, ExplicitIdAdmissionDomainSyntax, NominalBindingSyntax, IntegerScalarSyntax, TypedAggregateExpressionSyntax, ExplicitTransitionImplementationSyntax, FieldAliasSyntax, ProjectionCatalogSyntax, ExternalReadContractSyntax, MappedConsumerSurfaceSyntax, DomainCommandOutcomeSyntax, DeclarativeRouterSelectionSyntax, SeparatedProjectionQueryPolicySyntax, DelegatedInboxSyntax, ProcessReactionSyntax, WorkqueueFifoHeadsSyntax, ContractDeclaredIdSyntax, KeyedMapSyntax, BareStructuralMappingSyntax, CalendarDaySyntax, TextSetSyntax, RefinedBase16Syntax]
+allFeatures = [InputSourceSyntax, WorkflowFragmentSyntax, MappedRegisterConstructionSyntax, ContractListFieldSyntax, ContractOptionalFieldSyntax, ContractEnvelopeDiscriminatorSyntax, ExplicitIdAdmissionDomainSyntax, NominalBindingSyntax, IntegerScalarSyntax, TypedAggregateExpressionSyntax, ExplicitTransitionImplementationSyntax, FieldAliasSyntax, ProjectionCatalogSyntax, ExternalReadContractSyntax, MappedConsumerSurfaceSyntax, DomainCommandOutcomeSyntax, DeclarativeRouterSelectionSyntax, SeparatedProjectionQueryPolicySyntax, DelegatedInboxSyntax, ProcessReactionSyntax, WorkqueueFifoHeadsSyntax, ContractDeclaredIdSyntax, KeyedMapSyntax, BareStructuralMappingSyntax, CalendarDaySyntax, TextSetSyntax, RefinedBase16Syntax]
 
 processReactionFeatureBody :: Text
 processReactionFeatureBody =

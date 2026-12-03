@@ -33,6 +33,7 @@ module Keiro.Dsl.Harness
     harnessReadModel,
     harnessReadModelForService,
     harnessWorkflow,
+    harnessFragment,
     processHarnessFactValues,
     processHarnessFactValuesForService,
     routerHarnessFactValues,
@@ -636,6 +637,59 @@ harnessWorkflow ctx w =
   where
     genPrefix = genPrefixFor ctx ((.id) w)
 
+-- | Emit the declaration a fragment's package can use in a recording test.
+harnessFragment :: Context -> FragmentNode -> [ScaffoldModule]
+harnessFragment ctx fragment =
+  [ ScaffoldModule
+      { path = T.unpack (T.replace "." "/" prefix <> "/FragmentFacts.hs"),
+        text = emitFragmentFacts prefix fragment,
+        kind = Generated,
+        origin = "fragment " <> fragment.id <> locSuffix fragment.loc
+      }
+  ]
+  where
+    prefix = genPrefixFor ctx fragment.id
+
+emitFragmentFacts :: Text -> FragmentNode -> Text
+emitFragmentFacts prefix fragment =
+  nl $
+    [ generatedBanner,
+      "module " <> prefix <> ".FragmentFacts (FragmentFacts (..), fragmentFacts) where",
+      "",
+      "data FragmentFacts = FragmentFacts",
+      "  { name :: !String",
+      "  , host :: !String",
+      "  , point :: !String",
+      "  , body :: ![String]",
+      "  , steps :: ![String]",
+      "  , awaits :: ![String]",
+      "  , sleeps :: ![String]",
+      "  , children :: ![String]",
+      "  , patches :: ![String]",
+      "  }",
+      "  deriving stock (Eq, Show)",
+      "",
+      "fragmentFacts :: FragmentFacts",
+      "fragmentFacts =",
+      "  FragmentFacts",
+      "    { name = " <> tshow fragment.stable,
+      "    , host = " <> tshow fragment.host,
+      "    , point = " <> tshow fragment.point,
+      "    , body = " <> stringList (map workflowBodyTag fragment.body),
+      "    , steps = " <> stringList [label | WfStep label _ _ <- items],
+      "    , awaits = " <> stringList (workflowAwaitLabels fragment.body),
+      "    , sleeps = " <> stringList [label | WfSleep label _ _ <- items],
+      "    , children = " <> stringList [label | WfChild label _ _ _ <- items],
+      "    , patches = " <> stringList (workflowPatchIds fragment.body),
+      "    }"
+    ]
+  where
+    stringList values = "[" <> T.intercalate ", " (map tshow values) <> "]"
+    items = collect fragment.body
+    collect = concatMap $ \case
+      WfPatch _ nested _ -> collect nested
+      item -> [item]
+
 locSuffix :: Loc -> Text
 locSuffix loc = case unLoc loc of
   0 -> ""
@@ -666,7 +720,7 @@ emitWorkflowFacts genPrefix w =
       "    { workflowFactName = " <> hs ((.stable) w),
       "    , workflowFactIdVia = " <> hs ((.idVia) w),
       "    , workflowFactIdField = " <> hs (maybe "input" id ((.idField) w)),
-      "    , workflowFactBody = " <> stringList (map bodyTag ((.body) w)),
+      "    , workflowFactBody = " <> stringList (map workflowBodyTag ((.body) w)),
       "    , workflowFactAwaitLabels = " <> stringList (workflowAwaitLabels ((.body) w)),
       "    , workflowFactPatchIds = " <> stringList (workflowPatchIds ((.body) w)),
       "    }",
@@ -685,29 +739,25 @@ emitWorkflowFacts genPrefix w =
   where
     hs = tshow
     stringList values = "[" <> T.intercalate ", " (map hs values) <> "]"
-    bodyTag (WfStep l _ _) = "step:" <> l
-    bodyTag (WfAwait l _ _) = "await:" <> l
-    bodyTag (WfSleep l _ _) = "sleep:" <> l
-    bodyTag (WfChild l _ _ _) = "child:" <> l
-    bodyTag (WfPatch patchId items _) = "patch:" <> patchId <> "(" <> T.intercalate "," (map bodyTag items) <> ")"
-    bodyTag (WfContinueAsNew seedType _) = "continueAsNew:" <> seedType
 
 workflowHarnessFactValues :: WorkflowNode -> [(Text, Text)]
 workflowHarnessFactValues workflow =
   [ ("name", (.stable) workflow),
     ("idVia", (.idVia) workflow),
     ("idField", maybe "input" id ((.idField) workflow)),
-    ("body", T.pack (show (map (T.unpack . bodyTag) ((.body) workflow)))),
+    ("body", T.pack (show (map (T.unpack . workflowBodyTag) ((.body) workflow)))),
     ("awaits", T.pack (show (map T.unpack (workflowAwaitLabels ((.body) workflow))))),
     ("patches", T.pack (show (map T.unpack (workflowPatchIds ((.body) workflow)))))
   ]
-  where
-    bodyTag (WfStep label _ _) = "step:" <> label
-    bodyTag (WfAwait label _ _) = "await:" <> label
-    bodyTag (WfSleep label _ _) = "sleep:" <> label
-    bodyTag (WfChild label _ _ _) = "child:" <> label
-    bodyTag (WfPatch patchId items _) = "patch:" <> patchId <> "(" <> T.intercalate "," (map bodyTag items) <> ")"
-    bodyTag (WfContinueAsNew seedType _) = "continueAsNew:" <> seedType
+
+workflowBodyTag :: WfBodyItem -> Text
+workflowBodyTag (WfStep l _ _) = "step:" <> l
+workflowBodyTag (WfAwait l _ _) = "await:" <> l
+workflowBodyTag (WfSleep l _ _) = "sleep:" <> l
+workflowBodyTag (WfChild l _ _ _) = "child:" <> l
+workflowBodyTag (WfPatch patchId items _) = "patch:" <> patchId <> "(" <> T.intercalate "," (map workflowBodyTag items) <> ")"
+workflowBodyTag (WfContinueAsNew seedType _) = "continueAsNew:" <> seedType
+workflowBodyTag (WfExtension point _ _) = "extension:" <> point
 
 renderFactValues :: [(Text, Text)] -> [Text]
 renderFactValues facts =

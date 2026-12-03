@@ -103,6 +103,23 @@ spec fixture = describe "service topology" $ do
             either (\err -> expectationFailure (relative <> ": " <> Text.unpack err)) (const (pure ())) result
           schemas <- traverse (fmap (fmap Topology.serviceTopologySchemaId) . Topology.loadServiceTopology . (root </>)) goldenFiles
           schemas `shouldSatisfy` elem (Right "keiro-dsl/service-topology/2")
+          schemas `shouldSatisfy` elem (Right "keiro-dsl/service-topology/3")
+
+    it "mounts a /3 workflow fragment and refuses the same document as /2" $ do
+      directory <- lookupEnv "KEIRO_TOPOLOGY_FIXTURES"
+      case directory of
+        Nothing -> pendingWith "set KEIRO_TOPOLOGY_FIXTURES to the producer goldens"
+        Just root -> do
+          bytes <- ByteString.readFile (root </> "workflow-fragment-only.topology.golden.json")
+          document <- decoded bytes
+          Topology.serviceTopologyBytes document `shouldBe` bytes
+          Topology.serviceTopologySchemaId document `shouldBe` "keiro-dsl/service-topology/3"
+          let mounted = Ops.emptyAppHooks {Ops.serviceTopology = Just document}
+          isJust (parsedCommand mounted ["topology", "show"]) `shouldBe` True
+          let older = replaceIn "keiro-dsl/service-topology/3" "keiro-dsl/service-topology/2" bytes
+          case Topology.decodeServiceTopology older of
+            Left message -> message `shouldSatisfy` Text.isInfixOf "unknown node kind \"workflow-fragment\""
+            Right _ -> expectationFailure "accepted a workflow fragment under /2"
 
     it "summarizes the hospital golden from independent counts, size and digest" $ do
       directory <- lookupEnv "KEIRO_TOPOLOGY_FIXTURES"
@@ -170,6 +187,8 @@ goldenFiles =
     "incident-command.topology.golden.json",
     "incident-command-sourced.topology.golden.json",
     "projection-catalog.topology.golden.json",
+    "workflow-fragments.topology.golden.json",
+    "workflow-fragment-only.topology.golden.json",
     "workspace" </> "service.topology.golden.json"
   ]
 

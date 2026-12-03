@@ -8,7 +8,7 @@ spelling while deriving their target and structural facts from current v2 output
 rows intentionally
 over-approximate selector use so no consumer occurrence is silently omitted during review.
 
-Inventory: 1019 generated modules, 734 record declarations, 3085 fields, 30689 field-label occurrences, 19 local default-pragmas, and 219 hand-owned conformance modules.
+Inventory: 1020 generated modules, 735 record declarations, 3094 fields, 30721 field-label occurrences, 19 local default-pragmas, and 219 hand-owned conformance modules.
 
 The `idiomatic-v2` manifest defaults are `DuplicateRecordFields`, `NoFieldSelectors`,
 `OverloadedRecordDot`, and `OverloadedStrings`. Constructor names, arity, field order, wire
@@ -3010,6 +3010,15 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-workflow/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:11` | `WorkflowFacts` | data | `workflowFactBody` | `body` | `![String]` | `(.body)` or constructor pattern |
 | `keiro-dsl/test/conformance-workflow/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:12` | `WorkflowFacts` | data | `workflowFactAwaitLabels` | `awaitLabels` | `![String]` | `(.awaitLabels)` or constructor pattern |
 | `keiro-dsl/test/conformance-workflow/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:13` | `WorkflowFacts` | data | `workflowFactPatchIds` | `patchIds` | `![String]` | `(.patchIds)` or constructor pattern |
+| `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:5` | `FragmentFacts` | data | `name` | `name` | `!String` | `(.name)` or constructor pattern |
+| `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:6` | `FragmentFacts` | data | `host` | `host` | `!String` | `(.host)` or constructor pattern |
+| `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:7` | `FragmentFacts` | data | `point` | `point` | `!String` | `(.point)` or constructor pattern |
+| `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:8` | `FragmentFacts` | data | `body` | `body` | `![String]` | `(.body)` or constructor pattern |
+| `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:9` | `FragmentFacts` | data | `steps` | `steps` | `![String]` | `(.steps)` or constructor pattern |
+| `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:10` | `FragmentFacts` | data | `awaits` | `awaits` | `![String]` | `(.awaits)` or constructor pattern |
+| `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:11` | `FragmentFacts` | data | `sleeps` | `sleeps` | `![String]` | `(.sleeps)` or constructor pattern |
+| `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:12` | `FragmentFacts` | data | `children` | `children` | `![String]` | `(.children)` or constructor pattern |
+| `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:13` | `FragmentFacts` | data | `patches` | `patches` | `![String]` | `(.patches)` or constructor pattern |
 | `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:8` | `WorkflowFacts` | data | `workflowFactName` | `name` | `!String` | `(.name)` or constructor pattern |
 | `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:9` | `WorkflowFacts` | data | `workflowFactIdVia` | `idVia` | `!String` | `(.idVia)` or constructor pattern |
 | `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:10` | `WorkflowFacts` | data | `workflowFactIdField` | `idField` | `!String` | `(.idField)` or constructor pattern |
@@ -26440,7 +26449,9 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/WorkspaceProofWorkflow/Generated/WorkflowFacts.hs:33` | `idField` | record-dot `(.idField)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/WorkspaceProofWorkflow/Generated/WorkflowFacts.hs:34` | `body` | record-dot `(.body)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/WorkspaceProofWorkflow/Generated/WorkflowFacts.hs:35` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/WorkspaceProofWorkflow/Generated/WorkflowFacts.hs:35` | `awaits` | record-dot `(.awaits)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/WorkspaceProofWorkflow/Generated/WorkflowFacts.hs:36` | `patchIds` | record-dot `(.patchIds)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/WorkspaceProofWorkflow/Generated/WorkflowFacts.hs:36` | `patches` | record-dot `(.patches)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/WorkspaceProofWorkflow/Generated/WorkflowRuntime.hs:6` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/WorkspaceProofWorkflow/Generated/WorkflowRuntime.hs:14` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/WorkspaceProofWorkflow/Generated/WorkflowRuntime.hs:14` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
@@ -26449,6 +26460,7 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/WorkspaceProofWorkflow/Generated/WorkflowRuntime.hs:26` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/WorkspaceProofWorkflow/Generated/WorkflowRuntime.hs:33` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/WorkspaceProofWorkflow/Generated/WorkflowRuntime.hs:36` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/WorkspaceProofWorkflow/Generated/WorkflowRuntime.hs:45` | `patches` | record-dot `(.patches)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-skeletons/SkelAggregate/Generated/MyService/Nominals/Internal.hs:12` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-skeletons/SkelAggregate/Generated/MyService/Nominals/Internal.hs:12` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-skeletons/SkelAggregate/Generated/MyService/Nominals/Internal.hs:18` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
@@ -27677,7 +27689,9 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-skeletons/SkelWorkflow/Generated/MyService/HospitalTransferReservation/WorkflowFacts.hs:33` | `idField` | record-dot `(.idField)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-skeletons/SkelWorkflow/Generated/MyService/HospitalTransferReservation/WorkflowFacts.hs:34` | `body` | record-dot `(.body)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-skeletons/SkelWorkflow/Generated/MyService/HospitalTransferReservation/WorkflowFacts.hs:35` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-skeletons/SkelWorkflow/Generated/MyService/HospitalTransferReservation/WorkflowFacts.hs:35` | `awaits` | record-dot `(.awaits)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-skeletons/SkelWorkflow/Generated/MyService/HospitalTransferReservation/WorkflowFacts.hs:36` | `patchIds` | record-dot `(.patchIds)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-skeletons/SkelWorkflow/Generated/MyService/HospitalTransferReservation/WorkflowFacts.hs:36` | `patches` | record-dot `(.patches)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-skeletons/SkelWorkflow/Generated/MyService/HospitalTransferReservation/WorkflowRuntime.hs:7` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-skeletons/SkelWorkflow/Generated/MyService/HospitalTransferReservation/WorkflowRuntime.hs:15` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-skeletons/SkelWorkflow/Generated/MyService/HospitalTransferReservation/WorkflowRuntime.hs:15` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
@@ -27686,6 +27700,7 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-skeletons/SkelWorkflow/Generated/MyService/HospitalTransferReservation/WorkflowRuntime.hs:27` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-skeletons/SkelWorkflow/Generated/MyService/HospitalTransferReservation/WorkflowRuntime.hs:34` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-skeletons/SkelWorkflow/Generated/MyService/HospitalTransferReservation/WorkflowRuntime.hs:40` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-skeletons/SkelWorkflow/Generated/MyService/HospitalTransferReservation/WorkflowRuntime.hs:49` | `patches` | record-dot `(.patches)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-snapshot/Generated/HospitalCapacity/BehaviorSourceMap.hs:1` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-snapshot/Generated/HospitalCapacity/BehaviorSourceMap.hs:9` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-snapshot/Generated/HospitalCapacity/BehaviorSourceMap.hs:9` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
@@ -31320,7 +31335,9 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-workflow/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:33` | `idField` | record-dot `(.idField)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:34` | `body` | record-dot `(.body)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:35` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-workflow/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:35` | `awaits` | record-dot `(.awaits)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:36` | `patchIds` | record-dot `(.patchIds)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-workflow/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:36` | `patches` | record-dot `(.patches)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:7` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:15` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:15` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
@@ -31329,6 +31346,17 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-workflow/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:27` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:34` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:40` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-workflow/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:49` | `patches` | record-dot `(.patches)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:15` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:20` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:21` | `host` | record-dot `(.host)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:22` | `point` | record-dot `(.point)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:23` | `body` | record-dot `(.body)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:24` | `steps` | record-dot `(.steps)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:25` | `awaits` | record-dot `(.awaits)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:26` | `sleeps` | record-dot `(.sleeps)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:27` | `children` | record-dot `(.children)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:28` | `patches` | record-dot `(.patches)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:4` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:15` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:20` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
@@ -31343,7 +31371,9 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:33` | `idField` | record-dot `(.idField)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:34` | `body` | record-dot `(.body)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:35` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:35` | `awaits` | record-dot `(.awaits)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:36` | `patchIds` | record-dot `(.patchIds)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:36` | `patches` | record-dot `(.patches)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:7` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:15` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:15` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
@@ -31352,6 +31382,7 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:27` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:34` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:40` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:49` | `patches` | record-dot `(.patches)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:4` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:15` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:20` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
@@ -31366,7 +31397,9 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:33` | `idField` | record-dot `(.idField)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:34` | `body` | record-dot `(.body)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:35` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:35` | `awaits` | record-dot `(.awaits)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:36` | `patchIds` | record-dot `(.patchIds)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:36` | `patches` | record-dot `(.patches)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:7` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:15` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:15` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
@@ -31375,6 +31408,7 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:27` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:34` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:40` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:49` | `patches` | record-dot `(.patches)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workspace-nominals/Generated/WorkspaceNominalProof/BehaviorSourceMap.hs:1` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workspace-nominals/Generated/WorkspaceNominalProof/BehaviorSourceMap.hs:9` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workspace-nominals/Generated/WorkspaceNominalProof/BehaviorSourceMap.hs:9` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
@@ -32386,6 +32420,7 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-checked-mapping-replay/Conformance/CheckedMappingReplay/Bindings.hs:33` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-checked-mapping-replay/Conformance/CheckedMappingReplay/Bindings.hs:33` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-checked-mapping-replay/Conformance/CheckedMappingReplay/Bindings.hs:39` | `labelled` | record-dot `(.labelled)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-checked-mapping-replay/Conformance/CheckedMappingReplay/Bindings.hs:45` | `point` | record-dot `(.point)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-checked-mapping-replay/Conformance/CheckedMappingReplay/Bindings.hs:45` | `code` | record-dot `(.code)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-checked-mapping-replay/Conformance/CheckedMappingReplay/Bindings.hs:54` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-checked-mapping-replay/Conformance/CheckedMappingReplay/Bindings.hs:56` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
@@ -32508,6 +32543,7 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-codec-compare/Conformance/CodecCompare/Historical.hs:100` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-codec-compare/Conformance/CodecCompare/Historical.hs:100` | `note` | record-dot `(.note)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-coldstart/Billing/Subscription/Holes.hs:5` | `code` | record-dot `(.code)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-coldstart/Billing/Subscription/Holes.hs:7` | `point` | record-dot `(.point)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-coldstart/Billing/Subscription/Holes.hs:14` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-coldstart/Billing/Subscription/Holes.hs:14` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-coldstart/Billing/Subscription/Holes.hs:22` | `subscriptionId` | record-dot `(.subscriptionId)` or positional pattern/construction | hand-owned; report only |
@@ -32752,6 +32788,7 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-mapped-queue/Conformance/MappedQueue/Bindings.hs:34` | `label` | record-dot `(.label)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-mapped-queue/Conformance/MappedQueue/Bindings.hs:35` | `metadata` | record-dot `(.metadata)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-mapped-queue/Conformance/MappedQueue/Bindings.hs:36` | `geometry` | record-dot `(.geometry)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-mapped-queue/Conformance/MappedQueue/Bindings.hs:42` | `point` | record-dot `(.point)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-mapped-queue/Conformance/MappedQueue/Bindings.hs:56` | `metadata` | record-dot `(.metadata)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-mapped-queue/Conformance/MappedQueue/Bindings.hs:57` | `primary` | record-dot `(.primary)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-mapped-queue/Conformance/MappedQueue/Bindings.hs:57` | `job` | record-dot `(.job)` or positional pattern/construction | hand-owned; report only |
@@ -33268,11 +33305,13 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/BetaView/ReadModelHoles.hs:17` | `via` | record-dot `(.via)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/BetaView/ReadModelHoles.hs:20` | `status` | record-dot `(.status)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/BetaView/ReadModelHoles.hs:24` | `safe` | record-dot `(.safe)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-service-package/runtime/src/keiro-dsl-conformance.workspace.workspace-proof/src/KeiroConformance/Expectations.hs:6` | `awaits` | record-dot `(.awaits)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-service-package/runtime/src/keiro-dsl-conformance.workspace.workspace-proof/src/KeiroConformance/Expectations.hs:7` | `body` | record-dot `(.body)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-service-package/runtime/src/keiro-dsl-conformance.workspace.workspace-proof/src/KeiroConformance/Expectations.hs:8` | `idField` | record-dot `(.idField)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-service-package/runtime/src/keiro-dsl-conformance.workspace.workspace-proof/src/KeiroConformance/Expectations.hs:8` | `proofId` | record-dot `(.proofId)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-service-package/runtime/src/keiro-dsl-conformance.workspace.workspace-proof/src/KeiroConformance/Expectations.hs:9` | `idVia` | record-dot `(.idVia)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-service-package/runtime/src/keiro-dsl-conformance.workspace.workspace-proof/src/KeiroConformance/Expectations.hs:10` | `name` | record-dot `(.name)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-service-package/runtime/src/keiro-dsl-conformance.workspace.workspace-proof/src/KeiroConformance/Expectations.hs:11` | `patches` | record-dot `(.patches)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-service-package/runtime/src/keiro-dsl-conformance.workspace.workspace-proof/src/Main.hs:24` | `mode` | record-dot `(.mode)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-service-package/runtime/src/keiro-dsl-conformance.workspace.workspace-proof/src/Main.hs:29` | `duplicate` | record-dot `(.duplicate)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-service-package/runtime/src/keiro-dsl-conformance.workspace.workspace-proof/src/Main.hs:29` | `key` | record-dot `(.key)` or positional pattern/construction | hand-owned; report only |
@@ -33460,6 +33499,7 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-structural/Conformance/Structural/Bindings.hs:117` | `artifactKey` | record-dot `(.artifactKey)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-structural/Conformance/Structural/Bindings.hs:117` | `tags` | record-dot `(.tags)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-structural/Conformance/Structural/Bindings.hs:121` | `artifact` | record-dot `(.artifact)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-structural/Conformance/Structural/Bindings.hs:126` | `point` | record-dot `(.point)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-structural/Conformance/Structural/Domain.hs:29` | `stock` | record-dot `(.stock)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-structural/Conformance/Structural/Domain.hs:35` | `stock` | record-dot `(.stock)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-structural/Conformance/Structural/Domain.hs:39` | `stock` | record-dot `(.stock)` or positional pattern/construction | hand-owned; report only |
@@ -33688,6 +33728,7 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-structural-text-sets/Conformance/StructuralTextSets/Bindings.hs:23` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-structural-text-sets/Conformance/StructuralTextSets/Bindings.hs:26` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-structural-text-sets/Conformance/StructuralTextSets/Bindings.hs:30` | `labelled` | record-dot `(.labelled)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-structural-text-sets/Conformance/StructuralTextSets/Bindings.hs:36` | `point` | record-dot `(.point)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-structural-text-sets/Conformance/StructuralTextSets/Bindings.hs:36` | `code` | record-dot `(.code)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-structural-text-sets/Conformance/StructuralTextSets/Bindings.hs:45` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-structural-text-sets/Conformance/StructuralTextSets/Bindings.hs:47` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |

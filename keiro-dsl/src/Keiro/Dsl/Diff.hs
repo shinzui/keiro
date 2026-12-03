@@ -757,6 +757,7 @@ data NodeFamily
   | FamExternalRead
   | FamProjectionOwner
   | FamWorkflow
+  | FamFragment
   | FamOperation
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
@@ -778,6 +779,7 @@ familyOf (NProjectionRevision _) = FamProjectionRevision
 familyOf (NExternalRead _) = FamExternalRead
 familyOf (NProjectionOwner _) = FamProjectionOwner
 familyOf (NWorkflow _) = FamWorkflow
+familyOf (NFragment _) = FamFragment
 familyOf (NOperation _) = FamOperation
 
 -- | A family either has a differ or an explicit reason it is not compared.
@@ -837,6 +839,7 @@ familyRegistry =
     (FamExternalRead, DiffFamily externalReadDiff),
     (FamProjectionOwner, DiffFamily projectionOwnerDiff),
     (FamWorkflow, DiffFamily workflowDiff),
+    (FamFragment, DiffFamily fragmentDiff),
     (FamOperation, OutOfDiffScope "operations own no persisted decode or identity surface; their references and workflow signal/await pairing are single-spec validation concerns")
   ]
 
@@ -3461,6 +3464,35 @@ workflowIdentityDiff oldWorkflow newWorkflow =
        | ((.idField) oldWorkflow, (.idVia) oldWorkflow) /= ((.idField) newWorkflow, (.idVia) newWorkflow)
        ]
 
+fragmentDiff :: DiffEnv -> [Change]
+fragmentDiff env =
+  concatMap (uncurry compareFragment) paired.matched
+    ++ [additive f.id "fragment" f.id DeclarationAdded "new fragment" | f <- paired.added]
+    ++ [ breaking f.id "fragment" f.id WorkflowBodyChanged $
+           description f <> " removed while in-flight journals may still replay its labels"
+       | f <- paired.removed
+       ]
+  where
+    paired = pairByName project (.id) env
+    project (NFragment fragment) = Just fragment
+    project _ = Nothing
+
+    description f = "fragment '" <> f.stable <> "' of workflow '" <> f.host <> "'"
+    compareFragment old new =
+      classifyWorkflowItems new.id "fragment" (\detail -> description new <> ": " <> detail) old.body new.body
+        ++ [ breaking new.id "fragment-host" new.host WorkflowBodyChanged $
+               description new <> " changed host from '" <> old.host <> "'"
+           | old.host /= new.host
+           ]
+        ++ [ breaking new.id "fragment-point" new.point WorkflowBodyChanged $
+               description new <> " moved from extension point '" <> old.point <> "' to '" <> new.point <> "'"
+           | old.point /= new.point
+           ]
+        ++ [ advisoryAt (consumerBuildContext new.id []) new.id "fragment-name" new.stable FragmentStableNameChanged $
+               "fragment stable name changed '" <> old.stable <> "' -> '" <> new.stable <> "' for workflow '" <> new.host <> "'"
+           | old.stable /= new.stable
+           ]
+
 intakeDiff :: DiffEnv -> [Change]
 intakeDiff env =
   concatMap (uncurry intakePairDiff) ((.matched) paired)
@@ -3649,30 +3681,52 @@ removedPgmqDispatchDiff dispatch = [breaking ((.name) dispatch) "dedupe-identity
 -- | Classify the runtime's sanctioned workflow-evolution mechanisms before
 -- falling back to the conservative unguarded-body rule.
 classifyWorkflowBody :: WorkflowNode -> WorkflowNode -> [Change]
-classifyWorkflowBody oldWorkflow newWorkflow
+classifyWorkflowBody oldWorkflow newWorkflow =
+  classifyWorkflowItems nodeName "workflow" id (comparable newPoints oldWorkflow.body) (comparable oldPoints newWorkflow.body)
+    ++ [ additive nodeName "workflow-extension" point WorkflowExtensionPointAdded "new workflow extension point"
+       | point <- Map.keys (Map.difference newPoints oldPoints)
+       ]
+    ++ [ breaking nodeName "workflow-extension" point WorkflowExtensionPointRemoved "workflow extension point removed while fragments may still use it"
+       | point <- Map.keys (Map.difference oldPoints newPoints)
+       ]
+    ++ [ advisoryAt (consumerBuildContext nodeName []) nodeName "workflow-extension" point WorkflowExtensionRuleChanged "workflow extension point label prefix rule changed"
+       | (point, (oldRule, newRule)) <- Map.toAscList (Map.intersectionWith (,) oldPoints newPoints),
+         oldRule /= newRule
+       ]
+  where
+    nodeName = newWorkflow.id
+    oldPoints = points oldWorkflow.body
+    newPoints = points newWorkflow.body
+    points items = Map.fromList [(point, rule) | WfExtension point rule _ <- items]
+    comparable other = concatMap $ \case
+      WfExtension point _ loc -> [WfExtension point ExtensionOpen loc | Map.member point other]
+      item -> [item]
+
+classifyWorkflowItems :: Name -> Text -> (Text -> Text) -> [WfBodyItem] -> [WfBodyItem] -> [Change]
+classifyWorkflowItems nodeName facet describe oldItems newItems
   | oldBody == newBody = []
   | not (null removedPatchIds) = map removedPatch removedPatchIds
   | Just (oldSeedType, newSeedType) <- changedSeed =
-      [ breaking nodeName "workflow-continue-as-new" nodeName WorkflowContinueSeedChanged $
-          "continueAsNew seed type changed " <> oldSeedType <> " -> " <> newSeedType <> "; the next generation's restoreSeed must decode the seed written by the previous generation"
+      [ breaking nodeName (facet <> "-continue-as-new") nodeName WorkflowContinueSeedChanged $
+          describe $
+            "continueAsNew seed type changed " <> oldSeedType <> " -> " <> newSeedType <> "; the next generation's restoreSeed must decode the seed written by the previous generation"
       ]
   | safeAdditions =
       map addedPatch newPatchIds
-        ++ [ additive nodeName "workflow-continue-as-new" seedType WorkflowEvolutionGuardAdded "terminal continueAsNew is additive; old generations carry no rotation marker"
+        ++ [ additive nodeName (facet <> "-continue-as-new") seedType WorkflowEvolutionGuardAdded (describe "terminal continueAsNew is additive; old generations carry no rotation marker")
            | Just seedType <- [appendedSeed]
            ]
   | otherwise =
       [ breaking
           nodeName
-          "workflow-body"
+          (facet <> "-body")
           nodeName
           WorkflowBodyChanged
-          "workflow body labels, kinds, result types, or order changed without a new patch guard; wrap a cross-cutting change in patch, or rename the replay label for one changed step"
+          (describe "workflow body labels, kinds, result types, or order changed without a new patch guard; wrap a cross-cutting change in patch, or rename the replay label for one changed step")
       ]
   where
-    nodeName = (.id) newWorkflow
-    oldBody = normaliseWorkflowBody ((.body) oldWorkflow)
-    newBody = normaliseWorkflowBody ((.body) newWorkflow)
+    oldBody = normaliseWorkflowBody oldItems
+    newBody = normaliseWorkflowBody newItems
     oldPatchIds = workflowBodyPatchIds oldBody
     newPatchIdsAll = workflowBodyPatchIds newBody
     newPatchIds = newPatchIdsAll \\ oldPatchIds
@@ -3694,9 +3748,9 @@ classifyWorkflowBody oldWorkflow newWorkflow
       (not (null newPatchIds) || isJust appendedSeed)
         && comparableNewBody == oldBody
     removedPatch patchId =
-      breaking nodeName "workflow-patch" patchId WorkflowPatchRemoved "patch id existed in the old spec but was removed; the differ cannot prove that no workflow generation still replays its journaled branch"
+      breaking nodeName (facet <> "-patch") patchId WorkflowPatchRemoved (describe "patch id existed in the old spec but was removed; the differ cannot prove that no workflow generation still replays its journaled branch")
     addedPatch patchId =
-      additive nodeName "workflow-patch" patchId WorkflowEvolutionGuardAdded "new patch guard contains the entire body change, so in-flight generations retain their journaled branch"
+      additive nodeName (facet <> "-patch") patchId WorkflowEvolutionGuardAdded (describe "new patch guard contains the entire body change, so in-flight generations retain their journaled branch")
 
 normaliseWorkflowBody :: [WfBodyItem] -> [WfBodyItem]
 normaliseWorkflowBody = map go
@@ -3707,6 +3761,7 @@ normaliseWorkflowBody = map go
     go (WfChild label via result _) = WfChild label via result noLoc
     go (WfPatch patchId items _) = WfPatch patchId (normaliseWorkflowBody items) noLoc
     go (WfContinueAsNew seedType _) = WfContinueAsNew seedType noLoc
+    go (WfExtension point rule _) = WfExtension point rule noLoc
 
 workflowBodyPatchIds :: [WfBodyItem] -> [Name]
 workflowBodyPatchIds = concatMap go

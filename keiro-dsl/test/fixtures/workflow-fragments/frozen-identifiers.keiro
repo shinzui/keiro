@@ -1,0 +1,10 @@
+language keiro-dsl 5
+context fixture-agent
+
+workflow AgentRun
+  name "fixture.agent-run"
+  in fragment { extension:Id }
+  out fragment
+  id from input.extension via idText
+  body
+    step extension -> fragment

@@ -7,7 +7,7 @@ tags: [keiro, dsl, topology, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5-5
   at: 2026-11-18T18:28:55Z
-timestamp: 2026-11-18T18:28:55Z
+timestamp: 2026-12-03T23:01:00Z
 ---
 
 # Keiro DSL Service Topology
@@ -16,12 +16,12 @@ timestamp: 2026-11-18T18:28:55Z
 service connect. It lists the service's declarations and every relation between
 them, plus a sha256 digest of each source file. Tools that need the service's
 shape read a committed copy of this document instead of parsing `.keiro` files.
-The document is a public contract owned by keiro. Its schema id is
-`keiro-dsl/service-topology/1`, or `keiro-dsl/service-topology/2` for a service
-that declares an input source (see Schema id /2). The JSON Schemas are
-[`schemas/keiro-dsl-service-topology-1.schema.json`](schemas/keiro-dsl-service-topology-1.schema.json)
-and
-[`schemas/keiro-dsl-service-topology-2.schema.json`](schemas/keiro-dsl-service-topology-2.schema.json).
+The document is a public contract owned by keiro. The generator uses the
+lowest sufficient schema id. `/1` covers the original vocabulary, `/2` adds
+`feeds`, and `/3` adds workflow fragments and extension points.
+[Schema /1](schemas/keiro-dsl-service-topology-1.schema.json),
+[schema /2](schemas/keiro-dsl-service-topology-2.schema.json),
+[schema /3](schemas/keiro-dsl-service-topology-3.schema.json).
 
 The command is described in the [Keiro DSL Command Reference](keiro-dsl-cli.md).
 This page defines the document.
@@ -97,7 +97,8 @@ language's own spelling.
 | --- | --- | --- |
 | `aggregate` | `aggregate` | `states`, `commands`, `events` (names), `machine` (see Aggregate machines), and `category`: the stream category the generated inspector catalog mounts the aggregate under, which the live route `/aggregate/list?name=` takes. A saga aggregate reports its own category, not the process's saga category. |
 | `process` | `process` | `stableName`, `saga` (`aggregate`, `category`), `correlate` (`field`, `via`), `inputs` (input names), `target`, `projections`, `timers`, `rejected` and `poison` (`halt`, `deadLetter` or `skip`). |
-| `workflow` | `workflow` | `stableName`, `input`, `output`, `steps`: objects with `form` (`step`, `await`, `sleep`, `child`, `patch`, `continue-as-new`) and `label` when the form has one. A patch's items follow the patch item. |
+| `workflow` | `workflow` | `stableName`, `input`, `output`, `steps`. A step object has `form` and a `label` for named forms. A patch's items follow the patch item. |
+| `workflow-fragment` | `fragment` | `stableName`, `host`, `point`, `steps`. Available since schema `/3`. |
 | `router` | `router` | `stableName`, `input`, `target`, `resolvesFrom` (the read model, or `null` for a hand-written resolver), `projections`. |
 | `contract` | `contract` | `schemaVersion`, `discriminator` (the body key, or `null` for a contract declared `discriminator from envelope`), `topics` (`alias`, physical `topic`), `events`. |
 | `intake` | `intake` | `contract`, `topicAlias`, `topic` (physical), `accepts`, `dedupe` (`key`, `policy`), `idempotence` (`inbox-table` or `delegated`). |
@@ -225,12 +226,27 @@ Each declared source is exported as an edge:
 | `feeds` | intake | process, router | `input` (the input's name), `events` (the named events, in declared order). |
 
 `feeds` is a new relation, so it needs a new schema id. A document is emitted
-under the lowest schema id able to represent it. A document with at least one
-`feeds` edge is `keiro-dsl/service-topology/2`, which is `/1` plus that relation
-and is otherwise identical in shape, including `machine`. Every other document
-stays `keiro-dsl/service-topology/1`, byte for byte what it was before `/2`
-existed. A `/1` consumer that receives `/2` must reject it rather than drop the
-edges.
+under the lowest schema id able to represent it. A document whose only addition
+is a `feeds` edge uses `keiro-dsl/service-topology/2`, which is `/1` plus that relation
+and is otherwise identical in shape, including `machine`. A `/1` consumer
+rejects a `/2` document.
+
+## Schema id /3
+
+An extension point is a workflow step with `form: "extension"`, the point
+name in `label`, and a `rule` of `"open"` or `"prefixed"`. A fragment node
+uses its block identifier as the node name. Its details contain the fragment
+stable name, the host workflow's stable name, the extension point, and the
+declared steps.
+
+| Relation | From | To | Attributes |
+| --- | --- | --- | --- |
+| `extends` | workflow-fragment | workflow | `point`, the extension point name. |
+
+The `extends` edge appears when the document declares both endpoints.
+Across documents, match the fragment's `details.host` with the workflow's
+`details.stableName`. Export topology per service and use
+`keiro-dsl check` for the composition. The `/3` schema also supports `feeds`.
 
 ## What is not exported
 

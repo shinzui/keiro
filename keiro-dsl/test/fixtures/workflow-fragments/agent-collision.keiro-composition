@@ -1,0 +1,4 @@
+composition fixture-agent
+host host/service.keiro-workspace
+fragments pack-a/examples.keiro
+fragments pack-b/reports-collision.keiro

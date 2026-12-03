@@ -1,0 +1,10 @@
+keiro-dsl scaffold record v1
+spec: keiro-dsl/test/fixtures/workflow-fragments/pack-a/examples.keiro
+module-root: (none)
+layout: prefixed
+source-language {"declaredLanguageVersion":6,"effectiveLanguageVersion":6,"sourceForm":"declared"}
+semantic-contract {"languageSupport":"candidate","languageVersion":6,"runtimeSemantics":"keiro-dsl/runtime-semantics/5"}
+naming-edition idiomatic-v2
+module-role {"family":"FragmentFacts","kind":"generated","ownerKind":"fragment","ownerName":"fragment ExamplesFlows (line 4)","path":"Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs"}
+generated Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs
+semantic-impact {"declarations":[],"mappedSurfaceEvidenceVersion":1,"serviceInventory":[]}

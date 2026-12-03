@@ -116,6 +116,7 @@ import Keiro.Dsl.SourceIndex
 import Keiro.Dsl.TopologySpec (topologySpec)
 import Keiro.Dsl.TypeGraph
 import Keiro.Dsl.Validate (Diagnostic (..), DiagnosticCode (..), Severity (..), derivedQueueTrio, diagnosticCodeText, parseDiagnosticCode, renderDiagnostic, validateService, validateSpec)
+import Keiro.Dsl.WorkflowFragmentSpec (workflowFragmentSpec)
 import Keiro.Dsl.Workspace
 import Keiro.Dsl.WorkspaceAdoption
 import Keiro.Dsl.WorkspaceDiff hiding (diffWorkspaces)
@@ -253,6 +254,7 @@ main = hspec $ do
   frontendProfilesSpec
   topologySpec
   inputSourceSpec
+  workflowFragmentSpec
 
   describe "calendar-day codec policy v1" $ do
     it "pins the stable identity and Aeson-compatible full-carrier writer" $ do

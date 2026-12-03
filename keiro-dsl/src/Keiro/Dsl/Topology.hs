@@ -102,6 +102,7 @@ data NodeKind
   | ProjectionOwnerKind
   | ProjectionRevisionKind
   | ExternalReadKind
+  | WorkflowFragmentKind
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The closed set of relations an edge may carry.
@@ -128,8 +129,9 @@ data Relation
   | BackedBy
   | Exposes
   | CompatibleWith
-  | -- | Schema id @/2@ only: an intake feeds a process or router input.
+  | -- | Schema id @/2@ and later: an intake feeds a process or router input.
     Feeds
+  | Extends
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 allNodeKinds :: [NodeKind]
@@ -157,6 +159,7 @@ nodeKindText = \case
   ProjectionOwnerKind -> "projection-owner"
   ProjectionRevisionKind -> "projection-revision"
   ExternalReadKind -> "external-read"
+  WorkflowFragmentKind -> "workflow-fragment"
 
 relationText :: Relation -> Text
 relationText = \case
@@ -183,6 +186,7 @@ relationText = \case
   Exposes -> "exposes"
   CompatibleWith -> "compatible-with"
   Feeds -> "feeds"
+  Extends -> "extends"
 
 -- | Whether keiro generates the aggregate's keiki transducer from the
 -- specification ('MachineGenerated', including per-transition Hole bodies,
@@ -334,13 +338,21 @@ data ServiceTopology = ServiceTopology
   }
   deriving stock (Eq, Show)
 
--- | The schema id a document is emitted under: the lowest id able to represent
--- it. A document with a @feeds@ edge needs @/2@; every other document is @/1@,
--- byte-for-byte what it was before @/2@ existed.
+-- | Emit the lowest schema id capable of representing the document.
 topologySchemaId :: ServiceTopology -> Text
 topologySchemaId topology
+  | any needsFragments topology.nodes || any ((== Extends) . (.relation)) topology.edges =
+      "keiro-dsl/service-topology/3"
   | any ((== Feeds) . (.relation)) topology.edges = "keiro-dsl/service-topology/2"
   | otherwise = "keiro-dsl/service-topology/1"
+  where
+    needsFragments node =
+      node.kind == WorkflowFragmentKind
+        || case KeyMap.lookup "steps" node.details of
+          Just (Array steps) -> any isExtension steps
+          _ -> False
+    isExtension (Object step) = KeyMap.lookup "form" step == Just (String "extension")
+    isExtension _ = False
 
 -- | An internal inconsistency. A checked service never produces one.
 data TopologyError
@@ -496,6 +508,16 @@ nodeSummary spec = \case
           ("timers", names (processTimers process.body)),
           ("rejected", String (policyText process.rejected)),
           ("poison", String (policyText process.poison))
+        ]
+    )
+  NFragment fragment ->
+    ( WorkflowFragmentKind,
+      fragment.id,
+      fields
+        [ ("stableName", String fragment.stable),
+          ("host", String fragment.host),
+          ("point", String fragment.point),
+          ("steps", Aeson.toJSON (concatMap workflowSteps fragment.body))
         ]
     )
   NWorkflow workflow ->
@@ -724,7 +746,12 @@ workflowSteps = \case
   WfChild label _ _ _ -> [step "child" (Just label)]
   WfPatch patchId items _ -> step "patch" (Just patchId) : concatMap workflowSteps items
   WfContinueAsNew _ _ -> [step "continue-as-new" Nothing]
+  WfExtension point rule _ ->
+    [object ["form" .= ("extension" :: Text), "label" .= point, "rule" .= ruleText rule]]
   where
+    ruleText :: ExtensionRule -> Text
+    ruleText ExtensionOpen = "open"
+    ruleText ExtensionPrefixed = "prefixed"
     step :: Text -> Maybe Name -> Value
     step form label = object (("form" .= form) : maybe [] (\value -> ["label" .= value]) label)
 
@@ -762,6 +789,11 @@ nodeEdges spec = \case
       <> projectsEdges ProcessKind process.id process.projections
       <> concatMap (feedsEdges ProcessKind process.id) (processBodyInputs process.body)
   NWorkflow _ -> []
+  NFragment fragment ->
+    [ mkEdge WorkflowFragmentKind fragment.id Extends WorkflowKind workflow.id [("point", String fragment.point)]
+    | NWorkflow workflow <- spec.nodes,
+      workflow.stable == fragment.host
+    ]
   NRouter router ->
     [mkEdge RouterKind router.id Dispatches AggregateKind router.target [("command", String router.dispatch.command)]]
       <> [mkEdge RouterKind router.id Reads ReadModelKind readModel [("role", String "resolve")] | Just readModel <- [routerReadModel router]]

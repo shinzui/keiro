@@ -14,6 +14,7 @@ module Keiro.Dsl.WorkspaceDiff
     workspaceDiffReportWithCoordinationImpact,
     workspaceDiffReportWithImpacts,
     diffWorkspaces,
+    diffWorkspacesWithPaths,
     renderWorkspaceFinding,
   )
 where
@@ -34,23 +35,34 @@ import Keiro.Dsl.Workspace (OwnershipIndex (..), WorkspaceMember (..), Workspace
 
 -- | Diff two composed service graphs and cite every participant we can resolve.
 diffWorkspaces :: WorkspaceSpec -> WorkspaceSpec -> Either FoldSurfaceError [WorkspaceChange]
-diffWorkspaces old new = do
+diffWorkspaces = diffWorkspacesWithPaths id id
+
+-- | Report old and new source locations in their owning unit's path space.
+diffWorkspacesWithPaths ::
+  (FilePath -> FilePath) ->
+  (FilePath -> FilePath) ->
+  WorkspaceSpec ->
+  WorkspaceSpec ->
+  Either FoldSurfaceError [WorkspaceChange]
+diffWorkspacesWithPaths oldPath newPath old new = do
   semanticChanges <- diffServices (checkedWorkspace old) (checkedWorkspace new)
   pure
-    ( memberLanguageChanges old new
+    ( map qualifyNew (memberLanguageChanges old new)
         <> map annotate semanticChanges
-        <> ownershipMoveChanges old new
+        <> map qualifyNew (ownershipMoveChanges old new)
         <> authorityChanges old new
     )
   where
+    qualifySite qualify site = site {file = qualify site.file}
+    qualifyNew change = change {declarationSite = qualifySite newPath <$> change.declarationSite}
+    fromEitherSide locate = (qualifySite newPath <$> locate new) <|> (qualifySite oldPath <$> locate old)
     annotate change =
       WorkspaceChange
         { change = change,
           declarationSite =
-            ownedSiteForName new (declarationName kind)
-              <|> ownedSiteForName old (declarationName kind),
+            fromEitherSide (\workspace -> declarationSiteFor workspace kind),
           useSites =
-            [ (path, ownedSiteForName new (pathRoot path) <|> ownedSiteForName old (pathRoot path))
+            [ (path, fromEitherSide (\workspace -> ownedSiteForName workspace (pathRoot path)))
             | path <- (.paths) kind
             ]
         }
@@ -89,6 +101,13 @@ renderWorkspaceFinding workspaceChange =
 
 renderOwnedSite :: OwnedSite -> Text
 renderOwnedSite site = T.pack ((.file) site) <> ":" <> T.pack (show ((.line) site))
+
+declarationSiteFor :: WorkspaceSpec -> ChangeKind -> Maybe OwnedSite
+declarationSiteFor workspace kind
+  | kind.facet == "fragment" || "fragment-" `T.isPrefixOf` kind.facet = do
+      (file, Loc lineNumber) <- Map.lookup ("fragment", kind.node) workspace.ownership.nodes
+      pure (OwnedSite file lineNumber)
+  | otherwise = ownedSiteForName workspace (declarationName kind)
 
 ownedSiteForName :: WorkspaceSpec -> Name -> Maybe OwnedSite
 ownedSiteForName workspace name = do

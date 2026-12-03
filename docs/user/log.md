@@ -1,6 +1,9 @@
 # Keiro User Documentation Log
 
 ## 2026-12-03
+
+* **Update**: Document workflow extension points, separately owned fragments, composition checks and diffs, the workflow recorder and topology schema /3.
+
 * **Update**: DOC-20: several generated live edges for one command out of the initial state share one acceptance probe and one forward/replay probe; a hole-owned initial edge cannot share its command (plan 355, BUG-18).
 
 ## 2026-12-02

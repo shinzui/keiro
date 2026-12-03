@@ -205,6 +205,7 @@ depsForNode service n = case n of
   NProjectionRevision {} -> ["containers", "hasql-transaction", "keiro", "kiroku-store", "text"]
   NExternalRead {} -> ["keiro"]
   NProjectionOwner {} -> ["keiro", "kiroku-store", "text"]
+  NFragment {} -> []
   NWorkflow {} -> ["containers", "effectful-core", "keiro", "text"]
   NOperation {} -> ["effectful-core", "keiro", "text"]
   where

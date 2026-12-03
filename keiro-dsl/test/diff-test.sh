@@ -527,3 +527,66 @@ for migration in "$TEXT_MIGRATION/service.keiro" "$OPAQUE_MIGRATION/service.keir
 done
 
 echo "PASS: diff --since gates single specs and whole workspaces with owned unified reports"
+
+FRAG="$DEMO/fragment-composition"
+FRAG_FIX="$FIX/workflow-fragments"
+mkdir -p "$FRAG/host" "$FRAG/pack-a" "$FRAG/pack-b" "$FRAG/deploy"
+git -C "$FRAG" init -q
+cp "$FRAG_FIX"/host/* "$FRAG/host/"
+cp "$FRAG_FIX/pack-a/examples.keiro" "$FRAG/pack-a/"
+cp "$FRAG_FIX/pack-b/reports.keiro" "$FRAG/pack-b/"
+git -C "$FRAG" add host pack-a pack-b
+git -C "$FRAG" -c user.email=t@t -c user.name=t commit -qm "host and fragment baseline"
+uncomposed="$(git -C "$FRAG" rev-parse HEAD)"
+COMPOSITION="$FRAG/deploy/agent.keiro-composition"
+sed -E 's/^(host|fragments) /\1 ..\//' "$FRAG_FIX/agent.keiro-composition" > "$COMPOSITION"
+"$EXE" check "$COMPOSITION" | grep -Fx OK
+git -C "$FRAG" add deploy
+git -C "$FRAG" -c user.email=t@t -c user.name=t commit -qm "adopt composition"
+composed="$(git -C "$FRAG" rev-parse HEAD)"
+
+sed 's/examples-classify/examples-renamed/' "$FRAG_FIX/pack-a/examples.keiro" > "$FRAG/pack-a/examples.keiro"
+if output="$("$EXE" diff --since HEAD "$FRAG/pack-a/examples.keiro" 2>&1)"; then
+  echo "FAIL: single-file fragment label edit passed"; exit 1
+fi
+[[ "$output" == *"ExamplesFlows"* && "$output" == *"[WorkflowBodyChanged]"* ]] || {
+  echo "$output"; echo "FAIL: single-file diff missed the fragment body finding"; exit 1;
+}
+for revision in "$uncomposed" "$composed"; do
+  if output="$("$EXE" diff --since "$revision" --explain "$COMPOSITION" 2>&1)"; then
+    echo "FAIL: composition accepted fragment label edit"; exit 1
+  fi
+  [[ "$output" == *"ExamplesFlows"* && "$output" == *"[WorkflowBodyChanged]"* && "$output" == *"pack-a/examples.keiro:4"* ]] || {
+    echo "$output"; echo "FAIL: composition diff missed the owning fragment"; exit 1;
+  }
+done
+
+cp "$FRAG_FIX/pack-a/examples.keiro" "$FRAG/pack-a/examples.keiro"
+sed -E '/pack-b/d; s/^(host|fragments) /\1 ..\//' "$FRAG_FIX/agent.keiro-composition" > "$COMPOSITION"
+git -C "$FRAG" rm -q pack-b/reports.keiro
+output="$("$EXE" diff --since "$composed" "$COMPOSITION" 2>&1)"
+[[ "$(printf '%s\n' "$output" | grep -c '\[CompositionMembershipChanged\]')" == 1 && "$output" != *"[WorkflowBodyChanged]"* ]]
+if output="$("$EXE" diff --since "$composed" --deny CompositionMembershipChanged "$COMPOSITION" 2>&1)"; then
+  echo "FAIL: deny-codes did not gate composition membership"; exit 1
+fi
+[[ "$output" == *"[CompositionMembershipChanged]"* ]]
+if output="$("$EXE" diff --since revision-does-not-exist "$COMPOSITION" 2>&1)"; then
+  echo "FAIL: diff accepted invalid ref"; exit 1
+fi
+
+mkdir -p "$FRAG/pack-b"
+cp "$FRAG_FIX/pack-b/reports-collision.keiro" "$FRAG/pack-b/"
+printf 'fragments ../pack-b/reports-collision.keiro\n' >> "$COMPOSITION"
+if output="$("$EXE" diff --since "$composed" "$COMPOSITION" 2>&1)"; then
+  echo "FAIL: diff accepted a composition with colliding labels"; exit 1
+fi
+[[ "$output" == *"pack-b/reports-collision.keiro:8: error[FragmentLabelCollision]"*    && "$output" == *"pack-a/examples.keiro:8: note: also declared here"* ]]
+git -C "$FRAG/pack-b" init -q
+cp "$FRAG_FIX/pack-b/reports.keiro" "$FRAG/pack-b/"
+sed -E 's/^(host|fragments) /\1 ..\//' "$FRAG_FIX/agent.keiro-composition" > "$COMPOSITION"
+"$EXE" check "$COMPOSITION" | grep -Fx OK
+if output="$("$EXE" diff --since "$composed" "$COMPOSITION" 2>&1)"; then
+  echo "FAIL: diff accepted a unit from a nested repository"; exit 1
+fi
+[[ "$output" == *"pack-b/reports.keiro"* && "$output" == *"run diff on each unit in its own repository and check on the composition"* ]]
+echo "PASS: composition checks and Git history preserve fragment ownership"

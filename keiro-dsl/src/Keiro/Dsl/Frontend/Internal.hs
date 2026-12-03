@@ -312,6 +312,7 @@ setNodeLoc loc = \case
     NProjectionOwner ProjectionOwnerNode {name, sources, delivery, group, targets, order, subscription, dedup, checkpointOnMissing, replay, loc}
   NWorkflow (WorkflowNode nodeId stable input inputFields output idField idVia body _) ->
     NWorkflow (WorkflowNode nodeId stable input inputFields output idField idVia body loc)
+  NFragment (FragmentNode nodeId stable host point body _) -> NFragment (FragmentNode nodeId stable host point body loc)
   NOperation (OperationNode name shape _) -> NOperation (OperationNode name shape loc)
 
 validateSurfaceSource :: SurfaceSource -> Either LoweringFailure ()

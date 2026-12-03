@@ -73,7 +73,7 @@ import Keiro.Dsl.CoordinationImpact (RouterSelectionDrift, renderRouterSelection
 import Keiro.Dsl.ExplainBindings (BindingHole (..), bindingHolesForService, structuralEnumEqualityIdentitiesForService)
 import Keiro.Dsl.Goldens (GoldenPayload)
 import Keiro.Dsl.Grammar
-import Keiro.Dsl.Harness (harnessForServiceWithGoldens, harnessProcessForService, harnessReadModelForService, harnessRouterForService, harnessWorkflow)
+import Keiro.Dsl.Harness (harnessForServiceWithGoldens, harnessFragment, harnessProcessForService, harnessReadModelForService, harnessRouterForService, harnessWorkflow)
 import Keiro.Dsl.HaskellName (currentGeneratedHaskellNamingEdition)
 import Keiro.Dsl.HaskellSourceMove (SourceMove (..), SourceMoveError, planSourceMoves)
 import Keiro.Dsl.IdDomain (idDomainIdentitiesForService)
@@ -296,6 +296,7 @@ workspaceModules goldens runtimePackage sourceEntries ctx workspace service = do
       NProjectionRevision _ -> []
       NExternalRead _ -> []
       NProjectionOwner _ -> []
+      NFragment fragment -> harnessFragment ctx fragment
       NWorkflow workflow -> harnessWorkflow ctx workflow
       NEmit _ -> []
       NPgmqDispatch _ -> []
@@ -882,7 +883,7 @@ renderWorkspaceScaffoldReport report =
         id
         [ moduleNameOf ((.path) m)
         | (m, _, _) <- dispositions,
-          any (`T.isSuffixOf` moduleNameOf ((.path) m)) [".Harness", ".ProcessHarness", ".WorkflowFacts"]
+          any (`T.isSuffixOf` moduleNameOf ((.path) m)) [".Harness", ".ProcessHarness", ".WorkflowFacts", ".FragmentFacts"]
         ]
     harnessLine = case harnesses of
       [] -> "harness:  (none emitted)"
