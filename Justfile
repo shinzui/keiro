@@ -319,3 +319,14 @@ mapped-structural-enum-equality-proof:
 [group('meta')]
 consumer-enum-literal-proof:
     bash keiro-dsl/test/consumer-enum-literal-sampling-test.sh
+
+# Optional Buck2 pilot (plan 305). Not part of `verify`: Buck2 is never a
+# release prerequisite. Works only in the detached worktree under
+# dist-conformance/buck2-pilot/checkout; see tools/buck2-conformance/README.md.
+[group('buck2-pilot')]
+buck2-pilot-bootstrap:
+    python3 tools/buck2-conformance/bootstrap.py
+
+[group('buck2-pilot')]
+buck2-pilot operation *args:
+    python3 scripts/run-buck2-conformance.py {{operation}} {{args}}

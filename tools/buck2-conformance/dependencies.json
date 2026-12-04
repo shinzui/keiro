@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "buck2": {
+    "release": "2026-10-15",
+    "commit": "9a1876786f32806f6b65fc51f4c1c3077efc38a5",
+    "source": "mori://facebook/buck2",
+    "selected_because": "the release haskell-buck2 0.6.0.0's CI (.github/workflows/rules.yml BUCK2_VERSION) tests its bundled rules against; 2026-11-15 cannot load them (prelude/android/gen_aidl.bzl calls the builtin warning())",
+    "url": "https://github.com/facebook/buck2/releases/download/{release}/{asset}",
+    "assets": {
+      "aarch64-darwin": {
+        "asset": "buck2-aarch64-apple-darwin.zst",
+        "sha256": "62e20927aae73b5350f767d10c96d344ac96d361b8d05925f59a0fcd3c7b5cdf"
+      },
+      "x86_64-darwin": {
+        "asset": "buck2-x86_64-apple-darwin.zst",
+        "sha256": "f5e2ffa36be231a4a0cf22200453428eae2b2f89d36d3fc8b8c6f15ff034a52f"
+      },
+      "aarch64-linux": {
+        "asset": "buck2-aarch64-unknown-linux-gnu.zst",
+        "sha256": "0d6b4420f5ccedcc46c9cca09183448c523c75efb37b0f8e627a63c344b3d80c"
+      },
+      "x86_64-linux": {
+        "asset": "buck2-x86_64-unknown-linux-gnu.zst",
+        "sha256": "f0f21a31ed2e2428b6a0b4722a82372861051002d4c0cc95db7906e33119e3a3"
+      }
+    }
+  },
+  "cabal_buck2": {
+    "version": "0.6.0.0",
+    "commit": "232627f9021c307d14f54d228aa0c50f1e655f4e",
+    "source": "mori://simonmar/cabal-buck2",
+    "sdist_url": "https://hackage.haskell.org/package/cabal-buck2-0.6.0.0/cabal-buck2-0.6.0.0.tar.gz",
+    "sdist_sha256": "b7045023ecb4f5c23af439ce729398c27f1c63ab422c59a652036a5e8cc7beb4"
+  },
+  "rule_fork": {
+    "repository": "https://github.com/simonmar/haskell-buck2",
+    "source": "mori://simonmar/haskell-buck2",
+    "branch": "0.6.0.0",
+    "commit": "02ff7e38ca9dcff8f4a1dc7d4dcf82987023b403",
+    "cabal_buck2_version": "0.6.0.0"
+  },
+  "cabal_install_library": "3.18.1.0",
+  "ghc": "9.12.4",
+  "tested_platforms": [
+    "aarch64-darwin"
+  ],
+  "checksum_pinned_platforms": [
+    "aarch64-darwin",
+    "x86_64-darwin",
+    "aarch64-linux",
+    "x86_64-linux"
+  ]
+}
