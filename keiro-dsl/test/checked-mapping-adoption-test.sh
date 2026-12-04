@@ -45,20 +45,31 @@ copy_hand_owned() {
   done
 }
 
+# Plan and build the CLI once, then call the binary directly: each `cabal run`
+# would otherwise re-plan the whole project. KEIRO_DSL_EXECUTABLE may name an
+# already built binary.
+if [[ -n "${KEIRO_DSL_EXECUTABLE:-}" ]]; then
+  keiro_dsl="$KEIRO_DSL_EXECUTABLE"
+else
+  cabal build -v0 keiro-dsl:exe:keiro-dsl
+  keiro_dsl="$(cabal list-bin -v0 keiro-dsl:exe:keiro-dsl)"
+fi
+test -x "$keiro_dsl"
+
 fresh="$proof_root/fresh"
 existing="$proof_root/existing"
 mkdir -p "$fresh" "$existing"
 
 echo "checked-mapping adoption: public check"
-cabal run -v0 keiro-dsl -- check "$workspace"
+"$keiro_dsl" check "$workspace"
 
 echo "checked-mapping adoption: fresh scaffold"
-cabal run -v0 keiro-dsl -- scaffold "$workspace" --out "$fresh" >/dev/null
+"$keiro_dsl" scaffold "$workspace" --out "$fresh" >/dev/null
 test -f "$fresh/Conformance/CheckedMappingReplay/Bindings.hs"
 grep -q "HOLE" "$fresh/Conformance/CheckedMappingReplay/Bindings.hs"
 copy_hand_owned "$fresh"
 hand_hashes "$fresh" >"$proof_root/fresh.before"
-cabal run -v0 keiro-dsl -- scaffold "$workspace" --out "$fresh" >/dev/null
+"$keiro_dsl" scaffold "$workspace" --out "$fresh" >/dev/null
 hand_hashes "$fresh" >"$proof_root/fresh.after"
 cmp "$proof_root/fresh.before" "$proof_root/fresh.after"
 diff -ru "$committed/Generated" "$fresh/Generated"
@@ -66,7 +77,7 @@ diff -ru "$committed/Generated" "$fresh/Generated"
 echo "checked-mapping adoption: existing bindings and create-once files"
 cp -R "$committed/." "$existing/"
 hand_hashes "$existing" >"$proof_root/existing.before"
-cabal run -v0 keiro-dsl -- scaffold "$workspace" --out "$existing" >/dev/null
+"$keiro_dsl" scaffold "$workspace" --out "$existing" >/dev/null
 hand_hashes "$existing" >"$proof_root/existing.after"
 cmp "$proof_root/existing.before" "$proof_root/existing.after"
 diff -ru "$committed/Generated" "$existing/Generated"
