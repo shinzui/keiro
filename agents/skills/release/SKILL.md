@@ -81,13 +81,14 @@ The following package is **NOT released** to Hackage:
 > A `404 Package not found` means it is unpublished. Confirm the versions
 > returned actually satisfy the declared bounds.
 >
-> **State as of the 0.7.0.0 release (2026-08-01):** `cabal.project` is down to a
-> single git pin — `codd` v0.1.8. `codd` and `codd-extras` are **not** on
-> Hackage, but in `keiro-migrations` they sit entirely behind
+> **State as of 2026-12-04:** `cabal.project` has no git pin; the last one,
+> `codd` v0.1.8, was removed. `codd` and `codd-extras` are **not** on Hackage,
+> and in `keiro-migrations` they sit entirely behind
 > `flag legacy-codd-tools` (`default: False`, `manual: True`): the library deps
 > are inside `if flag(legacy-codd-tools)`, and `keiro-write-expected-schema` /
 > `keiro-migrations-legacy-test` are `buildable: False` when it is off. The
-> default build plan never needs them, so this is **not** a blocker. Everything
+> default build plan never needs them, so this is **not** a blocker, and that
+> flag can no longer be solved from this project. Everything
 > else — `keiki`, `keiki-codec-json`, `kiroku-store`, `kiroku-store-migrations`,
 > the shibuya and pgmq stacks, `pg-migrate*`, `mmzk-typeid`, `ephemeral-pg` — is
 > on Hackage.

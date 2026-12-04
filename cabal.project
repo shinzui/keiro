@@ -23,11 +23,3 @@ package keiro-dsl
 
 package keiro-ops-http
   flags: +compose-example
-
-source-repository-package
-  type: git
-  location: https://github.com/mzabani/codd.git
-  tag: v0.1.8
-
-allow-newer:
-  haxl:time
