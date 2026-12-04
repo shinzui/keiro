@@ -100,21 +100,30 @@ document whose `schema` is `keiro-dsl/service-topology/3`. The fifth ends with
   including the ordered two-step and one-await trace. The runtime suite passed
   all 843 examples, replay compatibility passed, and the four-case workflow
   guard passed against the pre-recorder reference.
-- [ ] Milestone 3: candidate Language 6 parses, pretty-prints and validates `extension` body
-  items and `fragment` nodes. Language 5 rejects the new constructs and still accepts
-  their spellings as ordinary identifiers.
-- [ ] Milestone 4: `keiro-dsl diff` gives a fragment body the same findings as a workflow
-  body, attributed to the fragment, and treats a new extension point as additive (IR-61
-  AC-2).
-- [ ] Milestone 5: `keiro-dsl check` and `keiro-dsl diff --since` accept a
-  `.keiro-composition` file and report cross-package label collisions (IR-61 AC-1).
-- [ ] Milestone 6: `keiro-dsl scaffold` emits a `FragmentFacts` module, and a committed
-  conformance suite proves a hand-written body journals what its fragment declares.
-- [ ] Milestone 7: `keiro-dsl topology` emits extension points and fragments under
-  `keiro-dsl/service-topology/3`, existing documents stay byte-identical, and `keiro-ops`
-  mounts a `/3` document.
-- [ ] Milestone 8: user documentation, changelogs, ADRs, and IR-61 marked completed;
-  `just verify` passes.
+- [x] Milestone 3 (2026-12-03) added Language 6 fragment and extension syntax.
+  Positive fixtures checked and round-tripped, predecessor profiles rejected the
+  constructs at their keywords, and Language 5 kept both words as identifiers.
+  Both 28-case parser benchmark runs passed.
+- [x] Milestone 4 (2026-12-03) routed fragment and workflow bodies through one
+  classifier. The paired edits, patch and extension verdicts, and source
+  ownership assertions passed. The single-file Git test blocked a fragment rename.
+- [x] Milestone 5 (2026-12-03) checked host and fragment workspaces and loose units
+  (IR-61 AC-1). Git integration verified both collision citations, a breaking body
+  finding through an adopted composition, membership-only removal, invalid refs,
+  and per-unit guidance for a separate Git repository. A separate CLI probe
+  verified adoption with an empty historical host, refusal of a missing member
+  in an existing historical workspace, and refusal of per-unit options.
+- [x] Milestone 6 (2026-12-03) shipped generated `FragmentFacts`. Three compiled
+  conformance cases passed, including reordered and renamed trace controls.
+  Whole-corpus regeneration produced no changes and the corpus gate passed.
+- [x] Milestone 7 (2026-12-03) exported both schema `/3` goldens, kept the
+  previous schemas and goldens byte-identical, and passed all seven schema
+  examples. The 72 Ops and 71 HTTP examples passed, including exact HTTP bytes.
+- [x] Milestone 8 (2026-12-04 UTC) updated the user documentation, changelogs and
+  ADRs and closed IR-61. The full build and `just verify` passed in the Nix shell.
+  The full benchmark invocation accepted six families. An isolated projection
+  run with fresh reference timing accepted all 12 projection workloads, completing
+  evidence for the seven guards.
 
 
 ## Surprises & Discoveries
@@ -191,6 +200,16 @@ one shaped the design.
   | Domain outcome generation | 0.429, 1.350, 5.231, 26.388 | 0.416, 1.195, 5.135, 25.748 |
   | Type-graph service check | 0.101, 0.244, 0.867, 0.953 | 0.097, 0.232, 0.813, 0.901 |
   | Type-graph scaffold plan | 7.292, 23.489, 136.675, 238.751 | 7.120, 23.208, 135.337, 235.260 |
+
+- The full benchmark invocation accepted six families. Projection stopped before
+  comparing revisions. The pinned reference reported a 2.95 ratio for inline
+  three groups with a 1.8 ms spread around its 1.26 ms mean, and timed out on many
+  revisions. On an isolated run the reference cleared those checks and the candidate
+  reported a 2.80 ratio for async mixed delivery with a 578 μs spread around its
+  412 μs mean. Two independent Cabal builds overlapped the second attempt. The
+  affected pairs produced mixed ratios in the compiler-free interval. The full
+  projection guard then passed all 12 cases with fresh reference and candidate
+  measurements. Both attempts retained the original limits.
 
 
 ## Decision Log
@@ -338,7 +357,28 @@ one shaped the design.
 
 ## Outcomes & Retrospective
 
-(To be filled during and after implementation.)
+The composing executable can select a host and independently declared fragment
+units, check their journal labels together, and attribute body evolution to the
+package that owns it. The recorder and generated facts provide the package-local
+test of which keys its code reaches. The workflow guard uses the interpreter
+from the pre-recorder reference commit.
+
+The Git and label conformance checks establish all three IR-61 criteria.
+Adoption validates historical unit contents and reports a missing member of a
+historical workspace as an error. The replay-impact report continues to cover
+aggregate logs. Store-backed helpers keep their existing effect constraints,
+and cross-repository historical diffs run in each unit's own repository.
+
+Topology keeps both planned golden filenames under
+`keiro-dsl/test/fixtures/topology/`. The console handoff uses
+`mori://shinzui/keiro-ui/plans/31-show-workflow-fragments-and-extension-points-from-service-topology-schema-3`.
+It can use those goldens to add support for schema `/3`. The workflow reference
+commit must reach `origin` before the new guard can run in another clone.
+
+Repository verification runs the recorder as its own test suite. The full DSL
+suite passed 1,020 examples, and `just verify` exited successfully. All seven
+benchmark families passed across the full invocation and the fresh projection
+rerun. The original projection failure remains part of the verification record.
 
 
 ## Context and Orientation

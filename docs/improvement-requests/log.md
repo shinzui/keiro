@@ -2,6 +2,9 @@
 
 ## 2026-12-03
 
+* **Completion**: IR-61 completed under ExecPlan 350. The replay-impact report still covers aggregate logs, store-backed helpers retain Store, and cross-repository diff --since runs per unit. The topology consumer handoff is mori://shinzui/keiro-ui/plans/31-show-workflow-fragments-and-extension-points-from-service-topology-schema-3.
+
+
 * **Update**: IR-61 entered implementation under ExecPlan 350 with the durable workflow benchmark reference.
 
 

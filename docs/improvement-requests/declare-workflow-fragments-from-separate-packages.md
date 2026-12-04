@@ -6,9 +6,10 @@ description: >-
   package journals inside that workflow are invisible to keiro-dsl check, diff and replay-impact.
   Let a package declare a fragment of a host workflow's body, and classify a change to it like any
   other body change.
-timestamp: 2026-12-03T22:45:00Z
+timestamp: 2026-12-03T23:25:19Z
 requestId: IR-61
-status: in-progress
+status: completed
+completedAt: 2026-12-03T23:25:19Z
 plan: docs/plans/350-declare-workflow-fragments-from-separate-packages.md
 origin: mori://shinzui/shikigami
 acceptanceCriteria:
@@ -43,9 +44,12 @@ reviews:
 
 ## Status
 
-Implementation is in progress under
+Implemented under
 [ExecPlan 350](../plans/350-declare-workflow-fragments-from-separate-packages.md).
-The first milestone establishes the durable workflow benchmark reference.
+The composition fixtures verify cross-package label collisions, the differ
+classifies fragment bodies through the workflow rules, and the recorder's
+standalone tests verify ordered labels without PostgreSQL. A compiled
+conformance suite checks a hand-written body against generated fragment facts.
 
 ## Context and evidence
 
