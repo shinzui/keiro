@@ -12554,7 +12554,7 @@ main = hspec $ do
         secondErr `shouldSatisfy` isInfixOfString "Expectations.hs (skipped: already present)"
         secondErr `shouldSatisfy` isInfixOfString "Generated.Conformance"
         treeSnapshot out `shouldReturn` firstTree
-    it "keeps Expectations fixed and turns the generated target red for a changed workflow fact" $ do
+    it "keeps Expectations fixed when re-scaffolding a changed workflow fact" $ do
       withTempDirectory "keiro-dsl-conformance-proof-mutation" $ \base -> do
         fixtureManifest <- resolveTestPath "test/conformance-service-package/service.keiro-workspace" >>= canonicalizePath
         let fixtureRoot = takeDirectory fixtureManifest
@@ -12568,45 +12568,14 @@ main = hspec $ do
           >>= TIO.writeFile path . T.replace "name \"workspace-proof-workflow\"" "name \"workspace-proof-workflow-v2\""
         (scaffoldCode, scaffoldOut, scaffoldErr) <- runKeiroDsl ["scaffold", copied </> "service.keiro-workspace", "--out", out]
         unless (scaffoldCode == ExitSuccess) (expectationFailure (scaffoldOut <> scaffoldErr))
+        -- Compiling the mutated package and requiring its exact runtime
+        -- failure is a repository integration proof against the sibling keiro
+        -- and keiro-core sources. It runs as `just service-package-proof`
+        -- (scripts/check-service-package-mutation.py), part of `just verify`,
+        -- in a persistent locked build area. The package-owned scaffold and
+        -- immutable-Expectations assertions stay here, where they also run
+        -- from an unpacked source distribution.
         TIO.readFile expectationsPath `shouldReturn` acceptedExpectations
-        let repositoryRoot = takeDirectory (takeDirectory (takeDirectory fixtureRoot))
-            projectPath = base </> "mutation.project"
-            buildDirectory = base </> "dist-newstyle"
-            packageRoot = out </> "keiro-dsl-conformance.workspace.workspace-proof"
-        localSourcePackages <-
-          filterM
-            doesDirectoryExist
-            [ repositoryRoot </> "keiro",
-              repositoryRoot </> "keiro-core"
-            ]
-        -- Compiling this generated package is a repository integration proof:
-        -- it deliberately builds against the sibling keiro and keiro-core
-        -- source packages. The package-owned scaffold and immutable-
-        -- Expectations assertions above remain active in an unpacked sdist.
-        unless (null localSourcePackages) $ do
-          let packageRoots = localSourcePackages <> [copied </> "runtime", packageRoot]
-          TIO.writeFile
-            projectPath
-            ( T.unlines $
-                ["packages:"]
-                  <> map (("  " <>) . T.pack) packageRoots
-                  <> [ "",
-                       "allow-newer:",
-                       "  haxl:time"
-                     ]
-            )
-          (testCode, testOut, testErr) <-
-            readProcessWithExitCode
-              "cabal"
-              [ "test",
-                "--project-file=" <> projectPath,
-                "--builddir=" <> buildDirectory,
-                "keiro-workspace-proof-conformance"
-              ]
-              ""
-          testCode `shouldNotBe` ExitSuccess
-          (testOut <> testErr)
-            `shouldSatisfy` isInfixOfString "FAIL  workflow/WorkspaceProofWorkflow/name expected=\"workspace-proof-workflow\" actual=\"workspace-proof-workflow-v2\""
     it "keeps the default run free of witness evaluation and gates every witness only under --behavior-complete (plan 337)" $ do
       withTempDirectory "keiro-dsl-conformance-behavior-complete" $ \base -> do
         fixtureManifest <- resolveTestPath "test/conformance-service-package/service.keiro-workspace" >>= canonicalizePath

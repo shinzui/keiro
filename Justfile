@@ -19,7 +19,7 @@ verify:
 # so a stale inventory or an invalid document fails before the long Haskell
 # build and test run instead of after it.
 [private]
-_verify: release-static mapped-structural-enum-equality-proof consumer-enum-literal-proof mapped-register-construction-proof process-compose-check jitsurei-verify haskell-verify adr-validate research-validate capabilities-validate reviews-validate bug-reports-validate user-documentation-validate terminology-validate extension-policy dsl-api-boundaries topology-schema-validate keiro-reexports record-migration-policy generated-name-policy conformance-corpus-policy process-reaction-proof initial-hole-proof replay-compatibility checked-mapping-adoption
+_verify: release-static mapped-structural-enum-equality-proof consumer-enum-literal-proof mapped-register-construction-proof process-compose-check jitsurei-verify haskell-verify adr-validate research-validate capabilities-validate reviews-validate bug-reports-validate user-documentation-validate terminology-validate extension-policy dsl-api-boundaries topology-schema-validate keiro-reexports record-migration-policy generated-name-policy conformance-corpus-policy process-reaction-proof service-package-proof initial-hole-proof replay-compatibility checked-mapping-adoption
     cabal test keiro-migrations-test
 
 # Run before compilation. Registry reachability and generated inventories must
@@ -109,6 +109,14 @@ initial-hole-proof:
 process-reaction-proof:
     bash keiro-dsl/test/process-reaction-mutation-test.sh
     bash keiro-dsl/test/process-hydration-test.sh
+
+# A changed workflow fact must compile and fail with its exact runtime
+# diagnostic while the accepted Expectations.hs stays untouched, then pass once
+# restored. Builds against the sibling keiro and keiro-core sources in a
+# persistent, locked area under dist-conformance/service-package.
+[group('meta')]
+service-package-proof:
+    python3 scripts/check-service-package-mutation.py
 
 [group('meta')]
 replay-compatibility:
