@@ -7,7 +7,7 @@ tags: [keiro, roadmap, planning, reference]
 generated:
   by: human:nadeem
   at: 2026-09-18T04:06:27Z
-timestamp: 2026-10-27T21:15:00Z
+timestamp: 2026-12-05T04:48:00Z
 ---
 
 # Keiro Roadmap
@@ -40,7 +40,7 @@ The workspace uses GHC 9.12.4 and PostgreSQL 18 through `nix develop`.
 | Migrations | Dependency-ordered native plan, ledger verification, live schema checks, legacy history import | Upgrade ordering can require stopped workers or writers. |
 | Operations | Schema-checked CLI, mounted aggregate/manager discovery and state, bounded workflow/timer/projection pages, shard observations | Application-specific capabilities are mounted through `emptyAppHooks` updates. |
 | HTTP and feeds | Optional HTTP operations, shared first-page WebSocket feeds, stable-prefix application composition | Use a dedicated inspection store, explicit budgets, and paired poll recovery. |
-| Typed specifications | Stable Language 5 and candidate Language 6 in the released `keiro-dsl` toolchain | Package publication does not stabilize the candidate language. |
+| Typed specifications | Stable Language 6 in the pre-1.0 deprecation release | Languages 1–5 and unversioned source warn during deprecation. |
 
 ## Read-side And Subscription Maturity
 
@@ -90,18 +90,18 @@ invariant. See [Choosing A Projection](../guides/choosing-a-projection.md).
 
 ## Language And API Stability
 
-Language 5 remains the published stable contract and is what `keiro-dsl new`
-selects. Language 6 ships as a candidate, including process reactions, delegated
+The deprecation release makes Language 6 stable and `keiro-dsl new` selects it.
+Language 6 includes process reactions, delegated
 intake, `fifo-heads`, nominal structural leaves, checked value mappings, contract
 lists, mapped-register construction, and exact structural enum equality.
 The [DSL reference](keiro-dsl-reference.md) lists the gates and topic references.
 
 The pre-1.0 policy in
 [ADR 49](../adr/0049-language-6-is-the-sole-pre-1-0-coverage-and-data-support-baseline.md)
-selects Language 6 as the eventual sole coverage/data-support baseline.
-Languages 1–4 are deprecated today; Languages 1–5 and legacy positional managers
-are scheduled to retire before 1.0. That future retirement does not make the
-candidate stable today or make an existing service's data migration automatic.
+selects Language 6 as the sole coverage and data-support baseline for the later
+removal release. Languages 1–5 and unversioned source still execute during
+deprecation. Follow the [migration guide](../guides/migrating-keiro-pre-1.0-compatibility.md)
+for runtime and stored-data adoption.
 
 The Haskell API is still pre-1.0 and can break between coordinated releases.
 Regenerate machine-owned output, preserve create-once application modules, and

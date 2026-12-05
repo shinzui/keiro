@@ -7,7 +7,7 @@ tags: [keiro, guides, navigation]
 generated:
   by: process:codex-cli
   at: 2026-10-12T03:53:45Z
-timestamp: 2026-10-27T21:15:00Z
+timestamp: 2026-12-05T04:48:00Z
 ---
 
 # Keiro Guides
@@ -57,7 +57,7 @@ are adopting:
 - [Choosing `keiro-dsl`](choosing-keiro-dsl.md) compares the benefits, costs,
   escape hatches, and best-fit service shapes after the language, nominal,
   workspace, behavioral-conformance, and ID-domain repairs in MasterPlan 27,
-  and what opting into candidate Language 6 means.
+  and the role of Language 6.
 - [The Guarantee Ledger](dsl-guarantees-and-hand-written-services.md) explains
   which guarantees every validated service gets below the DSL, which exist only
   with a spec, and what a hand-written service must supply for itself.

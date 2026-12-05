@@ -7,7 +7,7 @@ tags: [keiro, navigation, user-guide]
 generated:
   by: human:nadeem
   at: 2026-09-18T04:06:27Z
-timestamp: 2026-10-27T21:15:00Z
+timestamp: 2026-12-05T04:48:00Z
 ---
 
 # Keiro User Guide
@@ -36,7 +36,7 @@ pieces those modules import.
 - [Replayability Safety](replay-safety.md): the `ValidatedEventStream` boundary,
   hidden-input rejection, and what replay safety does and does not guarantee.
 - [Keiro DSL Reference](keiro-dsl-reference.md): the language overview, the
-  stable Language 5 and candidate Language 6 contracts, quick start, and source
+  stable Language 6 contract, predecessor deprecation, quick start, and source
   file structure, with one page per topic:
   - [Types and Mappings](keiro-dsl-types-and-mappings.md): IDs, enums, rules,
     direct types, and consumer-owned nominal, structural, refined, and opaque mappings.

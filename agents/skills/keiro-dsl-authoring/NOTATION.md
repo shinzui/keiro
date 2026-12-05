@@ -10,12 +10,12 @@ context hospital-capacity
 
 The preamble is recognized only after leading comments and whitespace and immediately before
 `context`. Nested fields, declarations, wire keys, and strings named `language` remain domain
-data. Language 6 extends stable Language 5 with process reactions, delegated inboxes,
+data. Language 6 extends Language 5 with process reactions, delegated inboxes,
 `ordering fifo-heads`, nominal structural leaves, `Map[DeclaredId]` keys, declared contract IDs,
 bare structural values, `Day`, `Set Text`, `mapped refined` base16 values, and
 `domain=typeid-v5-or-v7` ID admission; each is refused below Language 6 with
-`LanguageFeatureRequiresVersion`. Languages 1 through 4 and sources without a preamble are
-deprecated and scheduled for removal; do not author them. Use
+`LanguageFeatureRequiresVersion`. Use reaction bodies for processes and group clauses for read models.
+Languages 1–5 and unversioned sources are deprecated. Use
 `keiro-dsl inspect <file.keiro> --format=json` to see declared and effective versions.
 
 Language versions select immutable named syntax profiles explicitly; a larger version number does

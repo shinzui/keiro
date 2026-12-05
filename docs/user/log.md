@@ -1,6 +1,9 @@
 # Keiro User Documentation Log
 
 ## 2026-12-05
+
+* **Update**: Align the DSL CLI, entry points and roadmap with the Language 6 deprecation release.
+
 * **Update**: Document the Language 6 stable contract, deprecation diagnostics and workspace migration.
 
 ## 2026-12-03

@@ -7,17 +7,17 @@ tags: [keiro, dsl, mappings, adoption]
 generated:
   by: process:codex-cli
   at: 2026-10-26T23:15:24Z
-timestamp: 2026-10-27T21:15:00Z
+timestamp: 2026-12-05T04:48:00Z
 ---
 
 # Checked Mapping Adoption
 
 Checked mappings let an application keep its domain types while the Keiro DSL
 owns a declared, inspectable persistence shape. The capabilities in this guide
-belong to candidate Language 6 and ship in the released 0.22.0.0 toolchain.
-Package publication does not stabilize the Language 6 contract or approve any
-particular consumer's retained history for adoption. The candidate can still
-change before language publication; Language 5 remains the stable contract.
+first shipped with candidate Language 6 in the 0.22.0.0 toolchain. The
+pre-1.0 deprecation release makes Language 6 stable. Apply the
+[pre-1.0 migration guide](migrating-keiro-pre-1.0-compatibility.md) when
+adopting the later removal release in an environment with retained data.
 
 The compiled example is the
 [`checked-mapping-replay` workspace](../../keiro-dsl/test/fixtures/checked-mapping-replay-workspace/service.keiro-workspace).
@@ -189,7 +189,7 @@ main-tree deletion.
 
 ## Reusing a structural enum in guards
 
-A candidate Language 6 `mapped structural enum` can remain the sole wire authority
+A Language 6 `mapped structural enum` can remain the sole wire authority
 when the consumer compares direct command/register fields with `==` or `!=`.
 Qualified literals such as `RequiredScope.PipelineScope` use the same declaration.
 See the [complete scope example](../user/keiro-dsl-types-and-mappings.md#exact-equality-for-structural-enums-candidate-language-6).

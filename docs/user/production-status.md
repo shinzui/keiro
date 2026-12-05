@@ -7,7 +7,7 @@ tags: [keiro, production, maturity, reference]
 generated:
   by: human:nadeem
   at: 2026-09-18T04:06:27Z
-timestamp: 2026-10-27T21:15:00Z
+timestamp: 2026-12-05T04:48:00Z
 ---
 
 # Production Status
@@ -165,12 +165,9 @@ Grouped by functionality. Unless noted, everything below lives in `keiro` and
   structural/opaque consumer mappings, total bindings, generated private-event
   codecs, safe scaffolding, conformance harnesses, compatibility-vector diffs,
   finite historical codec comparison, and supported-root coverage reports.
-  Language 5 is the published stable contract; Language 6 (process
-  reactions, delegated intake, `ordering fifo-heads`, nominal structural
-  leaves, keyed maps, checked values, contract lists, mapped-register
-  construction, and structural enum equality) ships as a candidate, not a stable
-  compatibility contract. Languages 1–4 are deprecated today; Languages 1–5 and
-  legacy positional managers are scheduled to retire before 1.0 under
+  The deprecation release marks Language 6 stable. Languages 1–5 and
+  unversioned source still execute during deprecation. The later removal
+  release targets obsolete source, APIs, and data formats under
   [ADR 49](../adr/0049-language-6-is-the-sole-pre-1-0-coverage-and-data-support-baseline.md).
 
 The repository test suite exercises these paths against an ephemeral PostgreSQL

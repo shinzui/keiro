@@ -7,7 +7,7 @@ tags: [keiro, getting-started, tutorial]
 generated:
   by: human:nadeem
   at: 2026-09-18T04:06:27Z
-timestamp: 2026-10-27T21:15:00Z
+timestamp: 2026-12-05T04:48:00Z
 ---
 
 # Getting Started
@@ -43,8 +43,9 @@ build-depends:
 Add `keiro-pgmq ^>=0.22.0.0` for work queues and `keiro-dsl ^>=0.22.0.0` for
 the typed-spec toolchain. `keiro-ops`, `keiro-ops-http`, and
 `keiro-test-support` are published at the same Keiro version; add the ones your
-application uses. Language 5 remains the stable DSL contract; Language 6 is
-available in this release as a candidate.
+application uses. In the 0.22 release shown here, Language 5 is the stable
+contract and Language 6 is a candidate. The pre-1.0 deprecation release promotes
+Language 6. See the [migration guide](../guides/migrating-keiro-pre-1.0-compatibility.md).
 
 ## Add Keiro To An Application
 

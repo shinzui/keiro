@@ -7,7 +7,7 @@ tags: [keiro, dsl, cli, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5
   at: 2026-09-28T00:00:00Z
-timestamp: 2026-12-03T23:01:00Z
+timestamp: 2026-12-05T04:48:00Z
 ---
 
 # Keiro DSL Command Reference
@@ -67,11 +67,9 @@ cabal run -v0 keiro-dsl -- new KIND
 
 Valid kinds are `aggregate`, `process`, `router`, `contract`, `intake`, `emit`,
 `publisher`, `workqueue`, `dispatch`, `workflow`, and `operation`. Every starter
-is a complete, checked stable Language 5 service because `new` uses
-`currentStableLanguageVersion`, even while the Language 6 candidate is
-registered. Coupled kinds include the nodes they
-need; for example, the publisher starter includes a contract and emit. There is
-no standalone read-model starter; the workqueue starter includes read models.
+is a complete Language 6 service in the deprecation release. Each coupled
+starter includes the nodes it needs. The publisher starter includes a contract
+and emit, and the workqueue starter includes catalog-managed read models.
 
 ### `parse` and `pretty`
 

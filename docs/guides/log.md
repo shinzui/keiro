@@ -1,6 +1,9 @@
 # Keiro Guides Log
 
 ## 2026-12-05
+
+* **Update**: Distinguish stable Language 6 checked mappings from the earlier candidate releases.
+
 * **Addition**: Document the Language 6 migration and the pre-1.0 source, API and data cutoff.
 
 ## 2026-11-18
