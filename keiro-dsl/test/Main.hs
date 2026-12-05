@@ -1770,6 +1770,31 @@ main = hspec $ do
       sourceFailureAt DuplicateLanguagePreamble 2 (T.unlines [header, header, body])
       sourceFailureAt MisplacedLanguagePreamble 3 (T.unlines [body, "id language prefix=lang", header])
 
+    it "distinguishes Language 6 grammar and semantic failures and attributes invalid workspace members" $ do
+      let member = "domain/invalid.keiro"
+          manifest = "service invalid-service\nspec domain/invalid.keiro\n"
+          invalidGrammar = "language keiro-dsl 6\ncontext invalid-service\naggregate !\n"
+          source = memoryContentSource (Map.fromList [("service.keiro-workspace", manifest), (member, invalidGrammar)])
+      case parseSource member invalidGrammar of
+        Left failure@BodyGrammarFailure {} -> renderParseFailure failure `shouldSatisfy` T.isInfixOf "invalid.keiro:3:"
+        other -> expectationFailure ("expected a body-grammar failure, got " <> show other)
+      loaded <- loadWorkspace source "service.keiro-workspace"
+      case loaded of
+        Left (WorkspaceRefused (diagnostic :| [])) -> do
+          diagnostic.code `shouldBe` WorkspaceMemberParseFailed
+          diagnostic.sourceLanguageCause `shouldBe` Nothing
+          renderWorkspaceDiagnostic "service.keiro-workspace" diagnostic `shouldSatisfy` T.isInfixOf "domain/invalid.keiro"
+        other -> expectationFailure ("expected a single invalid member, got " <> show other)
+      parsed <- parseRight "vertex-collision.keiro" ("language keiro-dsl 6\n" <> vertexCollisionSpec)
+      map (.code) (validateService (checkedSource parsed)) `shouldContain` [VertexCtorCollision]
+
+    it "retains contextual language identifiers through Language 6 checking and rendering" $ do
+      let source = "language keiro-dsl 6\ncontext language\nid language prefix=lang\n"
+      parsed <- parseRight "language-names.keiro" source
+      validateService (checkedSource parsed) `shouldBe` []
+      reparsed <- parseRight "language-names.keiro" (renderSource parsed)
+      reparsed.spec `shouldBe` parsed.spec
+
     it "round-trips a Language 6 service with direct and workspace parser parity" $ do
       let member = "domain/process.keiro"
           manifest = "service process-reactions-minimal\nspec domain/process.keiro\n"
@@ -1961,6 +1986,15 @@ main = hspec $ do
       outsideStableV4
         `shouldBe` sort
           [ "aggregate-collection-expressions-v2-rejects.keiro",
+            "aggregate-scalar-expressions-v2-language6.keiro",
+            "aggregate-scalars-language6.keiro",
+            "behavior-complete-language6.keiro",
+            "import-planning-collisions-language6.keiro",
+            "mapped-readmodel-language6.keiro",
+            "nominal-scalars-language6.keiro",
+            "projection-catalog-language6.keiro",
+            "reservation-v2-language6.keiro",
+            "structural-conformance-language6.keiro",
             "aggregate-scalar-expressions-v1-rejects.keiro",
             "bare-containers.keiro",
             "calendar-days.keiro",
@@ -8402,6 +8436,15 @@ main = hspec $ do
       a <- legacyScaffoldProcessFixture "test/fixtures/hospital-surge.keiro"
       b <- legacyScaffoldProcessFixture "test/fixtures/hospital-surge.keiro"
       map (.text) a `shouldBe` map (.text) b
+    it "requires an ambiguous Language 6 timer command to retry" $ do
+      let fixture = "test/fixtures/process-timers.keiro"
+      modules <- scaffoldFixture fixture
+      let timerModule = generatedTextEndingIn "IncidentTimers/Process.hs" modules
+      length (filter (== "CommandAmbiguous _ -> Nothing") (map T.strip (T.lines timerModule)))
+        `shouldBe` 2
+      source <- readTestText fixture
+      unsafePolicy <- parseRight fixture (T.replace "on-ambiguous Retry" "on-ambiguous Fired" source)
+      map (.code) (validateService (checkedSource unsafePolicy)) `shouldContain` [AmbiguousMarkedBenign]
     it "separates aggregate event-stream and command-target categories and emits stable typed sums" $ do
       spec <- specOf "test/fixtures/hospital-surge.keiro"
       let ctx = defaultContext (spec.context)
@@ -12175,6 +12218,23 @@ main = hspec $ do
       dependencies `shouldNotContain` ["shibuya"]
 
   describe "service conformance facade (plan 188 M2)" $ do
+    it "exposes current aggregate checks, read-model facts, and router facts through one facade" $ do
+      service <- checkedServiceOf "test/fixtures/declarative-router/language6.keiro"
+      let ctx = defaultContext ((checkedSpec service).context)
+      case serviceHarnessModule ctx service of
+        Left duplicates -> expectationFailure ("unexpected duplicate fact keys: " <> show duplicates)
+        Right facade -> do
+          moduleNameOf ((.path) facade) `shouldBe` "Generated.TransferRouting.Conformance"
+          forM_
+            [ ".harnessAssertions",
+              ".readModelFactResults",
+              "aggregate/Hospital/",
+              "readmodel/hospital_load/",
+              "router/HospitalTransferRouter/"
+            ]
+            (\fragment -> (.text) facade `shouldSatisfy` T.isInfixOf fragment)
+          (.text) facade `shouldNotSatisfy` T.isInfixOf "TransferRouting.Hospital.Holes"
+
     it "normalizes aggregate and read-model checks behind one base-only API" $ do
       service <- checkedServiceOf "test/fixtures/transfer-routing.keiro"
       let ctx = defaultContext ((checkedSpec service).context)

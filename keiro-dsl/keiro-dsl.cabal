@@ -2930,3 +2930,254 @@ test-suite keiro-dsl-conformance-workflow-fragment
     hspec >=2.11 && <2.12,
     keiro ^>=0.26.0.0,
     text >=2.1 && <2.2,
+
+test-suite keiro-dsl-conformance-aggregates-language6
+  import: warnings, generated-output
+  type: exitcode-stdio-1.0
+  default-extensions: OverloadedLabels
+  hs-source-dirs:
+    test/conformance-aggregates-language6
+    test/conformance-aggregates-language6/aggregate-scalars
+    test/conformance-aggregates-language6/aggregate-scalar-expressions
+    test/conformance-aggregates-language6/behavior-complete
+    test/conformance-aggregates-language6/import-planning
+    test/conformance-aggregates-language6/nominal-scalars
+    test/conformance-aggregates-language6/structural
+    test/conformance-aggregates-language6/v2
+    test/topology-machine-proof
+
+  main-is: Main.hs
+  other-modules:
+    AggregateScalarExpressions.ScalarAccount.BehaviorHoles
+    AggregateScalarExpressions.ScalarAccount.Holes
+    AggregateScalars.ScalarLedger.BehaviorHoles
+    AggregateScalars.ScalarLedger.Holes
+    AggregateScalarsProof
+    BehaviorComplete.Bindings
+    BehaviorComplete.Domain
+    BehaviorComplete.Journey.BehaviorHoles
+    BehaviorComplete.Journey.Holes
+    BehaviorOwnershipProof
+    Conformance.Structural.Bindings
+    Conformance.Structural.Domain
+    Generated.AggregateScalarExpressions.BehaviorSourceMap
+    Generated.AggregateScalarExpressions.Inspection
+    Generated.AggregateScalarExpressions.Nominals
+    Generated.AggregateScalarExpressions.Nominals.Internal
+    Generated.AggregateScalarExpressions.ReplayAudit
+    Generated.AggregateScalarExpressions.ScalarAccount.BehaviorContract
+    Generated.AggregateScalarExpressions.ScalarAccount.Codec
+    Generated.AggregateScalarExpressions.ScalarAccount.Domain
+    Generated.AggregateScalarExpressions.ScalarAccount.EventStream
+    Generated.AggregateScalarExpressions.ScalarAccount.Harness
+    Generated.AggregateScalarExpressions.ScalarAccount.Projection
+    Generated.AggregateScalarExpressions.ScalarAccount.Transducer
+    Generated.AggregateScalarExpressions.Structural.Shape.Limits
+    Generated.AggregateScalarExpressions.StructuralConformance
+    Generated.AggregateScalarExpressions.StructuralProjections
+    Generated.AggregateScalars.BehaviorSourceMap
+    Generated.AggregateScalars.Inspection
+    Generated.AggregateScalars.ReplayAudit
+    Generated.AggregateScalars.ScalarLedger.BehaviorContract
+    Generated.AggregateScalars.ScalarLedger.Codec
+    Generated.AggregateScalars.ScalarLedger.Domain
+    Generated.AggregateScalars.ScalarLedger.EventStream
+    Generated.AggregateScalars.ScalarLedger.Harness
+    Generated.AggregateScalars.ScalarLedger.Projection
+    Generated.AggregateScalars.ScalarLedger.Transducer
+    Generated.BehaviorComplete.BehaviorSourceMap
+    Generated.BehaviorComplete.Inspection
+    Generated.BehaviorComplete.Journey.BehaviorContract
+    Generated.BehaviorComplete.Journey.Codec
+    Generated.BehaviorComplete.Journey.Domain
+    Generated.BehaviorComplete.Journey.EventStream
+    Generated.BehaviorComplete.Journey.Harness
+    Generated.BehaviorComplete.Journey.Projection
+    Generated.BehaviorComplete.Journey.Transducer
+    Generated.BehaviorComplete.Nominals
+    Generated.BehaviorComplete.Nominals.Internal
+    Generated.BehaviorComplete.ReplayAudit
+    Generated.BehaviorComplete.Structural.Shape.StartPayload
+    Generated.BehaviorComplete.StructuralConformance
+    Generated.BehaviorComplete.StructuralProjections
+    Generated.HospitalCapacity.BehaviorSourceMap
+    Generated.HospitalCapacity.Inspection
+    Generated.HospitalCapacity.Nominals
+    Generated.HospitalCapacity.Nominals.Internal
+    Generated.HospitalCapacity.ReplayAudit
+    Generated.HospitalCapacity.Reservation.BehaviorContract
+    Generated.HospitalCapacity.Reservation.Codec
+    Generated.HospitalCapacity.Reservation.Domain
+    Generated.HospitalCapacity.Reservation.EventStream
+    Generated.HospitalCapacity.Reservation.Harness
+    Generated.HospitalCapacity.Reservation.Projection
+    Generated.HospitalCapacity.Reservation.Transducer
+    Generated.ImportPlanningCollisions.BehaviorSourceMap
+    Generated.ImportPlanningCollisions.CollisionLedger.BehaviorContract
+    Generated.ImportPlanningCollisions.CollisionLedger.Codec
+    Generated.ImportPlanningCollisions.CollisionLedger.Domain
+    Generated.ImportPlanningCollisions.CollisionLedger.EventStream
+    Generated.ImportPlanningCollisions.CollisionLedger.Harness
+    Generated.ImportPlanningCollisions.CollisionLedger.Projection
+    Generated.ImportPlanningCollisions.CollisionLedger.Transducer
+    Generated.ImportPlanningCollisions.Inspection
+    Generated.ImportPlanningCollisions.NominalProjections
+    Generated.ImportPlanningCollisions.ReplayAudit
+    Generated.ImportPlanningCollisions.Structural.Shape.Details
+    Generated.ImportPlanningCollisions.StructuralConformance
+    Generated.ImportPlanningCollisions.StructuralProjections
+    Generated.NominalScalars.BehaviorSourceMap
+    Generated.NominalScalars.Inspection
+    Generated.NominalScalars.Nominal.Shape.OrderStatus
+    Generated.NominalScalars.NominalLedger.BehaviorContract
+    Generated.NominalScalars.NominalLedger.Codec
+    Generated.NominalScalars.NominalLedger.Domain
+    Generated.NominalScalars.NominalLedger.EventStream
+    Generated.NominalScalars.NominalLedger.Harness
+    Generated.NominalScalars.NominalLedger.Projection
+    Generated.NominalScalars.NominalLedger.Transducer
+    Generated.NominalScalars.NominalProjections
+    Generated.NominalScalars.ReplayAudit
+    Generated.StructuralConformance.ArtifactCatalog.BehaviorContract
+    Generated.StructuralConformance.ArtifactCatalog.Codec
+    Generated.StructuralConformance.ArtifactCatalog.Domain
+    Generated.StructuralConformance.ArtifactCatalog.EventStream
+    Generated.StructuralConformance.ArtifactCatalog.Harness
+    Generated.StructuralConformance.ArtifactCatalog.Projection
+    Generated.StructuralConformance.ArtifactCatalog.Transducer
+    Generated.StructuralConformance.BehaviorSourceMap
+    Generated.StructuralConformance.Inspection
+    Generated.StructuralConformance.ReplayAudit
+    Generated.StructuralConformance.Structural.Shape.ArtifactInfo
+    Generated.StructuralConformance.Structural.Shape.ArtifactKind
+    Generated.StructuralConformance.Structural.Shape.ArtifactLocation
+    Generated.StructuralConformance.Structural.Shape.ArtifactMetadata
+    Generated.StructuralConformance.StructuralConformance
+    Generated.StructuralConformance.StructuralProjections
+    HospitalCapacity.Reservation.BehaviorHoles
+    HospitalCapacity.Reservation.Holes
+    ImportPlanning.Bindings
+    ImportPlanning.Consumer.Domain
+    ImportPlanning.Consumer.Invoice.Types
+    ImportPlanning.Consumer.Order.Types
+    ImportPlanning.Consumer.Shared.Types
+    ImportPlanningCollisions.CollisionLedger.BehaviorHoles
+    ImportPlanningProof
+    NominalConformance.Bindings
+    NominalConformance.Domain
+    NominalScalars.NominalLedger.BehaviorHoles
+    NominalScalarsProof
+    ReservationEvolutionProof
+    ScalarExpressions.Bindings
+    ScalarExpressions.Domain
+    ScalarExpressionsProof
+    StructuralCodecProof
+    StructuralConformance.ArtifactCatalog.BehaviorHoles
+    StructuralConformance.ArtifactCatalog.Holes
+    TopologyMachineProof
+
+  build-depends:
+    aeson >=2.2 && <2.3,
+    base >=4.21 && <5,
+    bytestring >=0.12 && <0.13,
+    containers >=0.6 && <0.8,
+    deepseq >=1.5 && <1.6,
+    directory >=1.3 && <1.4,
+    filepath >=1.4 && <1.6,
+    keiki >=0.9 && <0.10,
+    keiro,
+    keiro-dsl,
+    mmzk-typeid >=0.7 && <0.8,
+    text >=2.1 && <2.2,
+    time >=1.12 && <1.15,
+
+test-suite keiro-dsl-conformance-projections-language6
+  import: warnings, generated-output
+  type: exitcode-stdio-1.0
+  hs-source-dirs:
+    test/conformance-projections-language6
+    test/conformance-projections-language6/mapped-readmodel
+    test/conformance-projections-language6/projection-catalog
+
+  main-is: Main.hs
+  other-modules:
+    CatalogDemo.CatalogAudit.ReadModelHoles
+    CatalogDemo.MappedBindings
+    CatalogDemo.MappedDomain
+    CatalogDemo.OrderInline.ReadModelHoles
+    CatalogDemo.OrderTotalsLookup.ReadModelHoles
+    CatalogDemo.Orders.BehaviorHoles
+    CatalogDemo.Orders.Holes
+    CatalogDemo.ProjectionCatalog.ProjectionCatalogHoles
+    CatalogDemo.ShipmentLookup.ReadModelHoles
+    CatalogDemo.Shipments.BehaviorHoles
+    Conformance.MappedReadModel.Bindings
+    Conformance.MappedReadModel.Domain
+    Generated.CatalogDemo.BehaviorSourceMap
+    Generated.CatalogDemo.CatalogAudit.ReadModel
+    Generated.CatalogDemo.CatalogAudit.ReadModelHarness
+    Generated.CatalogDemo.CatalogAudit.ReadModelTable
+    Generated.CatalogDemo.Inspection
+    Generated.CatalogDemo.OrderInline.QueryContract
+    Generated.CatalogDemo.OrderInline.ReadModel
+    Generated.CatalogDemo.OrderInline.ReadModelHarness
+    Generated.CatalogDemo.OrderInline.ReadModelTable
+    Generated.CatalogDemo.OrderTotalsLookup.ReadModel
+    Generated.CatalogDemo.OrderTotalsLookup.ReadModelHarness
+    Generated.CatalogDemo.OrderTotalsLookup.ReadModelTable
+    Generated.CatalogDemo.Orders.BehaviorContract
+    Generated.CatalogDemo.Orders.Codec
+    Generated.CatalogDemo.Orders.Domain
+    Generated.CatalogDemo.Orders.EventStream
+    Generated.CatalogDemo.Orders.Harness
+    Generated.CatalogDemo.Orders.Projection
+    Generated.CatalogDemo.Orders.Transducer
+    Generated.CatalogDemo.ProjectionCatalog
+    Generated.CatalogDemo.QualificationJobs.Queue
+    Generated.CatalogDemo.QualificationJobs.QueueCodec
+    Generated.CatalogDemo.QualificationJobs.QueuePolicy
+    Generated.CatalogDemo.ReplayAudit
+    Generated.CatalogDemo.ShipmentLookup.ReadModel
+    Generated.CatalogDemo.ShipmentLookup.ReadModelHarness
+    Generated.CatalogDemo.ShipmentLookup.ReadModelTable
+    Generated.CatalogDemo.Shipments.BehaviorContract
+    Generated.CatalogDemo.Shipments.Codec
+    Generated.CatalogDemo.Shipments.Domain
+    Generated.CatalogDemo.Shipments.EventStream
+    Generated.CatalogDemo.Shipments.Harness
+    Generated.CatalogDemo.Shipments.Projection
+    Generated.CatalogDemo.Shipments.Transducer
+    Generated.CatalogDemo.Structural.Shape.QualificationPayload
+    Generated.CatalogDemo.StructuralConformance
+    Generated.CatalogDemo.StructuralProjections
+    Generated.MappedReadmodel.AccountSummary.QueryContract
+    Generated.MappedReadmodel.AccountSummary.ReadModel
+    Generated.MappedReadmodel.AccountSummary.ReadModelHarness
+    Generated.MappedReadmodel.AccountSummary.ReadModelTable
+    Generated.MappedReadmodel.Inspection
+    Generated.MappedReadmodel.ProjectionCatalog
+    Generated.MappedReadmodel.Structural.Shape.AccountLookup
+    Generated.MappedReadmodel.Structural.Shape.AccountProfile
+    Generated.MappedReadmodel.Structural.Shape.AccountSummary
+    Generated.MappedReadmodel.Structural.Shape.TenantKey
+    Generated.MappedReadmodel.Structural.Shape.UnusedFilter
+    Generated.MappedReadmodel.StructuralConformance
+    Generated.MappedReadmodel.StructuralProjections
+    MappedQueryProof
+    MappedReadmodel.AccountSummary.ReadModelHoles
+    MappedReadmodel.ProjectionCatalog.ProjectionCatalogHoles
+    ProjectionCatalogProof
+
+  build-depends:
+    aeson >=2.2 && <2.3,
+    base >=4.21 && <5,
+    containers >=0.6 && <0.8,
+    effectful-core,
+    hasql-transaction,
+    keiki >=0.9 && <0.10,
+    keiro,
+    keiro-core,
+    keiro-dsl,
+    keiro-pgmq,
+    kiroku-store,
+    text >=2.1 && <2.2,

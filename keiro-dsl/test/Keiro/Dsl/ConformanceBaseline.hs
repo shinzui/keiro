@@ -1,9 +1,11 @@
 module Keiro.Dsl.ConformanceBaseline (conformanceBaselineSpec) where
 
 import Control.Monad (filterM, forM, forM_, unless)
-import Data.Aeson (FromJSON (..), withObject, (.:), (.:?))
+import Data.Aeson (FromJSON (..), withObject, (.!=), (.:), (.:?))
 import Data.Aeson qualified as Aeson
 import Data.List (isSuffixOf, nub, sort, (\\))
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
 import Data.Maybe (listToMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -57,6 +59,7 @@ data CompiledSuite = CompiledSuite
   { suiteComponent :: !Text,
     suiteDirectory :: !FilePath,
     suiteSource :: !(Maybe FilePath),
+    suiteSources :: !(Map FilePath FilePath),
     suiteGeneration :: !Text,
     suiteRole :: !Text,
     suiteLanguageVersion :: !(Maybe Natural),
@@ -70,6 +73,7 @@ instance FromJSON CompiledSuite where
       <$> fields .: "component"
       <*> fields .: "directory"
       <*> fields .:? "source"
+      <*> fields .:? "sources" .!= Map.empty
       <*> fields .: "generation"
       <*> fields .: "role"
       <*> fields .:? "languageVersion"
@@ -147,8 +151,8 @@ conformanceBaselineSpec = describe "conformance baseline" $ do
       doesDirectoryExist directory `shouldReturn` True
       case (.suiteLanguageVersion) suite of
         Just primaryVersion -> do
-          unless ((.suiteGeneration) suite `elem` ["workspace", "skeletons"]) $ do
-            source <- requiredSuiteSource suite
+          sources <- primarySources suite
+          forM_ sources $ \source -> do
             observation <- observeSource source
             (.sourceForm) observation `shouldBe` "declared"
             (.sourceResult) observation `shouldBe` "accept"
@@ -236,6 +240,11 @@ expectedStableGeneratedPaths suite = case (.suiteGeneration) suite of
   "source" -> do
     source <- requiredSuiteSource suite
     generatedPathsForSource source
+  "source-set" -> do
+    let sources = Map.toList ((.suiteSources) suite)
+    unless (not (null sources)) $
+      expectationFailure (T.unpack ((.suiteComponent) suite <> " has no source set"))
+    sort . concat <$> forM sources (\(directory, source) -> map (directory </>) <$> generatedPathsForSource source)
   "source-with-conformance-facade" -> do
     source <- requiredSuiteSource suite
     sourceText <- readRepoText source
@@ -303,6 +312,14 @@ requiredSuiteSource :: CompiledSuite -> IO FilePath
 requiredSuiteSource suite = case (.suiteSource) suite of
   Nothing -> expectationFailure (T.unpack ((.suiteComponent) suite <> " has no source")) >> fail "missing stable source"
   Just source -> pure source
+
+primarySources :: CompiledSuite -> IO [FilePath]
+primarySources suite =
+  case (.suiteGeneration) suite of
+    "workspace" -> pure []
+    "skeletons" -> pure []
+    "source-set" -> pure (Map.elems ((.suiteSources) suite))
+    _ -> pure <$> requiredSuiteSource suite
 
 workspaceContext :: WorkspaceSpec -> Context
 workspaceContext workspace =

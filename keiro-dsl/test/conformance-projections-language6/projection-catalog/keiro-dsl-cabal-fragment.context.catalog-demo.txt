@@ -1,0 +1,79 @@
+-- keiro-dsl build manifest for keiro-dsl/test/fixtures/projection-catalog-language6.keiro
+-- Paste the complete fragment below into the consuming Cabal stanza.
+-- The generated layer is overwritten on every scaffold; hole modules are
+-- create-if-absent (filled by hand).
+
+default-language: GHC2024
+default-extensions:
+    DuplicateRecordFields
+    NoFieldSelectors
+    OverloadedRecordDot
+    OverloadedStrings
+
+other-modules:
+    CatalogDemo.CatalogAudit.ReadModelHoles
+    CatalogDemo.MappedBindings
+    CatalogDemo.OrderInline.ReadModelHoles
+    CatalogDemo.OrderTotalsLookup.ReadModelHoles
+    CatalogDemo.Orders.BehaviorHoles
+    CatalogDemo.ProjectionCatalog.ProjectionCatalogHoles
+    CatalogDemo.ShipmentLookup.ReadModelHoles
+    CatalogDemo.Shipments.BehaviorHoles
+    Generated.CatalogDemo.BehaviorSourceMap
+    Generated.CatalogDemo.CatalogAudit.ReadModel
+    Generated.CatalogDemo.CatalogAudit.ReadModelHarness
+    Generated.CatalogDemo.CatalogAudit.ReadModelTable
+    Generated.CatalogDemo.Inspection
+    Generated.CatalogDemo.OrderInline.QueryContract
+    Generated.CatalogDemo.OrderInline.ReadModel
+    Generated.CatalogDemo.OrderInline.ReadModelHarness
+    Generated.CatalogDemo.OrderInline.ReadModelTable
+    Generated.CatalogDemo.OrderTotalsLookup.ReadModel
+    Generated.CatalogDemo.OrderTotalsLookup.ReadModelHarness
+    Generated.CatalogDemo.OrderTotalsLookup.ReadModelTable
+    Generated.CatalogDemo.Orders.BehaviorContract
+    Generated.CatalogDemo.Orders.Codec
+    Generated.CatalogDemo.Orders.Domain
+    Generated.CatalogDemo.Orders.EventStream
+    Generated.CatalogDemo.Orders.Harness
+    Generated.CatalogDemo.Orders.Projection
+    Generated.CatalogDemo.Orders.Transducer
+    Generated.CatalogDemo.ProjectionCatalog
+    Generated.CatalogDemo.QualificationJobs.Queue
+    Generated.CatalogDemo.QualificationJobs.QueueCodec
+    Generated.CatalogDemo.QualificationJobs.QueuePolicy
+    Generated.CatalogDemo.ReplayAudit
+    Generated.CatalogDemo.ShipmentLookup.ReadModel
+    Generated.CatalogDemo.ShipmentLookup.ReadModelHarness
+    Generated.CatalogDemo.ShipmentLookup.ReadModelTable
+    Generated.CatalogDemo.Shipments.BehaviorContract
+    Generated.CatalogDemo.Shipments.Codec
+    Generated.CatalogDemo.Shipments.Domain
+    Generated.CatalogDemo.Shipments.EventStream
+    Generated.CatalogDemo.Shipments.Harness
+    Generated.CatalogDemo.Shipments.Projection
+    Generated.CatalogDemo.Shipments.Transducer
+    Generated.CatalogDemo.Structural.Shape.QualificationPayload
+    Generated.CatalogDemo.StructuralConformance
+    Generated.CatalogDemo.StructuralProjections
+
+build-depends:
+    , aeson
+    , base
+    , containers
+    , effectful-core
+    , hasql-transaction
+    , keiki
+    , keiro
+    , keiro-core
+    , keiro-dsl
+    , keiro-pgmq
+    , kiroku-store
+    , text
+
+consumer-packages:
+    keiro-dsl
+
+consumer-modules:
+    CatalogDemo.MappedBindings
+    CatalogDemo.MappedDomain
