@@ -35,16 +35,43 @@ done
 cmp "$scratch/emit.keiro" "$scratch/publisher.keiro"
 cmp "$scratch/workqueue.keiro" "$scratch/dispatch.keiro"
 cmp "$scratch/workflow.keiro" "$scratch/operation.keiro"
+
+check_regeneration() {
+  local source_path="$1" output="$2" hole_path="$3" ledger_path="$4"
+  rg -q -x 'naming-edition idiomatic-v2' "$ledger_path"
+  cp "$ledger_path" "$scratch/expected-ledger.txt"
+  printf '\n-- application code must survive regeneration\n' >> "$hole_path"
+  cp "$hole_path" "$scratch/expected-hole.hs"
+  "$cli" scaffold "$source_path" --out "$output" > /dev/null
+  cmp "$hole_path" "$scratch/expected-hole.hs"
+  cmp "$ledger_path" "$scratch/expected-ledger.txt"
+}
+
 "$cli" pretty "$scratch/process.keiro" > "$scratch/pretty.keiro"
 "$cli" pretty "$scratch/pretty.keiro" > "$scratch/pretty-twice.keiro"
 cmp "$scratch/pretty.keiro" "$scratch/pretty-twice.keiro"
 "$cli" scaffold "$scratch/process.keiro" --out "$scratch/generated" > /dev/null
 hole="$(find "$scratch/generated" -name 'ProcessHoles.hs' -type f -print -quit)"
+ledger="$(find "$scratch/generated" -name 'keiro-dsl-ledger.context.*.txt' -type f -print -quit)"
 test -n "$hole"
-printf '\n-- application code must survive regeneration\n' >> "$hole"
-cp "$hole" "$scratch/expected-hole.hs"
-"$cli" scaffold "$scratch/process.keiro" --out "$scratch/generated" > /dev/null
-cmp "$hole" "$scratch/expected-hole.hs"
+test -n "$ledger"
+rg -q -F 'source-language {"declaredLanguageVersion":6,"effectiveLanguageVersion":6,"sourceForm":"declared"}' "$ledger"
+check_regeneration "$scratch/process.keiro" "$scratch/generated" "$hole" "$ledger"
+printf 'ok: current single-file scaffold keeps the Language 6 ledger and Hole bytes\n'
+
+mkdir -p "$scratch/workspace/domain"
+cp keiro-dsl/test/fixtures/process-reactions-minimal.keiro "$scratch/workspace/domain/process.keiro"
+printf 'service process-reactions-minimal\nspec domain/process.keiro\n' > "$scratch/workspace/service.keiro-workspace"
+workspace="$scratch/workspace/service.keiro-workspace"
+workspace_out="$scratch/workspace-generated"
+"$cli" scaffold "$workspace" --out "$workspace_out" > /dev/null
+workspace_ledger="$workspace_out/keiro-dsl-ledger.workspace.process-reactions-minimal.txt"
+workspace_hole="$(find "$workspace_out" -name 'ProcessHoles.hs' -type f -print -quit)"
+test -n "$workspace_hole"
+rg -q -F 'source-language {"declaredLanguageVersion":6,"effectiveLanguageVersion":6,"path":"domain/process.keiro","sourceForm":"declared"}' "$workspace_ledger"
+rg -q -F 'semantic-contract {"languageSupport":"stable","languageVersion":6,' "$workspace_ledger"
+check_regeneration "$workspace" "$workspace_out" "$workspace_hole" "$workspace_ledger"
+printf 'ok: current workspace scaffold keeps the Language 6 ledger and Hole bytes\n'
 
 refuse() {
   local expected="$1"

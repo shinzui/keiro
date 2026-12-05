@@ -1634,6 +1634,13 @@ main = hspec $ do
         parseRight name source = case parseSource name source of
           Left failure -> expectationFailure (T.unpack (renderParseFailure failure)) >> fail "unreachable"
           Right value -> pure value
+        sourceFailureAt expectedCode expectedLine source =
+          case parseSource "located.keiro" source of
+            Left failure@(SourceLanguageFailure diagnostic) -> do
+              diagnostic.errorCode `shouldBe` expectedCode
+              unLoc diagnostic.loc `shouldBe` expectedLine
+              renderParseFailure failure `shouldSatisfy` T.isInfixOf ("located.keiro:" <> T.pack (show expectedLine) <> ":1:")
+            other -> expectationFailure ("expected located source-language failure, got " <> show other)
         declaredVersionOf DeclaredLanguage {declaredLanguageVersion = version} = Just version
         declaredVersionOf LegacyUnversioned = Nothing
         orderedSubstrings needles haystack = go (map T.pack needles) (T.pack haystack)
@@ -1754,14 +1761,30 @@ main = hspec $ do
       loaded `shouldSatisfy` isRight
 
     it "keeps duplicate and misplaced preamble diagnostics on their grammar lines" $ do
-      let sourceFailureAt expectedCode expectedLine source =
-            case parseSource "located.keiro" source of
-              Left (SourceLanguageFailure diagnostic) -> do
-                (.errorCode) diagnostic `shouldBe` expectedCode
-                unLoc ((.loc) diagnostic) `shouldBe` expectedLine
-              other -> expectationFailure ("expected located source-language failure, got " <> show other)
       sourceFailureAt DuplicateLanguagePreamble 2 "language keiro-dsl 1\nlanguage keiro-dsl 1\ncontext located\n"
       sourceFailureAt MisplacedLanguagePreamble 3 "context located\nid language prefix=lang\nlanguage keiro-dsl 1\n"
+
+    it "reports Language 6 duplicate and misplaced declarations at their preambles" $ do
+      let header = "language keiro-dsl 6"
+          body = "context preamble-proof"
+      sourceFailureAt DuplicateLanguagePreamble 2 (T.unlines [header, header, body])
+      sourceFailureAt MisplacedLanguagePreamble 3 (T.unlines [body, "id language prefix=lang", header])
+
+    it "round-trips a Language 6 service with direct and workspace parser parity" $ do
+      let member = "domain/process.keiro"
+          manifest = "service process-reactions-minimal\nspec domain/process.keiro\n"
+      source <- readTestText "test/fixtures/process-reactions-minimal.keiro"
+      parsed <- parseRight member source
+      reparsed <- parseRight member (renderSource parsed)
+      reparsed.spec `shouldBe` parsed.spec
+      languageSupportForVersion (effectiveLanguageVersion reparsed.sourceLanguage) `shouldBe` Just Stable
+      validateService (checkedSource parsed) `shouldBe` []
+      loaded <- loadWorkspace (memoryContentSource (Map.fromList [("service.keiro-workspace", manifest), (member, source)])) "service.keiro-workspace"
+      case loaded of
+        Right workspace -> do
+          workspace.mergedSpec `shouldBe` parsed.spec
+          checkWorkspace workspace `shouldBe` []
+        Left failure -> expectationFailure (show failure)
 
     it "rejects a future version before parsing an invalid v1 body" $
       case parseSource "unregistered.keiro" "language keiro-dsl 999999\nthis is not a v2 body\n" of
