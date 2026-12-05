@@ -6783,6 +6783,7 @@ emitReactionProcessGen ctx genPrefix holePrefix process reaction =
       <> ["import Data.Text.Encoding (encodeUtf8)" | hasTimers]
       <> ["import Data.Time (UTCTime, addUTCTime)" | hasTimers]
       <> ["import Data.UUID (UUID)" | hasTimers]
+      <> ["import Data.UUID qualified as UUID" | any (any bindsTimerId . (.fields) . (.fire)) timers]
       <> ["import Data.UUID.V5 qualified as UUID.V5" | hasTimers]
       <> ["import GHC.Generics (Generic)" | hasTimers]
       <> [ "import Numeric.Natural (Natural)",
@@ -6791,8 +6792,16 @@ emitReactionProcessGen ctx genPrefix holePrefix process reaction =
            "import " <> sagaPrefix <> ".Domain qualified as Saga",
            "import " <> sagaPrefix <> ".EventStream (" <> sagaStreamValue <> ", " <> sagaStreamType <> ")",
            "import " <> targetPrefix <> ".Domain qualified as Target",
-           "import " <> targetPrefix <> ".EventStream (" <> T.intercalate ", " ([targetEventCategory | hasTimers] <> [targetCategory | hasDispatches] <> [targetStreamValue]) <> ")"
+           "import " <> targetPrefix <> ".EventStream (" <> T.intercalate ", " ([targetEventCategory | any ((== targetName) . timerTargetName) timers] <> [targetCategory | hasDispatches] <> [targetStreamValue]) <> ")"
          ]
+      <> concat
+        [ [ "import " <> genPrefixFor ctx timerTarget <> ".Domain qualified as " <> timerTargetAlias timerTarget,
+            "import " <> genPrefixFor ctx timerTarget <> ".EventStream qualified as " <> timerTargetAlias timerTarget <> "Stream"
+          ]
+        | timerTarget <- nub (map timerTargetName timers),
+          timerTarget /= sagaName,
+          timerTarget /= targetName
+        ]
       <> ["import " <> contextGeneratedPrefix ctx <> ".Nominals qualified as N" | processNeedsNominals]
       <> [ "import Keiro.Command (DomainCommandHandler (..), SilentDomainDecision (..))"
          ]
@@ -6966,6 +6975,18 @@ emitReactionProcessGen ctx genPrefix holePrefix process reaction =
 
     timerFireFunction timer = lo <> pascal ((.name) timer) <> "Fire"
     timerIdExpression timer correlation = "TimerId (reactionIdentity " <> tshow ((.prefix) ((.id) timer)) <> " " <> correlation <> ")"
+    timerTargetName timer = pascal ((.target) ((.fire) timer))
+    timerTargetAlias name
+      | name == targetName = "Target"
+      | name == sagaName = "Saga"
+      | otherwise = "TimerTarget" <> name
+
+    timerTargetStream name
+      | name == targetName = (targetEventCategory, targetStreamValue)
+      | name == sagaName = (lo <> "Category", sagaStreamValue)
+      | otherwise =
+          let prefix = timerTargetAlias name <> "Stream." <> lowerFirst name
+           in (prefix <> "Category", prefix <> "EventStream")
 
     renderTimerFire timer =
       [ "",
@@ -6976,11 +6997,11 @@ emitReactionProcessGen ctx genPrefix holePrefix process reaction =
         "        Aeson.Error _ -> pure Nothing",
         "        Aeson.Success decoded -> do",
         "          let firedId = EventId (reactionIdentity " <> tshow ((.prefix) ((.firedEventId) ((.fire) timer))) <> " timer.correlationId)",
-        "              target = Stream.entityStream " <> targetEventCategory <> " " <> renderFireKey ((.key) ((.fire) timer)),
+        "              target = Stream.entityStream " <> category <> " " <> renderFireKey ((.key) ((.fire) timer)),
         "          result <-",
         "            runCommand",
         "              (options { eventIds = [firedId] })",
-        "              " <> targetStreamValue,
+        "              " <> eventStream,
         "              target",
         "              (" <> renderFireCommand timer <> ")",
         "          case result of",
@@ -6994,26 +7015,29 @@ emitReactionProcessGen ctx genPrefix holePrefix process reaction =
       ]
       where
         disposition = (.disposition) ((.fire) timer)
+        (category, eventStream) = timerTargetStream (timerTargetName timer)
 
     renderFireKey key
       | key == "correlationId" = "timer.correlationId"
       | otherwise = tshow key
 
     renderFireCommand timer =
-      "Target."
+      qualifier
         <> (.command) fire
-        <> " (Target."
+        <> " ("
+        <> qualifier
         <> (.command) fire
         <> "Data { "
-        <> T.intercalate ", " ["Target." <> (.name) binding <> " = " <> renderFireBinding binding | binding <- (.fields) fire]
+        <> T.intercalate ", " [qualifier <> (.name) binding <> " = " <> renderFireBinding binding | binding <- (.fields) fire]
         <> " })"
       where
         fire = (.fire) timer
+        qualifier = timerTargetAlias (timerTargetName timer) <> "."
 
+    bindsTimerId binding = (.value) binding `elem` [Just "timer.id", Just "timerId"]
     renderFireBinding binding = case (.value) binding of
       Nothing -> "decoded." <> (.name) binding
-      Just "timer.id" -> "timer.timerId"
-      Just "timerId" -> "timer.timerId"
+      Just _ | bindsTimerId binding -> "(case timer.timerId of TimerId uuid -> UUID.toText uuid)"
       Just "correlationId" -> "timer.correlationId"
       Just value -> case T.stripPrefix "input." value of
         Just fieldName -> "decoded." <> fieldName

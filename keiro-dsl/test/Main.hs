@@ -2110,6 +2110,7 @@ main = hspec $ do
             "workflow-fragments/pack-b/unresolved-host.keiro",
             "workflow-fragments/patch-collision.keiro",
             "workflow-fragments/prefix-required.keiro",
+            "workflow-evolution-language6.keiro",
             "workflow-evolution.keiro",
             "workqueue-fifo-heads.keiro",
             "workspace-nominals/domain/project-artifact.keiro",
@@ -12137,6 +12138,12 @@ main = hspec $ do
       service <- checkedServiceOf "test/fixtures/hospital-surge.keiro"
       let dependencies = manifestDependenciesForService service
       mapM_ (\dependency -> dependencies `shouldContain` [dependency]) ["time", "uuid", "shibuya-core", "keiki", "keiro"]
+    it "includes dependencies used by reaction decoders and timer fingerprints" $ do
+      withoutTimers <- checkedServiceOf "test/fixtures/process-reactions-minimal.keiro"
+      withTimers <- checkedServiceOf "test/fixtures/process-timers.keiro"
+      manifestDependenciesForService withoutTimers `shouldContain` ["kiroku-store"]
+      manifestDependenciesForService withoutTimers `shouldNotContain` ["bytestring"]
+      manifestDependenciesForService withTimers `shouldContain` ["bytestring"]
     it "uses the registered shibuya-core package name for router scaffolds" $ do
       service <- checkedServiceOf "test/fixtures/incident-paging/incident-paging.keiro"
       let dependencies = manifestDependenciesForService service

@@ -11,7 +11,7 @@ processHarnessValues :: [(String, String)]
 processHarnessValues =
   [ ("reactionOwnership", "generated-declarative")
   , ("reactionVersion", "1")
-  , ("reactionFingerprint", "b585440220d5723375426f04d44398003442b51bcdf1f7c5ba8c50aa146d4104")
+  , ("reactionFingerprint", "d5c730b45f0571f2d5e457090f8206d7825dfffa914e7e9483cfe52604ca4f99")
   , ("reaction.IncidentInput.0", "guard=always;advance=NoteIncident;followUps=dispatch:Incident.AcknowledgeIncident,schedule:followUp:rearm;accepted=")
   , ("timer.followUp", "idPrefix=incident-follow-up-timer:;payload=kind,incidentId;fire=IncidentSaga.MarkTimerFired;firedEventPrefix=incident-follow-up-fired:")
   ]

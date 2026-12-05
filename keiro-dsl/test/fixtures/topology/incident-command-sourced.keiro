@@ -497,7 +497,7 @@ process IncidentEscalation
   timer escalationDeadline
     id uuidv5 "incident-escalation-timer:" <> correlationId
     payload { kind="incident-escalation-deadline" incidentId:IncidentId }
-    fire dispatch Escalation@correlationId MarkEscalationTimerFired { incidentId timerId }
+    fire dispatch Escalation@correlationId MarkEscalationTimerFired { incidentId timerId=timer.id }
       fired-event-id uuidv5 "incident-escalation-fired:" <> correlationId
       on-ok Fired ; on-reject Fired ; on-ambiguous Retry ; on-error Retry ; not-mine Retry
     decode unknown-status => Cancelled

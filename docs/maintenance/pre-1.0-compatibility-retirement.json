@@ -75,7 +75,16 @@
           "6": 9
         },
         "oldSources": [],
-        "deprecatedApiFilesBySymbol": {}
+        "deprecatedApiFilesBySymbol": {},
+        "localWorkspaceChecks": [
+          {
+            "workspace": "mori://shinzui/danwa with project-relative domain/danwa.keiro-workspace (artifact-level URI pending)",
+            "command": "keiro-dsl check WORKSPACE --min-language 6",
+            "result": "pass",
+            "diagnostics": []
+          }
+        ],
+        "scope": "Local source acceptance passed. Runtime API compatibility, regeneration, compiled consumers and data readiness remain separately unverified."
       }
     },
     {
@@ -92,7 +101,8 @@
       "sourceEvidence": {
         "trackedLanguageDeclarations": {},
         "oldSources": [],
-        "deprecatedApiFilesBySymbol": {}
+        "deprecatedApiFilesBySymbol": {},
+        "localWorkspaceChecks": []
       }
     },
     {
@@ -115,7 +125,16 @@
         "oldSources": [],
         "deprecatedApiFilesBySymbol": {
           "registerReadModel": 1
-        }
+        },
+        "localWorkspaceChecks": [
+          {
+            "workspace": "mori://shinzui/kawa with project-relative domain/kawa.keiro-workspace (artifact-level URI pending)",
+            "command": "keiro-dsl check WORKSPACE --min-language 6",
+            "result": "pass",
+            "diagnostics": []
+          }
+        ],
+        "scope": "Local source acceptance passed. Runtime API compatibility, regeneration, compiled consumers and data readiness remain separately unverified."
       }
     },
     {
@@ -138,7 +157,16 @@
           "6": 13
         },
         "oldSources": [],
-        "deprecatedApiFilesBySymbol": {}
+        "deprecatedApiFilesBySymbol": {},
+        "localWorkspaceChecks": [
+          {
+            "workspace": "mori://shinzui/keiei with project-relative domain/keiei.keiro-workspace (artifact-level URI pending)",
+            "command": "keiro-dsl check WORKSPACE --min-language 6",
+            "result": "pass",
+            "diagnostics": []
+          }
+        ],
+        "scope": "Local source acceptance passed. Runtime API compatibility, regeneration, compiled consumers and data readiness remain separately unverified."
       }
     },
     {
@@ -155,7 +183,8 @@
       "sourceEvidence": {
         "trackedLanguageDeclarations": {},
         "oldSources": [],
-        "deprecatedApiFilesBySymbol": {}
+        "deprecatedApiFilesBySymbol": {},
+        "localWorkspaceChecks": []
       }
     },
     {
@@ -172,7 +201,8 @@
       "sourceEvidence": {
         "trackedLanguageDeclarations": {},
         "oldSources": [],
-        "deprecatedApiFilesBySymbol": {}
+        "deprecatedApiFilesBySymbol": {},
+        "localWorkspaceChecks": []
       }
     },
     {
@@ -202,7 +232,8 @@
         ],
         "deprecatedApiFilesBySymbol": {
           "registerReadModel": 12
-        }
+        },
+        "localWorkspaceChecks": []
       }
     },
     {
@@ -221,7 +252,8 @@
         "oldSources": [],
         "deprecatedApiFilesBySymbol": {
           "registerReadModel": 1
-        }
+        },
+        "localWorkspaceChecks": []
       }
     },
     {
@@ -238,7 +270,8 @@
       "sourceEvidence": {
         "trackedLanguageDeclarations": {},
         "oldSources": [],
-        "deprecatedApiFilesBySymbol": {}
+        "deprecatedApiFilesBySymbol": {},
+        "localWorkspaceChecks": []
       }
     },
     {
@@ -286,7 +319,25 @@
           "mori://shinzui/keiro-syntax with project-relative corpus/transition-implementation-hole.keiro (artifact-level URI pending)",
           "mori://shinzui/keiro-syntax with project-relative corpus/workflow-signal-mismatch.keiro (artifact-level URI pending)"
         ],
-        "deprecatedApiFilesBySymbol": {}
+        "deprecatedApiFilesBySymbol": {},
+        "localWorkspaceChecks": [
+          {
+            "workspace": "mori://shinzui/keiro-syntax with project-relative corpus/prefixed.keiro-workspace (artifact-level URI pending)",
+            "command": "keiro-dsl check WORKSPACE --min-language 6",
+            "result": "refused",
+            "diagnostics": [
+              "WorkspaceMemberUnreadable"
+            ]
+          },
+          {
+            "workspace": "mori://shinzui/keiro-syntax with project-relative corpus/service.keiro-workspace (artifact-level URI pending)",
+            "command": "keiro-dsl check WORKSPACE --min-language 6",
+            "result": "refused",
+            "diagnostics": [
+              "WorkspaceMemberUnreadable"
+            ]
+          }
+        ]
       }
     },
     {
@@ -303,7 +354,8 @@
       "sourceEvidence": {
         "trackedLanguageDeclarations": {},
         "oldSources": [],
-        "deprecatedApiFilesBySymbol": {}
+        "deprecatedApiFilesBySymbol": {},
+        "localWorkspaceChecks": []
       }
     },
     {
@@ -320,7 +372,8 @@
       "sourceEvidence": {
         "trackedLanguageDeclarations": {},
         "oldSources": [],
-        "deprecatedApiFilesBySymbol": {}
+        "deprecatedApiFilesBySymbol": {},
+        "localWorkspaceChecks": []
       }
     },
     {
@@ -341,7 +394,8 @@
         "oldSources": [],
         "deprecatedApiFilesBySymbol": {
           "registerReadModel": 3
-        }
+        },
+        "localWorkspaceChecks": []
       }
     },
     {
@@ -366,7 +420,16 @@
         "deprecatedApiFilesBySymbol": {
           "registerReadModel": 1,
           "runQueryWith": 1
-        }
+        },
+        "localWorkspaceChecks": [
+          {
+            "workspace": "mori://shinzui/kizashi with project-relative domain/service.keiro-workspace (artifact-level URI pending)",
+            "command": "keiro-dsl check WORKSPACE --min-language 6",
+            "result": "pass",
+            "diagnostics": []
+          }
+        ],
+        "scope": "Local source acceptance passed. Runtime API compatibility, regeneration, compiled consumers and data readiness remain separately unverified."
       }
     },
     {
@@ -395,7 +458,16 @@
         "oldSources": [
           "mori://shinzui/kotei with project-relative kdsl/forge.keiro (artifact-level URI pending)"
         ],
-        "deprecatedApiFilesBySymbol": {}
+        "deprecatedApiFilesBySymbol": {},
+        "localWorkspaceChecks": [
+          {
+            "workspace": "mori://shinzui/kotei with project-relative domain/kotei.keiro-workspace (artifact-level URI pending)",
+            "command": "keiro-dsl check WORKSPACE --min-language 6",
+            "result": "pass",
+            "diagnostics": []
+          }
+        ],
+        "scope": "Local source acceptance passed. Runtime API compatibility, regeneration, compiled consumers and data readiness remain separately unverified."
       }
     },
     {
@@ -414,7 +486,16 @@
           "6": 7
         },
         "oldSources": [],
-        "deprecatedApiFilesBySymbol": {}
+        "deprecatedApiFilesBySymbol": {},
+        "localWorkspaceChecks": [
+          {
+            "workspace": "mori://shinzui/meibo with project-relative domain/meibo.keiro-workspace (artifact-level URI pending)",
+            "command": "keiro-dsl check WORKSPACE --min-language 6",
+            "result": "pass",
+            "diagnostics": []
+          }
+        ],
+        "scope": "Local source acceptance passed. Runtime API compatibility, regeneration, compiled consumers and data readiness remain separately unverified."
       }
     },
     {
@@ -438,7 +519,16 @@
           "6": 19
         },
         "oldSources": [],
-        "deprecatedApiFilesBySymbol": {}
+        "deprecatedApiFilesBySymbol": {},
+        "localWorkspaceChecks": [
+          {
+            "workspace": "mori://shinzui/mori with project-relative domain/mori.keiro-workspace (artifact-level URI pending)",
+            "command": "keiro-dsl check WORKSPACE --min-language 6",
+            "result": "pass",
+            "diagnostics": []
+          }
+        ],
+        "scope": "Local source acceptance passed. Runtime API compatibility, regeneration, compiled consumers and data readiness remain separately unverified."
       }
     },
     {
@@ -455,7 +545,8 @@
       "sourceEvidence": {
         "trackedLanguageDeclarations": {},
         "oldSources": [],
-        "deprecatedApiFilesBySymbol": {}
+        "deprecatedApiFilesBySymbol": {},
+        "localWorkspaceChecks": []
       }
     },
     {
@@ -481,7 +572,16 @@
         "oldSources": [],
         "deprecatedApiFilesBySymbol": {
           "registerReadModel": 4
-        }
+        },
+        "localWorkspaceChecks": [
+          {
+            "workspace": "mori://shinzui/rei with project-relative domain/rei.keiro-workspace (artifact-level URI pending)",
+            "command": "keiro-dsl check WORKSPACE --min-language 6",
+            "result": "pass",
+            "diagnostics": []
+          }
+        ],
+        "scope": "Local source acceptance passed. Runtime API compatibility, regeneration, compiled consumers and data readiness remain separately unverified."
       }
     },
     {
@@ -509,7 +609,16 @@
         "oldSources": [],
         "deprecatedApiFilesBySymbol": {
           "registerReadModel": 1
-        }
+        },
+        "localWorkspaceChecks": [
+          {
+            "workspace": "mori://shinzui/shikigami with project-relative domain/shikigami.keiro-workspace (artifact-level URI pending)",
+            "command": "keiro-dsl check WORKSPACE --min-language 6",
+            "result": "pass",
+            "diagnostics": []
+          }
+        ],
+        "scope": "Local source acceptance passed. Runtime API compatibility, regeneration, compiled consumers and data readiness remain separately unverified."
       }
     },
     {
@@ -533,7 +642,16 @@
           "6": 4
         },
         "oldSources": [],
-        "deprecatedApiFilesBySymbol": {}
+        "deprecatedApiFilesBySymbol": {},
+        "localWorkspaceChecks": [
+          {
+            "workspace": "mori://tan/agent-reputation-service with project-relative domain/agent-reputation-service.keiro-workspace (artifact-level URI pending)",
+            "command": "keiro-dsl check WORKSPACE --min-language 6",
+            "result": "pass",
+            "diagnostics": []
+          }
+        ],
+        "scope": "Local source acceptance passed. Runtime API compatibility, regeneration, compiled consumers and data readiness remain separately unverified."
       }
     },
     {
@@ -553,7 +671,16 @@
           "6": 5
         },
         "oldSources": [],
-        "deprecatedApiFilesBySymbol": {}
+        "deprecatedApiFilesBySymbol": {},
+        "localWorkspaceChecks": [
+          {
+            "workspace": "mori://tan/chapter-service-v2 with project-relative domain/chapter-service-v2.keiro-workspace (artifact-level URI pending)",
+            "command": "keiro-dsl check WORKSPACE --min-language 6",
+            "result": "pass",
+            "diagnostics": []
+          }
+        ],
+        "scope": "Local source acceptance passed. Runtime API compatibility, regeneration, compiled consumers and data readiness remain separately unverified."
       }
     },
     {
@@ -578,7 +705,16 @@
           "6": 8
         },
         "oldSources": [],
-        "deprecatedApiFilesBySymbol": {}
+        "deprecatedApiFilesBySymbol": {},
+        "localWorkspaceChecks": [
+          {
+            "workspace": "mori://tan/notification-hub with project-relative domain/notification-hub.keiro-workspace (artifact-level URI pending)",
+            "command": "keiro-dsl check WORKSPACE --min-language 6",
+            "result": "pass",
+            "diagnostics": []
+          }
+        ],
+        "scope": "Local source acceptance passed. Runtime API compatibility, regeneration, compiled consumers and data readiness remain separately unverified."
       }
     }
   ],
@@ -1507,7 +1643,7 @@
   "testComponents": {
     "jitsurei/jitsurei.cabal": ["jitsurei-test"],
     "jitsurei/ops-http/jitsurei-ops-http.cabal": ["jitsurei-ops-http-test"],
-    "keiro-dsl/keiro-dsl.cabal": ["keiro-dsl-test", "keiro-dsl-import-planning-test", "keiro-dsl-haskell-name-test", "keiro-dsl-runtime-vocabulary-test", "keiro-dsl-conformance", "keiro-dsl-conformance-aggregate-scalars", "keiro-dsl-conformance-aggregate-scalar-expressions", "keiro-dsl-conformance-history-dependent-holes", "keiro-dsl-conformance-behavior-complete", "keiro-dsl-conformance-domain-outcomes", "keiro-dsl-conformance-nominal-scalars", "keiro-dsl-conformance-workspace-nominals", "keiro-dsl-conformance-structural", "keiro-dsl-conformance-structural-nominals", "keiro-dsl-conformance-bare-containers", "keiro-dsl-conformance-calendar-days", "keiro-dsl-conformance-structural-text-sets", "keiro-dsl-conformance-refined-base16", "keiro-dsl-conformance-mapped-queue", "keiro-dsl-conformance-mapped-readmodel", "keiro-dsl-conformance-import-planning", "keiro-dsl-conformance-codec-compare", "keiro-dsl-conformance-replay", "keiro-dsl-conformance-snapshot", "keiro-dsl-conformance-skeletons", "keiro-dsl-conformance-skeletons-language6", "keiro-dsl-conformance-coldstart", "keiro-dsl-conformance-contract", "keiro-dsl-conformance-contract-declared-id", "keiro-dsl-conformance-contract-list-fields", "keiro-dsl-conformance-contract-foreign-event", "keiro-dsl-conformance-contract-rollout", "keiro-dsl-conformance-contract-v1-compat", "keiro-dsl-conformance-intake-runtime", "keiro-dsl-conformance-intake-delegated", "keiro-dsl-conformance-intake-delegated-noop", "keiro-dsl-conformance-intake-full", "keiro-dsl-conformance-publisher-runtime", "keiro-dsl-conformance-queue", "keiro-dsl-conformance-queue-runtime", "keiro-dsl-conformance-readmodel-runtime", "keiro-dsl-conformance-keyword-segments", "keiro-dsl-conformance-projection-catalog", "keiro-dsl-conformance-dispatch-full", "keiro-dsl-conformance-workflow", "keiro-dsl-conformance-workflow-runtime", "keiro-dsl-conformance-process-full", "keiro-dsl-conformance-workflow-full", "keiro-dsl-conformance-process-runtime", "keiro-dsl-conformance-process-reactions", "keiro-dsl-conformance-topology-machine", "keiro-dsl-conformance-process-timers", "keiro-dsl-conformance-process-state-authority", "keiro-dsl-conformance-router-runtime", "keiro-dsl-conformance-declarative-router", "keiro-dsl-conformance-router", "keiro-dsl-conformance-router-full", "keiro-dsl-conformance-newsurface", "keiro-dsl-conformance-process", "keiro-dsl-conformance-v2", "keiro-dsl-conformance-id-domain-migration", "keiro-dsl-conformance-id-admission-domains", "keiro-dsl-conformance-checked-mapping-replay", "keiro-dsl-conformance-mapped-register-construction", "keiro-dsl-conformance-initial-guarded-pair", "keiro-dsl-conformance-replay-disjointness", "keiro-dsl-conformance-mapped-structural-enum-equality", "keiro-dsl-conformance-workflow-fragment"],
+    "keiro-dsl/keiro-dsl.cabal": ["keiro-dsl-test", "keiro-dsl-import-planning-test", "keiro-dsl-haskell-name-test", "keiro-dsl-runtime-vocabulary-test", "keiro-dsl-conformance", "keiro-dsl-conformance-aggregate-scalars", "keiro-dsl-conformance-aggregate-scalar-expressions", "keiro-dsl-conformance-history-dependent-holes", "keiro-dsl-conformance-behavior-complete", "keiro-dsl-conformance-domain-outcomes", "keiro-dsl-conformance-nominal-scalars", "keiro-dsl-conformance-workspace-nominals", "keiro-dsl-conformance-structural", "keiro-dsl-conformance-structural-nominals", "keiro-dsl-conformance-bare-containers", "keiro-dsl-conformance-calendar-days", "keiro-dsl-conformance-structural-text-sets", "keiro-dsl-conformance-refined-base16", "keiro-dsl-conformance-mapped-queue", "keiro-dsl-conformance-mapped-readmodel", "keiro-dsl-conformance-import-planning", "keiro-dsl-conformance-codec-compare", "keiro-dsl-conformance-replay", "keiro-dsl-conformance-snapshot", "keiro-dsl-conformance-skeletons", "keiro-dsl-conformance-skeletons-language6", "keiro-dsl-conformance-coldstart", "keiro-dsl-conformance-contract", "keiro-dsl-conformance-contract-declared-id", "keiro-dsl-conformance-contract-list-fields", "keiro-dsl-conformance-contract-foreign-event", "keiro-dsl-conformance-contract-rollout", "keiro-dsl-conformance-contract-v1-compat", "keiro-dsl-conformance-intake-runtime", "keiro-dsl-conformance-intake-delegated", "keiro-dsl-conformance-intake-delegated-noop", "keiro-dsl-conformance-intake-full", "keiro-dsl-conformance-publisher-runtime", "keiro-dsl-conformance-queue", "keiro-dsl-conformance-queue-runtime", "keiro-dsl-conformance-readmodel-runtime", "keiro-dsl-conformance-keyword-segments", "keiro-dsl-conformance-projection-catalog", "keiro-dsl-conformance-dispatch-full", "keiro-dsl-conformance-workflow", "keiro-dsl-conformance-workflow-runtime", "keiro-dsl-conformance-process-full", "keiro-dsl-conformance-workflow-full", "keiro-dsl-conformance-workflow-language6", "keiro-dsl-conformance-process-runtime", "keiro-dsl-conformance-process-reactions", "keiro-dsl-conformance-topology-machine", "keiro-dsl-conformance-process-timers", "keiro-dsl-conformance-process-state-authority", "keiro-dsl-conformance-router-runtime", "keiro-dsl-conformance-declarative-router", "keiro-dsl-conformance-router", "keiro-dsl-conformance-router-full", "keiro-dsl-conformance-newsurface", "keiro-dsl-conformance-process", "keiro-dsl-conformance-v2", "keiro-dsl-conformance-id-domain-migration", "keiro-dsl-conformance-id-admission-domains", "keiro-dsl-conformance-checked-mapping-replay", "keiro-dsl-conformance-mapped-register-construction", "keiro-dsl-conformance-initial-guarded-pair", "keiro-dsl-conformance-replay-disjointness", "keiro-dsl-conformance-mapped-structural-enum-equality", "keiro-dsl-conformance-workflow-fragment"],
     "keiro-dsl/test/conformance-service-package/runtime/src/keiro-dsl-conformance.workspace.workspace-proof/keiro-workspace-proof-conformance.cabal": ["conformance"],
     "keiro-migrations/keiro-migrations.cabal": ["keiro-migrations-test", "keiro-migrations-legacy-test"],
     "keiro-ops-http/keiro-ops-http.cabal": ["keiro-ops-http-test"],

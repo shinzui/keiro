@@ -189,7 +189,11 @@ mappedShapeDependencies service = case checkedTypeGraph service of
 depsForNode :: CheckedService -> Node -> [Text]
 depsForNode service n = case n of
   NAggregate aggregate -> ["aeson", "keiki", "keiro", "text"] <> aggregateDependencies service aggregate
-  NProcess {} -> ["aeson", "keiki", "keiro", "shibuya-core", "text", "time", "uuid"]
+  NProcess process ->
+    ["aeson", "keiki", "keiro", "shibuya-core", "text", "time", "uuid"]
+      <> case (.body) process of
+        LegacyProcessBody {} -> []
+        ReactionProcessBody reaction -> "kiroku-store" : ["bytestring" | not (null ((.timers) reaction))]
   NRouter {} -> ["effectful-core", "keiro", "shibuya-core", "text"]
   NContract contract -> ["aeson", "text"] <> [dependency | hasTypedContractId contract, dependency <- ["keiro-core", "mmzk-typeid"]]
   NIntake intake -> case (.idempotence) intake of

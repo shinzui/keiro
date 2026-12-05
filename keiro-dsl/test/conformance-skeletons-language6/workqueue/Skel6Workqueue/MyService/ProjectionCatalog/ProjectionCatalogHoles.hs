@@ -1,11 +1,11 @@
 -- This is a HAND-OWNED hole module. keiro-dsl creates it once and never overwrites it.
 module Skel6Workqueue.MyService.ProjectionCatalog.ProjectionCatalogHoles
-  ( AcceptedTransferNeedsWriterEvent
+  ( AcceptedTransferNeedsWriterEvent (..)
   , applyAcceptedTransferNeedsWriterLive
   , acceptedTransferNeedsWriterIdempotencyKey
   , applyAcceptedTransferNeedsWriterReplay
   , decodeAcceptedTransferNeedsWriterReplay
-  , TransferDecisionsWriterEvent
+  , TransferDecisionsWriterEvent (..)
   , applyTransferDecisionsWriterLive
   , transferDecisionsWriterIdempotencyKey
   , applyTransferDecisionsWriterReplay

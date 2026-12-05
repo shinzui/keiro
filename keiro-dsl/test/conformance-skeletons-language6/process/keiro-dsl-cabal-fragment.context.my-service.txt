@@ -40,8 +40,10 @@ other-modules:
 build-depends:
     , aeson
     , base
+    , bytestring
     , keiki
     , keiro
+    , kiroku-store
     , shibuya-core
     , text
     , time

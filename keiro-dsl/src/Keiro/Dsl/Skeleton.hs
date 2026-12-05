@@ -107,7 +107,7 @@ processSkeleton =
       "  timer followUp",
       "    id uuidv5 \"incident-follow-up-timer:\" <> correlationId",
       "    payload { kind=\"incident-follow-up\" incidentId:IncidentId }",
-      "    fire dispatch IncidentSaga@correlationId MarkTimerFired { incidentId timerId }",
+      "    fire dispatch IncidentSaga@correlationId MarkTimerFired { incidentId timerId=timer.id }",
       "      fired-event-id uuidv5 \"incident-follow-up-fired:\" <> correlationId",
       "      on-ok Fired ; on-reject Fired ; on-ambiguous Retry ; on-error Retry ; not-mine Retry",
       "    decode unknown-status => Cancelled",

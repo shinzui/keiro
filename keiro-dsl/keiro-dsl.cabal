@@ -1401,6 +1401,7 @@ test-suite keiro-dsl-conformance-skeletons-language6
   build-depends:
     aeson >=2.2 && <2.3,
     base >=4.21 && <5,
+    bytestring,
     containers,
     effectful-core,
     hasql-transaction,
@@ -1987,6 +1988,28 @@ test-suite keiro-dsl-conformance-workflow-full
     containers,
     effectful-core,
     keiro,
+    kiroku-store,
+    text >=2.1 && <2.2,
+
+-- One current build covers workflow facts, generated await bindings, and an
+-- application-owned body with continuation across generations.
+test-suite keiro-dsl-conformance-workflow-language6
+  import: warnings, generated-output
+  type: exitcode-stdio-1.0
+  hs-source-dirs: test/conformance-workflow-language6
+  main-is: Main.hs
+  ghc-options: -threaded
+  other-modules:
+    Generated.HospitalCapacity.HospitalTransferReservation.WorkflowFacts
+    Generated.HospitalCapacity.HospitalTransferReservation.WorkflowRuntime
+
+  build-depends:
+    aeson >=2.2 && <2.3,
+    base >=4.21 && <5,
+    containers,
+    effectful-core,
+    keiro,
+    keiro-test-support,
     kiroku-store,
     text >=2.1 && <2.2,
 

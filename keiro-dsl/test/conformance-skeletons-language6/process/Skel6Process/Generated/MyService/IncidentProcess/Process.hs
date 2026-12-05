@@ -25,6 +25,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding (encodeUtf8)
 import Data.Time (UTCTime, addUTCTime)
 import Data.UUID (UUID)
+import Data.UUID qualified as UUID
 import Data.UUID.V5 qualified as UUID.V5
 import GHC.Generics (Generic)
 import Numeric.Natural (Natural)
@@ -33,7 +34,7 @@ import Skel6Process.MyService.IncidentProcess.ProcessHoles (decodeIncidentProces
 import Skel6Process.Generated.MyService.IncidentSaga.Domain qualified as Saga
 import Skel6Process.Generated.MyService.IncidentSaga.EventStream (incidentSagaEventStream, IncidentSagaEventStreamDef)
 import Skel6Process.Generated.MyService.Incident.Domain qualified as Target
-import Skel6Process.Generated.MyService.Incident.EventStream (incidentCategory, incidentCommandCategory, incidentEventStream)
+import Skel6Process.Generated.MyService.Incident.EventStream (incidentCommandCategory, incidentEventStream)
 import Skel6Process.Generated.MyService.Nominals qualified as N
 import Keiro.Command (DomainCommandHandler (..), SilentDomainDecision (..))
 import Keiro.Command (CommandError (..), RunCommandOptions (..), runCommand)
@@ -92,7 +93,7 @@ incidentProcessReactionVersion :: Natural
 incidentProcessReactionVersion = 1
 
 incidentProcessReactionFingerprint :: Text
-incidentProcessReactionFingerprint = "b585440220d5723375426f04d44398003442b51bcdf1f7c5ba8c50aa146d4104"
+incidentProcessReactionFingerprint = "d5c730b45f0571f2d5e457090f8206d7825dfffa914e7e9483cfe52604ca4f99"
 
 incidentProcessCorrelate :: IncidentProcessInput -> Text
 incidentProcessCorrelate input = case input of
@@ -133,13 +134,13 @@ incidentProcessFollowUpFire options timer
         Aeson.Error _ -> pure Nothing
         Aeson.Success decoded -> do
           let firedId = EventId (reactionIdentity "incident-follow-up-fired:" timer.correlationId)
-              target = Stream.entityStream incidentCategory timer.correlationId
+              target = Stream.entityStream incidentProcessCategory timer.correlationId
           result <-
             runCommand
               (options { eventIds = [firedId] })
-              incidentEventStream
+              incidentSagaEventStream
               target
-              (Target.MarkTimerFired (Target.MarkTimerFiredData { Target.incidentId = decoded.incidentId, Target.timerId = decoded.timerId }))
+              (Saga.MarkTimerFired (Saga.MarkTimerFiredData { Saga.incidentId = decoded.incidentId, Saga.timerId = (case timer.timerId of TimerId uuid -> UUID.toText uuid) }))
           case result of
             Right {} -> pure (Just firedId)
             Left err -> do
