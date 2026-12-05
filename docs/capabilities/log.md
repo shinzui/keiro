@@ -1,5 +1,9 @@
 # Bundle Update Log
 
+## 2026-12-05
+
+* **Update**: CAP-14 records the Language 6 deprecation release and compiled starter evidence.
+
 ## 2026-11-15
 
 * **Update**: Add durable timer/workflow correlation and snapshot-independent combined-chain evidence.

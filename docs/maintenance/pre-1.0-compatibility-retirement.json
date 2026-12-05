@@ -2,7 +2,7 @@
   "schema": "keiro.compatibility-retirement/v1",
   "phase": "deprecation",
   "baselineRevision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
-  "candidateRevision": "1c6612133c30c5299c274d13b2839edd175d5b77",
+  "candidateRevision": "7192ab798055477472744f8b93e1394b23ad6aea",
   "releases": {
     "deprecation": {
       "plannedVersion": "0.27.0.0"
@@ -78,9 +78,13 @@
     "UTF-8 positional manager and target-keyed router/reaction identities",
     "legacy-positional-v1 inspection metadata",
     "generation-0 stream and sleep identities",
-    "generation-owned sleep payload",
-    "child result envelope",
-    "current three-part snapshot discriminator",
+    "workflow journal schema v1 with kind, including StepRecorded with stepName, result, and recordedAt; ADR-5 step-index recovery",
+    "workflow sleep payload kind keiro.workflow.sleep with full sleep: step and integer gen",
+    "workflow child result envelope with ok, cancelled, or failed",
+    "aggregate snapshot discriminator (state_codec_version, regfile_shape_hash, state_shape_hash); default JSON state and registers; state_shape_hash may include a fold fingerprint",
+    "IntegrationEvent payload bytes and integrationHeaders, with stable message identity from enqueueProducerEventTx for replay-safe producers",
+    "versioned keiroJobCodec payload with v, t, and data, or application JSON for queues using aesonJobCodec",
+    "keiro-dsl scaffold record v1 and keiro-dsl workspace scaffold record v1 with explicit Language 6 source and semantic contract rows, idiomatic-v2, and Hole hashes",
     "Current generated event replay can preserve the retained raw direct nominal ID text. Constructors and new admission still enforce the declared admission domain."
   ],
   "consumerMigration": [
@@ -1314,12 +1318,81 @@
     "keiro-dsl-conformance-mapped-readmodel": {"oldCase": "keiro-dsl/test/conformance-mapped-readmodel/Main.hs (stable mapped read-model query contract, workspace provenance, and projection catalog proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-mapped-readmodel/Main.hs", "assertion": "main", "sources": []}, "oldTest": "keiro-dsl/test/conformance-mapped-readmodel/Main.hs", "oldAssertionLabels": ["generated ReadModel carries the typed query", "generated query input is AccountLookup", "read-model runtime facts"]},
     "keiro-dsl-conformance-codec-compare": {"oldCase": "keiro-dsl/test/conformance-codec-compare/Main.hs (codec comparison helper proof has no source-language fixture)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}, "oldTest": "keiro-dsl/test/conformance-codec-compare/Main.hs", "oldAssertionLabels": ["authority framing is mandatory", "comparison has explicit differences", "differences make the report fail", "historical and typed branch coverage is complete", "historical corpus is valid", "legacy union tag is not parity", "missing canonical arm is a coverage gap", "omitted key is not parity", "parity retains authority framing", "removing the historical quirks yields parity"]},
     "keiro-dsl-conformance-replay": {"oldCase": "keiro-dsl/test/conformance-replay/Main.hs (published Language 4 replay divergence proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}, "oldTest": "keiro-dsl/test/conformance-replay/Main.hs", "oldAssertionLabels": []},
-    "keiro-dsl-conformance-snapshot": {"oldCase": "keiro-dsl/test/conformance-snapshot/Main.hs (published Language 4 snapshot compatibility proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}, "oldTest": "keiro-dsl/test/conformance-snapshot/Main.hs", "oldAssertionLabels": []},
+    "keiro-dsl-conformance-snapshot": {
+      "oldCase": "Published Language 4 snapshot and aggregate inspection proof",
+      "status": "verified",
+      "replacement": {
+        "kind": "language-6",
+        "test": "keiro-dsl/test/conformance-mapped-register-construction/Main.hs",
+        "assertion": "live snapshot discriminator matches the captured Language 6 baseline",
+        "additionalAssertions": [
+          "lift version participates in fold and snapshot identity",
+          "snapshot fixture records the configured version and shape label",
+          "initial snapshot JSON matches the current wire contract and round-trips",
+          "aggregate inspection displays the snapshot codec's state and registers",
+          "aggregate inspection exposes the snapshot interval",
+          "aggregate-only inspection uses an empty projection catalog"
+        ],
+        "sources": ["keiro-dsl/test/fixtures/mapped-register-construction.keiro"]
+      },
+      "oldTest": "keiro-dsl/test/conformance-snapshot/Main.hs",
+      "oldAssertionLabels": [
+        "codec version matches captured fixture",
+        "shape hash matches captured fixture",
+        "shape hash matches live regFileShapeHash",
+        "state shape and fold fingerprint match live derivation",
+        "snapshot policy is Every 100",
+        "initial snapshot JSON round-trips",
+        "reservation display uses the state codec",
+        "reservation display keys",
+        "reservation snapshot policy",
+        "inspection projection catalog is empty"
+      ],
+      "assertionDisposition": "Use the already-compiled current Lifecycle stream, checking its configured interval and fixture annotation, exact live discriminator, and independent register and fold derivations. The snapshot state codec and the generated inspector both return the same literal state and registers.",
+      "evidence": {
+        "result": "pass",
+        "revision": "7192ab798055477472744f8b93e1394b23ad6aea",
+        "command": "nix develop -c cabal test keiro-dsl:keiro-dsl-conformance-mapped-register-construction keiro-dsl:keiro-dsl-conformance-snapshot --enable-tests --test-show-details=direct",
+        "baselineDiscriminatorRevision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+        "baselineCapture": "Evaluate stateCodec lifecycleEventStreamDef and read stateCodecVersion, shapeHash, and stateShapeHash in nix develop -c cabal repl keiro-dsl:keiro-dsl-conformance-mapped-register-construction --enable-tests."
+      }
+    },
     "keiro-dsl-conformance-skeletons": {"oldCase": "keiro-dsl/test/conformance-skeletons/Main.hs (compiled released-language-4 skeleton corpus retained without unrelated banner rewrites)", "status": "verified", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-skeletons-language6/Main.hs", "assertion": "harnessAssertions", "additionalAssertions": ["workflowFacts.body", "Language 6 skeletons compile"], "sources": [], "compiledComponent": "keiro-dsl-conformance-skeletons-language6"}, "oldTest": "keiro-dsl/test/conformance-skeletons/Main.hs", "oldAssertionLabels": [], "evidence": {"result": "pass", "revision": "1c6612133c30c5299c274d13b2839edd175d5b77", "command": "nix develop -c cabal test keiro-dsl:tests --enable-tests --test-show-details=direct", "scope": "The skeleton component passed independently in this run."}},
     "keiro-dsl-conformance-coldstart": {"oldCase": "keiro-dsl/test/conformance-coldstart/Main.hs (published Language 4 cold-start subscription proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}, "oldTest": "keiro-dsl/test/conformance-coldstart/Main.hs", "oldAssertionLabels": []},
     "keiro-dsl-conformance-contract": {"oldCase": "keiro-dsl/test/conformance-contract/Main.hs (published Language 4 typed contract and field-identity selector/wire-key proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-contract-declared-id/Main.hs", "assertion": "main", "sources": []}, "oldTest": "keiro-dsl/test/conformance-contract/Main.hs", "oldAssertionLabels": ["IncidentTransferNeedDeclared round-trip", "TransferReservationAccepted round-trip", "contract selectors are distinct from wire keys", "topic constants exported"]},
     "keiro-dsl-conformance-contract-rollout": {"oldCase": "keiro-dsl/test/conformance-contract-rollout/Main.hs (two versions of one candidate contract source, scaffolded under Before and After module roots from test/fixtures/contract-rollout-before.keiro and test/fixtures/contract-rollout-after.keiro, decode each other's output in the rollout order keiro-dsl diff reports)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-contract-declared-id/Main.hs", "assertion": "main", "sources": []}, "oldTest": "keiro-dsl/test/conformance-contract-rollout/Main.hs", "oldAssertionLabels": ["a reversed verdict is detected", "an absent body key is rejected, not defaulted", "body key to envelope: diff reports the rollout the behaviour requires", "body key to envelope: the new consumer reads the old producer's message", "body key to envelope: the old consumer rejects a new message without the key", "envelope to body key: diff reports the rollout the behaviour requires", "envelope to body key: the new consumer rejects an old message without the key", "envelope to body key: the old consumer reads the new producer's message", "optional field added: diff reports no rollout constraint", "optional field added: the new consumer reads an old message as Nothing", "optional field added: the old consumer reads a new message carrying the key", "optional field removed: diff reports a rollout the behaviour admits", "optional to required: diff reports the rollout the behaviour requires", "optional to required: the new consumer rejects an old message that omits the key", "optional to required: the new consumer rejects it naming the key", "optional to required: the old consumer reads the new producer's message", "required to optional: diff reports the rollout the behaviour requires", "required to optional: the new consumer reads the old producer's message", "required to optional: the old consumer rejects a new message that omits the key"]},
-    "keiro-dsl-conformance-contract-v1-compat": {"oldCase": "keiro-dsl/test/conformance-contract-v1-compat/Main.hs (version-1 permissive Text contract compatibility proof)", "status": "planned", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-contract-declared-id/Main.hs", "assertion": "main", "sources": ["keiro-dsl/test/fixtures/contract-declared-id.keiro"]}, "oldTest": "keiro-dsl/test/conformance-contract-v1-compat/Main.hs", "oldAssertionLabels": ["IncidentTransferNeedDeclared", "TransferReservationAccepted"]},
+    "keiro-dsl-conformance-contract-v1-compat": {
+      "oldCase": "Language 1 contract proof with permissive Text business IDs",
+      "status": "verified",
+      "replacement": {
+        "kind": "language-6",
+        "test": "keiro-dsl/test/conformance-contract-declared-id/Main.hs",
+        "assertion": "declared contract IDs round-trip",
+        "additionalAssertions": [
+          "second contract variant round-trips public Text and Int fields",
+          "contract dispatch and both topic names are public",
+          "contract variants emit the expected JSON bytes",
+          "unknown discriminator reports its field and the known type",
+          "missing required contract field is named",
+          "wrong-prefix consumer ID is rejected at $.claimId"
+        ],
+        "sources": ["keiro-dsl/test/fixtures/contract-declared-id.keiro"]
+      },
+      "oldTest": "keiro-dsl/test/conformance-contract-v1-compat/Main.hs",
+      "oldAssertionLabels": [
+        "IncidentTransferNeedDeclared",
+        "TransferReservationAccepted",
+        "unknown discriminator is diagnosed at its field",
+        "missing field is named",
+        "topic constants are exported"
+      ],
+      "assertionDisposition": "Retain variant dispatch, public topics, primitive fields, canonical JSON bytes and malformed-envelope diagnostics under Language 6. The old business-ID fields admitted as arbitrary Text are specific to the old contract; the current proof checks declared-ID round trips and wrong-prefix refusal.",
+      "evidence": {
+        "result": "pass",
+        "revision": "84a63ec1c6d535cf94221f44a1f14ab632d6de23",
+        "command": "nix develop -c cabal test keiro-dsl:keiro-dsl-conformance-contract-declared-id keiro-dsl:keiro-dsl-conformance-contract-v1-compat --enable-tests --test-show-details=direct"
+      }
+    },
     "keiro-dsl-conformance-intake-runtime": {"oldCase": "keiro-dsl/test/conformance-intake-runtime/Main.hs (published Language 4 intake runtime proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-intake-delegated/Main.hs", "assertion": "main", "sources": []}, "oldTest": "keiro-dsl/test/conformance-intake-runtime/Main.hs", "oldAssertionLabels": []},
     "keiro-dsl-conformance-intake-full": {"oldCase": "keiro-dsl/test/conformance-intake-full/Main.hs (published Language 4 complete intake scaffold proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-intake-delegated/Main.hs", "assertion": "main", "sources": []}, "oldTest": "keiro-dsl/test/conformance-intake-full/Main.hs", "oldAssertionLabels": []},
     "keiro-dsl-conformance-publisher-runtime": {"oldCase": "keiro-dsl/test/conformance-publisher-runtime/Main.hs (published Language 4 publisher runtime proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-intake-delegated/Main.hs", "assertion": "main", "sources": []}, "oldTest": "keiro-dsl/test/conformance-publisher-runtime/Main.hs", "oldAssertionLabels": []},
@@ -1685,6 +1758,30 @@
   },
   "verification": {
     "archive": "The two new compiled suites ran with --enable-tests from unpacked keiro and keiro-dsl source archives.",
+    "cliDeprecation": {
+      "command": "nix develop -c bash keiro-dsl/test/compatibility-retirement-test.sh deprecation",
+      "result": "pass",
+      "currentAssertions": [
+        "DuplicateLanguagePreamble with Language 6 declarations",
+        "MisplacedLanguagePreamble with the declaration line",
+        "InvalidLanguageVersion for zero and malformed versions",
+        "UnsupportedLanguageVersion for a well-formed unknown number",
+        "ProcessReactionsRequired and ReadModelGroupRequired refuse scaffold writes",
+        "Current skeleton selection, pretty round trip, and repeated Hole preservation"
+      ]
+    },
+    "dslSuite": {
+      "revision": "872f4067a02602bc7a3f4cb89326d95d6311c410",
+      "command": "nix develop -c cabal test keiro-dsl:tests --enable-tests --test-show-details=direct",
+      "testSuitesPassed": 69,
+      "mainSuiteExamplesPassed": 1022
+    },
+    "runtimeAndReactions": {
+      "revision": "872f4067a02602bc7a3f4cb89326d95d6311c410",
+      "runtimeCommand": "nix develop -c cabal test keiro:keiro-test keiro:workflow-recording-test keiro:keiro-retention --enable-tests --test-show-details=direct",
+      "reactionCommand": "nix develop -c just process-reaction-proof",
+      "result": "pass"
+    },
     "consumerSourceChecks": {
       "pass": 12,
       "refused": 2,

@@ -1,7 +1,7 @@
 ---
 title: "Typed-spec (.keiro) toolchain"
 type: Capability
-description: "Author a service in the stable Language-5 .keiro contract, compose workspaces, check semantics, scaffold runtime and create-once code, emit conformance packages, and gate persistence and consumer impact with diff."
+description: "Author a service in the stable Language 6 .keiro contract, compose workspaces, check semantics, scaffold runtime and create-once code, emit conformance packages, and gate persistence and consumer impact with diff."
 generated:
   by: openai/codex
   at: "2026-08-15T00:00:00Z"
@@ -29,7 +29,10 @@ evidence:
     proves: "The versioned frontend, checker, semantic-impact model, workspace composition, diff engine, scaffold generator, source maps, and migration/refusal paths over the complete node vocabulary."
   - kind: conformance
     resource: keiro-dsl/test/conformance-newsurface/Main.hs
-    proves: "The complete stable-Language-5 surface compiles through the generated runtime and service conformance package under explicit language ownership."
+    proves: "The published Language 4 surface compiles through its generated runtime and service conformance package during deprecation."
+  - kind: conformance
+    resource: keiro-dsl/test/conformance-skeletons-language6/Main.hs
+    proves: "Current Language 6 skeletons compile through their generated runtime and conformance surfaces."
   - kind: guide
     resource: docs/user/keiro-dsl-reference.md
     proves: "How to author a .keiro spec, select a language version, run check/scaffold/diff, and fill the generated create-once holes."
@@ -42,9 +45,9 @@ service — aggregate, process manager, custom or declarative router, integratio
 contract, queue, read model and projection catalog, durable workflow, and more —
 in a typed `.keiro` specification, and then:
 
-- **select** an explicit language contract before parsing. Language 5 is the
-  stable/default authoring contract and Language 6 is the candidate; Languages
-  1–4 are deprecated and scheduled for removal;
+- **select** an explicit language contract before parsing. The pre-1.0
+  deprecation release makes Language 6 the stable authoring contract and
+  deprecates Languages 1–5 and unversioned source;
 - **compose** multi-file service workspaces with shared nominal declarations and
   one checked cross-context semantic graph;
 - **check** cross-node policy, type capabilities, behavior coverage, catalog
@@ -58,7 +61,7 @@ in a typed `.keiro` specification, and then:
   behavior, coordination, mapped-consumer, catalog, and external-read evolution
   before it ships.
 
-Stable Language 5 includes the projection-catalog contract from
+Language 6 includes the projection-catalog contract from
 [CAP-6](typed-projection-catalogs.md), guarded external reads from
 [CAP-17](guarded-external-read-models.md), typed domain outcomes from
 [CAP-18](typed-domain-command-outcomes.md), mapped queue/query and projection
@@ -74,7 +77,7 @@ family of conformance suites that pin generated output, not just unit tests.
 ## Shape
 
 ```bash
-keiro-dsl check order.keiro --min-language 5 --deny-warnings
+keiro-dsl check order.keiro --min-language 6 --deny-warnings
 keiro-dsl scaffold order.keiro --out generated/
 keiro-dsl diff order.keiro --since HEAD~1   # non-zero exit on a gated BREAKING surface
 ```
@@ -86,9 +89,8 @@ keiro-dsl diff order.keiro --since HEAD~1   # non-zero exit on a gated BREAKING 
   this catalog; a spec is only as adoptable as the runtime surface it scaffolds
   against. Generated code and sidecar ledgers are versioned together; update the
   lockstep package family and regenerate as one reviewed change.
-- The grammar deliberately refuses spellings no runtime implements. Every
-  source should declare `language keiro-dsl 5` (or the candidate 6); a source
-  on a deprecated language must be migrated before those languages are removed.
+- Author new sources with `language keiro-dsl 6`. Migrate existing sources
+  during the deprecation release.
 - `diff` classifies compatibility from the spec and a conservative persistence
   model; it gates known unsafe surfaces but cannot prove an arbitrary hand-edit
   to a filled create-once hole is replay-safe. That guarantee still comes from

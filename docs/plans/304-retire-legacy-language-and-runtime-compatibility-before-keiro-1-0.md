@@ -177,6 +177,10 @@ The incremental baseline edited the first starter context literal and ran `cabal
 
 The remaining work before publication is the assertion-by-assertion migration for the planned rows, completion of the current-contract support evidence, and the D release preparation gate. Twelve local consumer workspace checks accepted Language 6 and two editor-tooling sample workspaces had unreadable members. Those checks establish source acceptance only. The final data-adoption decisions remain with the consumer projects.
 
+Verification checkpoint (2026-12-05): At `872f4067`, all 69 DSL suites passed, including 1,022 examples in the main suite. Main runtime, workflow recording, and retention suites passed with tests enabled. The reaction proof caught guard, dispatch and timer-identity mutations and confirmed hydration and witness counts. At `84a63ec1`, the expanded Language 6 contract suite and the retained Language 1 contract suite both passed. The current suite checks two event variants and topic exports, exact JSON, required field and discriminator diagnostics, and typed ID admission. The migration guide records the writer formats for integration and queue payloads, workflow journals and timers, snapshots, and scaffold history.
+
+The Language 6 mapped-register suite now verifies the snapshot codec and aggregate inspection without another generated component. It asserts the version, register and control-state hashes, and fold fingerprint observed on `4cafc829`, the initial state and register JSON, and the snapshot interval from inspection. At `7192ab79` it passed alongside the Language 4 snapshot suite. The inventory now has 10 verified mappings and 40 planned mappings. This is coverage migrated so far. It does not certify the deprecation release or its cutoff.
+
 
 ## Context and Orientation
 

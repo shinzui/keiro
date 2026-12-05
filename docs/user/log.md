@@ -3,6 +3,7 @@
 ## 2026-12-05
 
 * **Update**: Align the DSL CLI, entry points and roadmap with the Language 6 deprecation release.
+* **Update**: Link to the stable Language 6 reference from the documentation index.
 
 * **Update**: Document the Language 6 stable contract, deprecation diagnostics and workspace migration.
 

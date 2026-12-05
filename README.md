@@ -166,7 +166,7 @@ individual demos and embedded operations commands.
 ## Documentation
 
 - User-facing documentation starts at [`docs/user/README.md`](docs/user/README.md).
-- The DSL reference covers stable Language 5 and candidate Language 6 at
+- The DSL reference covers stable Language 6 and the pre-1.0 deprecation at
   [`docs/user/keiro-dsl-reference.md`](docs/user/keiro-dsl-reference.md).
 - Migration setup and operations start at
   [`docs/user/migrations.md`](docs/user/migrations.md).

@@ -75,6 +75,17 @@ manager identity, target-keyed router/reaction identity, and current codec
 admission forms such as `keiro-calendar-day-v1`, `keiro-text-set-v1`,
 `keiro-base16-bytes-v1` and `keiro-typeid-v5-or-v7-v1`.
 
+Use these current formats when rehearsing recovery and checking the data that
+will reach R.
+
+| Data | Current contract |
+| --- | --- |
+| Aggregate event replay | Language 6 selects `keiro-dsl/runtime-semantics/5`. The generated event codecs still read retained raw direct nominal ID text during replay. New submissions must pass the declared ID admission domain. |
+| Aggregate snapshots | The discriminator is the tuple `state_codec_version`, `regfile_shape_hash`, `state_shape_hash`. The default body has `state` and `registers`. The state hash includes the fold fingerprint when configured. A discriminator change calls for replay from events. |
+| Integration receipts and queue messages | Integration payload bytes travel with `IntegrationEvent` headers, including `keiro-message-id`, `keiro-event-type`, `keiro-schema-version` and `content-type`. Versioned PGMQ jobs use the `keiroJobCodec` fields `v`, `t` and `data`. Jobs that use `aesonJobCodec` carry application JSON directly. Check the codec assigned to each queue before migrating it or replaying its archive. |
+| Workflow journal and timers | Journal codec version 1 uses a `kind` discriminator. `StepRecorded` carries `stepName`, `result` and `recordedAt`. A child await result carries `ok`, `cancelled` or `failed`. A sleep timer has `kind: keiro.workflow.sleep`, a full `sleep:` step name in `step`, and an integer `gen` identifying its owner. Keep the workflow step index used for recovery. |
+| Scaffold history | Keep the `keiro-dsl scaffold record v1` context ledger or `keiro-dsl workspace scaffold record v1` workspace ledger with explicit Language 6 and `idiomatic-v2` rows. The workspace ledger records the source language of each member. Preserve the recorded Hole hashes during adoption. |
+
 Keep the published D package set and its matching `keiro-dsl-0.27.0.0` Git tag
 once released. From that tag, `nix develop -c cabal build all` builds the
 matching source tree. Keep D isolated with old data until the application's
