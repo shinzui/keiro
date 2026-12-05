@@ -11,7 +11,7 @@ module Generated.DeliveryOutcomes.DeliveryStatus.Transducer
 import Generated.DeliveryOutcomes.DeliveryStatus.Domain
 import Data.Text (Text)
 import Keiki.Builder qualified as B
-import Keiki.Core (HsPred, SymTransducer)
+import Keiki.Core (HsPred, SymTransducer, (.==), (./=))
 import Keiki.Core qualified as K
 import Keiki.Symbolic qualified as S
 import Keiki.Builder ((=:))
@@ -27,11 +27,18 @@ deliveryStatusTransducer =
   B.buildTransducer DeliveryStatusPending initialDeliveryStatusRegs isTerminal do
     B.from DeliveryStatusPending do
       B.onCmd inCtorRecordOutcome $ \d -> B.do
+        B.requireGuard $
+          d.outcome ./= K.lit ("unsupported" :: Text)
         B.slot @"finalOutcome" =: d.outcome
         B.emit wireOutcomeRecorded (OutcomeRecordedTermFields
           { outcome = d.outcome
           })
         B.goto DeliveryStatusDelivered
+      B.onCmd inCtorRecordOutcome $ \d -> B.do
+        B.requireGuard $
+          d.outcome .== K.lit ("unsupported" :: Text)
+        B.noEmit
+        B.goto DeliveryStatusPending
     B.from DeliveryStatusDelivered do
       B.onCmd inCtorRecordOutcome $ \_d -> B.do
         B.noEmit
@@ -42,7 +49,7 @@ deliveryStatusTransducer =
     _ -> False
 
 deliveryStatusFoldFingerprint :: Text
-deliveryStatusFoldFingerprint = "7398f8097d27f9b0969b30a5892cf1c2"
+deliveryStatusFoldFingerprint = "6fb3fb275693d88a21e9b25e3af2697b"
 
 data BehaviorOwnership = GeneratedOwned | HoleOwned
   deriving stock (Eq, Show)
@@ -52,7 +59,8 @@ data BehaviorOwnership = GeneratedOwned | HoleOwned
 deliveryStatusPredicateVerifications :: IO [(Text, BehaviorOwnership, S.PredicateVerification)]
 deliveryStatusPredicateVerifications = sequence
   [ verifyTransition "transition1PendingRecordOutcome" GeneratedOwned DeliveryStatusPending 0
-  , verifyTransition "transition2DeliveredRecordOutcome" GeneratedOwned DeliveryStatusDelivered 0
+  , verifyTransition "transition2PendingRecordOutcome" GeneratedOwned DeliveryStatusPending 1
+  , verifyTransition "transition3DeliveredRecordOutcome" GeneratedOwned DeliveryStatusDelivered 0
   ]
  where
   verifyTransition label owner source edgeIndex =

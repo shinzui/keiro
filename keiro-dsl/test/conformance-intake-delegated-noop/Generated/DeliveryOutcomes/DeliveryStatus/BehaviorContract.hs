@@ -139,7 +139,7 @@ behaviorRequirements :: [BehaviorRequirement]
 behaviorRequirements =
   [ -- DeliveryStatusPending x RecordOutcome: live transition
     BehaviorRequirement
-      { key = BehaviorKey "behavior-v1-ac132150262d872a"
+      { key = BehaviorKey "behavior-v1-144ae3918f7c147d"
       , kind = LiveTransition
       , evidence = GeneratedAuthoritative
       , guardCoverage = GuardTotal
@@ -148,6 +148,18 @@ behaviorRequirements =
       , expectedEdge = (Just (K.EdgeRef DeliveryStatusPending 0))
       , target = Just DeliveryStatusDelivered
       , eventKinds = ["OutcomeRecorded"]
+      }
+  , -- DeliveryStatusPending x RecordOutcome: live transition
+    BehaviorRequirement
+      { key = BehaviorKey "behavior-v1-8f0a7c5fd7c86719"
+      , kind = LiveTransition
+      , evidence = GeneratedAuthoritative
+      , guardCoverage = GuardTotal
+      , source = DeliveryStatusPending
+      , commandName = "RecordOutcome"
+      , expectedEdge = (Just (K.EdgeRef DeliveryStatusPending 1))
+      , target = Just DeliveryStatusPending
+      , eventKinds = []
       }
   , -- DeliveryStatusDelivered x RecordOutcome: live transition
     BehaviorRequirement

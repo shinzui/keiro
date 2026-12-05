@@ -54,6 +54,13 @@ mapped structural record BareEnvelope {
   }
 }
 
+mapped opaque VendorGeometry {
+  haskell package=keiro-dsl module=Conformance.BareContainers.Domain type=Geometry
+  codec = "vendor.geometry.json"
+  version = "3"
+  fixtures = "Conformance.BareContainers.Bindings.geometryCases"
+}
+
 aggregate BareStore
   regs
     current MaybeText = initial
@@ -76,9 +83,16 @@ workqueue bare_jobs {
   derive physical = "bare_jobs"
          dlq = "bare_jobs_dlq"
          table = "pgmq.q_bare_jobs"
+  ordering fifo-heads
+  group key from lane via raw
   payload BareJob {
     optionalLabel -> "optional_label" : MaybeText
     labels -> "labels" : TextList
+    details -> "details" : BareEnvelope
+    optionalDetails -> "optional_details" : Optional BareEnvelope
+    geometry -> "geometry" : VendorGeometry
+    trace -> "trace" : Json
+    lane -> "lane" : Text
   }
   retry maxRetries = 3 delay = 1s dlq = on
   disposition {

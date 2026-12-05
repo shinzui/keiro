@@ -14,12 +14,14 @@ import Data.Text (Text)
 import Data.Time (UTCTime (..), fromGregorian)
 import Data.Vector qualified as Vector
 import DeliveryOutcomes.DeliveryOutcomeInbox.DelegatedIntegration
+import DeliveryOutcomes.DeliveryStatus.BehaviorHoles (behaviorWitnesses)
 import Effectful (liftIO)
 import Effectful.Error.Static (runErrorNoCallStack)
 import Generated.DeliveryOutcomes.Courier.Contract (CourierPayload (..), DeliveryOutcomeReportedData (..), encodeCourierPayload)
 import Generated.DeliveryOutcomes.DeliveryOutcomeInbox.Inbox (inboxIdempotence)
-import Generated.DeliveryOutcomes.Nominals (DeliveryNoOp (..))
-import Keiro.Inbox.Delegated (DelegatedCommandError (..), DelegatedDomainResult (..), delegatedEventId, delegatedNoOpReceiptKey)
+import Generated.DeliveryOutcomes.DeliveryStatus.BehaviorContract (behaviorConformancePassedWith, behaviorCoverageReport)
+import Generated.DeliveryOutcomes.Nominals (DeliveryNoOp (..), DeliveryRejection (..))
+import Keiro.Inbox.Delegated (DelegatedCommandError (..), DelegatedDomainCommandError (..), DelegatedDomainResult (..), delegatedEventId, delegatedNoOpReceiptKey)
 import Keiro.Inbox.Schema (listInbox, lookupInbox)
 import Keiro.Command (CommandResult (..))
 import Keiro.Inbox.Types (InboxIdempotence (..), InboxResult (..), InboxRow (..), InboxStatus (..))
@@ -31,7 +33,12 @@ import Kiroku.Store.Types (RecordedEvent (..), StreamVersion (..))
 import System.Exit (exitFailure)
 
 main :: IO ()
-main =
+main = do
+  let behavior = behaviorCoverageReport behaviorWitnesses
+  unless (behaviorConformancePassedWith True behavior) $ do
+    print behavior
+    exitFailure
+  putStrLn "generated behavior witnesses pin accepted, rejected, and no-op decisions"
   withMigratedSuite $ \fixture ->
     withFreshResourceStore fixture $ \(_storeHandle, StoreRunner runStore) -> do
       dispatches <- newIORef (0 :: Int)
@@ -46,6 +53,15 @@ main =
             stored <- runStore (Store.readStreamForward target (StreamVersion 0) 10)
             pure (fmap (fmap (.eventId) . Vector.toList) stored)
           inboxRows = runStore (listInbox courierSource)
+
+      let unsupported = report "outcome-rejected" "unsupported"
+      rejected <- typed unsupported
+      idsAfterRejected <- storedIds
+      rowsAfterRejected <- inboxRows
+      let rejectedOk =
+            rejected == Right (Left (TypedAdapterFailed (DelegatedDomainRejected target UnsupportedStatus)))
+              && idsAfterRejected == Right []
+              && rowsAfterRejected == Right []
 
       let delivered = report "outcome-1" "delivered"
       accepted <- typed delivered
@@ -77,8 +93,8 @@ main =
       dispatchesAfterReplay <- readIORef dispatches
       let replayOk =
             replay == Right (Right (Right InboxDuplicate))
-              && dispatchesBeforeReplay == 2
-              && dispatchesAfterReplay == 2
+              && dispatchesBeforeReplay == 3
+              && dispatchesAfterReplay == dispatchesBeforeReplay
 
       let untypedLateFailure = report "outcome-3" "failed"
       refused <- untyped untypedLateFailure
@@ -95,11 +111,12 @@ main =
 
       let modeOk = inboxIdempotence == IdempotenceDelegated
       check "generated intake uses delegated idempotence" modeOk
+      check "typed rejection keeps its reason and writes no event or receipt" rejectedOk
       check "accepted delivery appends the marker event and writes no inbox row" acceptedOk
       check "typed no-op delivery is processed and records one completed inbox row" noOpOk
       check "redelivered no-op is a duplicate without dispatching the command" replayOk
       check "untyped silent success returns DelegatedCommandWithoutReceipt and leaves no receipt" untypedOk
-      unless (and [modeOk, acceptedOk, noOpOk, replayOk, untypedOk]) exitFailure
+      unless (and [modeOk, rejectedOk, acceptedOk, noOpOk, replayOk, untypedOk]) exitFailure
 
 check :: String -> Bool -> IO ()
 check label ok = putStrLn (label <> ": " <> show ok)

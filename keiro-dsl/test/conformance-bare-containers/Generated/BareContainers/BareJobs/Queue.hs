@@ -3,34 +3,87 @@ module Generated.BareContainers.BareJobs.Queue
   ( BareJob (..)
   , encodeBareJob
   , parseBareJob
+  , encodeBareEnvelopeMapped
+  , decodeBareEnvelopeMapped
   , encodeMaybeTextMapped
   , decodeMaybeTextMapped
+  , encodeNestedIdsMapped
+  , decodeNestedIdsMapped
   , encodeTextListMapped
   , decodeTextListMapped
+  , encodeTextMapMapped
+  , decodeTextMapMapped
   , queuePhysical, queueDlq, queueTable
-
+  , groupKeyField, groupKeyFor
   ) where
 
+import Control.Monad (unless)
 import Data.Aeson (Value (..), object, parseJSON, toJSON, withObject, (.=))
+import Data.Aeson.Key qualified as Key
+import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Aeson.Types (Parser, JSONPathElement (..), (<?>), explicitParseField, parseEither)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import qualified Data.Text as T
 import Keiro.Codec.Structural (bindingFromShape, bindingToShape)
+import Generated.BareContainers.Structural.NominalLeaves (encodeItemIdLeaf, parseItemIdLeaf)
 import Conformance.BareContainers.Bindings qualified as Bindings
-import Conformance.BareContainers.Domain (MaybeText, TextList)
+import Conformance.BareContainers.Domain (BareEnvelope, Geometry, MaybeText, NestedIds, TextList, TextMap)
+import Generated.BareContainers.Structural.Shape.BareEnvelope qualified as ShapeBareEnvelope
 import Generated.BareContainers.Structural.Shape.MaybeText qualified as ShapeMaybeText
+import Generated.BareContainers.Structural.Shape.NestedIds qualified as ShapeNestedIds
 import Generated.BareContainers.Structural.Shape.TextList qualified as ShapeTextList
+import Generated.BareContainers.Structural.Shape.TextMap qualified as ShapeTextMap
 
 queuePhysical, queueDlq, queueTable :: Text
 queuePhysical = "bare_jobs"
 queueDlq = "bare_jobs_dlq"
 queueTable = "pgmq.q_bare_jobs"
 
+groupKeyField :: Text
+groupKeyField = "lane"
+
+groupKeyFor :: BareJob -> Text
+groupKeyFor payload = payload.lane
+
 data BareJob = BareJob
   { optionalLabel :: !MaybeText
   , labels :: !TextList
+  , details :: !BareEnvelope
+  , optionalDetails :: !(Maybe BareEnvelope)
+  , geometry :: !Geometry
+  , trace :: !Value
+  , lane :: !Text
   }
   deriving stock (Eq, Show)
+
+encodeBareEnvelopeMapped :: BareEnvelope -> Value
+encodeBareEnvelopeMapped = encodeBareEnvelopeShape . bindingToShape Bindings.bareEnvelopeBinding
+
+parseBareEnvelopeMapped :: Value -> Parser BareEnvelope
+parseBareEnvelopeMapped value = bindingFromShape Bindings.bareEnvelopeBinding <$> parseBareEnvelopeShape value
+
+decodeBareEnvelopeMapped :: Value -> Either Text BareEnvelope
+decodeBareEnvelopeMapped = mapLeftText . parseEither parseBareEnvelopeMapped
+
+encodeBareEnvelopeShape :: ShapeBareEnvelope.BareEnvelopeShape -> Value
+encodeBareEnvelopeShape shape =
+  object
+      [ "optionalLabel" .= encodeMaybeTextShape (shape.optionalLabel)
+      , "labels" .= encodeTextListShape (shape.labels)
+      , "attributes" .= encodeTextMapShape (shape.attributes)
+      , "nestedIds" .= encodeNestedIdsShape (shape.nestedIds)
+      ]
+
+parseBareEnvelopeShape :: Value -> Parser ShapeBareEnvelope.BareEnvelopeShape
+parseBareEnvelopeShape = withObject "BareEnvelopeShape" $ \objectValue -> do
+  rejectUnknownFields "BareEnvelope" ["optionalLabel", "labels", "attributes", "nestedIds"] objectValue
+  ShapeBareEnvelope.BareEnvelope
+    <$> parseOptionalField (pure Nothing) (parseMaybeTextShape) objectValue "optionalLabel"
+    <*> parseOptionalField (pure []) (parseTextListShape) objectValue "labels"
+    <*> parseOptionalField (pure Map.empty) (parseTextMapShape) objectValue "attributes"
+    <*> explicitParseField (parseNestedIdsShape) objectValue "nestedIds"
 
 encodeMaybeTextMapped :: MaybeText -> Value
 encodeMaybeTextMapped = encodeMaybeTextShape . bindingToShape Bindings.maybeTextBinding
@@ -47,6 +100,21 @@ encodeMaybeTextShape value = maybe Null (\item0 -> toJSON (item0)) (value)
 parseMaybeTextShape :: Value -> Parser ShapeMaybeText.MaybeTextShape
 parseMaybeTextShape = \value0 -> case value0 of Null -> pure Nothing; other0 -> Just <$> (parseJSON) other0
 
+encodeNestedIdsMapped :: NestedIds -> Value
+encodeNestedIdsMapped = encodeNestedIdsShape . bindingToShape Bindings.nestedIdsBinding
+
+parseNestedIdsMapped :: Value -> Parser NestedIds
+parseNestedIdsMapped value = bindingFromShape Bindings.nestedIdsBinding <$> parseNestedIdsShape value
+
+decodeNestedIdsMapped :: Value -> Either Text NestedIds
+decodeNestedIdsMapped = mapLeftText . parseEither parseNestedIdsMapped
+
+encodeNestedIdsShape :: ShapeNestedIds.NestedIdsShape -> Value
+encodeNestedIdsShape value = toJSON (map (\item0 -> maybe Null (\item1 -> encodeItemIdLeaf item1) (item0)) (value))
+
+parseNestedIdsShape :: Value -> Parser ShapeNestedIds.NestedIdsShape
+parseNestedIdsShape = \value0 -> do items0 <- (parseJSON value0 :: Parser [Value]); traverse (\(index0, item0) -> (\value1 -> case value1 of Null -> pure Nothing; other1 -> Just <$> (parseItemIdLeaf) other1) item0 <?> Index index0) (zip [0..] items0)
+
 encodeTextListMapped :: TextList -> Value
 encodeTextListMapped = encodeTextListShape . bindingToShape Bindings.textListBinding
 
@@ -62,17 +130,49 @@ encodeTextListShape value = toJSON (map (\item0 -> toJSON (item0)) (value))
 parseTextListShape :: Value -> Parser ShapeTextList.TextListShape
 parseTextListShape = \value0 -> do items0 <- (parseJSON value0 :: Parser [Value]); traverse (\(index0, item0) -> (parseJSON) item0 <?> Index index0) (zip [0..] items0)
 
+encodeTextMapMapped :: TextMap -> Value
+encodeTextMapMapped = encodeTextMapShape . bindingToShape Bindings.textMapBinding
+
+parseTextMapMapped :: Value -> Parser TextMap
+parseTextMapMapped value = bindingFromShape Bindings.textMapBinding <$> parseTextMapShape value
+
+decodeTextMapMapped :: Value -> Either Text TextMap
+decodeTextMapMapped = mapLeftText . parseEither parseTextMapMapped
+
+encodeTextMapShape :: ShapeTextMap.TextMapShape -> Value
+encodeTextMapShape value = toJSON (Map.map (\item0 -> toJSON (item0)) (value))
+
+parseTextMapShape :: Value -> Parser ShapeTextMap.TextMapShape
+parseTextMapShape = \value0 -> do items0 <- (parseJSON value0 :: Parser (Map Text Value)); Map.traverseWithKey (\key0 item0 -> (parseJSON) item0 <?> Key (Key.fromText key0)) items0
+
 encodeBareJob :: BareJob -> Value
 encodeBareJob payload =
   object
     [ "optional_label" .= encodeMaybeTextMapped payload.optionalLabel
     , "labels" .= encodeTextListMapped payload.labels
+    , "details" .= encodeBareEnvelopeMapped payload.details
+    , "optional_details" .= maybe Null (\item0 -> encodeBareEnvelopeMapped item0) (payload.optionalDetails)
+    , "geometry" .= toJSON payload.geometry
+    , "trace" .= payload.trace
+    , "lane" .= toJSON (payload.lane)
     ]
 
 parseBareJob :: Value -> Either Text BareJob
 parseBareJob = mapLeftText . parseEither (withObject "BareJob" go)
   where
-    go objectValue = BareJob <$> explicitParseField (parseMaybeTextMapped) objectValue "optional_label" <*> explicitParseField (parseTextListMapped) objectValue "labels"
+    go objectValue = BareJob <$> explicitParseField (parseMaybeTextMapped) objectValue "optional_label" <*> explicitParseField (parseTextListMapped) objectValue "labels" <*> explicitParseField (parseBareEnvelopeMapped) objectValue "details" <*> explicitParseField (\value0 -> case value0 of Null -> pure Nothing; other0 -> Just <$> (parseBareEnvelopeMapped) other0) objectValue "optional_details" <*> explicitParseField (parseJSON) objectValue "geometry" <*> explicitParseField (pure) objectValue "trace" <*> explicitParseField (parseJSON) objectValue "lane"
 
 mapLeftText :: Either String b -> Either Text b
 mapLeftText = either (Left . T.pack) Right
+
+parseOptionalField :: Parser fieldValue -> (Value -> Parser fieldValue) -> KeyMap.KeyMap Value -> Key.Key -> Parser fieldValue
+parseOptionalField onMissing parseItem objectValue key =
+  case KeyMap.lookup key objectValue of
+    Nothing -> onMissing
+    Just _ -> explicitParseField parseItem objectValue key
+
+rejectUnknownFields :: String -> [Text] -> KeyMap.KeyMap Value -> Parser ()
+rejectUnknownFields label allowed objectValue =
+  unless (null extras) (fail (label <> " contains unknown fields: " <> show extras))
+  where
+    extras = filter (`notElem` allowed) (map Key.toText (KeyMap.keys objectValue))

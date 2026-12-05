@@ -20,6 +20,9 @@ module-role {"family":"ReadModelHarness","kind":"generated","ownerKind":"readmod
 module-role {"family":"Queue","kind":"generated","ownerKind":"workqueue","ownerName":"workqueue job_type (line 40)","path":"Generated/KeywordSegments/JobType/Queue.hs"}
 module-role {"family":"QueuePolicy","kind":"generated","ownerKind":"workqueue","ownerName":"workqueue job_type (line 40)","path":"Generated/KeywordSegments/JobType/QueuePolicy.hs"}
 module-role {"family":"QueueCodec","kind":"generated","ownerKind":"workqueue","ownerName":"workqueue job_type (line 40)","path":"Generated/KeywordSegments/JobType/QueueCodec.hs"}
+module-role {"family":"Queue","kind":"generated","ownerKind":"workqueue","ownerName":"workqueue reservation_work (line 57)","path":"Generated/KeywordSegments/ReservationWork/Queue.hs"}
+module-role {"family":"QueuePolicy","kind":"generated","ownerKind":"workqueue","ownerName":"workqueue reservation_work (line 57)","path":"Generated/KeywordSegments/ReservationWork/QueuePolicy.hs"}
+module-role {"family":"QueueCodec","kind":"generated","ownerKind":"workqueue","ownerName":"workqueue reservation_work (line 57)","path":"Generated/KeywordSegments/ReservationWork/QueueCodec.hs"}
 generated Generated/KeywordSegments/StructuralConformance.hs
 generated Generated/KeywordSegments/Nominals.hs
 generated Generated/KeywordSegments/Nominals/Internal.hs
@@ -35,6 +38,9 @@ generated Generated/KeywordSegments/ValidateCustomType/ReadModelHarness.hs
 generated Generated/KeywordSegments/JobType/Queue.hs
 generated Generated/KeywordSegments/JobType/QueuePolicy.hs
 generated Generated/KeywordSegments/JobType/QueueCodec.hs
+generated Generated/KeywordSegments/ReservationWork/Queue.hs
+generated Generated/KeywordSegments/ReservationWork/QueuePolicy.hs
+generated Generated/KeywordSegments/ReservationWork/QueueCodec.hs
 id-domain id-domain|name=SubscriptionId|contract=keiro-dsl/id-domain/typeid-v7/1|prefix=subscription|separator=_|json=canonical-json-text
 nominal-equality nominal-equality|name=SubscriptionId|contract=keiro-dsl/nominal-equality/2|key=Text|domain=typeid-v7-text:subscription:keiro-dsl/id-domain/typeid-v7/1|owner=generated
 projection-catalog-fact cursor|validate_custom_type|validate-custom-type-writer|29

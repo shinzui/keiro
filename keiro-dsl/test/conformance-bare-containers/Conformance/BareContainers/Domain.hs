@@ -12,6 +12,10 @@ import GHC.Generics (Generic)
 import Generated.BareContainers.Nominals (ItemId)
 import Keiki.Shape (CanonicalTypeName (..))
 
+newtype Geometry = Geometry Text
+  deriving stock (Eq, Show)
+  deriving newtype (FromJSON, ToJSON)
+
 newtype MaybeText = MaybeText {unMaybeText :: Maybe Text}
   deriving stock (Eq, Generic, Show)
   deriving newtype (FromJSON, ToJSON)

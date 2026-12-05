@@ -10,15 +10,20 @@ import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Either (isLeft)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
-import Generated.BareContainers.BareJobs.Queue (BareJob (..), encodeBareJob, parseBareJob)
+import Generated.BareContainers.BareJobs.Queue (BareJob (..), encodeBareJob, groupKeyFor, parseBareJob, queuePhysical)
+import Generated.BareContainers.BareJobs.QueueCodec (bareJobsJobCodec)
+import Generated.BareContainers.BareJobs.QueuePolicy qualified as QueuePolicy
 import Generated.BareContainers.BareLookup.QueryContract (BareLookupQueryInput, BareLookupQueryResult)
 import Generated.BareContainers.BareStore.Codec
 import Generated.BareContainers.BareStore.Domain
 import Generated.BareContainers.BareStore.Harness (harnessAssertions)
+import Generated.BareContainers.Nominals (parseItemId)
 import Generated.BareContainers.Structural.CodecCompare.MaybeText (compareWithHistorical)
 import Generated.BareContainers.StructuralConformance (structuralConformanceAssertions)
 import Keiro.Codec (eventType)
 import Keiro.Dsl.CodecCompare (reportSucceeded)
+import Keiro.PGMQ.Codec (JobCodec (..))
+import Keiro.PGMQ.Job (JobOrdering (FifoHeads), JobTuning (ordering), defaultJobTuning)
 import System.Exit (exitFailure)
 
 main :: IO ()
@@ -36,10 +41,10 @@ main = do
                ("missing optional alias fields apply their declared defaults", missingAliasDefaults),
                ("root optional mapped event fields treat omission and null alike", rootOptionalAbsenceEquivalence),
                ("non-optional mapped event fields still reject omission", nonOptionalRootStrict),
-               ("queue payloads preserve bare aliases", queueRoundTrip),
                ("query aliases preserve bare domain types", queryAliasAgreement),
                ("historical opaque MaybeText codec has parity with the generated codec", reportSucceeded comparison)
              ]
+          <> queueAssertions
   forM_ assertions $ \(label, passed) ->
     putStrLn ((if passed then "PASS  " else "FAIL  ") <> label)
   unless (all snd assertions) exitFailure
@@ -111,10 +116,45 @@ nonOptionalRootStrict =
     kind = eventType bareStoreCodec event
     encoded = encodeBareStoreEvent event
 
-queueRoundTrip :: Bool
-queueRoundTrip = parseBareJob (encodeBareJob payload) == Right payload
+queueAssertions :: [(String, Bool)]
+queueAssertions =
+  [ ("mapped queue writes the declared structural and opaque JSON", encoded == expectedPayload),
+    ("queue payloads preserve bare aliases and mapped domains", parseBareJob encoded == Right payload),
+    ("mapped queue rejects omission of both required and required-nullable keys", all (isLeft . parseBareJob . (`deleteObjectField` encoded)) ["details", "optional_details"]),
+    ("mapped queue admits explicit null for its required-nullable field", fmap (.optionalDetails) (parseBareJob encoded) == Right Nothing),
+    ("mapped queue enforces its nested reject-unknown policy", isLeft (parseBareJob unknownNested)),
+    ("mapped queue rejects a value refused by the opaque codec", isLeft (parseBareJob (insertObjectField "geometry" Null encoded))),
+    ("mapped queue writes and reads the schema-version-one job envelope", encodeJob bareJobsJobCodec payload == envelope && decodeJob bareJobsJobCodec envelope == Right payload),
+    ("mapped queue exposes its physical name and current FIFO heads tuning", queuePhysical == "bare_jobs" && groupKeyFor payload == "priority" && (QueuePolicy.jobTuningFor defaultJobTuning).ordering == FifoHeads)
+  ]
   where
-    payload = BareJob (MaybeText Nothing) (TextList ["b", "a", "a"])
+    labels = ["b", "a", "a"] :: [Text]
+    geometry = "POINT (1 2)" :: Text
+    trace = object ["trace_id" .= ("trace-7" :: Text)]
+    itemIdText = "item_01h455vb4pex5vsknk084sn02q"
+    itemId = either (error . show) id (parseItemId itemIdText)
+    details = BareEnvelope (MaybeText (Just "nested")) (TextList labels) (TextMap (Map.singleton "alpha" "one")) (NestedIds [Nothing, Just itemId])
+    payload = BareJob (MaybeText Nothing) (TextList labels) details Nothing (Geometry geometry) trace "priority"
+    encoded = encodeBareJob payload
+    expectedDetails =
+      object
+        [ "optionalLabel" .= ("nested" :: Text),
+          "labels" .= labels,
+          "attributes" .= object ["alpha" .= ("one" :: Text)],
+          "nestedIds" .= [Null, String itemIdText]
+        ]
+    expectedPayload =
+      object
+        [ "optional_label" .= Null,
+          "labels" .= labels,
+          "details" .= expectedDetails,
+          "optional_details" .= Null,
+          "geometry" .= geometry,
+          "trace" .= trace,
+          "lane" .= ("priority" :: Text)
+        ]
+    unknownNested = insertObjectField "details" (insertObjectField "unexpected" Null expectedDetails) encoded
+    envelope = object ["v" .= (1 :: Int), "t" .= ("BareJob" :: Text), "data" .= expectedPayload]
 
 queryAliasAgreement :: Bool
 queryAliasAgreement =

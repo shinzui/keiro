@@ -27,6 +27,7 @@ structuralConformanceAssertions =
     , nestedIdsBindingAssertions
     , textListBindingAssertions
     , textMapBindingAssertions
+    , vendorGeometryOpaqueAssertions
     , [("generated nominal canonical text: conformance.bare-containers.BareEnvelope.v1/ItemId", all (\(_, value) -> (case bindingToShape Bindings.bareEnvelopeBinding value of ShapeBareEnvelope.BareEnvelope _ _ _ field0_3 -> (all (\item1 -> maybe True (\item2 -> (NominalLeaves.encodeItemIdLeaf (item2) == Aeson.String (Nominals.itemIdText (item2)) && AesonTypes.parseEither NominalLeaves.parseItemIdLeaf (NominalLeaves.encodeItemIdLeaf (item2)) == Right (item2))) (item1)) (field0_3)))) (NonEmpty.toList (fixtureCases Bindings.bareEnvelopeFixtures)))]
     , [("generated nominal canonical text: conformance.bare-containers.NestedIds.v1/ItemId", all (\(_, value) -> all (\item0 -> maybe True (\item1 -> (NominalLeaves.encodeItemIdLeaf (item1) == Aeson.String (Nominals.itemIdText (item1)) && AesonTypes.parseEither NominalLeaves.parseItemIdLeaf (NominalLeaves.encodeItemIdLeaf (item1)) == Right (item1))) (item0)) (bindingToShape Bindings.nestedIdsBinding value)) (NonEmpty.toList (fixtureCases Bindings.nestedIdsFixtures)))]
     , [("fixture coverage: conformance.bare-containers.BareEnvelope.v1", coverageBareEnvelope)]
@@ -106,6 +107,15 @@ textMapBindingAssertions =
     ]
   where
     cases = fixtureCases Bindings.textMapFixtures
+
+vendorGeometryOpaqueAssertions :: [(String, Bool)]
+vendorGeometryOpaqueAssertions =
+  ("opaque boundary fixtures: vendor.geometry.json@3", validFixtureLabels cases) :
+  [ ("opaque codec round-trip: vendor.geometry.json@3/" <> T.unpack caseLabel, case Aeson.fromJSON (Aeson.toJSON value) of Aeson.Success decoded -> decoded == value; Aeson.Error _ -> False)
+  | (caseLabel, value) <- NonEmpty.toList cases
+  ]
+  where
+    cases = fixtureCases Bindings.geometryCases
 
 coverageBareEnvelope :: Bool
 coverageBareEnvelope = True

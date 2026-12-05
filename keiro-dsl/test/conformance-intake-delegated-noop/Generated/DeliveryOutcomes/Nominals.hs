@@ -17,7 +17,7 @@ deliveryNoOpText :: DeliveryNoOp -> Text
 deliveryNoOpText = \case
   AlreadyFinal -> "already-final"
 
-data DeliveryRejection = NeverRejected
+data DeliveryRejection = UnsupportedStatus | CarrierUnavailable
   deriving stock (Generic, Eq, Ord, Show, Enum, Bounded)
   deriving anyclass (ToJSON, FromJSON)
 
@@ -25,4 +25,5 @@ instance CanonicalTypeName DeliveryRejection
 
 deliveryRejectionText :: DeliveryRejection -> Text
 deliveryRejectionText = \case
-  NeverRejected -> "never-rejected"
+  UnsupportedStatus -> "unsupported-status"
+  CarrierUnavailable -> "carrier-unavailable"

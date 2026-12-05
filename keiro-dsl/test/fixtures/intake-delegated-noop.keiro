@@ -48,7 +48,7 @@ intake deliveryOutcomeInbox {
   }
 }
 
-enum DeliveryRejection { NeverRejected=never-rejected }
+enum DeliveryRejection { UnsupportedStatus=unsupported-status CarrierUnavailable=carrier-unavailable }
 enum DeliveryNoOp { AlreadyFinal=already-final }
 
 aggregate DeliveryStatus
@@ -62,10 +62,16 @@ aggregate DeliveryStatus
   event OutcomeRecorded = fields(RecordOutcome)
 
   Pending -- RecordOutcome -->
+    guard cmd.outcome != "unsupported"
     write finalOutcome := cmd.outcome
     outcome accepted
     emit OutcomeRecorded
     goto Delivered
+
+  Pending -- RecordOutcome -->
+    guard cmd.outcome == "unsupported"
+    outcome rejected DeliveryRejection.UnsupportedStatus
+    goto Pending
 
   Delivered -- RecordOutcome -->
     outcome no-op DeliveryNoOp.AlreadyFinal

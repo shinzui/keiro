@@ -2602,6 +2602,29 @@ consumerNominalLeafTypeReference ctx leaf = case (.ownership) leaf of
   GeneratedLeaf -> HaskellReference (generatedNominalModule ctx) ((.name) leaf) TypeNamespace PreferUnqualified
   ConsumerLeaf binding -> haskellTypeReference ((.haskell) binding)
 
+-- A mapped reference names its consumer type. Its codec may traverse more
+-- nominal leaves, but those leaves do not appear in the rendered type.
+directNominalLeaves :: ResolvedTypeExpr -> [NominalLeaf]
+directNominalLeaves =
+  foldTypeExpr
+    TypeExprAlgebra
+      { onText = [],
+        onInt = [],
+        onInteger = [],
+        onBool = [],
+        onNatural = [],
+        onTime = [],
+        onDay = [],
+        onTextSet = [],
+        onJson = [],
+        onOptional = id,
+        onList = id,
+        onMap = id,
+        onKeyedMap = \key value -> key : value,
+        onRef = const [],
+        onNominal = pure
+      }
+
 data ShapeTypePrecedence
   = AtomicShapeType
   | ApplicationShapeType
@@ -4817,8 +4840,8 @@ emitMappedWorkqueueGen ctx genPrefix graph workqueue =
       Set.unions (map (consumerTypeReferences . (.consumerType)) plans)
         <> Set.fromList
           [ consumerNominalLeafTypeReference ctx leaf
-          | name <- Set.toAscList selectedNominals,
-            Just leaf@NominalLeaf {ownership = GeneratedLeaf} <- [Map.lookup name ((.nominalLeaves) graph)]
+          | expression <- rootExpressions,
+            leaf@NominalLeaf {ownership = GeneratedLeaf} <- directNominalLeaves expression
           ]
         <> Set.fromList
           [ reference
@@ -5971,25 +5994,6 @@ emitReadModelQueryContract ctx queryContractModule graph stem readModel queryPai
         (error . ("validated read-model consumer type planning failed: " <>) . show)
         id
         (planConsumerType graph expression)
-    directNominalLeaves =
-      foldTypeExpr
-        TypeExprAlgebra
-          { onText = [],
-            onInt = [],
-            onInteger = [],
-            onBool = [],
-            onNatural = [],
-            onTime = [],
-            onDay = [],
-            onTextSet = [],
-            onJson = [],
-            onOptional = id,
-            onList = id,
-            onMap = id,
-            onKeyedMap = \key value -> key : value,
-            onRef = const [],
-            onNominal = pure
-          }
     renderType expression =
       unHaskellTypeOccurrence $
         either
@@ -10126,8 +10130,8 @@ outcomeHandlerLines importPlan aggregate silentOutcomes = case (.domainOutcomeTy
       "  case edgeSource of"
     ]
       ++ concatMap renderSourceGroup sourceGroups
-      ++ [ "    _ -> outcomeInvariant edgeSource edgeIndex",
-           " where",
+      ++ ["    _ -> outcomeInvariant edgeSource edgeIndex" | any ((`notElem` coveredSources) . (.name)) ((.states) aggregate)]
+      ++ [ " where",
            "  outcomeInvariant source index =",
            "    error ("
              <> tshow ("generated domain outcome invariant failed for aggregate " <> (.name) aggregate <> " edge ")
@@ -10136,9 +10140,10 @@ outcomeHandlerLines importPlan aggregate silentOutcomes = case (.domainOutcomeTy
   where
     handlerName = lowerFirst ((.name) aggregate) <> "DomainCommandHandler"
     classifierName = lowerFirst ((.name) aggregate) <> "SilentDecision"
+    coveredSources = nub (map ((.source) . (.transition) . (.layout)) silentOutcomes)
     sourceGroups =
       [ (source, filter ((== source) . (.source) . (.transition) . (.layout)) silentOutcomes)
-      | source <- nub (map ((.source) . (.transition) . (.layout)) silentOutcomes)
+      | source <- coveredSources
       ]
     renderSourceGroup (source, outcomes) =
       [ "    " <> vertexCtor aggregate source <> " ->",

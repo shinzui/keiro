@@ -15,11 +15,15 @@ import Keiro.PGMQ.Codec (JobCodec)
 import Keiro.PGMQ.Job (JobOutcome (..), RetryDelay (..))
 import Keiro.Projection.Catalog (catalogFingerprint, catalogFingerprintText)
 import Keiro.ReadModel (ReadModel (..))
+import KeywordSegments.ReadModelProof (readModelAssertions)
+import KeywordSegments.ReservationWorkProof (reservationWorkAssertions)
 import System.Exit (exitFailure)
 
 main :: IO ()
 main = do
   factsOk <- runReadModelFacts
+  assertions <- (<>) <$> reservationWorkAssertions <*> readModelAssertions
+  mapM_ (\(label, passed) -> putStrLn ((if passed then "PASS  " else "FAIL  ") <> label)) assertions
   let recordOk =
         validateCustomTypeReadModel.name == "keyword-segments-validate-custom-type"
           && validateCustomTypeReadModel.tableName == "validate_custom_type"
@@ -39,7 +43,7 @@ main = do
   putStrLn ("inspection aggregates empty: " <> show aggregatesEmpty)
   putStrLn ("inspection audit targets empty: " <> show auditTargetsEmpty)
   putStrLn ("inspection projection catalog is the generated catalog: " <> show sameCatalog)
-  unless allOk exitFailure
+  unless (allOk && all snd assertions) exitFailure
 
 _usesPayloadCodec :: Codec JobTypePayload
 _usesPayloadCodec = jobTypePayloadCodec

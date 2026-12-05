@@ -15,6 +15,7 @@ module Conformance.BareContainers.Bindings (
   , maybeTextBinding
   , bareEnvelopeFixtures
   , bareEnvelopeBinding
+  , geometryCases
 ) where
 
 import Conformance.BareContainers.Domain (BareEnvelope, MaybeText, NestedIds, TextList, TextMap)
@@ -29,6 +30,9 @@ import Generated.BareContainers.Structural.Shape.NestedIds qualified as ShapeNes
 import Generated.BareContainers.Structural.Shape.TextList qualified as ShapeTextList
 import Generated.BareContainers.Structural.Shape.TextMap qualified as ShapeTextMap
 import Keiro.Codec.Structural (FixtureCases (..), StructuralBinding (..))
+
+geometryCases :: FixtureCases Domain.Geometry
+geometryCases = FixtureCases (("point", Domain.Geometry "POINT (1 2)") :| [("empty", Domain.Geometry "GEOMETRYCOLLECTION EMPTY")])
 
 textMapFixtures :: FixtureCases TextMap
 textMapFixtures =

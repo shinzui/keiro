@@ -71,11 +71,14 @@ deliveryStatusSilentDecision
        DeliveryNoOp
 deliveryStatusSilentDecision (SilentCommandContext _ registers command (EdgeRef edgeSource edgeIndex)) =
   case edgeSource of
+    DeliveryStatusPending ->
+      case edgeIndex of
+        1 -> SilentRejected (K.evalTerm (K.lit UnsupportedStatus) registers command)
+        _ -> outcomeInvariant edgeSource edgeIndex
     DeliveryStatusDelivered ->
       case edgeIndex of
         0 -> SilentNoOp (K.evalTerm (K.lit AlreadyFinal) registers command)
         _ -> outcomeInvariant edgeSource edgeIndex
-    _ -> outcomeInvariant edgeSource edgeIndex
  where
   outcomeInvariant source index =
     error ("generated domain outcome invariant failed for aggregate DeliveryStatus edge " <> show source <> "#" <> show index)

@@ -32,7 +32,7 @@ templateAuditEventsTopic = "templates.audit.events"
 data TemplateClaimedData = TemplateClaimedData {templateId :: !Nominals.TemplateId, claimId :: !ClaimId, legacyTemplateId :: !(KindID "template")}
   deriving stock (Eq, Show)
 
-data TemplateRenamedData = TemplateRenamedData {name :: !Text, revision :: !Int}
+data TemplateRenamedData = TemplateRenamedData {displayName :: !Text, eventTypeLabel :: !Text, family :: !Text, revision :: !Int}
   deriving stock (Eq, Show)
 
 data TemplatesPayload
@@ -57,7 +57,9 @@ encodeTemplatesPayload = \case
   TemplateRenamed payload ->
     object
       [ "messageType" .= ("TemplateRenamed" :: Text),
-        "name" .= payload.name,
+        "template_name" .= payload.displayName,
+        "type" .= payload.eventTypeLabel,
+        "family" .= payload.family,
         "revision" .= payload.revision
       ]
 
@@ -77,7 +79,9 @@ parseTemplatesPayload = mapLeftText . parseEither (withObject "TemplatesPayload"
         "TemplateRenamed" ->
           TemplateRenamed
             <$> ( TemplateRenamedData
-                    <$> o .: "name"
+                    <$> o .: "template_name"
+                    <*> o .: "type"
+                    <*> o .: "family"
                     <*> o .: "revision"
                 )
         _ -> fail "validated message type was not handled"

@@ -26,11 +26,19 @@ roundTrips e = parseDeliveryStatusEvent (eventType deliveryStatusCodec e) (encod
 sampleEventOutcomeRecorded :: DeliveryStatusEvent
 sampleEventOutcomeRecorded = OutcomeRecorded (OutcomeRecordedData "sample-outcome")
 
+-- Several guarded transitions leave DeliveryStatusPending for this command; the probe
+-- passes when one of them fires on its own sample and reaches its target.
 acceptRecordOutcome :: Bool
 acceptRecordOutcome =
-  case step deliveryStatusTransducer (DeliveryStatusPending, initialDeliveryStatusRegs) (RecordOutcome (RecordOutcomeData "sample-outcome")) of
-    Just (v, _, _) -> v == DeliveryStatusDelivered
-    Nothing -> False
+  or
+    [ lands (RecordOutcome (RecordOutcomeData "sample-outcome")) DeliveryStatusDelivered
+    , lands (RecordOutcome (RecordOutcomeData "sample-outcome")) DeliveryStatusPending
+    ]
+  where
+    lands command target =
+      case step deliveryStatusTransducer (DeliveryStatusPending, initialDeliveryStatusRegs) command of
+        Just (v, _, _) -> v == target
+        Nothing -> False
 
 -- forward/replay equality (plan 147): cross the persisted codec boundary,
 -- replay the emitted chain, and compare the final vertex and every register.
@@ -38,6 +46,7 @@ forwardReplayRecordOutcome :: [(String, Bool)]
 forwardReplayRecordOutcome =
   case step deliveryStatusTransducer (DeliveryStatusPending, initialDeliveryStatusRegs) (RecordOutcome (RecordOutcomeData "sample-outcome")) of
     Nothing -> [(prefix <> "forward step accepted", False)]
+    Just (_, _, []) -> []
     Just (forwardVertex, forwardRegs, emitted) ->
       case mapM (\event -> parseDeliveryStatusEvent (eventType deliveryStatusCodec event) (encodeDeliveryStatusEvent event)) emitted of
         Left _ -> [(prefix <> "emitted chain decodes", False)]

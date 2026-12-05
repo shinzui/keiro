@@ -3,12 +3,18 @@ module KeywordSegments.ValidateCustomType.ReadModelHoles
   ( validateCustomTypeQuery
   ) where
 
-import Generated.KeywordSegments.ValidateCustomType.ReadModelTable (validateCustomTypeQualifiedTable)
+import Generated.KeywordSegments.Nominals (parseSubscriptionId, subscriptionIdText)
 import Generated.KeywordSegments.ValidateCustomType.QueryContract (ValidateCustomTypeQueryInput, ValidateCustomTypeQueryResult)
+import Generated.KeywordSegments.ValidateCustomType.ReadModelTable (validateCustomTypeQualifiedTable)
+import Hasql.Decoders qualified as Decoders
+import Hasql.Encoders qualified as Encoders
+import Hasql.Statement (preparable)
 import Hasql.Transaction qualified as Tx
 
--- HOLE: query "billing"."validate_custom_type" via validateCustomTypeQualifiedTable; never rely on search_path.
--- The generated QueryContract owns query input/result type identity.
--- Declared columns:
 validateCustomTypeQuery :: ValidateCustomTypeQueryInput -> Tx.Transaction ValidateCustomTypeQueryResult
-validateCustomTypeQuery _input = validateCustomTypeQualifiedTable `seq` error "HOLE: fill validate_custom_type query"
+validateCustomTypeQuery input =
+  Tx.statement (subscriptionIdText input) $
+    preparable
+      ("SELECT subscription_id FROM " <> validateCustomTypeQualifiedTable <> " WHERE subscription_id = $1")
+      (Encoders.param (Encoders.nonNullable Encoders.text))
+      (Decoders.rowList (Decoders.column (Decoders.nonNullable (Decoders.refine parseSubscriptionId Decoders.text))))

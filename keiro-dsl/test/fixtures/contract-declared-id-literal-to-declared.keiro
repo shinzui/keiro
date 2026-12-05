@@ -25,7 +25,9 @@ contract templates {
   }
 
   event TemplateRenamed on templateAuditEvents {
-    name: text
+    name haskell displayName as "template_name": text
+    type haskell eventTypeLabel: text
+    family: text
     revision: int
   }
 }

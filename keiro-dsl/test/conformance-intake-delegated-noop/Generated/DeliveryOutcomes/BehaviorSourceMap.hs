@@ -17,8 +17,9 @@ data BehaviorSourceLocation = BehaviorSourceLocation
 
 behaviorSourceLocation :: Text -> Maybe BehaviorSourceLocation
 behaviorSourceLocation key = case key of
-  "behavior-v1-ac132150262d872a" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/intake-delegated-noop.keiro" 64 3)
-  "behavior-v1-ac37ab6d84cb0fa7" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/intake-delegated-noop.keiro" 70 3)
+  "behavior-v1-144ae3918f7c147d" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/intake-delegated-noop.keiro" 64 3)
+  "behavior-v1-8f0a7c5fd7c86719" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/intake-delegated-noop.keiro" 71 3)
+  "behavior-v1-ac37ab6d84cb0fa7" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/intake-delegated-noop.keiro" 76 3)
   _ -> Nothing
 
 renderBehaviorSourceLocation :: Text -> Text

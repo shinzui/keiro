@@ -5,10 +5,10 @@ module Generated.BareContainers.BareJobs.QueuePolicy
   , jobOrdering, jobTuningFor, queueProvision
   ) where
 
-import Keiro.PGMQ.Job (JobOrdering (..), JobOutcome (..), JobTuning, QueueProvision, RetryDelay (..), RetryPolicy (..), standardProvision, withOrdering)
+import Keiro.PGMQ.Job (JobOrdering (..), JobOutcome (..), JobTuning, QueueProvision, RetryDelay (..), RetryPolicy (..), standardProvision, withFifoIndexProvision, withOrdering)
 
 jobOrdering :: JobOrdering
-jobOrdering = Unordered
+jobOrdering = FifoHeads
 
 -- Deployment owns a positive batch size, visibility timeout, and polling; the spec owns ordering. Legacy FIFO modes reject batch sizes greater than one.
 jobTuningFor :: JobTuning -> JobTuning
@@ -16,7 +16,7 @@ jobTuningFor = withOrdering jobOrdering
 
 -- Pass this to ensureJobQueueWith at worker startup. FIFO adds the required GIN index; the DLQ remains standard.
 queueProvision :: QueueProvision
-queueProvision = standardProvision
+queueProvision = withFifoIndexProvision (standardProvision)
 
 retryPolicy :: RetryPolicy
 retryPolicy =

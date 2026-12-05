@@ -2,40 +2,21 @@
 
 Worked examples of the typed-spec toolchain: the curated `.keiro` fixtures below, every compiled
 conformance component, and every mutation/gate script. Paths are relative to `keiro-dsl/` in the
-keiro repository. Start with the stable Language-5 fixture for a Language-5-exclusive surface,
-or the published-compatibility Language-4 fixture for an inherited surface, then use its negative
-or diff variants to see the exact guardrails.
-
-Candidate Language 6 adds delegated inbox idempotence and first-class process-manager
-reactions. Reactions provide typed inputs, guarded arms, generated saga advancement,
-target fan-out, and typed timer scheduling/cancellation/firing while legacy process bodies
-remain available. Languages 1 through 5 reject both candidate surfaces. The candidate keeps
-Language 5's aggregate-fold fingerprint because neither receipt routing nor reaction
-coordination changes aggregate replay semantics.
+Keiro repository. Start with a Language 6 fixture, then use its negative or diff variants to see
+the exact diagnostic and evolution rules.
 
 ## Published stable and compatibility lanes
 
-Language 5 is the published stable contract; candidate Language 6 is the authoring default. Language 4 remains a published,
-immutable compatibility contract. The machine-checked baseline contains the released fixture
-inventory plus candidate sources and their generated plans. It accounts for all
-55 compiled conformance components: 17 `candidate-primary` Language-6 suites, eight
-`stable-primary` Language-5 suites, 26 `published-compatibility` Language-4 suites, three focused
-compatibility proofs, and one version-independent codec comparison.
+The pre-1.0 deprecation release makes Language 6 the stable authoring contract. Languages 1–5
+and unversioned source emit deprecation warnings. The machine-checked `test/conformance-baseline.json`
+lists every compiled corpus and its source. The checker compares fresh scaffold plans with the
+committed generated-module and ledger inventories. The Language 6 starters compile in the current
+skeleton suite. The released Language 4 starters have their own frozen suite during deprecation.
 
-Stable suites exercise Language 5's syntax profile 4 and runtime semantics 4, including typed
-domain outcomes, mapped consumers, projection catalogs, declarative routing, and the live workflow
-allocate/signal/completion path. Published-compatibility suites preserve Language 4's syntax
-profile 3 and runtime semantics 3, including current TypeID-v7 admission for generated aggregate
-IDs, typed `KindID` public-contract fields, nominal equality, and strict service-surface validation.
-The baseline checker loads each primary source or workspace, checks the selected service, and
-compares fresh non-writing scaffold plans with the committed language-owned generated banners and
-exact module inventory. Skeleton coverage uses the union of all distinct published starters.
-
-The candidate suites exercise Language 6 syntax profile 5 and runtime semantics 5. They compile
-the delegated inbox runner plus generated reaction managers, workers, timer codecs, and timer
-firers. PostgreSQL-backed cases prove guarded/no-action delivery, duplicate recovery, rearm/once
-deadlines, cancellation, benign fire redelivery, accepted-only fan-out, and partial target-success
-recovery. Their aggregate-fold segment remains equal to Language 5.
+Current suites exercise Language 6 syntax profile 5 and runtime semantics 5. The PostgreSQL cases
+cover delegated inbox receipts, guarded reactions, timer identities, accepted-only fan-out,
+partial target-success recovery, catalog-aware queries and rebuilds, router redelivery, and
+workflow generation changes. The aggregate-fold segment retains Language 5's identity.
 
 ## Historical source-language lane
 
@@ -209,8 +190,8 @@ machine-checked fixture set contains 357 `.keiro` files as of 2026-10-14.
 
 ## Primary compiled suites
 
-These generated-primary components compile the published-compatibility Language-4 corpus plus
-the stable Language-5 feature lanes and form the primary product baseline.
+Current suites use Language 6. The earlier suites keep the published Language 4 and 5 contracts
+executable during deprecation.
 
 | Component | Proves |
 | --- | --- |
@@ -222,6 +203,8 @@ the stable Language-5 feature lanes and form the primary product baseline.
 | `test/conformance-nominal-scalars/` (`keiro-dsl-conformance-nominal-scalars`) | consumer nominal binding laws, ID/enum exact equality, wire rejection, snapshots, and forward/replay parity |
 | `test/conformance-structural/` (`keiro-dsl-conformance-structural`) | structural binding laws, branch coverage, generated codec bytes, projection witnesses, and mapped-register replay |
 | `test/conformance-mapped-queue/` (`keiro-dsl-conformance-mapped-queue`) | stable Language-5 mapped queue payloads reuse total structural bindings, recurse through optional/opaque fields, preserve required-key/null semantics, and round-trip the schema-version-1 envelope |
+| `test/conformance-bare-containers/` (`keiro-dsl-conformance-bare-containers`) | Language 6 mapped queue JSON, nested ID and opaque codecs, required-nullable admission, and FIFO-heads tuning |
+| `test/conformance-keyword-segments/` (`keiro-dsl-conformance-keyword-segments`) | Language 6 reservation queue bytes, FIFO-throughput policy, assembled worker, grouped typed queries, and catalog rebuild |
 | `test/conformance-replay/` (`keiro-dsl-conformance-replay`) | generated replay audit targets and seeded/full replay divergence gates compile and execute |
 | `test/conformance-workspace-nominals/` (`keiro-dsl-conformance-workspace-nominals`) | two workspace aggregate domains import one generated ID/enum authority, exchange those exact types, and round-trip both event codecs |
 | `test/conformance-snapshot/` (`keiro-dsl-conformance-snapshot`) | snapshot policy/codec wiring against live stream-construction guards |
@@ -231,7 +214,7 @@ the stable Language-5 feature lanes and form the primary product baseline.
 | `test/conformance-intake-runtime/` (`keiro-dsl-conformance-intake-runtime`) | generated inbox disposition/dedupe policy compiles against live inbox types |
 | `test/conformance-intake-full/` (`keiro-dsl-conformance-intake-full`) | filled inbox transaction and outbox producer compile as a full integration service |
 | `test/conformance-intake-delegated/` (`keiro-dsl-conformance-intake-delegated`) | candidate generated runner, deterministic command receipt, and live fresh/duplicate delivery compile and execute |
-| `test/conformance-intake-delegated-noop/` (`keiro-dsl-conformance-intake-delegated-noop`) | generated delegated runner drives `delegatedDomainCommand` against PostgreSQL: accepted marker receipt, typed no-op inbox-row receipt, duplicate redelivery, and the untyped adapter's refusal of the same silent edge |
+| `test/conformance-intake-delegated-noop/` (`keiro-dsl-conformance-intake-delegated-noop`) | delegated intake checks accepted, typed rejection, typed no-op, and duplicate receipt behavior against PostgreSQL |
 | `test/conformance-publisher-runtime/` (`keiro-dsl-conformance-publisher-runtime`) | generated publisher ordering/backoff compiles against live outbox types |
 | `test/conformance-queue/` (`keiro-dsl-conformance-queue`) | generated workqueue payload codec round-trips |
 | `test/conformance-queue-runtime/` (`keiro-dsl-conformance-queue-runtime`) | queue naming parity, ordering/provisioning, retry policy, and dispositions compile against live PGMQ |
@@ -249,6 +232,7 @@ the stable Language-5 feature lanes and form the primary product baseline.
 | `test/conformance-router-runtime/` (`keiro-dsl-conformance-router-runtime`) | router policy lowering and target-keyed deterministic id contract compile against live runtime |
 | `test/conformance-router/` (`keiro-dsl-conformance-router`) | generated router facts match hand-written expectations |
 | `test/conformance-router-full/` (`keiro-dsl-conformance-router-full`) | filled resolver/router value and target aggregate compile against live APIs |
+| `test/conformance-router-language6/` (`keiro-dsl-conformance-router-language6`) | custom and declarative routers share one aggregate and catalog, covering query predicates, target-keyed identities, recipient drift, conflict refusal, and redelivery against PostgreSQL |
 | `test/conformance-newsurface/` (`keiro-dsl-conformance-newsurface`) | fresh-agent aggregate/readmodel/router artifact passes 12 scaffold and live-router assertions |
 | `test/conformance-process/` (`keiro-dsl-conformance-process`) | generated process facts are firewall-clean and mutation-pinnable |
 | `test/conformance-v2/` (`keiro-dsl-conformance-v2`) | historically named stable suite whose event-schema-v2 codec and filled upcaster migrate v1 payloads through the chain |
@@ -276,7 +260,8 @@ the stable Language-5 feature lanes and form the primary product baseline.
 | `test/process-hydration-test.sh` | isolated opt-in probes distinguish saga hydration, acceptance witnesses, and target hydration for same/distinct-target fan-out, replay, no-advance, and conflict retries |
 | `test/projection-supply-mutation-test.sh` | duplicating a shared owner's inline handler per query or retaining only the first resolved supplier reddens compiled projection-catalog conformance and restores exact bytes |
 | `test/replay-mutation-test.sh` | routing a generated emit through a dishonest wire constructor reddens only the forward/replay register assertion |
-| `test/router-mutation-test.sh` | changing target-keyed router identity reddens its router fact |
+| `test/router-mutation-test.sh` | changing the generated custom-router rejection policy or admitting a zero-capacity declarative recipient fails the named Language 6 runtime assertion |
+| `test/domain-command-outcome-mutation-test.sh` | changing the selected typed rejection reason or decision kind fails Language 6 behavior conformance, and invalid clauses fail source validation |
 | `test/structural-mutation-test.sh` | binding, fixture coverage, and generated mapped-state event omissions fail their structural/replay gates |
 | `test/workflow-mutation-test.sh` | changing ordered workflow notation reddens its workflow fact |
 | `test/id-domain-migration-mutation-test.sh` | replacing the internal legacy replay seam with the current parser reddens the exact migration assertion and restores the generated codec |

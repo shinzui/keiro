@@ -53,3 +53,29 @@ workqueue job_type {
     onCodecReject -> deadLetter
   }
 }
+
+workqueue reservation_work {
+  queue logical = "hospital_capacity.reservation_work"
+  derive physical = "hospital_capacity_reservation_work"
+         dlq = "hospital_capacity_reservation_work_dlq"
+         table = "pgmq.q_hospital_capacity_reservation_work"
+
+  ordering fifo-throughput
+  group key from reservationId via raw
+
+  payload ReservationWorkItem {
+    reservationId -> "reservation_id" : Text
+    hospitalId -> "hospital_id" : Text
+    commandId -> "command_id" : Text
+    lifeCriticalOverride -> "life_critical_override" : Bool
+  }
+
+  retry maxRetries = 3 delay = 5s dlq = on
+
+  disposition {
+    storeFailure -> retry 5s
+    commandRejected -> deadLetter
+    decodeFailure -> deadLetter
+    onCodecReject -> deadLetter
+  }
+}

@@ -18,6 +18,9 @@ other-modules:
     Generated.KeywordSegments.Nominals
     Generated.KeywordSegments.Nominals.Internal
     Generated.KeywordSegments.ProjectionCatalog
+    Generated.KeywordSegments.ReservationWork.Queue
+    Generated.KeywordSegments.ReservationWork.QueueCodec
+    Generated.KeywordSegments.ReservationWork.QueuePolicy
     Generated.KeywordSegments.Structural.NominalLeaves
     Generated.KeywordSegments.StructuralConformance
     Generated.KeywordSegments.ValidateCustomType.QueryContract

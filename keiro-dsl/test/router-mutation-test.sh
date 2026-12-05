@@ -1,33 +1,57 @@
 #!/usr/bin/env bash
-# Prove that changing one router policy in the spec reddens exactly the
-# corresponding hand-written harness expectation.
+# Exercise the compiled Language 6 worker policy and recipient predicate.
 set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
 
-SPEC="keiro-dsl/test/fixtures/incident-paging/incident-paging.keiro"
-OUT="keiro-dsl/test/conformance-router"
-EXE="$(cabal list-bin keiro-dsl 2>/dev/null)"
-MUT="$(mktemp).keiro"
-LOG="$(mktemp).log"
+generated="keiro-dsl/test/conformance-router-language6/Generated/TransferRouting"
+manual="$generated/ManualHospitalRouter/Router.hs"
+declarative="$generated/HospitalTransferRouter/Router.hs"
+backup="$(mktemp -d "${TMPDIR:-/tmp}/keiro-router-mutation.XXXXXX")"
+cp "$manual" "$backup/manual"
+cp "$declarative" "$backup/declarative"
 restore() {
-  "$EXE" scaffold "$SPEC" --out "$OUT" >/dev/null 2>&1 || true
-  rm -f "$MUT" "$LOG"
+  cp "$backup/manual" "$manual"
+  cp "$backup/declarative" "$declarative"
 }
-trap restore EXIT
+cleanup() {
+  restore
+  rm -f "$backup/manual" "$backup/declarative" "$backup/test.log"
+  rmdir "$backup"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
-"$EXE" scaffold "$SPEC" --out "$OUT" >/dev/null
-cabal test keiro-dsl-conformance-router >/dev/null 2>&1
+run_proof() {
+  cabal test -v0 keiro-dsl:keiro-dsl-conformance-router-language6 --test-show-details=direct
+}
 
-sed 's/rejected => deadLetter/rejected => halt/' "$SPEC" > "$MUT"
-"$EXE" scaffold "$MUT" --out "$OUT" >/dev/null
+expect_red() {
+  local label="$1"
+  if run_proof >"$backup/test.log" 2>&1 || ! rg -F "$label" "$backup/test.log" >/dev/null; then
+    cat "$backup/test.log"
+    echo "FAIL: mutation did not reach $label"
+    exit 1
+  fi
+  echo "PASS: mutation reached $label"
+  restore
+}
 
-if cabal test keiro-dsl-conformance-router --test-show-details=direct >"$LOG" 2>&1; then
-  echo "FAIL: rejected-policy mutation was not caught"
+run_proof
+
+perl -0pi -e 's/rejectedCommandPolicy = RejectedDeadLetter/rejectedCommandPolicy = RejectedHalt/' "$manual"
+if cmp -s "$backup/manual" "$manual"; then
+  echo "FAIL: custom router rejection policy anchor was missing"
   exit 1
 fi
+expect_red "user error (custom router uses generated rejection and poison policies)"
 
-grep -F 'router harness: 1 assertion(s) failed: ["rejectedPolicy"]' "$LOG" >/dev/null
-echo "mutated spec: rejectedPolicy assertion FAILED (expected)"
+perl -0pi -e 's/hospitalLoadRowAvailableBedsWitness row\) > 0/hospitalLoadRowAvailableBedsWitness row) >= 0/' "$declarative"
+if cmp -s "$backup/declarative" "$declarative"; then
+  echo "FAIL: declarative router bed predicate anchor was missing"
+  exit 1
+fi
+expect_red "declarative router conformance failed: query deliberately returns unstable order with an exact duplicate"
 
-"$EXE" scaffold "$SPEC" --out "$OUT" >/dev/null
-cabal test keiro-dsl-conformance-router >/dev/null 2>&1
-echo "restored spec: all router harness assertions green"
+run_proof
+echo 'PASS: Language 6 router mutations reached the expected assertions and the originals were restored'

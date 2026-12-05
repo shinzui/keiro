@@ -34,7 +34,8 @@ generated Generated/DeliveryOutcomes/DeliveryStatus/EventStream.hs
 generated Generated/DeliveryOutcomes/DeliveryStatus/Projection.hs
 generated Generated/DeliveryOutcomes/DeliveryStatus/Harness.hs
 nominal-equality nominal-equality|name=DeliveryNoOp|contract=keiro-dsl/nominal-equality/1|key=Text|domain=finite-text:already-final|owner=generated
-nominal-equality nominal-equality|name=DeliveryRejection|contract=keiro-dsl/nominal-equality/1|key=Text|domain=finite-text:never-rejected|owner=generated
-behavior {"aggregate":"DeliveryStatus","command":"RecordOutcome","evidence":"generated-authoritative","key":"behavior-v1-ac132150262d872a","kind":"live-transition","outputs":[{"command":"RecordOutcome","ownership":"generated-command-identity"}],"source":"Pending"}
+nominal-equality nominal-equality|name=DeliveryRejection|contract=keiro-dsl/nominal-equality/1|key=Text|domain=finite-text:unsupported-status,carrier-unavailable|owner=generated
+behavior {"aggregate":"DeliveryStatus","command":"RecordOutcome","evidence":"generated-authoritative","key":"behavior-v1-144ae3918f7c147d","kind":"live-transition","outputs":[{"command":"RecordOutcome","ownership":"generated-command-identity"}],"source":"Pending"}
+behavior {"aggregate":"DeliveryStatus","command":"RecordOutcome","evidence":"generated-authoritative","key":"behavior-v1-8f0a7c5fd7c86719","kind":"live-transition","outputs":[],"source":"Pending"}
 behavior {"aggregate":"DeliveryStatus","command":"RecordOutcome","evidence":"generated-authoritative","key":"behavior-v1-ac37ab6d84cb0fa7","kind":"live-transition","outputs":[],"source":"Delivered"}
 semantic-impact {"declarations":[],"mappedSurfaceEvidenceVersion":1,"serviceInventory":[]}
