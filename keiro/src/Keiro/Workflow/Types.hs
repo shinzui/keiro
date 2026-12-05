@@ -1,3 +1,4 @@
+{-# LANGUAGE ExplicitNamespaces #-}
 {-# OPTIONS_GHC -Wno-partial-fields #-}
 
 -- | Core types and the journal codec for the durable workflow runtime.
@@ -85,6 +86,7 @@ instance Exception WorkflowError
 -- text contains structural separators such as @-@, @:@, or @#@.
 newtype WorkflowName = WorkflowName {unWorkflowName :: Text}
   deriving stock (Eq, Ord, Show, Generic)
+{-# DEPRECATED data WorkflowName "Use mkWorkflowName when constructing workflow names in application code." #-}
 
 -- | The id of a single workflow /instance/ (a UUID-as-text or any stable
 -- caller-supplied string). Combined with the 'WorkflowName' it identifies the
@@ -93,6 +95,7 @@ newtype WorkflowName = WorkflowName {unWorkflowName :: Text}
 -- names if the text contains structural separators such as @:@ or @#@.
 newtype WorkflowId = WorkflowId {unWorkflowId :: Text}
   deriving stock (Eq, Ord, Show, Generic)
+{-# DEPRECATED data WorkflowId "Use mkWorkflowId when constructing workflow IDs in application code." #-}
 
 data WorkflowIdentityError
   = WorkflowNameEmpty

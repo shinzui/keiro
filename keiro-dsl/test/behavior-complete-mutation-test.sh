@@ -2,13 +2,13 @@
 # Falsification evidence for ExecPlans 159 and 191's complete behavior contract.
 set -euo pipefail
 
-WITNESSES="keiro-dsl/test/conformance-behavior-complete/BehaviorComplete/Journey/BehaviorHoles.hs"
-LEGACY_HOLES="keiro-dsl/test/conformance-behavior-complete/BehaviorComplete/Journey/Holes.hs"
-TRANSDUCER="keiro-dsl/test/conformance-behavior-complete/Generated/BehaviorComplete/Journey/Transducer.hs"
-CODEC="keiro-dsl/test/conformance-behavior-complete/Generated/BehaviorComplete/Journey/Codec.hs"
+WITNESSES="keiro-dsl/test/conformance-aggregates-language6/behavior-complete/BehaviorComplete/Journey/BehaviorHoles.hs"
+LEGACY_HOLES="keiro-dsl/test/conformance-aggregates-language6/behavior-complete/BehaviorComplete/Journey/Holes.hs"
+TRANSDUCER="keiro-dsl/test/conformance-aggregates-language6/behavior-complete/Generated/BehaviorComplete/Journey/Transducer.hs"
+CODEC="keiro-dsl/test/conformance-aggregates-language6/behavior-complete/Generated/BehaviorComplete/Journey/Codec.hs"
 SCAFFOLD_SOURCE="keiro-dsl/src/Keiro/Dsl/Scaffold.hs"
-SPEC="keiro-dsl/test/fixtures/behavior-complete.keiro"
-OUT="keiro-dsl/test/conformance-behavior-complete"
+SPEC="keiro-dsl/test/fixtures/behavior-complete-language6.keiro"
+OUT="keiro-dsl/test/conformance-aggregates-language6/behavior-complete"
 LEDGER="$OUT/keiro-dsl-ledger.context.behavior-complete.txt"
 
 BACKUP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/keiro-behavior-mutation.XXXXXX")"
@@ -55,7 +55,8 @@ assert_changed() {
 }
 
 run_report() {
-  cabal run -v0 keiro-dsl-behavior-complete-report -- --format=json
+  cabal test -v0 keiro-dsl-conformance-aggregates-language6 --test-show-details=streaming \
+    --test-option=--behavior-report --test-option=--format=json
 }
 
 expect_red() {
@@ -76,7 +77,7 @@ expect_red() {
     echo "FAIL: $label failed through an unexpected gate (wanted $expected)"
     exit 1
   fi
-  if [[ "$require_location" == "yes" ]] && ! grep -Eq 'keiro-dsl/test/fixtures/behavior-complete\.keiro:[0-9]+:[0-9]+' "$BACKUP_DIR/mutation.log"; then
+  if [[ "$require_location" == "yes" ]] && ! grep -Eq 'keiro-dsl/test/fixtures/behavior-complete-language6\.keiro:[0-9]+:[0-9]+' "$BACKUP_DIR/mutation.log"; then
     sed -n '1,240p' "$BACKUP_DIR/mutation.log"
     echo "FAIL: $label did not report the current exact source position"
     exit 1

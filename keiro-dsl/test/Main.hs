@@ -4150,9 +4150,9 @@ main = hspec $ do
     it "refuses line-only, missing, and duplicate behavior source anchors before writes" $
       withTempDirectory "keiro-dsl-source-anchor-refusal" $ \out -> do
         baselineTree <- treeSnapshot out
-        spec <- specOf "test/fixtures/behavior-complete.keiro"
+        spec <- specOf "test/fixtures/behavior-complete-language6.keiro"
         requirements <- either (\errors -> expectationFailure (show errors) >> fail "unreachable") pure (Behavior.deriveBehaviorRequirements spec)
-        compatibility <- either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure (compatibilitySemanticSourceIndex "behavior-complete.keiro" spec)
+        compatibility <- either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure (compatibilitySemanticSourceIndex "behavior-complete-language6.keiro" spec)
         let failureCodes result = case result of
               Left failures -> map (.code) failures
               Right _ -> []
@@ -4176,8 +4176,8 @@ main = hspec $ do
         treeSnapshot out `shouldReturn` baselineTree
 
     it "plans one exact context source map and removes line-derived contract and witness bytes" $ do
-      source <- readTestText "test/fixtures/behavior-complete.keiro"
-      document <- case parseSourceDocument "test/fixtures/behavior-complete.keiro" source of
+      source <- readTestText "test/fixtures/behavior-complete-language6.keiro"
+      document <- case parseSourceDocument "test/fixtures/behavior-complete-language6.keiro" source of
         Left failure -> expectationFailure (show failure) >> fail "unreachable"
         Right value -> pure value
       let ParsedSourceDocument {parsedSource = parsedSource, sourceIndex = sourceIndex} = document
@@ -4188,7 +4188,7 @@ main = hspec $ do
           contracts = [(.text) value | value <- modules, T.isSuffixOf "/BehaviorContract.hs" (T.pack ((.path) value))]
           witnesses = [(.text) value | value <- modules, T.isSuffixOf "/BehaviorHoles.hs" (T.pack ((.path) value))]
       case sourceMaps of
-        [sourceMapText] -> sourceMapText `shouldSatisfy` T.isInfixOf "test/fixtures/behavior-complete.keiro"
+        [sourceMapText] -> sourceMapText `shouldSatisfy` T.isInfixOf "test/fixtures/behavior-complete-language6.keiro"
         values -> expectationFailure ("expected one behavior source map, got " <> show (length values))
       contracts `shouldSatisfy` all (T.isInfixOf ".BehaviorSourceMap qualified as BehaviorSourceMap")
       contracts `shouldSatisfy` all (not . T.isInfixOf "requirementLine")
@@ -4382,7 +4382,7 @@ main = hspec $ do
       collisions `shouldSatisfy` all (elem (3, "'ObservedAt' also normalizes here") . (.relatedLocations))
 
     it "inventories every live-reachable cell, guarded edge, terminal rejection, and replay edge" $ do
-      spec <- specOf "test/fixtures/behavior-complete.keiro"
+      spec <- specOf "test/fixtures/behavior-complete-language6.keiro"
       requirements <- either (\errors -> expectationFailure (show errors) >> pure []) pure (Behavior.deriveBehaviorRequirements spec)
       length requirements `shouldBe` 19
       length [() | requirement <- requirements, (.kind) requirement == Behavior.LiveTransition] `shouldBe` 5
@@ -4392,7 +4392,7 @@ main = hspec $ do
         `shouldContain` ["Active", "Closed"]
       length [() | requirement <- requirements, (.guardCoverage) requirement == Behavior.GuardTotal] `shouldBe` 3
       length [() | requirement <- requirements, (.guardCoverage) requirement == Behavior.GuardUnknown] `shouldBe` 2
-      let report = Behavior.BehaviorObligationsReport "behavior-complete.keiro" Nothing requirements
+      let report = Behavior.BehaviorObligationsReport "behavior-complete-language6.keiro" Nothing requirements
           encoded = Behavior.encodeBehaviorObligationsJson report
           rendered = Behavior.renderBehaviorObligationsText report
       encoded `shouldSatisfy` T.isInfixOf "\"schema\":\"keiro-dsl/behavior-obligations/1\""
@@ -4404,8 +4404,8 @@ main = hspec $ do
       encoded `shouldSatisfy` (not . T.isInfixOf "\"missing\"")
 
     it "keeps semantic keys stable across line movement and canonical pretty printing" $ do
-      source <- readTestText "test/fixtures/behavior-complete.keiro"
-      parsed <- case parseSource "behavior-complete.keiro" source of
+      source <- readTestText "test/fixtures/behavior-complete-language6.keiro"
+      parsed <- case parseSource "behavior-complete-language6.keiro" source of
         Left failure -> expectationFailure (T.unpack (renderParseFailure failure)) >> fail "unreachable"
         Right value -> pure value
       let original = (.spec) parsed
@@ -4416,7 +4416,7 @@ main = hspec $ do
       keys pretty `shouldBe` keys original
 
     it "generates direct fields(Command) output and separate create-once pending witnesses" $ do
-      service <- checkedServiceOf "test/fixtures/behavior-complete.keiro"
+      service <- checkedServiceOf "test/fixtures/behavior-complete-language6.keiro"
       let spec = checkedSpec service
       aggregate <- case [value | NAggregate value <- (.nodes) spec] of
         [value] -> pure value
@@ -4883,10 +4883,11 @@ main = hspec $ do
 
   describe "historical codec comparison scaffold" $ do
     it "emits an opt-in non-production runner without entering the ordinary module registry" $ do
-      spec <- specOf "test/fixtures/structural-conformance.keiro"
-      let ctx = defaultContext (spec.context)
+      service <- checkedServiceOf "test/fixtures/structural-conformance-language6.keiro"
+      let spec = checkedSpec service
+          ctx = defaultContext (spec.context)
           planned = codecComparisonModule ctx spec "ArtifactInfo"
-          ordinary = scaffoldModules ctx spec
+          ordinary = scaffoldServiceModules ctx service
       case planned of
         Left err -> expectationFailure (T.unpack err)
         Right comparisonModule -> do
@@ -4897,7 +4898,7 @@ main = hspec $ do
           (.text) comparisonModule `shouldSatisfy` T.isInfixOf "branchSchema = BranchRecord"
           map (.path) ordinary `shouldNotContain` [(.path) comparisonModule]
     it "refuses opaque selections rather than upgrading their claim" $ do
-      spec <- specOf "test/fixtures/structural-conformance.keiro"
+      spec <- specOf "test/fixtures/structural-conformance-language6.keiro"
       codecComparisonModule (defaultContext (spec.context)) spec "VendorGeometry"
         `shouldSatisfy` either (T.isInfixOf "is opaque") (const False)
 
@@ -8443,8 +8444,8 @@ main = hspec $ do
       length (filter (== "CommandAmbiguous _ -> Nothing") (map T.strip (T.lines timerModule)))
         `shouldBe` 2
       source <- readTestText fixture
-      unsafePolicy <- parseRight fixture (T.replace "on-ambiguous Retry" "on-ambiguous Fired" source)
-      map (.code) (validateService (checkedSource unsafePolicy)) `shouldContain` [AmbiguousMarkedBenign]
+      unsafePolicy <- checkedServiceFromText fixture (T.replace "on-ambiguous Retry" "on-ambiguous Fired" source)
+      map (.code) (validateService unsafePolicy) `shouldContain` [AmbiguousMarkedBenign]
     it "separates aggregate event-stream and command-target categories and emits stable typed sums" $ do
       spec <- specOf "test/fixtures/hospital-surge.keiro"
       let ctx = defaultContext (spec.context)
