@@ -1,0 +1,1525 @@
+{
+  "schema": "keiro.compatibility-retirement/v1",
+  "phase": "deprecation",
+  "baselineRevision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+  "candidateRevision": null,
+  "releases": {
+    "deprecation": {
+      "plannedVersion": "0.27.0.0"
+    },
+    "removal": {
+      "plannedVersion": "0.28.0.0"
+    }
+  },
+  "metrics": {
+    "compiledCorpusSuites": 63,
+    "dslCabalTestSuites": 67,
+    "generatedHaskellFiles": 1020,
+    "coldBuildModuleInvocations": 1493,
+    "dslTestSuitePasses": 67,
+    "historicalBuildsObserved": 0,
+    "historicalBuildObservation": "The replay-compatibility recipe checked JSON fixtures and ran comparator unit tests without an old compiler invocation. Separate generated comparison targets remain in the build inventory.",
+    "timingEvidence": [
+      {
+        "command": "/usr/bin/time -p cabal build all --enable-tests --enable-benchmarks",
+        "configuration": "fresh isolated dist-newstyle; external package cache available",
+        "elapsedSeconds": 320.23,
+        "status": "pass"
+      },
+      {
+        "command": "/usr/bin/time -p cabal test keiro-dsl:tests --test-show-details=direct",
+        "configuration": "same dist-newstyle after all-package build; Cabal reconfigured some components",
+        "elapsedSeconds": 495.69,
+        "status": "pass"
+      }
+    ],
+    "environment": {
+      "machine": "Apple Mac17,15 (arm64; 36 logical CPUs)",
+      "os": "macOS 27.2.1",
+      "ghc": "9.12.4",
+      "cabal": "3.16.1.0",
+      "z3": "4.16.0",
+      "shell": "project nix develop",
+      "comparison": "Local single baseline sample was contended. Plan 305 records three warm Cabal samples and isolated small-edit workloads on the code-equivalent pre-documentation revision ea69a512 in docs/conformance/build-reuse-and-buck2-results.md. Run matched cold, incremental and warm samples before claiming a removal speedup."
+    }
+  },
+  "supportedDataPolicies": [
+    "keiro-calendar-day-v1",
+    "keiro-text-set-v1",
+    "keiro-base16-bytes-v1",
+    "keiro-typeid-v5-or-v7-v1",
+    "keiro-dsl/runtime-semantics/5",
+    "semantic-contract:keiro-dsl/runtime-semantics/2",
+    "semantic-contract:keiro-dsl/projection-catalog/1",
+    "UTF-8 positional manager and target-keyed router/reaction identities",
+    "legacy-positional-v1 inspection metadata",
+    "generation-0 stream and sleep identities",
+    "generation-owned sleep payload",
+    "child result envelope",
+    "current three-part snapshot discriminator"
+  ],
+  "consumerMigration": [
+    {
+      "project": "mori://shinzui/danwa",
+      "packages": [
+        "project"
+      ],
+      "role": "dsl-and-runtime",
+      "requestOwner": "mori://shinzui/danwa",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "unknown",
+      "request": "Check and diff all tracked DSL workspace members on D. Verify reaction and group admission, regenerate and preserve Holes. Replace deprecated runtime APIs and rehearse moving retained work before adopting R. D is 0.27.0.0 and R is provisionally 0.28.0.0.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {
+          "6": 9
+        },
+        "oldSources": [],
+        "deprecatedApiFilesBySymbol": {}
+      }
+    },
+    {
+      "project": "mori://shinzui/kanmon",
+      "packages": [
+        "project"
+      ],
+      "role": "runtime",
+      "requestOwner": "mori://shinzui/kanmon",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "unknown",
+      "request": "Identify executable and documentation dependencies. Inventory DSL and deprecated API use, then verify language and runtime changes on D and explicitly resolve persisted data and in-flight work before R. D is 0.27.0.0 and R is provisionally 0.28.0.0. Finish, migrate, rebuild, or isolate unsupported queued, timed, process, workflow, and operator-replay work before adopting R where applicable.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {},
+        "oldSources": [],
+        "deprecatedApiFilesBySymbol": {}
+      }
+    },
+    {
+      "project": "mori://shinzui/kawa",
+      "packages": [
+        "keiro",
+        "keiro-core",
+        "keiro-migrations"
+      ],
+      "role": "runtime",
+      "requestOwner": "mori://shinzui/kawa",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "unknown",
+      "request": "Check deprecated runtime imports, generated artifacts, and persisted policies. Use current read-model, workflow identity, and producer APIs where applicable. Rehearse current-data adoption on D before moving to R. D is 0.27.0.0 and R is provisionally 0.28.0.0. Finish, migrate, rebuild, or isolate unsupported queued, timed, process, workflow, and operator-replay work before adopting R where applicable. Verify the tracked source declarations and the retired shape checks as part of the migration. Review the measured deprecated API call sites: registerReadModel.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {
+          "6": 5
+        },
+        "oldSources": [],
+        "deprecatedApiFilesBySymbol": {
+          "registerReadModel": 1
+        }
+      }
+    },
+    {
+      "project": "mori://shinzui/keiei",
+      "packages": [
+        "keiro",
+        "keiro-core",
+        "keiro-dsl",
+        "keiro-migrations",
+        "keiro-test-support"
+      ],
+      "role": "dsl-and-runtime",
+      "requestOwner": "mori://shinzui/keiei",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "unknown",
+      "request": "Check and diff every DSL source and workspace on D. Adopt Language 6, use reactions and catalog groups, regenerate with D, and verify Hole hashes. Replace deprecated runtime calls and rehearse data adoption before R. D is 0.27.0.0 and R is provisionally 0.28.0.0. Finish, migrate, rebuild, or isolate unsupported queued, timed, process, workflow, and operator-replay work before adopting R where applicable. Verify the tracked source declarations and the retired shape checks as part of the migration.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {
+          "6": 13
+        },
+        "oldSources": [],
+        "deprecatedApiFilesBySymbol": {}
+      }
+    },
+    {
+      "project": "mori://shinzui/keiro-runtime-business-application-patterns",
+      "packages": [
+        "project"
+      ],
+      "role": "documentation-and-examples",
+      "requestOwner": "mori://shinzui/keiro-runtime-business-application-patterns",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "not-applicable",
+      "request": "Update authoring guidance, examples, and CI to Language 6 and current APIs. Verify generated examples against D and remove claims of retired source or replay support before R. D is 0.27.0.0 and R is provisionally 0.28.0.0. Finish, migrate, rebuild, or isolate unsupported queued, timed, process, workflow, and operator-replay work before adopting R where applicable.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {},
+        "oldSources": [],
+        "deprecatedApiFilesBySymbol": {}
+      }
+    },
+    {
+      "project": "mori://shinzui/keiro-runtime-docs",
+      "packages": [
+        "project"
+      ],
+      "role": "documentation-and-examples",
+      "requestOwner": "mori://shinzui/keiro-runtime-docs",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "not-applicable",
+      "request": "Update authoring guidance, examples, and CI to Language 6 and current APIs. Verify generated examples against D and remove claims of retired source or replay support before R. D is 0.27.0.0 and R is provisionally 0.28.0.0. Finish, migrate, rebuild, or isolate unsupported queued, timed, process, workflow, and operator-replay work before adopting R where applicable.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {},
+        "oldSources": [],
+        "deprecatedApiFilesBySymbol": {}
+      }
+    },
+    {
+      "project": "mori://shinzui/keiro-runtime-jitsurei",
+      "packages": [
+        "project"
+      ],
+      "role": "example-service",
+      "requestOwner": "mori://shinzui/keiro-runtime-jitsurei",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "unknown",
+      "request": "Update both example services to Language 6, adopt reactions and projection groups, and rehearse moving seeded data to a fresh current schema. D is 0.27.0.0 and R is provisionally 0.28.0.0.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {
+          "unversioned": 8
+        },
+        "oldSources": [
+          "mori://shinzui/keiro-runtime-jitsurei with project-relative services/hospital-capacity/spec/hospital-capacity.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-runtime-jitsurei with project-relative services/hospital-capacity/spec/test-fixtures/identity-baseline.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-runtime-jitsurei with project-relative services/hospital-capacity/spec/test-fixtures/identity-breaking.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-runtime-jitsurei with project-relative services/hospital-capacity/spec/test-fixtures/strong-inline.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-runtime-jitsurei with project-relative services/incident-command/spec/incident-command.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-runtime-jitsurei with project-relative services/incident-command/spec/test-fixtures/identity-baseline.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-runtime-jitsurei with project-relative services/incident-command/spec/test-fixtures/identity-breaking.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-runtime-jitsurei with project-relative services/incident-command/spec/test-fixtures/strong-inline.keiro (artifact-level URI pending)"
+        ],
+        "deprecatedApiFilesBySymbol": {
+          "registerReadModel": 12
+        }
+      }
+    },
+    {
+      "project": "mori://shinzui/keiro-runtime-kenshou",
+      "packages": [
+        "project"
+      ],
+      "role": "runtime-proof",
+      "requestOwner": "mori://shinzui/keiro-runtime-kenshou",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "not-applicable",
+      "request": "Rebuild the local runtime and Kafka integration proofs against D and current APIs. Keep any old-history experiment scoped to D and run current-contract proofs against R.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {},
+        "oldSources": [],
+        "deprecatedApiFilesBySymbol": {
+          "registerReadModel": 1
+        }
+      }
+    },
+    {
+      "project": "mori://shinzui/keiro-runtime-patterns",
+      "packages": [
+        "project"
+      ],
+      "role": "documentation-and-examples",
+      "requestOwner": "mori://shinzui/keiro-runtime-patterns",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "not-applicable",
+      "request": "Update authoring guidance, examples, and CI to Language 6 and current APIs. Verify generated examples against D and remove claims of retired source or replay support before R. D is 0.27.0.0 and R is provisionally 0.28.0.0. Finish, migrate, rebuild, or isolate unsupported queued, timed, process, workflow, and operator-replay work before adopting R where applicable.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {},
+        "oldSources": [],
+        "deprecatedApiFilesBySymbol": {}
+      }
+    },
+    {
+      "project": "mori://shinzui/keiro-syntax",
+      "packages": [
+        "project"
+      ],
+      "role": "editor-tooling",
+      "requestOwner": "mori://shinzui/keiro-syntax",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "not-applicable",
+      "request": "Update language examples, token grammars and editor diagnostics for stable Language 6. Classify old samples as retired-input diagnostics or archival history.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {
+          "2": 3,
+          "unversioned": 14,
+          "6": 9,
+          "4": 2,
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "oldSources": [
+          "mori://shinzui/keiro-syntax with project-relative corpus/aggregate-scalar-expressions.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-syntax with project-relative corpus/aggregate-scalar-types.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-syntax with project-relative corpus/comments-and-literals.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-syntax with project-relative corpus/consumer-mapped-types.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-syntax with project-relative corpus/consumer-nominal-bindings.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-syntax with project-relative corpus/emit.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-syntax with project-relative corpus/field-aliases.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-syntax with project-relative corpus/hospital-surge.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-syntax with project-relative corpus/intake.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-syntax with project-relative corpus/language-identifier-collisions.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-syntax with project-relative corpus/language-preamble.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-syntax with project-relative corpus/language-version-3.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-syntax with project-relative corpus/language-version-4.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-syntax with project-relative corpus/language-version-5-projection-catalog.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-syntax with project-relative corpus/mapped-type-spellings.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-syntax with project-relative corpus/reservation-deprecated-replay-only.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-syntax with project-relative corpus/reservation-guard-tightened-twin.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-syntax with project-relative corpus/reservation-retiring.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-syntax with project-relative corpus/reservation.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-syntax with project-relative corpus/router-readmodel-snapshot.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-syntax with project-relative corpus/transition-implementation-hole.keiro (artifact-level URI pending)",
+          "mori://shinzui/keiro-syntax with project-relative corpus/workflow-signal-mismatch.keiro (artifact-level URI pending)"
+        ],
+        "deprecatedApiFilesBySymbol": {}
+      }
+    },
+    {
+      "project": "mori://shinzui/kikan",
+      "packages": [
+        "project"
+      ],
+      "role": "service-umbrella",
+      "requestOwner": "mori://shinzui/kikan",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "unknown",
+      "request": "Coordinate D/R readiness with the owning Keiro services and update aggregate deployment and authoring documentation.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {},
+        "oldSources": [],
+        "deprecatedApiFilesBySymbol": {}
+      }
+    },
+    {
+      "project": "mori://shinzui/kikan-dev",
+      "packages": [
+        "project"
+      ],
+      "role": "development-tooling",
+      "requestOwner": "mori://shinzui/kikan-dev",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "unknown",
+      "request": "Review hosted service profiles against their owning consumers. Use fresh local databases and update examples and smoke tests to the current runtime before switching profiles to R. D is 0.27.0.0 and R is provisionally 0.28.0.0. Finish, migrate, rebuild, or isolate unsupported queued, timed, process, workflow, and operator-replay work before adopting R where applicable.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {},
+        "oldSources": [],
+        "deprecatedApiFilesBySymbol": {}
+      }
+    },
+    {
+      "project": "mori://shinzui/kioku",
+      "packages": [
+        "keiro",
+        "keiro-core",
+        "keiro-migrations"
+      ],
+      "role": "runtime",
+      "requestOwner": "mori://shinzui/kioku",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "unknown",
+      "request": "Check deprecated runtime imports, generated artifacts, and persisted policies. Use current read-model, workflow identity, and producer APIs where applicable. Rehearse current-data adoption on D before moving to R. D is 0.27.0.0 and R is provisionally 0.28.0.0. Finish, migrate, rebuild, or isolate unsupported queued, timed, process, workflow, and operator-replay work before adopting R where applicable. Review the measured deprecated API call sites: registerReadModel.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {},
+        "oldSources": [],
+        "deprecatedApiFilesBySymbol": {
+          "registerReadModel": 3
+        }
+      }
+    },
+    {
+      "project": "mori://shinzui/kizashi",
+      "packages": [
+        "project"
+      ],
+      "role": "dsl-and-runtime",
+      "requestOwner": "mori://shinzui/kizashi",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "unknown",
+      "request": "Check and diff all tracked DSL workspace members on D. Verify reaction and group admission, regenerate and preserve Holes. Replace deprecated runtime APIs and rehearse moving retained work before adopting R. D is 0.27.0.0 and R is provisionally 0.28.0.0.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {
+          "unversioned": 1,
+          "6": 20
+        },
+        "oldSources": [
+          "mori://shinzui/kizashi with project-relative docs/plans/keiro-dsl-spike/agent-decision.keiro (artifact-level URI pending)"
+        ],
+        "deprecatedApiFilesBySymbol": {
+          "registerReadModel": 1,
+          "runQueryWith": 1
+        }
+      }
+    },
+    {
+      "project": "mori://shinzui/kotei",
+      "packages": [
+        "keiro",
+        "keiro-core",
+        "keiro-dsl",
+        "keiro-migrations",
+        "keiro-ops",
+        "keiro-ops-http",
+        "keiro-pgmq",
+        "keiro-test-support"
+      ],
+      "role": "dsl-and-runtime",
+      "requestOwner": "mori://shinzui/kotei",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "unknown",
+      "request": "Check and diff every DSL source and workspace on D. Adopt Language 6, use reactions and catalog groups, regenerate with D, and verify Hole hashes. Replace deprecated runtime calls and rehearse data adoption before R. D is 0.27.0.0 and R is provisionally 0.28.0.0. Finish, migrate, rebuild, or isolate unsupported queued, timed, process, workflow, and operator-replay work before adopting R where applicable. Verify the tracked source declarations and the retired shape checks as part of the migration.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {
+          "6": 17,
+          "unversioned": 1
+        },
+        "oldSources": [
+          "mori://shinzui/kotei with project-relative kdsl/forge.keiro (artifact-level URI pending)"
+        ],
+        "deprecatedApiFilesBySymbol": {}
+      }
+    },
+    {
+      "project": "mori://shinzui/meibo",
+      "packages": [
+        "project"
+      ],
+      "role": "dsl-and-runtime",
+      "requestOwner": "mori://shinzui/meibo",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "unknown",
+      "request": "Check and diff all tracked DSL workspace members on D. Verify reaction and group admission, regenerate and preserve Holes. Replace deprecated runtime APIs and rehearse moving retained work before adopting R. D is 0.27.0.0 and R is provisionally 0.28.0.0.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {
+          "6": 7
+        },
+        "oldSources": [],
+        "deprecatedApiFilesBySymbol": {}
+      }
+    },
+    {
+      "project": "mori://shinzui/mori",
+      "packages": [
+        "keiro",
+        "keiro-core",
+        "keiro-migrations",
+        "keiro-ops",
+        "keiro-ops-http",
+        "keiro-pgmq"
+      ],
+      "role": "runtime",
+      "requestOwner": "mori://shinzui/mori",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "unknown",
+      "request": "Check deprecated runtime imports, generated artifacts, and persisted policies. Use current read-model, workflow identity, and producer APIs where applicable. Rehearse current-data adoption on D before moving to R. D is 0.27.0.0 and R is provisionally 0.28.0.0. Finish, migrate, rebuild, or isolate unsupported queued, timed, process, workflow, and operator-replay work before adopting R where applicable. Verify the tracked source declarations and the retired shape checks as part of the migration.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {
+          "6": 19
+        },
+        "oldSources": [],
+        "deprecatedApiFilesBySymbol": {}
+      }
+    },
+    {
+      "project": "mori://shinzui/notion-hub",
+      "packages": [
+        "keiro"
+      ],
+      "role": "runtime",
+      "requestOwner": "mori://shinzui/notion-hub",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "unknown",
+      "request": "Check deprecated runtime imports, generated artifacts, and persisted policies. Use current read-model, workflow identity, and producer APIs where applicable. Rehearse current-data adoption on D before moving to R. D is 0.27.0.0 and R is provisionally 0.28.0.0. Finish, migrate, rebuild, or isolate unsupported queued, timed, process, workflow, and operator-replay work before adopting R where applicable.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {},
+        "oldSources": [],
+        "deprecatedApiFilesBySymbol": {}
+      }
+    },
+    {
+      "project": "mori://shinzui/rei",
+      "packages": [
+        "keiro",
+        "keiro-core",
+        "keiro-migrations",
+        "keiro-ops",
+        "keiro-ops-http",
+        "keiro-pgmq"
+      ],
+      "role": "runtime",
+      "requestOwner": "mori://shinzui/rei",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "unknown",
+      "request": "Check deprecated runtime imports, generated artifacts, and persisted policies. Use current read-model, workflow identity, and producer APIs where applicable. Rehearse current-data adoption on D before moving to R. D is 0.27.0.0 and R is provisionally 0.28.0.0. Finish, migrate, rebuild, or isolate unsupported queued, timed, process, workflow, and operator-replay work before adopting R where applicable. Verify the tracked source declarations and the retired shape checks as part of the migration. Review the measured deprecated API call sites: registerReadModel.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {
+          "6": 40
+        },
+        "oldSources": [],
+        "deprecatedApiFilesBySymbol": {
+          "registerReadModel": 4
+        }
+      }
+    },
+    {
+      "project": "mori://shinzui/shikigami",
+      "packages": [
+        "keiro",
+        "keiro-core",
+        "keiro-dsl",
+        "keiro-migrations",
+        "keiro-ops",
+        "keiro-ops-http",
+        "keiro-pgmq",
+        "keiro-test-support"
+      ],
+      "role": "dsl-and-runtime",
+      "requestOwner": "mori://shinzui/shikigami",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "unknown",
+      "request": "Check and diff every DSL source and workspace on D. Adopt Language 6, use reactions and catalog groups, regenerate with D, and verify Hole hashes. Replace deprecated runtime calls and rehearse data adoption before R. D is 0.27.0.0 and R is provisionally 0.28.0.0. Finish, migrate, rebuild, or isolate unsupported queued, timed, process, workflow, and operator-replay work before adopting R where applicable. Verify the tracked source declarations and the retired shape checks as part of the migration. Review the measured deprecated API call sites: registerReadModel.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {
+          "6": 15
+        },
+        "oldSources": [],
+        "deprecatedApiFilesBySymbol": {
+          "registerReadModel": 1
+        }
+      }
+    },
+    {
+      "project": "mori://tan/agent-reputation-service",
+      "packages": [
+        "keiro",
+        "keiro-core",
+        "keiro-migrations",
+        "keiro-ops",
+        "keiro-ops-http",
+        "keiro-test-support"
+      ],
+      "role": "runtime",
+      "requestOwner": "mori://tan/agent-reputation-service",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "unknown",
+      "request": "Check deprecated runtime imports, generated artifacts, and persisted policies. Use current read-model, workflow identity, and producer APIs where applicable. Rehearse current-data adoption on D before moving to R. D is 0.27.0.0 and R is provisionally 0.28.0.0. Finish, migrate, rebuild, or isolate unsupported queued, timed, process, workflow, and operator-replay work before adopting R where applicable. Verify the tracked source declarations and the retired shape checks as part of the migration.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {
+          "6": 4
+        },
+        "oldSources": [],
+        "deprecatedApiFilesBySymbol": {}
+      }
+    },
+    {
+      "project": "mori://tan/chapter-service-v2",
+      "packages": [
+        "keiro",
+        "keiro-migrations"
+      ],
+      "role": "runtime",
+      "requestOwner": "mori://tan/chapter-service-v2",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "unknown",
+      "request": "Check deprecated runtime imports, generated artifacts, and persisted policies. Use current read-model, workflow identity, and producer APIs where applicable. Rehearse current-data adoption on D before moving to R. D is 0.27.0.0 and R is provisionally 0.28.0.0. Finish, migrate, rebuild, or isolate unsupported queued, timed, process, workflow, and operator-replay work before adopting R where applicable. Verify the tracked source declarations and the retired shape checks as part of the migration.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {
+          "6": 5
+        },
+        "oldSources": [],
+        "deprecatedApiFilesBySymbol": {}
+      }
+    },
+    {
+      "project": "mori://tan/notification-hub",
+      "packages": [
+        "keiro",
+        "keiro-core",
+        "keiro-migrations",
+        "keiro-ops",
+        "keiro-ops-http",
+        "keiro-pgmq",
+        "keiro-test-support"
+      ],
+      "role": "runtime",
+      "requestOwner": "mori://tan/notification-hub",
+      "requestStatus": "prepared",
+      "sourceReadiness": "unknown",
+      "dataReadiness": "unknown",
+      "request": "Check deprecated runtime imports, generated artifacts, and persisted policies. Use current read-model, workflow identity, and producer APIs where applicable. Rehearse current-data adoption on D before moving to R. D is 0.27.0.0 and R is provisionally 0.28.0.0. Finish, migrate, rebuild, or isolate unsupported queued, timed, process, workflow, and operator-replay work before adopting R where applicable. Verify the tracked source declarations and the retired shape checks as part of the migration.",
+      "sourceEvidence": {
+        "trackedLanguageDeclarations": {
+          "6": 8
+        },
+        "oldSources": [],
+        "deprecatedApiFilesBySymbol": {}
+      }
+    }
+  ],
+  "implementations": [
+    {
+      "key": "unversioned-and-predecessor-source",
+      "symbols": [
+        "LegacyUnversioned",
+        "LanguageBodyParser"
+      ],
+      "files": [
+        "keiro-dsl/src/Keiro/Dsl/LanguageVersion.hs",
+        "keiro-dsl/src/Keiro/Dsl/Parser/Preamble.hs"
+      ],
+      "replacement": "Language 6 declaration and supported-version selection",
+      "disposition": "remove-at-R",
+      "knownDependents": [],
+      "retiredDataContracts": [
+        "legacy-unversioned",
+        "language-keiro-dsl-1-through-5"
+      ],
+      "coverageMappings": [
+        "frontend"
+      ],
+      "evidence": "selectSourceLanguage admits a missing preamble as Language 1. Registry entries 1–5 still select their published body and runtime profiles."
+    },
+    {
+      "key": "bare-spec-entry-points",
+      "symbols": [
+        "legacyCheckedService",
+        "scaffoldModules",
+        "harnessFor",
+        "harnessForWithGoldens",
+        "harnessReadModel",
+        "validateSpec"
+      ],
+      "files": [
+        "keiro-dsl/src/Keiro/Dsl/SemanticContract.hs",
+        "keiro-dsl/src/Keiro/Dsl/Scaffold.hs",
+        "keiro-dsl/src/Keiro/Dsl/Harness.hs",
+        "keiro-dsl/src/Keiro/Dsl/Validate.hs",
+        "keiro-dsl/src/Keiro/Dsl/ScaffoldRun.hs"
+      ],
+      "replacement": "Explicit CheckedService or workspace with Language 6",
+      "disposition": "remove-at-R",
+      "knownDependents": [],
+      "retiredDataContracts": [],
+      "coverageMappings": [
+        "behavior",
+        "frontend"
+      ],
+      "evidence": "legacyCheckedService selects runtime-semantics/1 without source selection. Generated current service builds thread their explicit checked contract."
+    },
+    {
+      "key": "legacy-process-generator",
+      "symbols": [
+        "pLegacyProcessBody",
+        "scaffoldLegacyProcess",
+        "validateLegacyProcess"
+      ],
+      "files": [
+        "keiro-dsl/src/Keiro/Dsl/Parser/Coordination.hs",
+        "keiro-dsl/src/Keiro/Dsl/Scaffold.hs",
+        "keiro-dsl/src/Keiro/Dsl/Validate.hs"
+      ],
+      "replacement": "Reaction-managed processes and versioned timer syntax",
+      "disposition": "remove-at-R",
+      "knownDependents": [],
+      "retiredDataContracts": [
+        "generated positional timer name seeds"
+      ],
+      "coverageMappings": [
+        "keiro-dsl-conformance-process-full",
+        "keiro-dsl-conformance-process-runtime"
+      ],
+      "evidence": "Older process bodies select the positional template and its codepoint-based namedUuid. Current process reactions use the runtime UTF-8 policy."
+    },
+    {
+      "key": "legacy-read-model-generator",
+      "symbols": [
+        "LegacyReadModelSupply"
+      ],
+      "files": [
+        "keiro-dsl/src/Keiro/Dsl/Parser/ReadModel.hs",
+        "keiro-dsl/src/Keiro/Dsl/Scaffold.hs"
+      ],
+      "replacement": "Group-bound read models, typed projection owners and catalog targets",
+      "disposition": "remove-at-R",
+      "knownDependents": [],
+      "retiredDataContracts": [],
+      "coverageMappings": [
+        "read-model"
+      ],
+      "evidence": "Scaffold dispatches on group presence. A missing group can emit deprecated fields and unmanaged registration in an older contract."
+    },
+    {
+      "key": "implicit-hole-policy",
+      "symbols": [
+        "LegacyHoleImplementation"
+      ],
+      "files": [
+        "keiro-dsl/src/Keiro/Dsl/Grammar.hs",
+        "keiro-dsl/src/Keiro/Dsl/Scaffold.hs"
+      ],
+      "replacement": "Explicit Hole or current generated transition implementation",
+      "disposition": "remove-at-R",
+      "knownDependents": [],
+      "retiredDataContracts": [],
+      "coverageMappings": [
+        "behavior"
+      ],
+      "evidence": "Language 1 implicitly owns holes where newer profiles default to generated transition implementation."
+    },
+    {
+      "key": "read-model-api",
+      "symbols": [
+        "ConsistencyMode",
+        "Strong",
+        "Eventual",
+        "PositionWait",
+        "StrongScope",
+        "EntireLog",
+        "CategoryHead",
+        "defaultStrongWaitOptions",
+        "subscriptionName",
+        "defaultConsistency",
+        "strongScope",
+        "runQueryWith"
+      ],
+      "files": [
+        "keiro/src/Keiro/ReadModel.hs"
+      ],
+      "replacement": "ReadModelBlueprint, QueryCursorAuthority, QueryFreshness, HeadScope, runQueryWithFreshness",
+      "disposition": "remove-at-R",
+      "knownDependents": [
+        "jitsurei/src/Jitsurei/OncallRoster.hs",
+        "jitsurei/src/Jitsurei/AgentQualRouter.hs",
+        "jitsurei/src/Jitsurei/ReadModels.hs"
+      ],
+      "retiredDataContracts": [],
+      "coverageMappings": [
+        "read-model"
+      ],
+      "evidence": "ReadModel still stores deprecated options even when built from a current blueprint."
+    },
+    {
+      "key": "unmanaged-read-model-registry",
+      "symbols": [
+        "registerReadModel",
+        "$legacy-unmanaged",
+        "startRebuild",
+        "finishRebuild"
+      ],
+      "files": [
+        "keiro/src/Keiro/ReadModel/Schema.hs",
+        "keiro/src/Keiro/ReadModel/Rebuild.hs",
+        "keiro/src/Keiro/ReadModel.hs"
+      ],
+      "replacement": "Catalog registration and group rebuild",
+      "disposition": "remove-at-R",
+      "knownDependents": [],
+      "retiredDataContracts": [
+        "$legacy-unmanaged registration"
+      ],
+      "coverageMappings": [
+        "read-model"
+      ],
+      "evidence": "Legacy read-model generation and hand-written jitsurei register the old structure; group registration is the current writer.",
+      "deletedFiles": [
+        "keiro/test/Compatibility/ReadModel011.hs"
+      ]
+    },
+    {
+      "key": "obsolete-outbox-and-projection-api",
+      "symbols": [
+        "mintIntegrationEvent",
+        "recordProjectionLag"
+      ],
+      "files": [
+        "keiro/src/Keiro/Outbox.hs",
+        "keiro/src/Keiro/Projection.hs"
+      ],
+      "replacement": "enqueueProducerEventTx, freshIntegrationEvent and recordProjectionGlobalPositionDistance",
+      "disposition": "remove-at-R",
+      "knownDependents": [],
+      "retiredDataContracts": [],
+      "coverageMappings": [
+        "read-model"
+      ],
+      "evidence": "The marked aliases call the current implementation. Choose producer replay identity explicitly at each former mint call."
+    },
+    {
+      "key": "workflow-identity-construction",
+      "symbols": [],
+      "files": [
+        "keiro/src/Keiro/Workflow/Types.hs"
+      ],
+      "replacement": "Opaque WorkflowName and WorkflowId with checked mkWorkflowName and mkWorkflowId",
+      "disposition": "remove-at-R",
+      "knownDependents": [],
+      "retiredDataContracts": [
+        "workflow identities outside checked constructor admission"
+      ],
+      "coverageMappings": [
+        "workflow"
+      ],
+      "evidence": "Raw constructors bypass live identifier checks. Keep the text accessors and the accepted stream-name layout."
+    },
+    {
+      "key": "workspace-legacy-ledgers",
+      "symbols": [
+        "LegacyUnversioned",
+        "LegacyNamingV1",
+        "legacyContextRecordFileName"
+      ],
+      "files": [
+        "keiro-dsl/src/Keiro/Dsl/WorkspaceRecord.hs",
+        "keiro-dsl/src/Keiro/Dsl/WorkspaceAdoption.hs",
+        "keiro-dsl/src/Keiro/Dsl/ScaffoldRecord.hs"
+      ],
+      "replacement": "D-based conversion then current ledger reader",
+      "disposition": "remove-at-R",
+      "knownDependents": [],
+      "retiredDataContracts": [
+        "missing ledger provenance and legacy per-context adoption"
+      ],
+      "coverageMappings": [
+        "ledger"
+      ],
+      "evidence": "Absent source-language, language-contract and naming-edition rows activate historic defaults; legacyContextRecordFileName enables old adoption."
+    },
+    {
+      "key": "old-frontend-and-skeleton-corpora",
+      "symbols": [],
+      "files": [
+        "keiro-dsl/test/conformance-corpus-manifest.txt",
+        "keiro-dsl/keiro-dsl.cabal"
+      ],
+      "replacement": "Language 6 skeleton compilation and equivalent preamble rejection cases",
+      "disposition": "remove-at-R",
+      "knownDependents": [],
+      "retiredDataContracts": [],
+      "coverageMappings": [
+        "frontend",
+        "skeleton"
+      ],
+      "evidence": "The frozen corpus is generation evidence for Language 4 and the 0.7 corpus pins Language 1–3 parser compatibility.",
+      "deletedFiles": [
+        "keiro-dsl/test/frontend-0.7",
+        "keiro-dsl/test/Keiro/Dsl/FrontendCompatibility.hs",
+        "keiro-dsl/test/conformance-skeletons"
+      ]
+    },
+    {
+      "key": "router-language-hint",
+      "symbols": [
+        "requires language keiro-dsl 5"
+      ],
+      "files": [
+        "keiro-dsl/src/Keiro/Dsl/RouterSelection.hs"
+      ],
+      "replacement": "Current-language guidance",
+      "disposition": "remove-at-R",
+      "knownDependents": [],
+      "retiredDataContracts": [],
+      "coverageMappings": [
+        "keiro-dsl-conformance-declarative-router"
+      ],
+      "evidence": "The current diagnostic contains a numeric predecessor literal."
+    },
+    {
+      "key": "pre-utf8-and-positional-router-probes",
+      "symbols": [
+        "legacySeedBytes",
+        "deterministicIdProbes",
+        "legacyDeterministicCommandId",
+        "routerCommandIdProbes"
+      ],
+      "files": [
+        "keiro/src/Keiro/DeterministicId.hs",
+        "keiro/src/Keiro/ProcessManager.hs",
+        "keiro/src/Keiro/Router.hs"
+      ],
+      "replacement": "Current UTF-8 manager ids and target-keyed router ids",
+      "disposition": "remove-at-R",
+      "knownDependents": [],
+      "retiredDataContracts": [
+        "pre-UTF-8 deterministic identities",
+        "positional router dispatch identity"
+      ],
+      "coverageMappings": [
+        "position"
+      ],
+      "evidence": "The current writer chooses UTF-8. Router probes additionally match its retired positional output.",
+      "checkedMapping": [
+        {
+          "path": "keiro/src/Keiro/DeterministicId.hs",
+          "anchor": "deterministicIdProbes :: Text -> NonEmpty UUID"
+        },
+        {
+          "path": "keiro/src/Keiro/ProcessManager.hs",
+          "anchor": "legacyDeterministicCommandId :: Text -> Text -> EventId -> Int -> EventId"
+        }
+      ]
+    },
+    {
+      "key": "positional-managers",
+      "symbols": [
+        "runProcessManagerOnce",
+        "runProcessManagerWorker",
+        "legacy-positional-v1"
+      ],
+      "files": [
+        "keiro/src/Keiro/ProcessManager.hs"
+      ],
+      "replacement": "Existing positional manager runner and ops provenance",
+      "disposition": "keep-current-function",
+      "knownDependents": [
+        "jitsurei/src/Jitsurei/FulfillmentProcess.hs",
+        "jitsurei/src/Jitsurei/EscalationProcess.hs"
+      ],
+      "retiredDataContracts": [],
+      "coverageMappings": [
+        "position"
+      ],
+      "evidence": "Hand-written jitsurei managers still produce UTF-8 positional ids and optional inspection provenance."
+    },
+    {
+      "key": "workflow-sleep-genless-reader",
+      "symbols": [
+        "matchSleepTimerGeneration"
+      ],
+      "files": [
+        "keiro/src/Keiro/Workflow/Sleep.hs"
+      ],
+      "replacement": "Decode workflow-timer gen and refuse the gen-less payload",
+      "disposition": "remove-at-R",
+      "knownDependents": [],
+      "retiredDataContracts": [
+        "workflow sleep payload without gen"
+      ],
+      "coverageMappings": [
+        "workflow"
+      ],
+      "evidence": "sleepTimerPayload writes gen. parseSleepPayload and workflowSleepFireAction can currently fall back to matching the timer against a generation."
+    },
+    {
+      "key": "workflow-raw-child-result",
+      "symbols": [],
+      "files": [
+        "keiro/src/Keiro/Workflow/Child.hs"
+      ],
+      "replacement": "Decode the current result envelope",
+      "disposition": "remove-at-R",
+      "knownDependents": [],
+      "retiredDataContracts": [
+        "pre-envelope workflow child result"
+      ],
+      "coverageMappings": [
+        "workflow"
+      ],
+      "evidence": "childOkEnvelope writes an ok object. decodeChildResult also tries a raw-value success decode."
+    },
+    {
+      "key": "workflow-awakeable-adoption",
+      "symbols": [
+        "generation0AwakeableUuidProbes"
+      ],
+      "files": [
+        "keiro/src/Keiro/Workflow/Awakeable.hs",
+        "keiro/src/Keiro/Workflow/Awakeable/Internal/Identity.hs"
+      ],
+      "replacement": "Random awakeable identity and durable registration",
+      "disposition": "remove-at-R",
+      "knownDependents": [],
+      "retiredDataContracts": [
+        "deterministic generation-0 named awakeable rows"
+      ],
+      "coverageMappings": [
+        "workflow"
+      ],
+      "evidence": "allocateAwakeableId probes deterministic generation-0 rows before allocating a random id.",
+      "deletedFiles": [
+        "keiro/src/Keiro/Workflow/Awakeable/Compatibility.hs"
+      ]
+    },
+    {
+      "key": "current-workflow-recovery",
+      "symbols": [
+        "sleepTimerId",
+        "workflowGenerationStreamName",
+        "decodeStored"
+      ],
+      "files": [
+        "keiro/src/Keiro/Workflow/Sleep.hs",
+        "keiro/src/Keiro/Workflow/Types.hs",
+        "keiro/src/Keiro/Workflow.hs"
+      ],
+      "replacement": "Current generation stream/timer ids, await step-index recovery and serialized workflow results",
+      "disposition": "keep-current-function",
+      "knownDependents": [],
+      "retiredDataContracts": [],
+      "coverageMappings": [
+        "workflow"
+      ],
+      "evidence": "Current writers still use the generation-0 stream and timer identities. The await step-index miss handles concurrent wake/snapshot races; decodeStored is the normal journal reader.",
+      "checkedMapping": [
+        {
+          "path": "keiro/src/Keiro/Workflow.hs",
+          "anchor": "decodeStored :: (Aeson.FromJSON a) => Text -> Aeson.Value -> Eff es a"
+        }
+      ]
+    },
+    {
+      "key": "historical-report-artifacts",
+      "symbols": [],
+      "files": [
+        "Justfile",
+        "cabal.project"
+      ],
+      "replacement": "Current replay and fresh/repeated scaffold proof",
+      "disposition": "remove-at-R",
+      "knownDependents": [],
+      "retiredDataContracts": [],
+      "coverageMappings": [
+        "codecs",
+        "ledger"
+      ],
+      "evidence": "The replay-compatibility recipe validates reports and Python comparator tests. It does not rebuild historical software. Comparison code and reports in the local harness need independent attribution.",
+      "deletedFiles": [
+        "scripts/check-replay-compatibility.py",
+        "scripts/check-checked-mapping-release.py",
+        "keiro-dsl/test/fixtures/checked-mapping-replay-workspace/release-manifest.json"
+      ]
+    },
+    {
+      "key": "calendar-day-historical-reader",
+      "symbols": [
+        "parseCalendarDayText"
+      ],
+      "files": [
+        "keiro-core/src/Keiro/Codec/CalendarDay.hs"
+      ],
+      "replacement": "Current policy decoder or replay-only transition",
+      "disposition": "keep-current-function",
+      "knownDependents": [],
+      "retiredDataContracts": [],
+      "coverageMappings": [
+        "codecs"
+      ],
+      "evidence": "The current Language 6 policy exercises this accepted wire/admission form or permits the same replay-only transition from a current graph.",
+      "checkedMapping": [
+        {
+          "path": "keiro-core/src/Keiro/Codec/CalendarDay.hs",
+          "anchor": "parseCalendarDayText :: Text -> Either Text Day"
+        }
+      ]
+    },
+    {
+      "key": "text-set-historical-reader",
+      "symbols": [
+        "parseTextSet"
+      ],
+      "files": [
+        "keiro-core/src/Keiro/Codec/TextSet.hs"
+      ],
+      "replacement": "Current policy decoder or replay-only transition",
+      "disposition": "keep-current-function",
+      "knownDependents": [],
+      "retiredDataContracts": [],
+      "coverageMappings": [
+        "codecs"
+      ],
+      "evidence": "The current Language 6 policy exercises this accepted wire/admission form or permits the same replay-only transition from a current graph.",
+      "checkedMapping": [
+        {
+          "path": "keiro-core/src/Keiro/Codec/TextSet.hs",
+          "anchor": "parseTextSet :: Value -> Parser (Set Text)"
+        }
+      ]
+    },
+    {
+      "key": "base16-historical-reader",
+      "symbols": [
+        "parseBase16Bytes"
+      ],
+      "files": [
+        "keiro-core/src/Keiro/Codec/Base16Bytes.hs"
+      ],
+      "replacement": "Current policy decoder or replay-only transition",
+      "disposition": "keep-current-function",
+      "knownDependents": [],
+      "retiredDataContracts": [],
+      "coverageMappings": [
+        "codecs"
+      ],
+      "evidence": "The current Language 6 policy exercises this accepted wire/admission form or permits the same replay-only transition from a current graph.",
+      "checkedMapping": [
+        {
+          "path": "keiro-core/src/Keiro/Codec/Base16Bytes.hs",
+          "anchor": "parseBase16Bytes :: Value -> Parser ByteString"
+        }
+      ]
+    },
+    {
+      "key": "admitted-id-legacy-decoder",
+      "symbols": [
+        "unsafeRetainedIdFromLegacyText"
+      ],
+      "files": [
+        "keiro-dsl/test/conformance-checked-mapping-replay/Generated/CheckedMappingReplay/Nominals/Internal.hs"
+      ],
+      "replacement": "Current policy decoder or replay-only transition",
+      "disposition": "keep-current-function",
+      "knownDependents": [],
+      "retiredDataContracts": [],
+      "coverageMappings": [
+        "codecs"
+      ],
+      "evidence": "The current Language 6 policy exercises this accepted wire/admission form or permits the same replay-only transition from a current graph.",
+      "checkedMapping": [
+        {
+          "path": "keiro-dsl/test/conformance-checked-mapping-replay/Generated/CheckedMappingReplay/Nominals/Internal.hs",
+          "anchor": "unsafeRetainedIdFromLegacyText :: Text -> RetainedId"
+        }
+      ]
+    },
+    {
+      "key": "retired-event-replay-only-edge",
+      "symbols": [
+        "B.replayOnly"
+      ],
+      "files": [
+        "keiro-dsl/test/conformance-checked-mapping-replay/Generated/CheckedMappingReplay/ReplayLedger/Transducer.hs"
+      ],
+      "replacement": "Current policy decoder or replay-only transition",
+      "disposition": "keep-current-function",
+      "knownDependents": [],
+      "retiredDataContracts": [],
+      "coverageMappings": [
+        "codecs"
+      ],
+      "evidence": "The current Language 6 policy exercises this accepted wire/admission form or permits the same replay-only transition from a current graph.",
+      "checkedMapping": [
+        {
+          "path": "keiro-dsl/test/conformance-checked-mapping-replay/Generated/CheckedMappingReplay/ReplayLedger/Transducer.hs",
+          "anchor": "B.replayOnly"
+        }
+      ]
+    }
+  ],
+  "coverageMappings": {
+    "frontend": {"oldCase": "Older source fixtures and embedded grammar cases", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}},
+    "behavior": {"oldCase": "Current checks on legacy generator and harness paths", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-service-package/runtime/src/keiro-dsl-conformance.workspace.workspace-proof", "assertion": "main", "sources": []}},
+    "skeleton": {"oldCase": "Frozen language-4 skeleton generation and compilation", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}},
+    "read-model": {"oldCase": "Deprecated read model, registration and rebuild", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-projection-catalog/Main.hs", "assertion": "main", "sources": []}},
+    "workflow": {"oldCase": "Workflow protocol continuation, timers, awakeables and child results", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro/test/WorkflowSpec.hs", "assertion": "main", "sources": []}},
+    "position": {"oldCase": "Positional and pre-UTF-8 deterministic identities", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro/test/RouterSpec.hs", "assertion": "main", "sources": []}},
+    "ledger": {"oldCase": "Obsolete record adoption and current ledger regeneration", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}},
+    "codecs": {"oldCase": "Retained checked codec round trips and admissions", "status": "planned", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-checked-mapping-replay/Main.hs", "assertion": "main", "sources": ["keiro-dsl/test/fixtures/checked-mapping-replay-workspace/domain/service.keiro"]}},
+    "keiro-dsl-conformance": {"oldCase": "keiro-dsl/test/conformance/Main.hs (published Language 4 canonical reservation aggregate proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-aggregate-scalars": {"oldCase": "keiro-dsl/test/conformance-aggregate-scalars/Main.hs (published Language 4 aggregate scalar transition and field-identity selector/wire-key proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-aggregate-scalar-expressions": {"oldCase": "keiro-dsl/test/conformance-scalar-expressions/Main.hs (published Language 4 aggregate scalar expression proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-behavior-complete": {"oldCase": "keiro-dsl/test/conformance-behavior-complete/Main.hs (published Language 4 complete behavior ownership proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-domain-outcomes": {"oldCase": "keiro-dsl/test/conformance-domain-outcomes/Main.hs (stable typed domain outcome handler and exact silent-reason proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-import-planning": {"oldCase": "keiro-dsl/test/conformance-import-planning/Main.hs (published Language 4 consumer import collision and alias proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-nominal-scalars": {"oldCase": "keiro-dsl/test/conformance-nominal-scalars/Main.hs (published Language 4 nominal scalar codec proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-structural": {"oldCase": "keiro-dsl/test/conformance-structural/Main.hs (published Language 4 structural mapping proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-mapped-queue": {"oldCase": "keiro-dsl/test/conformance-mapped-queue/Main.hs (stable mapped workqueue structural, opaque, required-nullable, and schema-version-1 envelope proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-mapped-workqueue/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-mapped-readmodel": {"oldCase": "keiro-dsl/test/conformance-mapped-readmodel/Main.hs (stable mapped read-model query contract, workspace provenance, and projection catalog proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-mapped-readmodel/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-codec-compare": {"oldCase": "keiro-dsl/test/conformance-codec-compare/Main.hs (codec comparison helper proof has no source-language fixture)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-replay": {"oldCase": "keiro-dsl/test/conformance-replay/Main.hs (published Language 4 replay divergence proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-snapshot": {"oldCase": "keiro-dsl/test/conformance-snapshot/Main.hs (published Language 4 snapshot compatibility proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-skeletons": {"oldCase": "keiro-dsl/test/conformance-skeletons/Main.hs (compiled released-language-4 skeleton corpus retained without unrelated banner rewrites)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-coldstart": {"oldCase": "keiro-dsl/test/conformance-coldstart/Main.hs (published Language 4 cold-start subscription proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-contract": {"oldCase": "keiro-dsl/test/conformance-contract/Main.hs (published Language 4 typed contract and field-identity selector/wire-key proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-contract-declared-id/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-contract-rollout": {"oldCase": "keiro-dsl/test/conformance-contract-rollout/Main.hs (two versions of one candidate contract source, scaffolded under Before and After module roots from test/fixtures/contract-rollout-before.keiro and test/fixtures/contract-rollout-after.keiro, decode each other's output in the rollout order keiro-dsl diff reports)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-contract-declared-id/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-contract-v1-compat": {"oldCase": "keiro-dsl/test/conformance-contract-v1-compat/Main.hs (version-1 permissive Text contract compatibility proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-contract-declared-id/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-intake-runtime": {"oldCase": "keiro-dsl/test/conformance-intake-runtime/Main.hs (published Language 4 intake runtime proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-intake-delegated/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-intake-full": {"oldCase": "keiro-dsl/test/conformance-intake-full/Main.hs (published Language 4 complete intake scaffold proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-intake-delegated/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-publisher-runtime": {"oldCase": "keiro-dsl/test/conformance-publisher-runtime/Main.hs (published Language 4 publisher runtime proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-intake-delegated/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-queue": {"oldCase": "keiro-dsl/test/conformance-queue/Main.hs (published Language 4 workqueue scaffold proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-mapped-workqueue/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-queue-runtime": {"oldCase": "keiro-dsl/test/conformance-queue-runtime/Main.hs (published Language 4 workqueue runtime proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-mapped-workqueue/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-readmodel-runtime": {"oldCase": "keiro-dsl/test/conformance-readmodel-runtime/Main.hs (published Language 4 read-model runtime proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-mapped-readmodel/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-projection-catalog": {"oldCase": "keiro-dsl/test/conformance-projection-catalog/Main.hs (stable Language 5 typed projection catalog and group-scoped rebuild facade proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-projection-catalog/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-dispatch-full": {"oldCase": "keiro-dsl/test/conformance-dispatch-full/Main.hs (published Language 4 complete dispatch scaffold proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-mapped-workqueue/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-workflow": {"oldCase": "keiro-dsl/test/conformance-workflow/Main.hs (stable Language 5 workflow scaffold proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-workflow-fragment/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-workflow-runtime": {"oldCase": "keiro-dsl/test/conformance-workflow-runtime/Main.hs (stable live workflow allocation and completion proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-workflow-fragment/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-process-full": {"oldCase": "keiro-dsl/test/conformance-process-full/Main.hs (published Language 4 complete process scaffold proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-process-reactions/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-workflow-full": {"oldCase": "keiro-dsl/test/conformance-workflow-full/Main.hs (complete stable Language 5 workflow scaffold proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-workflow-fragment/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-process-runtime": {"oldCase": "keiro-dsl/test/conformance-process-runtime/Main.hs (published Language 4 process runtime proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-process-reactions/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-router-runtime": {"oldCase": "keiro-dsl/test/conformance-router-runtime/Main.hs (published Language 4 router runtime proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-process-reactions/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-declarative-router": {"oldCase": "keiro-dsl/test/conformance-declarative-router/Main.hs (stable checked declarative selection, normalization, redelivery, conflict, and PostgreSQL query proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-process-reactions/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-router": {"oldCase": "keiro-dsl/test/conformance-router/Main.hs (published Language 4 router scaffold proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-process-reactions/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-router-full": {"oldCase": "keiro-dsl/test/conformance-router-full/Main.hs (published Language 4 complete router scaffold proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-process-reactions/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-newsurface": {"oldCase": "keiro-dsl/test/conformance-newsurface/Main.hs (published Language 4 surface integration and service-facade compilation proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-process": {"oldCase": "keiro-dsl/test/conformance-process/Main.hs (published Language 4 process scaffold proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-process-reactions/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-v2": {"oldCase": "keiro-dsl/test/conformance-v2/Main.hs (historically named target proving the published Language 4 reservation fixture)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}},
+    "keiro-dsl-conformance-id-domain-migration": {"oldCase": "keiro-dsl/test/conformance-id-domain-migration/Main.hs (version-3 historical replay admission proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}}
+  },
+  "sourceInventory": {
+    "keiro-dsl/test/conformance-service-package/domain/alpha.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/conformance-service-package/domain/assignment.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/conformance-service-package/domain/beta.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/conformance-service-package/domain/evidence.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/conformance-service-package/domain/shared.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/aggregate-bad-refs.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/aggregate-collection-expressions-v2-rejects.keiro": {"version": 2, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/aggregate-field-alias.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/aggregate-scalar-expressions-v1-rejects.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/aggregate-scalar-expressions-v2.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-aggregate-scalar-expressions"]},
+    "keiro-dsl/test/fixtures/aggregate-scalars-arithmetic.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/aggregate-scalars-invalid-capabilities.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/aggregate-scalars-unsupported.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/aggregate-scalars-workspace/domain/scalars.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/aggregate-scalars.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-aggregate-scalars"]},
+    "keiro-dsl/test/fixtures/behavior-complete-workspace/declarations.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/behavior-complete-workspace/journey.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/behavior-complete.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-behavior-complete"]},
+    "keiro-dsl/test/fixtures/catalog-readmodel-backing-required.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/catalog-readmodel-backing-unobserved.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/catalog-readmodel-physical-override.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/catalog-readmodel-reorder-a.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/catalog-readmodel-reorder-b.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/compatibility-vector-new.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/compatibility-vector-old.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/consumer-types-armadd.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/consumer-types-binding-change.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/consumer-types-encoding.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/consumer-types-enumadd.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/consumer-types-enumremove.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/consumer-types-enumspelling.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/consumer-types-fieldadd-default.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/consumer-types-fieldadd-nodefault.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/consumer-types-fieldremove.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/consumer-types-fixtures-change.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/consumer-types-haskell-rename.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/consumer-types-initial-change.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/consumer-types-mode-cross.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/consumer-types-nested-propagation.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/consumer-types-opaque-version.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/consumer-types-tagchange.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/consumer-types-v2.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/consumer-types-wirekey.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/consumer-types.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/contract-bump-fieldadd.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/contract-declared-id-language5.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/contract-discriminator.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/contract-eventadd.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/contract-eventdrop.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/contract-fieldadd.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/contract-fieldtype.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/contract-foreign-event-envelope-language5.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/contract-foreign-event-language5.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/contract-list-fields-language5.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/contract-reserved-family.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/contract-topic.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/contract-v1-compat.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-contract-v1-compat"]},
+    "keiro-dsl/test/fixtures/contract-v4.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-contract"]},
+    "keiro-dsl/test/fixtures/contract.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/declarative-router/unbounded.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/declarative-router/valid.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-declarative-router"]},
+    "keiro-dsl/test/fixtures/deny-unlogged.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/dispatch-dedup-bad-field.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/dispatch-dedup-ghost-queue.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/domain-command-outcomes.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-domain-outcomes"]},
+    "keiro-dsl/test/fixtures/duplicate-names.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/emit-badevent.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/emit-derive.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/emit-mapchange.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/emit-noskip.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/emit-ordering.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/emit-outboxfield.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/emit-topic-mismatch.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/emit.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-publisher-runtime"]},
+    "keiro-dsl/test/fixtures/guard-remedy-unavailable-new.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/guard-remedy-unavailable-old.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/hospital-surge-badref.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/hospital-surge-clock.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/hospital-surge-dispatchid.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/hospital-surge-handle.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/hospital-surge-inputtype.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/hospital-surge-payload.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/hospital-surge-procname.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/hospital-surge-timerid.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/hospital-surge-window.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/hospital-surge.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-process-runtime", "keiro-dsl-conformance-process"]},
+    "keiro-dsl/test/fixtures/id-domain-migration-v3.keiro": {"version": 3, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-id-domain-migration"]},
+    "keiro-dsl/test/fixtures/import-planning-collisions.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-import-planning"]},
+    "keiro-dsl/test/fixtures/incident-paging/incident-paging-dispatch.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/incident-paging/incident-paging.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-router-runtime", "keiro-dsl-conformance-router", "keiro-dsl-conformance-router-full"]},
+    "keiro-dsl/test/fixtures/intake-decode.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/intake-dedupekey.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/intake-dedupepolicy.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/intake-dup-retry.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/intake-dup-row.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/intake-incomplete.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/intake-pf-retry.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/intake-topic-mismatch.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/intake.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-intake-runtime", "keiro-dsl-conformance-intake-full"]},
+    "keiro-dsl/test/fixtures/language-duplicate.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/language-identifier-v1.keiro": {"version": null, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/language-identifier-v2.keiro": {"version": 2, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/language-legacy.keiro": {"version": null, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/language-malformed.keiro": {"version": null, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/language-misplaced.keiro": {"version": null, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/language-v1.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/language-zero.keiro": {"version": 0, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-ambiguous.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-bad-encoding.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-bad-haskell-name.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-dup-armname.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-dup-fieldname.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-dup-tag.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-dup-wirekey.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-empty-identity.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-guard-natural.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-guard-time.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-guard.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-illtyped-default.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-import-conflict.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-keyed-map-language5.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-missing-binding-version.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-missing-binding.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-missing-canonical.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-missing-fixture.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-missing-initial.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-nominal-leaf-enum-language.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-nominal-leaf-language.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-nominal-query-only-language.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-nominal-queue-only-language.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-optional-json.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-optional-opaque.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-optional-optional.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-readmodel-workspace/readmodel.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-readmodel-workspace/types.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-readmodel.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-mapped-readmodel"]},
+    "keiro-dsl/test/fixtures/mapped-recursive-mutual.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-recursive.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-union-key-collision.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-unresolved.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/mapped-workqueue.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-mapped-queue"]},
+    "keiro-dsl/test/fixtures/nominal-bad-qualified.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/nominal-invalid-prefix.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/nominal-missing-facts.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/nominal-missing-initial.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/nominal-name-collision.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/nominal-scalars.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-nominal-scalars"]},
+    "keiro-dsl/test/fixtures/nominal-unsupported-representation.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/nominal-v1.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/operation-ghost-aggregate.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/operation-signal-value.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/order.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/outcome-identifier-legacy.keiro": {"version": null, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/outcome-identifier-positions.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/outcome-identifier-v5.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/outcome-identifier.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/process-bad-timer.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/process-ghost-refs.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/process-reactions-language5.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/projection-catalog-unrelated.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/projection-catalog.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-projection-catalog"]},
+    "keiro-dsl/test/fixtures/projection-owner-multi-query.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/readmodel-consistency-conflict.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/readmodel-dispatch-unresolved.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/readmodel-inline-unreferenced.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/readmodel-migration-l4.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/readmodel-query-unresolved.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/readmodel-runtime.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-readmodel-runtime"]},
+    "keiro-dsl/test/fixtures/readmodel-scope-eventual.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/readmodel-shape-drift.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/readmodel-strong-inline.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/readmodel-strong-standalone.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/readmodel.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/replay-divergence.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-replay"]},
+    "keiro-dsl/test/fixtures/reservation-bad-command.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-body-removed-partial-twin.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-chain-gap.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-clock.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-cmdfieldtype.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-deprecated-replay-only.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-deprecated.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-dup-upcast-source.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-enumadd.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-enumdrop.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-enumwire.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-fieldadd.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-fieldremove.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-fieldtype.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-foldchange.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-guard-tightened-partial-twin.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-guard-tightened-twin.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-guard-tightened.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-idprefix.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-no-statusmap.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-projection.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-retiring.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-snapshot.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-snapshot"]},
+    "keiro-dsl/test/fixtures/reservation-v2-noupcast.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-v2.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-v2"]},
+    "keiro-dsl/test/fixtures/reservation-v3-dangling.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-wire.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-work-dedupkey.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-work-df-retry.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-work-divergent.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-work-fieldtype.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-work-fifo-nokey.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-work-key-unordered.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-work-optfield.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-work-partitioned-empty.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-work-rename.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-work-reqfield.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-work-retarget.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-work-sf-deadletter.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-work-unlogged.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-work-wirename.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/reservation-work.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-queue", "keiro-dsl-conformance-queue-runtime", "keiro-dsl-conformance-dispatch-full"]},
+    "keiro-dsl/test/fixtures/reservation.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance"]},
+    "keiro-dsl/test/fixtures/rule-bad-domain.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/rule-not-total.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/semantic-impact.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/semantic-locality/domain/alpha.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/semantic-locality/domain/beta.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/statusmap-dangling.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/statusmap-dup-key.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/structural-conformance.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-structural"]},
+    "keiro-dsl/test/fixtures/structural-locality.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/subscription.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-coldstart"]},
+    "keiro-dsl/test/fixtures/surge-service.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-process-full"]},
+    "keiro-dsl/test/fixtures/transfer-routing.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-newsurface"]},
+    "keiro-dsl/test/fixtures/transition-family-additive.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/transition-family-ambiguous-new.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/transition-family-ambiguous-old.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/transition-family-no-emit-tightened.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/transition-family-outcome-new.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/transition-family-outcome-old.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/transition-family.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workflow-body.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workflow-can-mid.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workflow-continue-seed-v2.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workflow-continue.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workflow-dup-label.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workflow-evolution-diff.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workflow-evolution.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-workflow", "keiro-dsl-conformance-workflow-runtime", "keiro-dsl-conformance-workflow-full"]},
+    "keiro-dsl/test/fixtures/workflow-fragments/frozen-extension.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workflow-fragments/frozen-fragment.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workflow-fragments/frozen-identifiers.keiro": {"version": 5, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workflow-idfield.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workflow-inputfield.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workflow-output.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workflow-patch-colon.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workflow-patch-dup.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workflow-rename.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workflow-signal-mismatch.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workflow-stepadd.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workflow-unresolved-fields.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workflow.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workqueue-dlq-divergent.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workqueue-dup-row.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workqueue-group-key-change.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workqueue-hashed-logical.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workqueue-incomplete.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workqueue-ordering-change.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workqueue-policy-base.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workqueue-provision-change.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workqueue-table-divergent.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workqueue-uppercase-logical.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-authority-conflict/domain/a.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-authority-conflict/domain/b.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-context-mismatch/domain/a.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-context-mismatch/domain/b.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-diff-moved/domain/order.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-diff-moved/domain/shared.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-diff-new/domain/order.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-diff-new/domain/shared.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-diff-new/domain/shipment.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-diff-old/domain/order.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-diff-old/domain/shared.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-diff-old/domain/shipment.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-dup-decl/domain/project.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-dup-decl/domain/shared.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-dup-member/domain/a.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-dup-node/domain/a.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-dup-node/domain/b.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-member-parse-failed/domain/a.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-member-parse-failed/domain/b.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-missing-member/domain/a.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-path-collision/domain/a.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-path-collision/domain/b.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-unresolved/domain/project.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace-unresolved/domain/shared.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace/domain/project-artifact.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace/domain/project.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/fixtures/workspace/domain/shared.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/frontend-0.7/sources/body-grammar-invalid.keiro": {"version": 2, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/frontend-0.7/sources/feature-explicit-implementation-v1.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/frontend-0.7/sources/feature-integer-v1.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/frontend-0.7/sources/feature-nominal-binding-v1.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/frontend-0.7/sources/feature-typed-expression-v1.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/frontend-0.7/sources/language-duplicate.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/frontend-0.7/sources/language-legacy.keiro": {"version": null, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/frontend-0.7/sources/language-malformed.keiro": {"version": null, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/frontend-0.7/sources/language-misplaced.keiro": {"version": null, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/frontend-0.7/sources/language-v1.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/frontend-0.7/sources/language-v2.keiro": {"version": 2, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/frontend-0.7/sources/language-v3.keiro": {"version": 3, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/frontend-0.7/sources/language-zero.keiro": {"version": 0, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/frontend-0.7/sources/semantic-invalid.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/frontend-0.7/workspaces/member-parse-failed/domain/a.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/frontend-0.7/workspaces/member-parse-failed/domain/b.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/frontend-0.7/workspaces/valid/domain/project-artifact.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/frontend-0.7/workspaces/valid/domain/project.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/frontend-0.7/workspaces/valid/domain/shared.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]}
+  },
+  "embeddedInventory": {
+    "keiro-dsl/test/Keiro/Dsl/ConformanceBaseline.hs": {"literals": {"language keiro-dsl ": 1}, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/Keiro/Dsl/FrontendCompatibility.hs": {"literals": {"context feature": 4, "context parity": 1, "context source-fixture": 1, "context svc": 5, "language keiro-dsl ": 1, "language keiro-dsl 1": 2, "language keiro-dsl 2": 2, "language keiro-dsl 3": 1, "language keiro-dsl nope": 1}, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/Keiro/Dsl/FrontendProfiles.hs": {"literals": {"context owned": 1, "context profile": 26, "language keiro-dsl ": 1, "language keiro-dsl 1": 2, "language keiro-dsl 5": 1, "language keiro-dsl 999999": 3, "language keiro-dsl nope": 3}, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/Keiro/Dsl/FrontendSurface.hs": {"literals": {"context empty": 1, "context empty   # trailing": 2, "context ordering": 1, "context owned": 1, "context parser-parity": 1, "context semantic-source-index": 1, "context spans": 1, "context tabs": 1, "context unicode": 1, "language keiro-dsl 2": 2, "language keiro-dsl 4": 1}, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/Keiro/Dsl/InputSourceSpec.hs": {"literals": {"context probe": 2, "language keiro-dsl ": 2}, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/Keiro/Dsl/MappedRegisterConstruction.hs": {"literals": {"context mapped-register-construction": 1, "context roots": 3, "language keiro-dsl ": 2, "language keiro-dsl 5": 2}, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/Keiro/Dsl/MappedStructuralEnumEquality.hs": {"literals": {"context mapped-structural-enum-equality": 2, "language keiro-dsl ": 3, "language keiro-dsl 5": 1}, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/Keiro/Dsl/TopologySpec.hs": {"literals": {"context topology-legacy": 1, "context topology-operations": 1, "context topology-reaction": 1}, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/Main.hs": {"literals": {"context adoption-demo": 2, "context aliases": 7, "context await-binding-collision": 1, "context bare-optional-event": 1, "context clean-scalar": 1, "context contract-declared-id-invalid": 1, "context contract-field-alias-diff": 1, "context contract-shapes": 1, "context demo-project": 1, "context direct-day": 1, "context direct-id-admission": 1, "context direct-text-set": 1, "context duplicate-behavior": 1, "context empty-envelope": 1, "context eventless-change": 1, "context eventless-noop": 1, "context explicit-id-admission": 1, "context feature-gates": 4, "context field-alias-diff": 1, "context field-alias-neutrality": 1, "context field-alias-version-diff": 1, "context field-rename-diff": 1, "context fieldless-body": 1, "context helper-collision": 2, "context hole-owned": 1, "context hole-owned-helper-collision": 1, "context hospital-capacity": 8, "context invalid-contract-prefix": 1, "context language-contract": 2, "context language-floor": 1, "context legacy-probes": 1, "context located": 1, "context nested-id-admission": 1, "context nominal-day": 1, "context nominal-type-confusion": 1, "context optional-name": 1, "context orders": 2, "context output-command-mismatch": 1, "context parser-probe": 1, "context primitive": 2, "context projection-alias-collision": 1, "context provenance": 2, "context readable-renderer": 1, "context report-floor": 1, "context repro": 1, "context samples": 2, "context scalar-ambiguity": 1, "context scalar-bool-write": 1, "context scalar-errors": 1, "context scalar-hole": 2, "context scalar-int-bounds": 1, "context semantic-pair": 1, "context shadow": 1, "context strict-profile": 1, "context svc": 22, "context symbolic-text-set": 1, "context transfer-routing": 2, "context transition-family-language": 1, "context transition-layout": 1, "language keiro-dsl ": 7, "language keiro-dsl -1": 1, "language keiro-dsl 0": 1, "language keiro-dsl 1": 14, "language keiro-dsl 2": 21, "language keiro-dsl 3": 8, "language keiro-dsl 4": 39, "language keiro-dsl 5": 13, "language keiro-dsl 999999": 4, "language keiro-dsl nope": 1}, "classification": "deprecation-input", "coverageMappings": ["frontend"]}
+  },
+  "testComponents": {
+    "jitsurei/jitsurei.cabal": ["jitsurei-test"],
+    "jitsurei/ops-http/jitsurei-ops-http.cabal": ["jitsurei-ops-http-test"],
+    "keiro-dsl/keiro-dsl.cabal": ["keiro-dsl-test", "keiro-dsl-import-planning-test", "keiro-dsl-haskell-name-test", "keiro-dsl-runtime-vocabulary-test", "keiro-dsl-conformance", "keiro-dsl-conformance-aggregate-scalars", "keiro-dsl-conformance-aggregate-scalar-expressions", "keiro-dsl-conformance-history-dependent-holes", "keiro-dsl-conformance-behavior-complete", "keiro-dsl-conformance-domain-outcomes", "keiro-dsl-conformance-nominal-scalars", "keiro-dsl-conformance-workspace-nominals", "keiro-dsl-conformance-structural", "keiro-dsl-conformance-structural-nominals", "keiro-dsl-conformance-bare-containers", "keiro-dsl-conformance-calendar-days", "keiro-dsl-conformance-structural-text-sets", "keiro-dsl-conformance-refined-base16", "keiro-dsl-conformance-mapped-queue", "keiro-dsl-conformance-mapped-readmodel", "keiro-dsl-conformance-import-planning", "keiro-dsl-conformance-codec-compare", "keiro-dsl-conformance-replay", "keiro-dsl-conformance-snapshot", "keiro-dsl-conformance-skeletons", "keiro-dsl-conformance-skeletons-language6", "keiro-dsl-conformance-coldstart", "keiro-dsl-conformance-contract", "keiro-dsl-conformance-contract-declared-id", "keiro-dsl-conformance-contract-list-fields", "keiro-dsl-conformance-contract-foreign-event", "keiro-dsl-conformance-contract-rollout", "keiro-dsl-conformance-contract-v1-compat", "keiro-dsl-conformance-intake-runtime", "keiro-dsl-conformance-intake-delegated", "keiro-dsl-conformance-intake-delegated-noop", "keiro-dsl-conformance-intake-full", "keiro-dsl-conformance-publisher-runtime", "keiro-dsl-conformance-queue", "keiro-dsl-conformance-queue-runtime", "keiro-dsl-conformance-readmodel-runtime", "keiro-dsl-conformance-keyword-segments", "keiro-dsl-conformance-projection-catalog", "keiro-dsl-conformance-dispatch-full", "keiro-dsl-conformance-workflow", "keiro-dsl-conformance-workflow-runtime", "keiro-dsl-conformance-process-full", "keiro-dsl-conformance-workflow-full", "keiro-dsl-conformance-process-runtime", "keiro-dsl-conformance-process-reactions", "keiro-dsl-conformance-topology-machine", "keiro-dsl-conformance-process-timers", "keiro-dsl-conformance-process-state-authority", "keiro-dsl-conformance-router-runtime", "keiro-dsl-conformance-declarative-router", "keiro-dsl-conformance-router", "keiro-dsl-conformance-router-full", "keiro-dsl-conformance-newsurface", "keiro-dsl-conformance-process", "keiro-dsl-conformance-v2", "keiro-dsl-conformance-id-domain-migration", "keiro-dsl-conformance-id-admission-domains", "keiro-dsl-conformance-checked-mapping-replay", "keiro-dsl-conformance-mapped-register-construction", "keiro-dsl-conformance-initial-guarded-pair", "keiro-dsl-conformance-replay-disjointness", "keiro-dsl-conformance-mapped-structural-enum-equality", "keiro-dsl-conformance-workflow-fragment"],
+    "keiro-dsl/test/conformance-service-package/runtime/src/keiro-dsl-conformance.workspace.workspace-proof/keiro-workspace-proof-conformance.cabal": ["conformance"],
+    "keiro-migrations/keiro-migrations.cabal": ["keiro-migrations-test", "keiro-migrations-legacy-test"],
+    "keiro-ops-http/keiro-ops-http.cabal": ["keiro-ops-http-test"],
+    "keiro-ops/keiro-ops.cabal": ["keiro-ops-test"],
+    "keiro-pgmq/keiro-pgmq.cabal": ["keiro-pgmq-test"],
+    "keiro-test-support/keiro-test-support.cabal": ["keiro-test-support-test"],
+    "keiro/keiro.cabal": ["keiro-test", "keiro-retention", "workflow-recording-test"]
+  },
+  "retiredInvocations": [
+    "check-replay-compatibility.py",
+    "check-checked-mapping-release.py",
+    "id-domain-migration-mutation-test.sh",
+    "keiro-dsl-codec-compare-artifact-info.cabal"
+  ]
+}

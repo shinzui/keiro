@@ -19,7 +19,7 @@ verify:
 # so a stale inventory or an invalid document fails before the long Haskell
 # build and test run instead of after it.
 [private]
-_verify: release-static mapped-structural-enum-equality-proof consumer-enum-literal-proof mapped-register-construction-proof process-compose-check jitsurei-verify haskell-verify adr-validate research-validate capabilities-validate reviews-validate bug-reports-validate user-documentation-validate terminology-validate extension-policy dsl-api-boundaries topology-schema-validate keiro-reexports record-migration-policy generated-name-policy conformance-corpus-policy process-reaction-proof service-package-proof initial-hole-proof replay-compatibility checked-mapping-adoption
+_verify: release-static mapped-structural-enum-equality-proof consumer-enum-literal-proof mapped-register-construction-proof process-compose-check jitsurei-verify haskell-verify adr-validate research-validate capabilities-validate reviews-validate bug-reports-validate user-documentation-validate terminology-validate extension-policy dsl-api-boundaries topology-schema-validate keiro-reexports record-migration-policy generated-name-policy conformance-corpus-policy compatibility-retirement-policy process-reaction-proof service-package-proof initial-hole-proof replay-compatibility checked-mapping-adoption
     cabal test keiro-migrations-test
 
 # Run before compilation. Registry reachability and generated inventories must
@@ -100,6 +100,11 @@ corpus-regen:
 [group('meta')]
 conformance-corpus-policy:
     scripts/check-conformance-corpus.sh
+
+[group('meta')]
+compatibility-retirement-policy:
+    python3 scripts/check-compatibility-retirement.py docs/maintenance/pre-1.0-compatibility-retirement.json
+    python3 -m unittest discover -s scripts/tests -p test_compatibility_retirement.py
 
 [group('meta')]
 initial-hole-proof:

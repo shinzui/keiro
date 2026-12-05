@@ -31,6 +31,11 @@ provenance:
       at: 2026-11-04T05:40:33Z
       mode: "update"
       note: "Require Language 6 to refuse non-reaction process bodies and ungrouped read models before D, fix misplaced-preamble ordering, pin positional managers as current writers, name exact retired workflow readers, refresh inventory and consumers, add negative acceptance tests"
+    - model: "gpt-6.2-sol"
+      harness: "codex-cli"
+      at: 2026-12-05T04:25:57Z
+      mode: "implement"
+      note: "Implement Language 6 deprecation, seed retirement and consumer inventories, and begin additive current coverage"
   reviews:
     - model: "gpt-6-astra"
       harness: "codex-cli"
@@ -61,7 +66,7 @@ Every old test of functionality that remains supported must be migrated to Langu
 
 Every known consumer will be asked to migrate to Language 6 soon, during the preparation/deprecation period. Consumer readiness includes both source/API migration and a decision about existing data and in-flight work. An updated language declaration alone does not migrate stored data. Release R requires a fresh supported environment or an explicit application-owned migration/rebuild into its current data contract; it does not promise a seamless upgrade for old histories. Producing the migration requests and readiness inventory is in scope; sending notices, changing consumer checkouts, deployment, and data deletion are separate actions.
 
-This document plans the change. No implementation, package publication, deployment, or production data operation has happened. Package mergers and general build-system replacement are outside this plan. The separately authored [Plan 305](305-reuse-dsl-conformance-builds-and-pilot-buck2.md) concerns build reuse; this plan reduces the obsolete work those builds would otherwise perform. Reuse its measurement tooling if implemented, but do not make retirement depend on its optional Buck2 experiment. If its selected codec-comparison target is retired here, record a current-contract replacement before either plan claims that workload as acceptance evidence.
+The implementation has reached deprecation preparation. Package publication is the gate between that work and removal. Package mergers and general build-system replacement are outside this plan. The separately authored [Plan 305](305-reuse-dsl-conformance-builds-and-pilot-buck2.md) concerns build reuse; this plan reduces the obsolete work those builds would otherwise perform. Reuse its measurement tooling if implemented, but do not make retirement depend on its optional Buck2 experiment. If its selected codec-comparison target is retired here, record a current-contract replacement before either plan claims that workload as acceptance evidence.
 
 
 ## Progress
@@ -75,6 +80,9 @@ This document plans the change. No implementation, package publication, deployme
 - [ ] M5: Consolidate public runtime APIs, removing their obsolete implementations.
 - [ ] M6: End retired data support; delete historical readers, coverage, comparison harnesses, and recurring old-release gates while retaining current-contract replay/recovery coverage.
 - [ ] M7: Verify current-only coverage and actual compile/test work reduction, prepare release R, and distill the final policy into ADRs.
+
+
+Implementation handoff (2026-12-05): [The retirement inventory](../maintenance/pre-1.0-compatibility-retirement.json) records the baseline revision, retirement candidates, existing checked-mapping promises, Cabal and source inventories, and 23 prepared consumer requests. The checker and five mutation cases pass. Suite-level mappings are the starting point for the remaining assertion-by-assertion review. Source and data readiness remain unknown where only local declarations or imports could be inspected. Language 6 now requires reactions and grouped read models, and the CLI proof covers predecessor execution, denied-warning reporting on a workspace member, current starters, round trips, and repeated scaffolding with an unchanged Hole. M3 has a separate compiled Language 6 skeleton corpus beside the frozen Language 4 one. Continue the remaining additive migrations and record proof for every supported replacement before D publication and removal.
 
 
 ## Surprises & Discoveries
@@ -98,6 +106,13 @@ Discovery (2026-11-03): `keiro-dsl/src/Keiro/Dsl/Parser/Document.hs` reports `Mi
 Discovery (2026-11-03): The workflow fallbacks split cleanly once each writer is traced. `sleepTimerPayload` in `keiro/src/Keiro/Workflow/Sleep.hs` always writes `gen`, so the gen-less branch of `parseSleepPayload`, `matchSleepTimerGeneration`, and the `fromMaybe currentGen` in `workflowSleepFireAction` serve only timers armed before generation pinning (the "legacy payloads" ADR-7 describes). `childOkEnvelope` in `keiro/src/Keiro/Workflow/Child.hs` always writes `{"ok": …}`, so the raw-value success fallback in `decodeChildResult` serves only pre-envelope parent journals. `allocateAwakeableId` in `keiro/src/Keiro/Workflow/Awakeable.hs` probes up to two deterministic generation-0 ids with `lookupAwakeable` before allocating a random id; a fresh current environment always misses, so the probe is retired-row adoption that costs database reads on every generation-0 named awakeable. By contrast the generation-0 layout of `sleepTimerId` and the generation-0 stream name in `workflowGenerationStreamName` are written by every fresh workflow today. `keiro-dsl/src/Keiro/Dsl/Skeleton.hs` emits `currentStableLanguageVersion`, so `keiro-dsl new` moves to 6 only when D marks 6 stable; the `frozen` `keiro-dsl/test/conformance-skeletons` corpus is a Language 4 snapshot of that output and its ledger records Language 4 as stable.
 
 Discovery (2026-11-03): The existing `keiro.checked-mapping-release/v1` manifest at `keiro-dsl/test/fixtures/checked-mapping-replay-workspace/release-manifest.json` already lists eight `retainedImplementations` (for example the calendar-day v1 historical reader `parseCalendarDayText` in `keiro-core/src/Keiro/Codec/CalendarDay.hs`) and records its `implementation-retirement` gate with `legacyReadersRetained: true`; those are prior retention promises that M1 must classify rather than silently drop. Ledger parsers default missing rows to old meanings: `WorkspaceRecord.parseSourceLanguages` assigns `LegacyUnversioned` to every member when no `source-language` row exists, `parseLanguageContract` then infers the Language 1 contract, and `parseNamingEdition` defaults to `LegacyNamingV1`. `keiro/test/Compatibility/ReadModel011.hs` is compile-only coverage of the 0.11 read-model spellings. `jitsurei/src/Jitsurei/OncallRoster.hs`, `AgentQualRouter.hs`, and `ReadModels.hs` still build `ReadModel` records with `defaultConsistency`/`strongScope` and call `registerReadModel`; `FulfillmentProcess.hs` and `EscalationProcess.hs` run `runProcessManagerOnce`. `keiro-dsl/src/Keiro/Dsl/RouterSelection.hs` hard-codes the message "requires language keiro-dsl 5".
+
+
+Discovery (2026-12-05): At baseline `4cafc829`, the repository declares 67 DSL test suites and the conformance baseline accounts for 63 generated or comparative components. The isolated Nix build compiled 1,493 module invocations in 320.23 s. All 67 DSL suites passed in 495.69 s after the build, including 1,020 examples in the main suite. Cabal reconfigured some components in the test run and there was concurrent local compilation. This sample records existing cost. The repeated timings and edit workflows from the code-equivalent Plan 305 run are in [the build reuse results](../conformance/build-reuse-and-buck2-results.md). M7 still needs matched samples.
+
+Discovery (2026-12-05): The Language 6 topology examples for hospital capacity and both incident-command variants used ungrouped read models and legacy positional process bodies. They now use projection catalogs and reaction timers. Their topology expectations cover the catalog ownership and existing routing edges. The separate test of the legacy `projects` relation remains part of D coverage.
+
+Discovery (2026-12-05): Mori reports 23 dependent projects, adding `mori://shinzui/kikan-dev` and `mori://tan/agent-reputation-service` since the earlier inventory. Local tracked-source inspection found DSL among consumers whose package declarations named runtime packages only, including `mori://shinzui/kawa`, `mori://shinzui/mori`, `mori://shinzui/rei`, and `mori://tan/notification-hub`. The inventory records declarations and available deprecated API call-site counts separately from readiness results.
 
 
 ## Decision Log
@@ -135,6 +150,9 @@ Decision (2026-11-03): Hand-written positional process managers are current writ
 Decision (2026-11-03): The retired workflow readers are exactly the gen-less sleep payload branch (`parseSleepPayload` yielding no generation, `matchSleepTimerGeneration`, and the `fromMaybe currentGen` fallback in `workflowSleepFireAction`), the raw-value success fallback in `decodeChildResult`, and the generation-0 adoption probes in `allocateAwakeableId`. At R an unsupported sleep payload or raw child value is an explicit decode failure surfaced through the existing worker failure path and is never appended to any generation; the child case throws `WorkflowStepDecodeError`. Generation-0 sleep timer ids, generation-0 stream names, ADR-5 step-index recovery, the non-sleep process-timer dispatch fallback, and `ChildCancelled` as the decode fallback for an unrecognized stored child status (a current defensive rule shared with `Keiro.Timer.Schema`) remain current and tested.
 
 Decision (2026-11-03): M4 preserves the misplaced-preamble report by scanning for a later `language` clause before deciding `MissingLanguageDeclaration`. The required R outcomes are: no declaration anywhere → `MissingLanguageDeclaration`; a preamble that is not the first clause → `MisplacedLanguagePreamble`; two preambles → `DuplicateLanguagePreamble`; `language keiro-dsl 1` through `5` first → `RetiredLanguageVersion`; zero or malformed → `InvalidLanguageVersion`; `7` or higher → `UnsupportedLanguageVersion`; a contextual identifier spelled `language` inside a body is untouched. The 0.7 frontend-compatibility manifest's reject rows are rebuilt as Language 6 fixtures with the same codes; its accept rows for Languages 1–3 are deleted with the corpus.
+
+
+Decision (2026-12-05): The deprecation target is `0.27.0.0` and the proposed removal target is `0.28.0.0`. Hackage and the upstream package tags agreed on `0.26.0.0` as the latest published set at preparation time. The targets reflect the PVP breaking version step and remain subject to rechecking before the release version bump. D must be published with cutoff guidance before the removal code starts.
 
 
 ## Outcomes & Retrospective
