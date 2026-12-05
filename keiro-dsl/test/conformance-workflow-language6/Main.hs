@@ -54,6 +54,17 @@ main = do
       third <- runReservation
       assert "the next generation restores the delivered payload in its seed" (third == Completed "confirmed summary after first-generation")
 
+      completionId <- expectRight (mkWorkflowId "language-6-completion")
+      completionAwait <- newIORef Nothing
+      let runCompletion = expectRight =<< runStore (runWorkflowWith options Runtime.workflowName completionId (awaitConfirmation completionAwait))
+      suspended <- runCompletion
+      assert "a generated await also suspends a single-generation workflow" (suspended == Suspended)
+      completionSignal <- readIORef completionAwait >>= maybe (fail "no generated completion await ID") pure
+      transitioned <- expectRight =<< runStore (signalAwakeable completionSignal ("confirmed" :: Text))
+      assert "signalling the single-generation await transitions the row" transitioned
+      completed <- runCompletion
+      assert "the single-generation workflow completes with the delivered payload" (completed == Completed "confirmed")
+
 proveWorkflowFacts :: IO ()
 proveWorkflowFacts = do
   let expected =
@@ -89,13 +100,17 @@ reservationWorkflow returnedId = do
       fraudCheckActive <- patch (PatchId "fraud-check-v2")
       when fraudCheckActive $
         void (step (StepName "fraud-check") (pure ("clear" :: Text)))
-      (awakeableId, awaitConfirmation) <- Runtime.allocateDeclaredAwait Runtime.reservationConfirmationAwait
-      liftIO (writeIORef returnedId (Just awakeableId))
-      confirmed <- awaitConfirmation
+      confirmed <- awaitConfirmation returnedId
       _ <- step (StepName "release-or-retain-capacity") (pure ("released" :: Text))
       summary <- step (StepName "summarize-reservation") (pure (confirmed <> " summary"))
       continueAsNew (RolloverSeed (summary <> " after " <> seed))
     else pure seed
+
+awaitConfirmation :: (Workflow :> es, Store :> es, IOE :> es) => IORef (Maybe AwakeableId) -> Eff es Text
+awaitConfirmation returnedId = do
+  (awakeableId, waitForConfirmation) <- Runtime.allocateDeclaredAwait Runtime.reservationConfirmationAwait
+  liftIO (writeIORef returnedId (Just awakeableId))
+  waitForConfirmation
 
 expectRight :: (Show problem) => Either problem value -> IO value
 expectRight = either (fail . show) pure

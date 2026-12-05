@@ -3,10 +3,10 @@ module Main (main) where
 import Conformance.IdAdmissionDomains.Bindings qualified as Bindings
 import Conformance.IdAdmissionDomains.Domain (IdentityEnvelope (..))
 import Control.Monad (forM_, unless)
-import Data.Aeson (Value (..))
+import Data.Aeson (Value (..), withObject, (.:))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
-import Data.Aeson.Types (parseEither)
+import Data.Aeson.Types (Parser, parseEither)
 import Data.Either (isLeft)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
@@ -43,7 +43,8 @@ main = do
                ("public contract preserves UUIDv5", parseIdentitiesPayload (encodeIdentitiesPayload contractPayload) == Right contractPayload),
                ("queue payload preserves nested and direct IDs", parseIdentityWork (encodeIdentityWork queuePayload) == Right queuePayload),
                ("implicit wrong versions remain rejected", isRejected (parseLegacyId "legacy_00041061050r3gg28a1c60t3gf")),
-               ("malformed identifiers are rejected by current construction and event decode", malformedAdmissionRejected),
+               ("malformed identifiers fail current admission at the owning field", malformedAdmissionRejected),
+               ("current event replay preserves the same raw identifier", retainedIdentifierReplays),
                ("wrong prefixes remain rejected", isRejected (parseLegacyId "other_58kj0y515rbwebzaxwzzknjqnk"))
              ]
   forM_ assertions $ \(label, passed) -> putStrLn ((if passed then "PASS  " else "FAIL  ") <> label)
@@ -60,14 +61,26 @@ isRejected = either (const True) (const False)
 
 malformedAdmissionRejected :: Bool
 malformedAdmissionRejected =
-  isRejected (parseLegacyId raw) && case parseIdentityLedgerEvent kind invalidPayload of
-    Left reason -> "legacyId" `T.isInfixOf` reason
+  isRejected (parseLegacyId malformedIdentifier) && case parseEither parseNewAdmission malformedIdentifierEvent of
+    Left reason -> "$.legacyId" `T.isInfixOf` T.pack reason
     Right _ -> False
   where
-    raw = "legacy_NOT-TYPEID"
+    parseNewAdmission = withObject "IdentityAdmission" (.: "legacyId") :: Value -> Parser LegacyId
+
+retainedIdentifierReplays :: Bool
+retainedIdentifierReplays =
+  case parseIdentityLedgerEvent (EventType "IdentityRecorded") malformedIdentifierEvent of
+    Right (IdentityRecorded payload) -> legacyIdText payload.legacyId == malformedIdentifier
+    _ -> False
+
+malformedIdentifier :: Text
+malformedIdentifier = "legacy_NOT-TYPEID"
+
+malformedIdentifierEvent :: Value
+malformedIdentifierEvent =
+  replaceObjectField "legacyId" (String malformedIdentifier) (encodeIdentityLedgerEvent event)
+  where
     event = IdentityRecorded (IdentityRecordedData Bindings.uuidV5 Bindings.mixedEnvelope)
-    kind = eventType identityLedgerCodec event
-    invalidPayload = replaceObjectField "legacyId" (String raw) (encodeIdentityLedgerEvent event)
 
 serializedMultiEventReplay :: Bool
 serializedMultiEventReplay =

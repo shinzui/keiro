@@ -56,6 +56,23 @@ refuse() {
   rg -F "[$expected]" "$scratch/stderr"
 }
 
+printf 'language keiro-dsl 6\nlanguage keiro-dsl 6\ncontext probe\n' > "$scratch/invalid.keiro"
+refuse DuplicateLanguagePreamble check "$scratch/invalid.keiro"
+printf 'context probe\n\nlanguage keiro-dsl 6\n' > "$scratch/invalid.keiro"
+refuse MisplacedLanguagePreamble check "$scratch/invalid.keiro"
+rg -F 'invalid.keiro:3:1:' "$scratch/stderr"
+for version in 0 malformed; do
+  printf 'language keiro-dsl %s\ncontext probe\n' "$version" > "$scratch/invalid.keiro"
+  refuse InvalidLanguageVersion check "$scratch/invalid.keiro"
+done
+printf 'language keiro-dsl 999999\ncontext probe\n' > "$scratch/invalid.keiro"
+refuse UnsupportedLanguageVersion check "$scratch/invalid.keiro"
+
+fixtures=keiro-dsl/test/fixtures
+refuse ProcessReactionsRequired scaffold "$fixtures/language-6-process-reactions-required.keiro" --out "$scratch/refused"
+refuse ReadModelGroupRequired scaffold "$fixtures/language-6-readmodel-group-required.keiro" --out "$scratch/refused"
+test ! -e "$scratch/refused"
+
 if [[ "$phase" == deprecation ]]; then
   for version in 1 2 3 4 5; do
     printf 'language keiro-dsl %s\ncontext old-language\n' "$version" > "$scratch/old.keiro"

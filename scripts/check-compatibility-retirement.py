@@ -14,11 +14,11 @@ from typing import Any
 SCHEMA = "keiro.compatibility-retirement/v1"
 CORPUS = Path("keiro-dsl/test/conformance-baseline.json")
 CHECKED_MAPPING = Path("keiro-dsl/test/fixtures/checked-mapping-replay-workspace/release-manifest.json")
-PREAMBLE = re.compile(r"^\s*language keiro-dsl ([0-9]+)\s*(?:#.*)?$")
+PREAMBLE = re.compile(r"^\s*language[ \t]+keiro-dsl[ \t]+([0-9]+)\s*(?:#.*)?$")
 # Only literal source starts are discoverable. Dynamically constructed inputs
 # need a named coverage entry identifying their owner and language selection.
-EMBEDDED = re.compile(r'"(?:language keiro-dsl [^"\\]*|context [^"\\]+)')
-EMBEDDED_VERSION = re.compile(r'"language keiro-dsl ([0-9]+)(?![0-9])(?=\\|")')
+EMBEDDED = re.compile(r"""["'](language keiro-dsl [^"'\\\r\n]*|context [^"'\\\r\n]+)""")
+EMBEDDED_VERSION = re.compile(r"language keiro-dsl ([0-9]+)(?![0-9])(?=\s|$)")
 INVOCATION_PATHS = ("Justfile", "cabal.project", ".github", "scripts", "keiro-dsl/test")
 
 
@@ -49,10 +49,11 @@ def inventory_sources(root: Path, files: list[str]) -> tuple[dict, dict]:
             values = Counter()
             text = (root / path).read_text()
             for match in EMBEDDED.finditer(text):
-                version = EMBEDDED_VERSION.match(text, match.start())
+                literal = match[1]
+                version = EMBEDDED_VERSION.match(literal)
                 if version and version[1] == "6":
                     continue
-                values[match[0][1:]] += 1
+                values[literal] += 1
             if values:
                 embedded[path] = dict(sorted(values.items()))
     return older, embedded
@@ -104,8 +105,18 @@ def validate(manifest: dict[str, Any], root: Path, phase: str) -> list[str]:
             if row["classification"] != "negative":
                 errors.append(f"non-6 or unclassified positive input at removal: {path}")
 
+    corpus_suites = json.loads((root / CORPUS).read_text())["compiledSuites"]
     mappings = manifest["coverageMappings"]
     for key, row in mappings.items():
+        if phase == "deprecation" and (old_test := row.get("oldTest")):
+            path = root / old_test
+            if not path.is_file():
+                errors.append(f"deprecation test is missing: {old_test}")
+            else:
+                contents = path.read_text()
+                for label in row["oldAssertionLabels"]:
+                    if label not in contents:
+                        errors.append(f"deprecation assertion is missing: {old_test} ({label})")
         status = row["status"]
         if status == "planned":
             if phase == "removal":
@@ -117,14 +128,23 @@ def validate(manifest: dict[str, Any], root: Path, phase: str) -> list[str]:
         current = row["replacement"]
         if current["kind"] != "retired":
             test = root / current["test"]
-            if not test.is_file() or current["assertion"] not in test.read_text():
+            anchors = [current["assertion"], *current.get("additionalAssertions", [])]
+            contents = test.read_text() if test.is_file() else ""
+            if any(not anchor or anchor not in contents for anchor in anchors):
                 errors.append(f"replacement assertion missing: {key}")
             if current["kind"] == "language-6":
                 for source in current["sources"]:
                     path = root / source
                     if not path.is_file() or source_version(path.read_text()) != 6:
                         errors.append(f"replacement source does not select Language 6: {source}")
-                if not current["sources"]:
+                component = current.get("compiledComponent")
+                current_skeleton = any(
+                    suite["component"] == component
+                    and suite.get("languageVersion") == 6
+                    and suite["generation"] == "skeletons"
+                    for suite in corpus_suites
+                )
+                if not current["sources"] and not current_skeleton:
                     errors.append(f"replacement sources missing: {key}")
             elif current["kind"] != "current-runtime":
                 errors.append(f"unknown replacement kind: {key}")
@@ -136,7 +156,7 @@ def validate(manifest: dict[str, Any], root: Path, phase: str) -> list[str]:
         if not row["coverageMappings"] or set(row["coverageMappings"]) - mappings.keys():
             errors.append(f"missing coverage mapping for {path}")
 
-    for suite in json.loads((root / CORPUS).read_text())["compiledSuites"]:
+    for suite in corpus_suites:
         component = suite["component"]
         if suite.get("languageVersion") != 6 and component not in mappings:
             errors.append(f"missing compiled suite mapping: {component}")
