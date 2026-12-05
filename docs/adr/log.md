@@ -1,5 +1,8 @@
 # Bundle Update Log
 
+## 2026-12-05
+* **Addition**: ADR-67 records locked, configuration-keyed conformance build workspaces and keeps Buck2 through cabal-buck2 an optional developer pilot (plan 305).
+
 ## 2026-12-03
 
 * **Addition**: ADR-66 records fragment ownership, composition validation, evolution verdicts and database-free recording.
