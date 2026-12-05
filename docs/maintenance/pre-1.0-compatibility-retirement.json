@@ -2,7 +2,7 @@
   "schema": "keiro.compatibility-retirement/v1",
   "phase": "deprecation",
   "baselineRevision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
-  "candidateRevision": "7192ab798055477472744f8b93e1394b23ad6aea",
+  "candidateRevision": "109729ff5f53e8b970329fbf7af6f2d9df4942f4",
   "releases": {
     "deprecation": {
       "plannedVersion": "0.27.0.0"
@@ -1299,11 +1299,11 @@
   ],
   "coverageMappings": {
     "frontend": {"oldCase": "Older source fixtures and embedded grammar cases", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}},
-    "behavior": {"oldCase": "Current checks on legacy generator and harness paths", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-service-package/runtime/src/keiro-dsl-conformance.workspace.workspace-proof", "assertion": "main", "sources": []}},
+    "behavior": {"oldCase": "Current checks on legacy generator and harness paths", "status": "planned", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-history-dependent-holes/Main.hs", "assertion": "behavior conformance passes", "sources": ["keiro-dsl/test/fixtures/history-dependent-holes.keiro"]}},
     "skeleton": {"oldCase": "Frozen language-4 skeleton generation and compilation", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}},
     "read-model": {"oldCase": "Deprecated read model, registration and rebuild", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-projection-catalog/Main.hs", "assertion": "main", "sources": []}},
-    "workflow": {"oldCase": "Workflow protocol continuation, timers, awakeables and child results", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro/test/WorkflowSpec.hs", "assertion": "main", "sources": []}},
-    "position": {"oldCase": "Positional and pre-UTF-8 deterministic identities", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro/test/RouterSpec.hs", "assertion": "main", "sources": []}},
+    "workflow": {"oldCase": "Workflow protocol continuation, timers, awakeables and child results", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro/test/Main.hs", "assertion": "delivers an awakeable shadowed by a snapshot on a later run", "additionalAssertions": ["allocates a fresh awakeable for the same label after continueAsNew", "delivers an honest child result equal to the old cancellation sentinel", "throws WorkflowStepDecodeError when an enveloped child result has the wrong type"], "sources": []}},
+    "position": {"oldCase": "Positional and pre-UTF-8 deterministic identities", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro/test/Main.hs", "assertion": "freezes target-keyed process-reaction ids and their byte preimage", "additionalAssertions": ["encodes colon-bearing and non-ASCII id components without collisions", "RouterSelection preserves target-keyed stable union across result drift"], "sources": []}},
     "ledger": {"oldCase": "Obsolete record adoption and current ledger regeneration", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}},
     "codecs": {"oldCase": "Retained checked codec round trips and admissions", "status": "planned", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-checked-mapping-replay/Main.hs", "assertion": "main", "sources": ["keiro-dsl/test/fixtures/checked-mapping-replay-workspace/domain/service.keiro"]}},
     "keiro-dsl-conformance": {"oldCase": "keiro-dsl/test/conformance/Main.hs (published Language 4 canonical reservation aggregate proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}, "oldTest": "keiro-dsl/test/conformance/Main.hs", "oldAssertionLabels": []},
@@ -1358,7 +1358,39 @@
       }
     },
     "keiro-dsl-conformance-skeletons": {"oldCase": "keiro-dsl/test/conformance-skeletons/Main.hs (compiled released-language-4 skeleton corpus retained without unrelated banner rewrites)", "status": "verified", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-skeletons-language6/Main.hs", "assertion": "harnessAssertions", "additionalAssertions": ["workflowFacts.body", "Language 6 skeletons compile"], "sources": [], "compiledComponent": "keiro-dsl-conformance-skeletons-language6"}, "oldTest": "keiro-dsl/test/conformance-skeletons/Main.hs", "oldAssertionLabels": [], "evidence": {"result": "pass", "revision": "1c6612133c30c5299c274d13b2839edd175d5b77", "command": "nix develop -c cabal test keiro-dsl:tests --enable-tests --test-show-details=direct", "scope": "The skeleton component passed independently in this run."}},
-    "keiro-dsl-conformance-coldstart": {"oldCase": "keiro-dsl/test/conformance-coldstart/Main.hs (published Language 4 cold-start subscription proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/Main.hs", "assertion": "main", "sources": []}, "oldTest": "keiro-dsl/test/conformance-coldstart/Main.hs", "oldAssertionLabels": []},
+    "keiro-dsl-conformance-coldstart": {
+      "oldCase": "Published Language 4 cold-start subscription compilation and generated harness",
+      "status": "verified",
+      "replacement": {
+        "kind": "language-6",
+        "test": "keiro-dsl/test/conformance-history-dependent-holes/Generated/HistoryDependentHoles/Assignment/Harness.hs",
+        "assertion": "accepts SetProperty from AssignmentActive",
+        "additionalAssertions": [
+          "validateTransducer is empty",
+          "golden round-trip: PropertySet",
+          "golden round-trip: PropertyCleared",
+          "forward/replay equality: SetProperty from AssignmentActive",
+          "hole witness verified",
+          "register values"
+        ],
+        "sources": ["keiro-dsl/test/fixtures/history-dependent-holes.keiro"]
+      },
+      "oldTest": "keiro-dsl/test/conformance-coldstart/Generated/Billing/Subscription/Harness.hs",
+      "oldAssertionLabels": [
+        "validateTransducer is empty",
+        "golden round-trip: SubscriptionActivated",
+        "golden round-trip: SubscriptionCancelled",
+        "accepts ActivateSubscription from SubscriptionInactive",
+        "forward/replay equality: ActivateSubscription from SubscriptionInactive",
+        "register plan"
+      ],
+      "assertionDisposition": "The current driver compiles and exercises application-owned transition Holes with generated behavior conformance. Its generated harness validates the transducer, round-trips the emitted events, and compares the vertex and registers after encoded replay. The deprecation CLI proof separately verifies starter generation and repeated Hole preservation.",
+      "evidence": {
+        "result": "pass",
+        "revision": "872f4067a02602bc7a3f4cb89326d95d6311c410",
+        "command": "nix develop -c cabal test keiro-dsl:tests --enable-tests --test-show-details=direct"
+      }
+    },
     "keiro-dsl-conformance-contract": {"oldCase": "keiro-dsl/test/conformance-contract/Main.hs (published Language 4 typed contract and field-identity selector/wire-key proof)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-contract-declared-id/Main.hs", "assertion": "main", "sources": []}, "oldTest": "keiro-dsl/test/conformance-contract/Main.hs", "oldAssertionLabels": ["IncidentTransferNeedDeclared round-trip", "TransferReservationAccepted round-trip", "contract selectors are distinct from wire keys", "topic constants exported"]},
     "keiro-dsl-conformance-contract-rollout": {"oldCase": "keiro-dsl/test/conformance-contract-rollout/Main.hs (two versions of one candidate contract source, scaffolded under Before and After module roots from test/fixtures/contract-rollout-before.keiro and test/fixtures/contract-rollout-after.keiro, decode each other's output in the rollout order keiro-dsl diff reports)", "status": "planned", "replacement": {"kind": "current-runtime", "test": "keiro-dsl/test/conformance-contract-declared-id/Main.hs", "assertion": "main", "sources": []}, "oldTest": "keiro-dsl/test/conformance-contract-rollout/Main.hs", "oldAssertionLabels": ["a reversed verdict is detected", "an absent body key is rejected, not defaulted", "body key to envelope: diff reports the rollout the behaviour requires", "body key to envelope: the new consumer reads the old producer's message", "body key to envelope: the old consumer rejects a new message without the key", "envelope to body key: diff reports the rollout the behaviour requires", "envelope to body key: the new consumer rejects an old message without the key", "envelope to body key: the old consumer reads the new producer's message", "optional field added: diff reports no rollout constraint", "optional field added: the new consumer reads an old message as Nothing", "optional field added: the old consumer reads a new message carrying the key", "optional field removed: diff reports a rollout the behaviour admits", "optional to required: diff reports the rollout the behaviour requires", "optional to required: the new consumer rejects an old message that omits the key", "optional to required: the new consumer rejects it naming the key", "optional to required: the old consumer reads the new producer's message", "required to optional: diff reports the rollout the behaviour requires", "required to optional: the new consumer reads the old producer's message", "required to optional: the old consumer rejects a new message that omits the key"]},
     "keiro-dsl-conformance-contract-v1-compat": {
@@ -1781,6 +1813,13 @@
       "runtimeCommand": "nix develop -c cabal test keiro:keiro-test keiro:workflow-recording-test keiro:keiro-retention --enable-tests --test-show-details=direct",
       "reactionCommand": "nix develop -c just process-reaction-proof",
       "result": "pass"
+    },
+    "repositoryVerification": {
+      "revision": "109729ff5f53e8b970329fbf7af6f2d9df4942f4",
+      "command": "nix develop -c just verify",
+      "result": "failed",
+      "failure": "keiro-test projection cutover fault injection received PostgreSQL 57014 instead of VersionedCutoverDeadlineExceeded",
+      "rerun": "The cutover case passed in isolation with seed 34871386. Static, corpus, reaction, topology, generated service, Hole mutation, retention, PGMQ, Ops, HTTP, Jitsurei, and migration checks passed across the separate runs."
     },
     "consumerSourceChecks": {
       "pass": 12,
