@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Language 6 is the sole pre-1.0 coverage and data-support baseline
 description: A staged pre-1.0 breaking release ends retired source and data contracts, migrates supported functionality tests to Language 6, and deletes historical compatibility coverage and implementations.
-timestamp: 2026-12-05T04:23:00Z
+timestamp: 2026-12-05T04:47:00Z
 docId: ADR-49
 status: Accepted
 date: 2026-10-05
@@ -70,6 +70,12 @@ and current identity vectors remain correctness obligations. Within that support
 baseline, removing a required reader or changing data interpretation still needs
 compatible evolution or an explicit new policy. An ended support promise is not
 a claim that incompatible old/new observations are equal.
+
+Current generated replay can preserve retained raw text for a direct nominal
+identifier whose new-admission constructor rejects that spelling. The
+Language 6 admission-domain proof pins both boundaries. Keep that replay
+behavior where the current codec uses it.
+
 
 Prepare a migration request and readiness record for every known consumer during
 D preparation. Source/API readiness and data/work readiness are distinct. R

@@ -115,6 +115,11 @@ Discovery (2026-12-05): The Language 6 topology examples for hospital capacity a
 Discovery (2026-12-05): Mori reports 23 dependent projects, adding `mori://shinzui/kikan-dev` and `mori://tan/agent-reputation-service` since the earlier inventory. Local tracked-source inspection found DSL among consumers whose package declarations named runtime packages only, including `mori://shinzui/kawa`, `mori://shinzui/mori`, `mori://shinzui/rei`, and `mori://tan/notification-hub`. The inventory records declarations and available deprecated API call-site counts separately from readiness results.
 
 
+Discovery (2026-12-05): Compiling the Language 6 process starter exposed two existing generator gaps. Its manifest omitted direct dependencies used by reaction decoders and timer fingerprints. Its timer runner also always generated calls for the process target aggregate, even when the declaration named the saga. The generator now directs timer fire to the declared aggregate, uses the saga stream category for saga timers, and supplies text for an explicit `timer.id` binding. The compiled Language 6 starter covers that path.
+
+Discovery (2026-12-05): The current Language 6 generated event decoder for direct retained nominal IDs preserves the raw stored identifier text even when the public constructor and new-admission decoder reject it. The Language 6 admission-domain proof pins both outcomes. This reader is a current supported form and its continued availability is recorded separately from retired source readers.
+
+
 ## Decision Log
 
 
@@ -164,6 +169,13 @@ Planning revision (2026-10-05): The plan now targets retirement of old data supp
 Review update (2026-10-26): The seven implementation milestones remain unstarted. The revised plan protects current generation-0 and recovery semantics, keeps D coverage until publication, and requires measured speed evidence plus the existing release gate. Planning checks verified Z3 4.16.0, the DSL API boundary policy, and generated-import reexports inside the Nix shell. Full builds, runtime tests, and before/after timings were not run for this documentation-only change.
 
 Review update (2026-11-03): Still unstarted. This review traced every named legacy path to its current writers and found three gaps that would have produced bugs or coverage loss if the milestones had been executed as written: Language 6 still admits the legacy process body and uncatalogued read model whose generated output M5 deletes the runtime for; the missing-declaration refusal would have erased the misplaced-preamble diagnostic; and M5's process wording could be read as deleting the hand-written positional manager runner that `jitsurei` and runtime consumers write with today. The plan now fixes each with an explicit decision and acceptance test. Inventory counts, versions, consumers, and the `verify`/`release-gate` wiring were refreshed against the working tree; Z3 4.16.0 and `okf` 0.12.0.0 were confirmed in the Nix shell. No build, test, or timing was run.
+
+
+Implementation checkpoint (2026-12-05): The deprecation smoke proof passes for ordinary source and workspace JSON reports. It also checks all public skeleton names, pretty-print stability, repeated Hole preservation, source-selection diagnostics, and scaffold refusal before writes. The Language 6 skeleton and consolidated workflow suites compile and run from unpacked source distributions. The workflow proof covers the published facts and journal keys, opaque allocation and signalling, completion with the delivered payload, and a filled body continuing into the next generation. The retained raw-ID replay and new-admission field-attribution proof passes in Language 6. The manifest names current coverage for calendar-day, text-set, and base16 normalization without relying on the historical comparator for those assertions.
+
+The incremental baseline edited the first starter context literal and ran `cabal build keiro-dsl:tests` on the isolated baseline three times. Elapsed times were 21.12 s, 20.61 s, and 72.59 s, with one compiled module each time. Concurrent local work affected this series. Retain the spread and repeat the same case on matched configurations in M7.
+
+The remaining work before publication is the assertion-by-assertion migration for the planned rows, completion of the current-contract support evidence, and the D release preparation gate. Twelve local consumer workspace checks accepted Language 6 and two editor-tooling sample workspaces had unreadable members. Those checks establish source acceptance only. The final data-adoption decisions remain with the consumer projects.
 
 
 ## Context and Orientation

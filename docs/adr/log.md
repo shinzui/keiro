@@ -2,6 +2,9 @@
 
 ## 2026-12-05
 
+* **Update**: ADR-49 records the tested distinction between current direct nominal ID replay and new admission.
+
+
 * **Update**: ADR-16 and ADR-49 record Language 6 stable admission and the independent deprecation lifecycle.
 
 * **Addition**: ADR-67 records locked, configuration-keyed conformance build workspaces and keeps Buck2 through cabal-buck2 an optional developer pilot (plan 305).
