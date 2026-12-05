@@ -8582,14 +8582,14 @@ main = hspec $ do
       candidateTable <- case parseSpec "intake-table-v6.keiro" (T.replace "language keiro-dsl 4" "language keiro-dsl 6" publishedInput) of
         Left failure -> expectationFailure (T.unpack failure) >> fail "unreachable"
         Right value -> pure value
-      let oneInbox spec = case [intake | NIntake intake <- (.nodes) spec] of
+      let incidentInbox spec = case [intake | NIntake intake <- spec.nodes, intake.name == "incidentInbox"] of
             [intake] -> intake
-            values -> error ("expected one intake, got " <> show (length values))
-          delegatedIntake = oneInbox delegated
+            values -> error ("expected one incidentInbox, got " <> show (length values))
+          delegatedIntake = incidentInbox delegated
           delegatedModule = generatedTextEndingIn "Inbox.hs" (scaffoldIntake (defaultContext (delegated.context)) delegatedIntake)
           publishedSpec = either (error . T.unpack) id (parseSpec "intake-v4.keiro" publishedInput)
-          publishedModule = generatedTextEndingIn "Inbox.hs" (scaffoldIntake (defaultContext (publishedSpec.context)) (oneInbox publishedSpec))
-          candidateModule = generatedTextEndingIn "Inbox.hs" (scaffoldIntake (defaultContext (candidateTable.context)) (oneInbox candidateTable))
+          publishedModule = generatedTextEndingIn "Inbox.hs" (scaffoldIntake (defaultContext (publishedSpec.context)) (incidentInbox publishedSpec))
+          candidateModule = generatedTextEndingIn "Inbox.hs" (scaffoldIntake (defaultContext (candidateTable.context)) (incidentInbox candidateTable))
       (.idempotence) delegatedIntake `shouldBe` IdemDelegated
       delegatedModule `shouldSatisfy` T.isInfixOf "runInboxIntake metrics event delivery ="
       delegatedModule `shouldSatisfy` T.isInfixOf "runInboxDelegated metrics inboxDedupePolicy event delivery"
