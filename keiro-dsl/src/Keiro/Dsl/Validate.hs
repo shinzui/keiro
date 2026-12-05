@@ -4349,6 +4349,7 @@ processReactionDiagnosticCode = \case
   ProcessReaction.ProcessSilentArmMissing -> ProcessSilentArmMissing
   ProcessReaction.ProcessAcceptedArmUnverified -> ProcessAcceptedArmUnverified
   ProcessReaction.ProcessBindingTypeMismatch -> ProcessBindingTypeMismatch
+  ProcessReaction.ProcessTimerAmbiguousMarkedBenign -> AmbiguousMarkedBenign
 
 validateLegacyProcess :: EffectiveLanguageContract -> Spec -> ProcessNode -> InputDecl -> HandleNode -> TimerNode -> [Diagnostic]
 validateLegacyProcess languageContract spec p input handle timer =

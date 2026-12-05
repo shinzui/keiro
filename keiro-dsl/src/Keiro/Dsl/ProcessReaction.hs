@@ -15,6 +15,7 @@ module Keiro.Dsl.ProcessReaction
   )
 where
 
+import Control.Monad (when)
 import Crypto.Hash.SHA256 qualified as SHA256
 import Data.ByteString qualified as BS
 import Data.List (find, group, sort)
@@ -84,6 +85,7 @@ data ProcessReactionDiagnosticCode
   | ProcessSilentArmMissing
   | ProcessAcceptedArmUnverified
   | ProcessBindingTypeMismatch
+  | ProcessTimerAmbiguousMarkedBenign
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 data ProcessReactionDiagnostic = ProcessReactionDiagnostic
@@ -231,8 +233,12 @@ checkProcessReaction _languageContract graph spec process = case (.body) process
         requireSame ((.loc) timer) expected actual
 
     checkTimer symbols timer = do
-      aggregate <- requireAggregate ((.loc) timer) ((.target) ((.fire) timer))
-      command <- requireCommand ((.loc) timer) aggregate ((.command) ((.fire) timer))
+      let fire = (.fire) timer
+      when ((.onAmbiguous) ((.disposition) fire) == OFired) $
+        failure ((.loc) timer) ProcessTimerAmbiguousMarkedBenign $
+          "timer '" <> (.name) timer <> "' maps on-ambiguous => Fired; CommandAmbiguous means multiple aggregate edges matched. Use on-ambiguous Retry so the attempts ceiling dead-letters the definition bug"
+      aggregate <- requireAggregate ((.loc) timer) ((.target) fire)
+      command <- requireCommand ((.loc) timer) aggregate ((.command) fire)
       checkTimerFireBindings symbols timer aggregate command
 
     checkTimerFireBindings symbols timer aggregate command =
