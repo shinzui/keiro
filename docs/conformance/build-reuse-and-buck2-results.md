@@ -241,6 +241,14 @@ under `cabal test`, so codec comparison finds its package-relative fixtures;
 the PostgreSQL-backed process-reaction suite provisions its cluster through
 the same environment.
 
+When Plan 304 retires the historical comparator, use
+`keiro-dsl-conformance-aggregates-language6` for the current file-based codec
+workload. Its structural codec proof reads
+`keiro-dsl/test/golden-payloads/structural-conformance/ArtifactCatalog/ArtifactRecorded.v1.json`
+and compares exact current event bytes. Removing the file fails that proof.
+The component also runs the other current aggregate proofs, so its elapsed
+time requires a new baseline.
+
 Both mutations fail with Cabal's exact diagnostics and pass after
 restoration, in both granularities:
 
