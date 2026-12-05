@@ -6,21 +6,28 @@ module Main (main) where
 import Control.Monad (foldM, forM_, unless)
 import Conformance.MappedRegisterConstruction.Bindings (noTime)
 import Conformance.MappedRegisterConstruction.Domain (MaybeTime (..))
+import Data.Aeson (Value (Null), object, (.=))
+import Data.Proxy (Proxy (..))
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
 import Data.Time.Calendar (fromGregorian)
 import Data.Time.Clock (UTCTime (..))
+import Generated.MappedRegisterConstruction.Inspection qualified as Inspection
 import Generated.MappedRegisterConstruction.Lifecycle.BehaviorContract qualified as Behavior
 import Generated.MappedRegisterConstruction.Lifecycle.Codec
 import Generated.MappedRegisterConstruction.Lifecycle.Domain
-import Generated.MappedRegisterConstruction.Lifecycle.EventStream (lifecycleEventStreamDef)
+import Generated.MappedRegisterConstruction.Lifecycle.EventStream (lifecycleEventStreamDef, lifecycleSnapshotFixture)
 import Generated.MappedRegisterConstruction.Lifecycle.Harness (harnessAssertions)
 import Generated.MappedRegisterConstruction.Lifecycle.Transducer
 import Generated.MappedRegisterConstruction.StructuralConformance (structuralConformanceAssertions)
 import Keiki.Core qualified as K
+import Keiki.Shape qualified as Shape
 import Keiki.Symbolic qualified as S
 import Keiro.Codec (eventType)
-import Keiro.EventStream (EventStream (..), StateCodec (..))
+import Keiro.EventStream (EventStream (..), SnapshotPolicy (..), StateCodec (..))
+import Keiro.EventStream.Validate (unvalidated)
+import Keiro.Inspection.Aggregate (AggregateInspector (..), AggregateTypeSummary (AggregateTypeSummary), SomeAggregateInspector (..), listAggregateTypes)
+import Keiro.Projection.Catalog (Validation (..), catalogFingerprint, catalogFingerprintText, emptyProjectionCatalog, validateProjectionCatalog)
 import Keiro.Snapshot.Codec (defaultStateCodec, withFoldFingerprint)
 import MappedRegisterConstruction.Lifecycle.BehaviorHoles (behaviorWitnesses)
 import System.Exit (exitFailure)
@@ -41,7 +48,13 @@ main = do
              ("forward, encoded replay, and full replay agree", automaticPath && dormantPath && explicitPath),
              ("all consumer behavior witnesses pass", Behavior.behaviorConformancePassed (Behavior.behaviorCoverageReport behaviorWitnesses)),
              ("lift version participates in fold and snapshot identity", snapshotAgreement),
+             ("live snapshot discriminator matches the captured Language 6 baseline", snapshotDiscriminatorMatches),
              ("snapshot codec preserves the complete lifted register file", snapshotRoundTrip),
+             ("snapshot fixture records the configured version and shape label", snapshotFixtureMatches),
+             ("initial snapshot JSON matches the current wire contract and round-trips", initialSnapshotMatches),
+             ("aggregate inspection displays the snapshot codec's state and registers", inspectionDisplayMatches),
+             ("aggregate inspection exposes the snapshot interval", inspectionIntervalMatches),
+             ("aggregate-only inspection uses an empty projection catalog", inspectionCatalogIsEmpty),
              ("mapped lift occurs only inside declared register slots", all (\line -> not ("K.TApp1" `T.isInfixOf` line) || "B.slot @\"dormantSince\" =:" `T.isInfixOf` line) (T.lines source))
            ]
   forM_ checks $ \(label, passed) -> putStrLn ((if passed then "PASS  " else "FAIL  ") <> label)
@@ -109,9 +122,65 @@ snapshotAgreement = case stateCodec lifecycleEventStreamDef of
     let changed :: StateCodec (LifecycleVertex, K.RegFile LifecycleRegs)
         changed = withFoldFingerprint (lifecycleFoldFingerprint <> ":lift-version-2") (defaultStateCodec 1)
      in lifecycleFoldFingerprint == "36d736d8808e56273d8ad11b24937942"
-          && lifecycleFoldFingerprint `T.isInfixOf` current.stateShapeHash
+          && current.shapeHash == Shape.regFileShapeHash (Proxy @LifecycleRegs)
+          && current.stateShapeHash == Shape.stateShapeHash (Proxy @LifecycleVertex) <> ";fold=" <> lifecycleFoldFingerprint
           && current.stateShapeHash /= changed.stateShapeHash
           && current.shapeHash == changed.shapeHash
+
+-- Captured from the generated Language 6 stream at baseline revision 4cafc829.
+snapshotDiscriminatorMatches :: Bool
+snapshotDiscriminatorMatches = case stateCodec lifecycleEventStreamDef of
+  Nothing -> False
+  Just codec ->
+    (codec.stateCodecVersion, codec.shapeHash, codec.stateShapeHash)
+      == ( 1,
+           "2a61a1740212c94236a79f4f0c0ac97f55c0e609077970b1161ce05efaa0246b",
+           "f5c79d88fe9c08c18fac90421eab0745b9f48abb696ad75cc3918e52a2e937bc;fold=36d736d8808e56273d8ad11b24937942"
+         )
+
+snapshotFixtureMatches :: Bool
+snapshotFixtureMatches = case stateCodec lifecycleEventStreamDef of
+  Nothing -> False
+  Just codec ->
+    lifecycleSnapshotFixture == (1, "mapped-register-construction-v1")
+      && codec.stateCodecVersion == fst lifecycleSnapshotFixture
+
+initialSnapshotJson :: Value
+initialSnapshotJson =
+  object
+    [ "state" .= ("LifecycleEmpty" :: T.Text),
+      "registers" .= object ["dormantSince" .= object ["timestamp" .= Null], "automatic" .= False]
+    ]
+
+initialSnapshotMatches :: Bool
+initialSnapshotMatches = case stateCodec lifecycleEventStreamDef of
+  Nothing -> False
+  Just codec ->
+    codec.encode initialPair == initialSnapshotJson
+      && fmap observe (codec.decode initialSnapshotJson) == Right (observe initialPair)
+
+inspectionDisplayMatches :: Bool
+inspectionDisplayMatches = case Inspection.aggregateInspectorCatalog of
+  [SomeAggregateInspector inspector] ->
+    let definition = unvalidated inspector.eventStream
+     in inspector.displayState (initialState definition) (initialRegisters definition) == initialSnapshotJson
+  _ -> False
+
+inspectionIntervalMatches :: Bool
+inspectionIntervalMatches =
+  let summaryMatches = case listAggregateTypes Inspection.aggregateInspectors of
+        [AggregateTypeSummary _ _ True "every:1"] -> True
+        _ -> False
+   in case snapshotPolicy lifecycleEventStreamDef of
+        Every 1 -> summaryMatches
+        _ -> False
+
+inspectionCatalogIsEmpty :: Bool
+inspectionCatalogIsEmpty = case validateProjectionCatalog emptyProjectionCatalog of
+  Success empty -> fingerprint Inspection.inspectionProjectionCatalog == fingerprint empty
+  Failure _ -> False
+  where
+    fingerprint = catalogFingerprintText . catalogFingerprint
 
 snapshotRoundTrip :: Bool
 snapshotRoundTrip = case stateCodec lifecycleEventStreamDef of
