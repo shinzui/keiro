@@ -1926,7 +1926,7 @@ main = hspec $ do
       stableOut `shouldContain` "\"effectiveLanguageVersion\":6"
       stableOut `shouldContain` "\"languageSupport\":\"stable\""
 
-    it "keeps only the named source-version and candidate fixtures outside published Language 4" $ do
+    it "keeps only the named source-version fixtures outside published Language 4" $ do
       fixtureTree <- treeSnapshot "test/fixtures"
       let outsideStableV4 =
             sort
@@ -1971,6 +1971,7 @@ main = hspec $ do
             "contract-foreign-event-discriminator-body.keiro",
             "contract-rollout-before.keiro",
             "contract-rollout-after.keiro",
+            "declarative-router/language6.keiro",
             "declarative-router/unbounded.keiro",
             "declarative-router/valid.keiro",
             "direct-optional-id.keiro",

@@ -59,6 +59,19 @@ elif mode == 'identity':
     assert count == 1
 elif mode == 'recovery':
     s = s.replace('{ markedAt = d.markedAt', '{ markedAt = K.opaqueLit (read "1970-01-01 00:00:00 UTC")', 1)
+elif mode == 'replay-register':
+    s = s.replace('B.emit wireCreated', 'B.emit dishonestWireCreated', 1)
+    # Idempotent distortion keeps replay's rebuild check green while the
+    # recovered command writes a different value to the automatic register.
+    s += '''
+
+dishonestWireCreated :: K.WireCtor LifecycleEvent (Bool, ())
+dishonestWireCreated =
+  K.unavailableWireCtor
+    (K.wcName wireCreated)
+    (K.wcMatch wireCreated)
+    (K.wcBuild wireCreated . const (True, ()))
+'''
 elif mode == 'guard':
     s = s.replace('        B.requireGuard $\n          B.reg @"automatic" .== K.lit True\n', '', 1)
 elif mode == 'slot':
@@ -101,6 +114,20 @@ mutate identity
 expect_red "lift provenance omitted from generated identity" "FAIL  lift version participates in fold and snapshot identity" run_green
 mutate recovery
 expect_red "head event no longer recovers the command" "FAIL  validateTransducer is empty" run_green
+mutate replay-register
+expect_red "encoded event replays the wrong automatic register" "FAIL  forward/replay equality: Create from LifecycleEmpty -- register automatic" run_green
+for label in \
+  'validateTransducer is empty' \
+  'golden round-trip: Created' \
+  'accepts Create from LifecycleEmpty' \
+  'forward/replay equality: Create from LifecycleEmpty -- final vertex' \
+  'forward/replay equality: Create from LifecycleEmpty -- register dormantSince'; do
+  if ! rg -F "PASS  $label" "$backup_dir/red.log" >/dev/null; then
+    cat "$backup_dir/red.log"
+    echo "FAIL: replay register mutation lost the passing assertion: $label"
+    exit 1
+  fi
+done
 mutate guard
 expect_red "generated sibling guard bypassed" "FAIL  complementary guard verification remains disjoint" run_green
 mutate slot

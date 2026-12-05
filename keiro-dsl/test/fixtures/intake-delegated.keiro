@@ -41,3 +41,55 @@ intake incidentInbox {
     storeFailed => retry 5s
   }
 }
+
+intake incidentReceiptInbox {
+  contract emergency
+  topic incidentEvents
+  accept IncidentTransferNeedDeclared
+
+  bind source from header "keiro-source" required
+  bind schemaVersion from header "keiro-schema-version" required cross-check body
+  bind messageId from header "keiro-message-id" required cross-check body
+  bind key from kafka-key
+  bind occurredAt from kafka-cursor
+  bind idempotencyKey from body
+
+  dedupe key messageId policy PreferIntegrationMessageId
+  persist = dedupe-only
+
+  decode {
+    envelope strict-required lenient-optional
+    body strict schemaVersion == 1
+  }
+
+  disposition {
+    processed => ackOk
+    duplicate => ackOk
+    inProgress => retry 5s
+    previouslyFailed => deadLetter "previous inbox failure"
+    decodeFailed => deadLetter
+    dedupeFailed => deadLetter
+    storeFailed => retry 5s
+  }
+}
+
+emit incidentResponse {
+  contract emergency
+  topic incidentEvents
+  source "hospital-capacity"
+  key incidentId
+  map status {
+    "transfer-needed" => IncidentTransferNeedDeclared
+    _ => skip
+  }
+  messageId derive "msg" hole
+  idempotencyKey derive hole
+}
+
+publisher hospitalPublisher {
+  emit incidentResponse
+  ordering PerKeyHeadOfLine
+  maxAttempts 10
+  backoff constant 2s
+  outboxId stable from messageId
+}

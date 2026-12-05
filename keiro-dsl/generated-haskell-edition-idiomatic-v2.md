@@ -8,7 +8,7 @@ spelling while deriving their target and structural facts from current v2 output
 rows intentionally
 over-approximate selector use so no consumer occurrence is silently omitted during review.
 
-Inventory: 1112 generated modules, 789 record declarations, 3314 fields, 32851 field-label occurrences, 19 local default-pragmas, and 235 hand-owned conformance modules.
+Inventory: 1114 generated modules, 790 record declarations, 3316 fields, 32868 field-label occurrences, 19 local default-pragmas, and 235 hand-owned conformance modules.
 
 The `idiomatic-v2` manifest defaults are `DuplicateRecordFields`, `NoFieldSelectors`,
 `OverloadedRecordDot`, and `OverloadedStrings`. Constructor names, arity, field order, wire
@@ -840,6 +840,8 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/Emergency/Contract.hs:24` | `IncidentTransferNeedDeclaredData` | data | `incidentId` | `incidentId` | `!(KindID "inc"), region :: !Text` | `(.incidentId)` or constructor pattern |
 | `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentInbox/Inbox.hs:41` | `InboxFailure` | data | `reason` | `reason` | `!Text` | `(.reason)` or constructor pattern |
 | `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentInbox/Inbox.hs:42` | `InboxFailure` | data | `attempt` | `attempt` | `!(Maybe Int)` | `(.attempt)` or constructor pattern |
+| `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentReceiptInbox/Inbox.hs:27` | `InboxFailure` | data | `reason` | `reason` | `!Text` | `(.reason)` or constructor pattern |
+| `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentReceiptInbox/Inbox.hs:28` | `InboxFailure` | data | `attempt` | `attempt` | `!(Maybe Int)` | `(.attempt)` or constructor pattern |
 | `keiro-dsl/test/conformance-intake-delegated-noop/Generated/DeliveryOutcomes/BehaviorSourceMap.hs:12` | `BehaviorSourceLocation` | data | `file` | `file` | `!FilePath` | `(.file)` or constructor pattern |
 | `keiro-dsl/test/conformance-intake-delegated-noop/Generated/DeliveryOutcomes/BehaviorSourceMap.hs:13` | `BehaviorSourceLocation` | data | `line` | `line` | `!Int` | `(.line)` or constructor pattern |
 | `keiro-dsl/test/conformance-intake-delegated-noop/Generated/DeliveryOutcomes/BehaviorSourceMap.hs:14` | `BehaviorSourceLocation` | data | `column` | `column` | `!Int` | `(.column)` or constructor pattern |
@@ -11776,6 +11778,23 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentInbox/Inbox.hs:86` | `reason` | record-dot `(.reason)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentInbox/Inbox.hs:87` | `reason` | record-dot `(.reason)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentInbox/Inbox.hs:92` | `reason` | record-dot `(.reason)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentReceiptInbox/Inbox.hs:15` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentReceiptInbox/Inbox.hs:19` | `envelope` | record-dot `(.envelope)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentReceiptInbox/Inbox.hs:20` | `envelope` | record-dot `(.envelope)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentReceiptInbox/Inbox.hs:25` | `attempt` | record-dot `(.attempt)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentReceiptInbox/Inbox.hs:25` | `detail` | record-dot `(.detail)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentReceiptInbox/Inbox.hs:25` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentReceiptInbox/Inbox.hs:30` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentReceiptInbox/Inbox.hs:42` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentReceiptInbox/Inbox.hs:44` | `details` | record-dot `(.details)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentReceiptInbox/Inbox.hs:49` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentReceiptInbox/Inbox.hs:51` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentReceiptInbox/Inbox.hs:53` | `outcome` | record-dot `(.outcome)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentReceiptInbox/Inbox.hs:62` | `fallback` | record-dot `(.fallback)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentReceiptInbox/Inbox.hs:70` | `reason` | record-dot `(.reason)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentReceiptInbox/Inbox.hs:72` | `reason` | record-dot `(.reason)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentReceiptInbox/Inbox.hs:73` | `reason` | record-dot `(.reason)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-intake-delegated/Generated/HospitalCapacity/IncidentReceiptInbox/Inbox.hs:78` | `reason` | record-dot `(.reason)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-intake-delegated-noop/Generated/DeliveryOutcomes/BehaviorSourceMap.hs:1` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-intake-delegated-noop/Generated/DeliveryOutcomes/BehaviorSourceMap.hs:9` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-intake-delegated-noop/Generated/DeliveryOutcomes/BehaviorSourceMap.hs:9` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |

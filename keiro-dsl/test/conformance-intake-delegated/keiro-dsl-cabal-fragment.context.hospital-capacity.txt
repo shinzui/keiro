@@ -12,13 +12,17 @@ default-extensions:
 
 other-modules:
     Generated.HospitalCapacity.Emergency.Contract
+    Generated.HospitalCapacity.HospitalPublisher.Publisher
     Generated.HospitalCapacity.IncidentInbox.Inbox
+    Generated.HospitalCapacity.IncidentReceiptInbox.Inbox
 
 build-depends:
     , aeson
     , base
     , effectful-core
+    , hasql-transaction
     , keiro
     , keiro-core
+    , kiroku-store
     , mmzk-typeid
     , text

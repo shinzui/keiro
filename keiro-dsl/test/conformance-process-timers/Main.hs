@@ -12,12 +12,18 @@ import Data.UUID.V5 qualified as UUID.V5
 import Data.Vector qualified as Vector
 import Generated.ProcessTimers.Incident.Codec (incidentCodec)
 import Generated.ProcessTimers.Incident.Domain (IncidentEscalatedData (..), IncidentEvent (..))
+import Generated.ProcessTimers.IncidentSaga.Domain qualified as Saga
+import Generated.ProcessTimers.IncidentSaga.EventStream (IncidentSagaEventStreamDef)
 import Generated.ProcessTimers.IncidentTimers.Process
+import Generated.ProcessTimers.IncidentTimers.ProcessHarness (processHarnessValues)
 import Generated.ProcessTimers.Nominals (mkIncidentId)
 import Keiro.Codec (decodeRecorded)
 import Keiro.Command (defaultRunCommandOptions)
 import Keiro.DeterministicId (identitySeedBytes)
+import Keiro.Dsl.Validate (sagaCategoryError)
+import Keiro.ProcessManager (PoisonPolicy (..), RejectedCommandPolicy (..), WorkerOptions (..))
 import Keiro.ProcessManager.Reaction qualified as Reaction
+import Keiro.Stream qualified as Stream
 import Keiro.Test.Postgres (Fixture, StoreRunner (..), withFreshResourceStore, withMigratedSuite)
 import Keiro.Timer (TimerId (..), TimerRequest (..), TimerRow (..), TimerStatus (..), claimDueTimer, lookupTimer, markTimerFired, runTimerWorkerWith)
 import Kiroku.Store qualified as Store
@@ -27,6 +33,7 @@ main :: IO ()
 main =
   withMigratedSuite $ \fixture -> do
     identityVectorCase
+    policyCase
     withFreshResourceStore fixture $ \(_storeHandle, StoreRunner runStore) -> do
       incidentId <- either (fail . show) pure (mkIncidentId "inc_01h455vb4pex5vsknk084sn02q")
       let firstInput = IncidentReported incidentId firstObserved "first"
@@ -35,8 +42,24 @@ main =
           secondEvent = recorded sourceUuid2 2 secondInput
           escalationAt observed = addUTCTime 300 observed
           reminderAt observed = addUTCTime 3600 observed
-          firstEscalation = incidentTimersEscalationTimerRequest "inc_01h455vb4pex5vsknk084sn02q" (escalationAt firstObserved) incidentId "first"
-          firstReminder = incidentTimersReminderTimerRequest "inc_01h455vb4pex5vsknk084sn02q" (reminderAt firstObserved) incidentId
+          key = "inc_01h455vb4pex5vsknk084sn02q"
+          firstEscalation = incidentTimersEscalationTimerRequest key (escalationAt firstObserved) incidentId "first"
+          firstReminder = incidentTimersReminderTimerRequest key (reminderAt firstObserved) incidentId
+          sagaStream = Stream.entityStream incidentTimersCategory key :: Stream.Stream IncidentSagaEventStreamDef
+
+      assert "manager name and correlation match the typed saga and timer requests" $
+        (Reaction.name incidentTimersProcessManager == "incident-timers")
+          && Reaction.correlate incidentTimersProcessManager firstInput == key
+          && Stream.streamName sagaStream == StreamName ("incidentTimers-" <> key)
+          && firstEscalation.processManagerName == "incident-timers"
+          && firstReminder.processManagerName == "incident-timers"
+      assert "reported incident advances the saga and schedules both typed timer requests" $ case incidentTimersReact firstInput of
+        Reaction.AdvanceReaction
+          { command = Saga.RecordIncident (Saga.RecordIncidentData recordedId),
+            followUps = [Reaction.FollowSchedule Reaction.Rearm escalation, Reaction.FollowSchedule Reaction.Once reminder],
+            onAccepted = []
+          } -> recordedId == incidentId && escalation.timerId == firstEscalation.timerId && reminder.timerId == firstReminder.timerId
+        _ -> False
 
       first <- expectRight =<< runStore (Reaction.runReactiveProcessManagerOnce defaultRunCommandOptions incidentTimersProcessManager firstEvent firstInput)
       firstResult <- expectRight first
@@ -97,6 +120,28 @@ main =
     claimedCancelRaceCase fixture
     ceilingCase fixture
     putStrLn "process timer conformance: PASS"
+
+policyCase :: IO ()
+policyCase = do
+  assert "process worker halts on rejected commands and poison input" $
+    rejectedCommandPolicy incidentTimersProcessWorkerOptions == RejectedHalt
+      && case poisonPolicy incidentTimersProcessWorkerOptions of
+        PoisonHalt -> True
+        _ -> False
+  assert "DSL saga category validation agrees with the runtime and reserves the workflow separator" $
+    all (\value -> (sagaCategoryError value /= Nothing) == runtimeRejects value) ["hospitalSurge", "surge", "", "$all", "hospital-surge", "hospital surge", "bad\NULcategory"]
+      && sagaCategoryError "wf:surge" /= Nothing
+      && not (runtimeRejects "wf:surge")
+  assert "published timer facts pin reaction schedules and fired-event namespaces" $
+    all (\(key, expected) -> lookup key processHarnessValues == Just expected)
+      [ ("reaction.IncidentReported.0", "guard=always;advance=RecordIncident;followUps=schedule:escalation:rearm,schedule:reminder:once;accepted="),
+        ("timer.escalation", "idPrefix=incident-escalation-timer:;payload=kind,incidentId,detail;fire=Incident.EscalateIncident;firedEventPrefix=incident-escalation-fired:"),
+        ("timer.reminder", "idPrefix=incident-reminder-timer:;payload=kind,incidentId;fire=Incident.RemindIncident;firedEventPrefix=incident-reminder-fired:")
+      ]
+  where
+    runtimeRejects value = case Stream.category value :: Either Stream.CategoryError (Stream.StreamCategory ()) of
+      Left _ -> True
+      Right _ -> False
 
 identityVectorCase :: IO ()
 identityVectorCase = do
@@ -172,6 +217,8 @@ claimedCancelRaceCase fixture =
     assert "claimed cancel race leaves the timer cancelled" (reminderTerminal.status == Cancelled)
     targetEvents <- expectRight =<< runStore (Store.readStreamForward (StreamName ("incident-" <> key)) (StreamVersion 0) 10)
     assert "claimed cancel race is harmless under the target state guard" (Vector.length targetEvents == 1)
+    assert "a rejected reminder still yields the declared fired-event ID" $
+      reminderEvent == EventId (reactionIdentity "incident-reminder-fired:" key)
 
 ceilingCase :: Fixture -> IO ()
 ceilingCase fixture =

@@ -8,7 +8,7 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
 
 ### New Features
 
-- Candidate Language 6 adds workflow extension points and separately owned
+- Language 6 adds workflow extension points and separately owned
   fragments. Check selected units with a composition and diff each fragment's
   ordered body with the same workflow evolution rules. Scaffold emits
   `FragmentFacts` for recording tests. Topology schema `/3` exports the new
@@ -35,6 +35,11 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
 
 ### Fixed
 
+- Generated mapped queue codecs now import nominal types only when the payload
+  type names them. Nested structural payloads still use the nominal codecs
+  for their fields.
+- Generated command-outcome classifiers compile under `-Werror` when every
+  control state has an explicit silent outcome.
 - Two or more guarded transitions for one command out of the initial state now
   pass `check` and scaffold. They were refused with `GeneratedOccurrenceCollision`
   and `GeneratedPlanningInvariantViolation` because the generated harness named

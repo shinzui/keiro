@@ -1595,16 +1595,19 @@ test-suite keiro-dsl-conformance-intake-runtime
     keiro,
     text >=2.1 && <2.2,
 
--- Candidate Language 6 delegated intake: generated no-Store runner plus a
--- hand-filled integration wrapper compiled and executed against the live API.
+-- Language 6 integration: delegated and transactional inbox paths plus a
+-- generated publisher policy and a filled outbox producer.
 test-suite keiro-dsl-conformance-intake-delegated
   import: warnings, generated-output
   type: exitcode-stdio-1.0
   hs-source-dirs: test/conformance-intake-delegated
   main-is: Main.hs
+  ghc-options: -threaded
   other-modules:
     Generated.HospitalCapacity.Emergency.Contract
+    Generated.HospitalCapacity.HospitalPublisher.Publisher
     Generated.HospitalCapacity.IncidentInbox.Inbox
+    Generated.HospitalCapacity.IncidentReceiptInbox.Inbox
     HospitalCapacity.IncidentInbox.DelegatedIntegration
 
   build-depends:
@@ -1613,6 +1616,7 @@ test-suite keiro-dsl-conformance-intake-delegated
     effectful-core,
     keiro,
     keiro-core,
+    keiro-test-support,
     mmzk-typeid >=0.7 && <0.8,
     text >=2.1 && <2.2,
     time >=1.12 && <1.15,
@@ -2191,6 +2195,7 @@ test-suite keiro-dsl-conformance-process-timers
     Generated.ProcessTimers.IncidentSaga.Transducer
     Generated.ProcessTimers.IncidentTimers.Input
     Generated.ProcessTimers.IncidentTimers.Process
+    Generated.ProcessTimers.IncidentTimers.ProcessHarness
     Generated.ProcessTimers.Nominals
     Generated.ProcessTimers.Nominals.Internal
     ProcessTimers.IncidentTimers.ProcessHoles
@@ -2201,6 +2206,7 @@ test-suite keiro-dsl-conformance-process-timers
     bytestring >=0.12 && <0.13,
     keiki >=0.9 && <0.10,
     keiro,
+    keiro-dsl,
     keiro-test-support,
     kiroku-store ^>=0.13.0.1,
     shibuya-core ^>=0.13.0.1,
