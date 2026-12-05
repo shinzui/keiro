@@ -16,10 +16,16 @@ contract templates {
   discriminator messageType
 
   topic templateEvents "templates.events"
+  topic templateAuditEvents "templates.audit.events"
 
   event TemplateClaimed on templateEvents {
     templateId: typeid "template"
     claimId: ClaimId
     legacyTemplateId: typeid "template"
+  }
+
+  event TemplateRenamed on templateAuditEvents {
+    name: text
+    revision: int
   }
 }

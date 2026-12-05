@@ -2,13 +2,15 @@
 module Generated.ContractDeclaredId.Templates.Contract
   ( TemplatesPayload (..)
   , TemplateClaimedData (..)
+  , TemplateRenamedData (..)
   , templateEventsTopic
+  , templateAuditEventsTopic
   , messageTypeOf
   , encodeTemplatesPayload
   , parseTemplatesPayload
   ) where
 
-import Data.Aeson (Value, object, withObject, withText, (.=))
+import Data.Aeson (Value, object, withObject, withText, (.:), (.=))
 import Data.Aeson.Types (Parser, explicitParseField, parseEither)
 import Data.KindID (KindID)
 import qualified Data.KindID as KindID
@@ -23,17 +25,25 @@ import Keiro.Codec.IdDomain (parseKindIdV7Value)
 templateEventsTopic :: Text
 templateEventsTopic = "templates.events"
 
+templateAuditEventsTopic :: Text
+templateAuditEventsTopic = "templates.audit.events"
+
 -- the closed payload set (discriminated by "messageType")
 data TemplateClaimedData = TemplateClaimedData {templateId :: !Nominals.TemplateId, claimId :: !ClaimId, legacyTemplateId :: !(KindID "template")}
   deriving stock (Eq, Show)
 
+data TemplateRenamedData = TemplateRenamedData {name :: !Text, revision :: !Int}
+  deriving stock (Eq, Show)
+
 data TemplatesPayload
   = TemplateClaimed !TemplateClaimedData
+  | TemplateRenamed !TemplateRenamedData
   deriving stock (Eq, Show)
 
 messageTypeOf :: TemplatesPayload -> Text
 messageTypeOf = \case
   TemplateClaimed {} -> "TemplateClaimed"
+  TemplateRenamed {} -> "TemplateRenamed"
 
 encodeTemplatesPayload :: TemplatesPayload -> Value
 encodeTemplatesPayload = \case
@@ -43,6 +53,12 @@ encodeTemplatesPayload = \case
         "templateId" .= NominalLeaves.encodeTemplateIdLeaf payload.templateId,
         "claimId" .= NominalLeaves.encodeClaimIdLeaf payload.claimId,
         "legacyTemplateId" .= KindID.toText payload.legacyTemplateId
+      ]
+  TemplateRenamed payload ->
+    object
+      [ "messageType" .= ("TemplateRenamed" :: Text),
+        "name" .= payload.name,
+        "revision" .= payload.revision
       ]
 
 parseTemplatesPayload :: Value -> Either Text TemplatesPayload
@@ -58,6 +74,12 @@ parseTemplatesPayload = mapLeftText . parseEither (withObject "TemplatesPayload"
                     <*> explicitParseField NominalLeaves.parseClaimIdLeaf o "claimId"
                     <*> explicitParseField (parseKindIdV7Value @"template") o "legacyTemplateId"
                 )
+        "TemplateRenamed" ->
+          TemplateRenamed
+            <$> ( TemplateRenamedData
+                    <$> o .: "name"
+                    <*> o .: "revision"
+                )
         _ -> fail "validated message type was not handled"
 
 mapLeftText :: Either String b -> Either Text b
@@ -65,5 +87,5 @@ mapLeftText = either (Left . T.pack) Right
 
 validateMessageType :: Text -> Parser Text
 validateMessageType kind
-  | kind `elem` ["TemplateClaimed"] = pure kind
-  | otherwise = fail ("unknown message type " <> show kind <> "; expected one of: TemplateClaimed")
+  | kind `elem` ["TemplateClaimed", "TemplateRenamed"] = pure kind
+  | otherwise = fail ("unknown message type " <> show kind <> "; expected one of: TemplateClaimed, TemplateRenamed")

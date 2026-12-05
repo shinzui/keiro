@@ -5,7 +5,7 @@
 module Main (main) where
 
 import Conformance.ContractDeclaredId.Bindings (claimId, claimIdText)
-import Data.Aeson (Value (Object), object, (.=))
+import Data.Aeson (Value (Object), encode, object, (.=))
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.KindID qualified as KindID
 import Data.Text (Text)
@@ -30,6 +30,9 @@ legacyTemplateIdValue = either (error . show) id (KindID.parseText @"template" t
 payload :: TemplatesPayload
 payload = TemplateClaimed (TemplateClaimedData templateIdValue claimId legacyTemplateIdValue)
 
+renamedPayload :: TemplatesPayload
+renamedPayload = TemplateRenamed (TemplateRenamedData "new name" 3)
+
 payloadJson :: Text -> Value
 payloadJson rawClaimId =
   object
@@ -42,9 +45,12 @@ payloadJson rawClaimId =
 main :: IO ()
 main = do
   let encoded = encodeTemplatesPayload payload
+      renamed = encodeTemplatesPayload renamedPayload
       checks =
         [ ("declared contract IDs round-trip", encoded == payloadJson claimIdText && parseTemplatesPayload encoded == Right payload),
-          ("contract dispatch and topic names are public", messageTypeOf payload == "TemplateClaimed" && templateEventsTopic == "templates.events"),
+          ("second contract variant round-trips public Text and Int fields", parseTemplatesPayload renamed == Right renamedPayload),
+          ("contract dispatch and both topic names are public", dispatchAndTopics),
+          ("contract variants emit the expected JSON bytes", encode encoded == claimBytes && encode renamed == renamedBytes),
           ("unknown discriminator reports its field and the known type", rejectsUnknownDiscriminator),
           ("missing required contract field is named", rejectsMissingField),
           ("literal and declared forms retain identical JSON text", equalTemplateFields encoded),
@@ -55,11 +61,21 @@ main = do
   let failed = [label | (label, ok) <- checks, not ok]
   if null failed then pure () else putStrLn ("declared-ID contract: failed " <> show failed) >> exitFailure
   where
+    dispatchAndTopics =
+      messageTypeOf payload == "TemplateClaimed"
+        && messageTypeOf renamedPayload == "TemplateRenamed"
+        && templateEventsTopic == "templates.events"
+        && templateAuditEventsTopic == "templates.audit.events"
+    claimBytes =
+      "{\"claimId\":" <> encode claimIdText
+        <> ",\"legacyTemplateId\":\"template_01h455vb4pex5vsknk084sn02q\""
+        <> ",\"messageType\":\"TemplateClaimed\",\"templateId\":\"template_01h455vb4pex5vsknk084sn02q\"}"
+    renamedBytes = "{\"messageType\":\"TemplateRenamed\",\"name\":\"new name\",\"revision\":3}"
     equalTemplateFields (Object fields) = KeyMap.lookup "templateId" fields == KeyMap.lookup "legacyTemplateId" fields
     equalTemplateFields _ = False
     rejectsUnknownDiscriminator =
       case parseTemplatesPayload (object ["messageType" .= ("UnknownMessage" :: Text)]) of
-        Left reason -> all (`T.isInfixOf` reason) ["$.messageType", "UnknownMessage", "TemplateClaimed"]
+        Left reason -> all (`T.isInfixOf` reason) ["$.messageType", "UnknownMessage", "TemplateClaimed", "TemplateRenamed"]
         Right _ -> False
     rejectsMissingField =
       case parseTemplatesPayload (object ["messageType" .= ("TemplateClaimed" :: Text)]) of
