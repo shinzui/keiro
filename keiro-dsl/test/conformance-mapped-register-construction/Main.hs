@@ -52,13 +52,18 @@ main = do
              ("snapshot codec preserves the complete lifted register file", snapshotRoundTrip),
              ("snapshot fixture records the configured version and shape label", snapshotFixtureMatches),
              ("initial snapshot JSON matches the current wire contract and round-trips", initialSnapshotMatches),
-             ("aggregate inspection displays the snapshot codec's state and registers", inspectionDisplayMatches),
-             ("aggregate inspection exposes the snapshot interval", inspectionIntervalMatches),
-             ("aggregate-only inspection uses an empty projection catalog", inspectionCatalogIsEmpty),
              ("mapped lift occurs only inside declared register slots", all (\line -> not ("K.TApp1" `T.isInfixOf` line) || "B.slot @\"dormantSince\" =:" `T.isInfixOf` line) (T.lines source))
            ]
-  forM_ checks $ \(label, passed) -> putStrLn ((if passed then "PASS  " else "FAIL  ") <> label)
-  unless (all snd checks) exitFailure
+      inspectionChecks =
+        [ ("aggregate inspection displays the snapshot codec's state and registers", inspectionDisplayMatches),
+          ("aggregate inspection exposes the snapshot interval", inspectionIntervalMatches),
+          ("aggregate-only inspection uses an empty projection catalog", inspectionCatalogIsEmpty)
+        ]
+  -- The generated inspector constructs a validated stream. Report core
+  -- assertion failures before asking it to use a deliberately mutated stream.
+  forM_ [checks, inspectionChecks] $ \group -> do
+    forM_ group $ \(label, passed) -> putStrLn ((if passed then "PASS  " else "FAIL  ") <> label)
+    unless (all snd group) exitFailure
 
 time :: UTCTime
 time = UTCTime (fromGregorian 2026 10 14) 12345
