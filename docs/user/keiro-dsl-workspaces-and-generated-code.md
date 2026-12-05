@@ -7,7 +7,7 @@ tags: [keiro, dsl, workspaces, scaffold, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5
   at: 2026-10-13T23:30:33Z
-timestamp: 2026-11-16T18:36:00Z
+timestamp: 2026-12-05T04:13:00Z
 ---
 
 # Keiro DSL Workspaces and Generated Code
@@ -149,8 +149,10 @@ fixtures by canonical key rather than declaration order.
 
 The [DSL changelog](../../keiro-dsl/CHANGELOG.md) and
 [upgrade edges](../../blueprints/keiro-upgrade/README.md) carry the complete
-source API changes. Updating the package does not promote a Language 5 service
-to candidate Language 6 or approve a retained-history migration.
+source API changes. Update every member to Language 6 and reconcile its ledger
+with the deprecation release before the later cutoff. Follow the
+[pre-1.0 migration guide](../guides/migrating-keiro-pre-1.0-compatibility.md)
+for generated code, retained data and in-flight work.
 
 ### Generated Haskell imports
 

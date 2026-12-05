@@ -1,5 +1,8 @@
 # Keiro User Documentation Log
 
+## 2026-12-05
+* **Update**: Document the Language 6 stable contract, deprecation diagnostics and workspace migration.
+
 ## 2026-12-03
 
 * **Update**: Document workflow extension points, separately owned fragments, composition checks and diffs, the workflow recorder and topology schema /3.

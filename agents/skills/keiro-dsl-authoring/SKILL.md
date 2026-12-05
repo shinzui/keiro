@@ -26,12 +26,11 @@ edit a `-- @generated` module.
    `language keiro-dsl 6`. Language 6 extends Language 5 with process reactions, delegated
    inboxes, `ordering fifo-heads`, nominal structural leaves, `Map[DeclaredId]` keys, declared
    contract IDs, bare structural values, `Day`, `Set Text`, `mapped refined` base16 values, and
-   `domain=typeid-v5-or-v7` ID admission. `new <kind>` still prints a `language keiro-dsl 5`
-   starter: change that first line to `6` before editing. When you touch an existing Language 5
-   source, move it to 6 the same way; a preamble-only change `diff`s as `ADDITIVE` and
-   replay-neutral. Languages 1 through 4 and unversioned sources are deprecated and scheduled for
-   removal: never author them, and migrate one you encounter rather than extending it. Never
-   allocate language 7 on your own; syntax and runtime behavior are owned by explicit profiles.
+   `domain=typeid-v5-or-v7` ID admission. The deprecation release prints Language 6
+   starters. Processes require `reactions` and read models require `group =`. Migrate
+   Languages 1–5 and unversioned sources using the [pre-1.0 migration guide](../../../docs/guides/migrating-keiro-pre-1.0-compatibility.md).
+   Check the source and review its diff before treating a Language 5 edit as declaration-only.
+   Never allocate language 7 on your own. Explicit profiles own syntax and runtime behavior.
 2. **Never edit a `-- @generated` line.** Those modules are overwritten on every `scaffold`.
    The scaffolder generates every transition whose guards, writes, emits, and target are
    completely expressed in the source. Fill only create-if-absent modules and signatures for explicitly
@@ -111,10 +110,7 @@ cabal run keiro-dsl -- new <kind>                      # print a minimal valid s
 
 `new <kind>` prints a minimal, guaranteed-valid `.keiro` skeleton to stdout for
 any of: `aggregate`, `process`, `router`, `contract`, `intake`, `emit`, `publisher`,
-`workqueue`, `dispatch`, `workflow`, `operation`. The starters declare stable Language 5;
-switch them to Language 6 as you write the file, e.g.
-`cabal run -v0 keiro-dsl -- new aggregate | sed '1s/^language keiro-dsl 5$/language keiro-dsl 6/' > service.keiro`.
-Every starter checks under Language 6.
+`workqueue`, `dispatch`, `workflow`, `operation`. The starters declare Language 6.
 `readmodel` is a full top-level notation node but has no standalone starter; `new workqueue`
 includes the coupled readmodel nodes its dispatch example requires.
 

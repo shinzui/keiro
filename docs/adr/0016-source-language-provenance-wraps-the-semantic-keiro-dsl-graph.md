@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Source language provenance wraps the semantic Keiro DSL graph
 description: A .keiro document selects a registered parser contract, produces located surface syntax, and lowers into a normalized Spec wrapped by source provenance and one effective service semantic contract.
-timestamp: 2026-08-14T16:33:53Z
+timestamp: 2026-12-05T04:23:00Z
 docId: ADR-16
 status: Accepted
 date: 2026-07-31
@@ -77,6 +77,16 @@ and version-independent proofs carry no primary-language claim. The live workflo
 allocate/signal/completion proof is intentionally migrated to Language 5; Language 4 parser,
 fixture, skeleton, and generated-suite evidence stays owned by Language 4 rather than following a
 moving stable pointer.
+
+**Language 6 becomes stable at the pre-1.0 deprecation boundary.** The
+registry lifecycle is independent of support labels and publication maturity.
+The earlier Language 5 stable selection above describes its release transition.
+D retains execution of the predecessor contracts and warns about their
+upcoming removal. New skeletons select Language 6. Every process requires
+a `reactions` block, and each read model requires `group =`. These checks
+prevent the current language from selecting the legacy code generators.
+[ADR-49](0049-language-6-is-the-sole-pre-1-0-coverage-and-data-support-baseline.md)
+defines the later removal boundary.
 
 **Every registry entry explicitly selects immutable syntax and runtime profiles.** A syntax
 profile is an exact named set of grammar capabilities, not a numeric minimum-version rule.

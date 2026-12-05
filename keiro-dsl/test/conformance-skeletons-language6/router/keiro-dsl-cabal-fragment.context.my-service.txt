@@ -1,0 +1,36 @@
+-- keiro-dsl build manifest for /dev/stdin
+-- Paste the complete fragment below into the consuming Cabal stanza.
+-- The generated layer is overwritten on every scaffold; hole modules are
+-- create-if-absent (filled by hand).
+
+default-language: GHC2024
+default-extensions:
+    DuplicateRecordFields
+    NoFieldSelectors
+    OverloadedRecordDot
+    OverloadedStrings
+
+other-modules:
+    Skel6Router.Generated.MyService.BehaviorSourceMap
+    Skel6Router.Generated.MyService.Inspection
+    Skel6Router.Generated.MyService.Page.BehaviorContract
+    Skel6Router.Generated.MyService.Page.Codec
+    Skel6Router.Generated.MyService.Page.Domain
+    Skel6Router.Generated.MyService.Page.EventStream
+    Skel6Router.Generated.MyService.Page.Harness
+    Skel6Router.Generated.MyService.Page.Projection
+    Skel6Router.Generated.MyService.Page.Transducer
+    Skel6Router.Generated.MyService.PagingRouter.Router
+    Skel6Router.Generated.MyService.PagingRouter.RouterHarness
+    Skel6Router.Generated.MyService.ReplayAudit
+    Skel6Router.MyService.Page.BehaviorHoles
+    Skel6Router.MyService.PagingRouter.RouterHoles
+
+build-depends:
+    , aeson
+    , base
+    , effectful-core
+    , keiki
+    , keiro
+    , shibuya-core
+    , text

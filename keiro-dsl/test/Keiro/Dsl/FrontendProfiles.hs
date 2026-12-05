@@ -44,22 +44,24 @@ frontendProfilesSpec = do
                      ["semantic-contract:keiro-dsl/projection-catalog/1", "semantic-contract:keiro-dsl/runtime-semantics/2"]
                    ]
       map (.support) (NE.toList languageRegistry)
-        `shouldBe` [CompatibilityOnly, CompatibilityOnly, CompatibilityOnly, CompatibilityOnly, Stable, Candidate]
+        `shouldBe` [CompatibilityOnly, CompatibilityOnly, CompatibilityOnly, CompatibilityOnly, CompatibilityOnly, Stable]
       map (.maturity) (NE.toList languageRegistry)
-        `shouldBe` [PublishedLanguage, PublishedLanguage, PublishedLanguage, PublishedLanguage, PublishedLanguage, CandidateLanguage]
-      currentStableLanguageVersion `shouldBe` version 5
+        `shouldBe` [PublishedLanguage, PublishedLanguage, PublishedLanguage, PublishedLanguage, PublishedLanguage, PublishedLanguage]
+      map (.lifecycle) (NE.toList languageRegistry)
+        `shouldBe` [DeprecatedLanguage, DeprecatedLanguage, DeprecatedLanguage, DeprecatedLanguage, DeprecatedLanguage, CurrentLanguage]
+      currentStableLanguageVersion `shouldBe` version 6
       currentAuthoringLanguageVersion `shouldBe` version 6
       languageSupportForVersion (version 1) `shouldBe` Just CompatibilityOnly
       languageSupportForVersion (version 2) `shouldBe` Just CompatibilityOnly
       languageSupportForVersion (version 3) `shouldBe` Just CompatibilityOnly
       languageSupportForVersion (version 4) `shouldBe` Just CompatibilityOnly
-      languageSupportForVersion (version 5) `shouldBe` Just Stable
-      languageSupportForVersion (version 6) `shouldBe` Just Candidate
+      languageSupportForVersion (version 5) `shouldBe` Just CompatibilityOnly
+      languageSupportForVersion (version 6) `shouldBe` Just Stable
       languageSupportForVersion (version 999999) `shouldBe` Nothing
       [definition.version | definition <- NE.toList languageRegistry, (.support) definition == Stable]
         `shouldBe` [currentStableLanguageVersion]
       [definition.version | definition <- NE.toList languageRegistry, (.support) definition == Candidate]
-        `shouldBe` [currentAuthoringLanguageVersion]
+        `shouldBe` []
       (NE.last languageRegistry).version `shouldBe` currentAuthoringLanguageVersion
       (.predecessor) (NE.last languageRegistry) `shouldBe` Just (version 5)
       forM_ (adjacent (NE.toList languageRegistry)) $ \(predecessor, successor) ->
@@ -86,6 +88,7 @@ frontendProfilesSpec = do
               ContractListFieldSyntax -> version 6
               ContractOptionalFieldSyntax -> version 6
               ContractEnvelopeDiscriminatorSyntax -> version 6
+              GroupedReadModelSyntax -> version 6
               KeyedMapSyntax -> version 6
               BareStructuralMappingSyntax -> version 6
               CalendarDaySyntax -> version 6
@@ -98,6 +101,22 @@ frontendProfilesSpec = do
         forM_ [1, 2, 3, 4, 5, 6] $ \versionNumber ->
           languageSupportsFeature (version versionNumber) feature
             `shouldBe` (version versionNumber >= minimumVersion)
+
+    it "requires reactions and a projection group only in Language 6" $ do
+      let cases =
+            [ ("language-6-process-reactions-required.keiro", ProcessReactionsRequired),
+              ("language-6-readmodel-group-required.keiro", ReadModelGroupRequired)
+            ]
+      forM_ cases $ \(fixture, expectedCode) -> do
+        source <- readRepoText ("keiro-dsl/test/fixtures/" <> fixture)
+        case parseSurfaceSource fixture source of
+          Left failure -> do
+            failure.code `shouldBe` SourceLanguageError expectedCode
+            failure.phase `shouldBe` BodyParsingPhase
+            startLine failure.span `shouldBe` 4
+          Right _ -> expectationFailure ("expected refusal for " <> fixture)
+        parseSource fixture (T.replace "language keiro-dsl 6" "language keiro-dsl 5" source)
+          `shouldSatisfy` either (const False) (const True)
 
     it "does not infer a profile or runtime contract for an unregistered sentinel" $ do
       lookupLanguageDefinition (version 999999) `shouldBe` Nothing
@@ -240,6 +259,7 @@ extensionFeatureBody =
 
 featureBody :: LanguageFeature -> Text
 featureBody = \case
+  GroupedReadModelSyntax -> featureBody SeparatedProjectionQueryPolicySyntax
   MappedRegisterConstructionSyntax -> T.unlines ["context profile", "aggregate Counter", "  regs count Int = 0", "  states Open", "  command Add { amount:Int }", "  event Added = fields(Add)", "  Open -- Add --> write count := mapped(cmd.amount) ; emit Added ; goto Open"]
   ExplicitIdAdmissionDomainSyntax -> T.unlines ["context profile", "id ProfileId prefix=profile domain=typeid-v5-or-v7"]
   NominalBindingSyntax -> T.unlines ["context profile", "id ProfileId prefix=profile using {}"]
@@ -403,7 +423,7 @@ featureBody = \case
       ]
 
 allFeatures :: [LanguageFeature]
-allFeatures = [InputSourceSyntax, WorkflowFragmentSyntax, MappedRegisterConstructionSyntax, ContractListFieldSyntax, ContractOptionalFieldSyntax, ContractEnvelopeDiscriminatorSyntax, ExplicitIdAdmissionDomainSyntax, NominalBindingSyntax, IntegerScalarSyntax, TypedAggregateExpressionSyntax, ExplicitTransitionImplementationSyntax, FieldAliasSyntax, ProjectionCatalogSyntax, ExternalReadContractSyntax, MappedConsumerSurfaceSyntax, DomainCommandOutcomeSyntax, DeclarativeRouterSelectionSyntax, SeparatedProjectionQueryPolicySyntax, DelegatedInboxSyntax, ProcessReactionSyntax, WorkqueueFifoHeadsSyntax, ContractDeclaredIdSyntax, KeyedMapSyntax, BareStructuralMappingSyntax, CalendarDaySyntax, TextSetSyntax, RefinedBase16Syntax]
+allFeatures = [GroupedReadModelSyntax, InputSourceSyntax, WorkflowFragmentSyntax, MappedRegisterConstructionSyntax, ContractListFieldSyntax, ContractOptionalFieldSyntax, ContractEnvelopeDiscriminatorSyntax, ExplicitIdAdmissionDomainSyntax, NominalBindingSyntax, IntegerScalarSyntax, TypedAggregateExpressionSyntax, ExplicitTransitionImplementationSyntax, FieldAliasSyntax, ProjectionCatalogSyntax, ExternalReadContractSyntax, MappedConsumerSurfaceSyntax, DomainCommandOutcomeSyntax, DeclarativeRouterSelectionSyntax, SeparatedProjectionQueryPolicySyntax, DelegatedInboxSyntax, ProcessReactionSyntax, WorkqueueFifoHeadsSyntax, ContractDeclaredIdSyntax, KeyedMapSyntax, BareStructuralMappingSyntax, CalendarDaySyntax, TextSetSyntax, RefinedBase16Syntax]
 
 processReactionFeatureBody :: Text
 processReactionFeatureBody =
@@ -450,6 +470,8 @@ separatedProjectionQueryPolicyBody =
       "  version = 1",
       "  shape = \"fixture\"",
       "  freshness = immediate",
+      "  group = profile_group",
+      "  targets = [ profile_view ]",
       "}"
     ]
 
@@ -531,6 +553,8 @@ mappedQueryFeatureBody =
       "  version = 1",
       "  shape = \"fixture\"",
       "  freshness = immediate",
+      "  group = profile_group",
+      "  targets = [ profile_view ]",
       "}"
     ]
 

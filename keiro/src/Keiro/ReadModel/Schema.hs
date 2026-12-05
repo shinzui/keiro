@@ -76,6 +76,7 @@ data ReadModelMetadata = ReadModelMetadata
 -- an existing registration is returned unchanged (the @version@ and
 -- @shapeHash@ are /not/ overwritten), so a query can compare them and detect
 -- schema drift.
+{-# DEPRECATED registerReadModel "Use registerProjectionCatalog in Keiro.ReadModel.Rebuild.Group and a catalog-managed read model." #-}
 registerReadModel :: (Store :> es) => Text -> Int -> Text -> Eff es ReadModelMetadata
 registerReadModel name version shapeHash =
   runTransaction $ do

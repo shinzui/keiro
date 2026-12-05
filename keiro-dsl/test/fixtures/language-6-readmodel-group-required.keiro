@@ -1,0 +1,13 @@
+language keiro-dsl 6
+context retirement
+
+readmodel examples {
+  table = "examples"
+  schema = "retirement"
+  columns {
+    example_id text required
+  }
+  version = 1
+  shape = "fnv1a:660844a62fd3d5b2"
+  freshness = immediate
+}

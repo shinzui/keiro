@@ -7,7 +7,7 @@ tags: [keiro, dsl, validation, evolution, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5-5
   at: 2026-11-18T21:30:13Z
-timestamp: 2026-12-03T23:01:00Z
+timestamp: 2026-12-05T04:13:00Z
 ---
 
 # Keiro DSL Validation and Evolution
@@ -46,23 +46,18 @@ re-runs the shared gates after applying `--module-root`, `--collocate`,
 before a write set exists. These checks are defense in depth, not a second
 semantic vocabulary.
 
-Every source declares `language keiro-dsl 5`, the published stable contract
-and current authoring default, or `language keiro-dsl 6`, the candidate.
-Languages 1 through 4, and sources without a preamble, are deprecated and
-scheduled for removal; `check` and `scaffold` print a `language contract:`
-notice for such a source, and it should be migrated to Language 5. Gate CI with
-`--min-language 5` so that no deprecated source is accepted.
-Language 5 remains stable in 0.22.0.0;
-[ADR 49](../adr/0049-language-6-is-the-sole-pre-1-0-coverage-and-data-support-baseline.md)
-schedules Languages 1–5 and legacy positional managers to retire before 1.0.
-That future policy does not stabilize the current Language 6 candidate.
+Declare `language keiro-dsl 6` for new and migrated sources. The deprecation
+release still checks and scaffolds Languages 1–5 and unversioned input. The
+`DeprecatedLanguageVersion` warning names the source or workspace member and
+also appears in the check report. Use `--deny DeprecatedLanguageVersion` or
+`--min-language 6` to enforce the migration in CI. The stable Language 6
+contract reports `"languageSupport": "stable"` and runtime semantics
+`keiro-dsl/runtime-semantics/5`.
 
-A source that declares `language keiro-dsl 6` selects the candidate contract.
-`check` and `scaffold` accept it, and the `--report-out` JSON records
-`"languageSupport": "candidate"` with runtime semantics
-`keiro-dsl/runtime-semantics/5`, because it has not yet been published. A service that adopts candidate features may gate CI with
-`--min-language 6`, but should expect to track in-place corrections to the
-candidate until it is published.
+Check and diff every affected input with D and review the resulting generated
+and replay surfaces before moving an environment to R. The
+[pre-1.0 migration guide](../guides/migrating-keiro-pre-1.0-compatibility.md)
+covers source, runtime API and stored-data preparation.
 
 The warning policy follows the evidence boundary. Three warnings depend on
 operational history and therefore remain warnings: `DeprecatedEventReplayHazard`,

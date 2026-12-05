@@ -369,9 +369,11 @@ structuralConformanceModules ctx service = case structuralConformanceModule ctx 
   Right (Just moduleValue) -> [moduleValue]
 
 -- | Compatibility wrapper that explicitly selects legacy/version-1 semantics.
+{-# DEPRECATED scaffoldModules "Use scaffoldServiceModules with a checked service." #-}
 scaffoldModules :: Context -> Spec -> [ScaffoldModule]
 scaffoldModules = scaffoldModulesWithGoldens []
 
+{-# DEPRECATED scaffoldModulesWithGoldens "Use scaffoldServiceModulesWithGoldens with a checked service." #-}
 scaffoldModulesWithGoldens :: [GoldenPayload] -> Context -> Spec -> [ScaffoldModule]
 scaffoldModulesWithGoldens goldens ctx = scaffoldServiceModulesWithGoldens goldens ctx . legacyCheckedService
 

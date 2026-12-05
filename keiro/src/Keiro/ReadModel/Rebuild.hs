@@ -184,6 +184,7 @@ data RebuildError
 -- keeps the table truncate transactional. Kiroku's ordinary checkpoint save is
 -- monotonic, so this helper uses the owning library's explicitly named reset
 -- transaction inside the same fence.
+{-# DEPRECATED startRebuild "Use beginGroupRebuild in Keiro.ReadModel.Rebuild.Group." #-}
 startRebuild ::
   (Store :> es) =>
   ReadModel q r ->
@@ -213,6 +214,7 @@ startRebuild readModel projectionNames replayFrom =
 -- count is the model-independent number of projection applications during this
 -- rebuild. An empty projection-name list denotes an inline-only model and skips
 -- the guard because no async dedup rows can exist for it.
+{-# DEPRECATED finishRebuild "Use finishGroupRebuild in Keiro.ReadModel.Rebuild.Group." #-}
 finishRebuild ::
   (Store :> es) =>
   ReadModel q r ->

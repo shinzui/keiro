@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Language 6 is the sole pre-1.0 coverage and data-support baseline
 description: A staged pre-1.0 breaking release ends retired source and data contracts, migrates supported functionality tests to Language 6, and deletes historical compatibility coverage and implementations.
-timestamp: 2026-10-05T17:33:36Z
+timestamp: 2026-12-05T04:23:00Z
 docId: ADR-49
 status: Accepted
 date: 2026-10-05
@@ -38,6 +38,15 @@ supports an explicitly enumerated current runtime/data baseline. Actual versions
 and policy identities are recorded during implementation, not guessed here.
 This decision approves that transition; it does not claim the current working
 tree already implements it.
+
+D marks Language 6 stable and records deprecation separately from publication
+maturity. Languages 1–5 and unversioned source produce
+`DeprecatedLanguageVersion` while their execution remains available.
+Language 6 requires reaction bodies on processes and projection groups on read
+models. That prevents current source from selecting the positional process
+generator or unmanaged read-model storage. Hand-written positional managers
+still write UTF-8 positional identities and retain their bounded inspection
+provenance.
 
 At R, remove implementations, readers, probes, fixtures, compiled old corpora,
 cross-version comparison programs, and recurring release/adoption gates whose

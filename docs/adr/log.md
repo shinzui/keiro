@@ -1,6 +1,9 @@
 # Bundle Update Log
 
 ## 2026-12-05
+
+* **Update**: ADR-16 and ADR-49 record Language 6 stable admission and the independent deprecation lifecycle.
+
 * **Addition**: ADR-67 records locked, configuration-keyed conformance build workspaces and keeps Buck2 through cabal-buck2 an optional developer pilot (plan 305).
 
 ## 2026-12-03

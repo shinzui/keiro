@@ -1,0 +1,39 @@
+keiro-dsl scaffold record v1
+spec: /dev/stdin
+module-root: Skel6Router
+layout: prefixed
+source-language {"declaredLanguageVersion":6,"effectiveLanguageVersion":6,"sourceForm":"declared"}
+semantic-contract {"languageSupport":"stable","languageVersion":6,"runtimeSemantics":"keiro-dsl/runtime-semantics/5"}
+naming-edition idiomatic-v2
+module-role {"family":"BehaviorSourceMap","kind":"generated","ownerKind":"context","ownerName":"context my-service behavior source map","path":"Skel6Router/Generated/MyService/BehaviorSourceMap.hs"}
+module-role {"family":"ReplayAudit","kind":"generated","ownerKind":"context","ownerName":"context my-service replay-audit assembly","path":"Skel6Router/Generated/MyService/ReplayAudit.hs"}
+module-role {"family":"Inspection","kind":"generated","ownerKind":"context","ownerName":"context my-service inspection catalog","path":"Skel6Router/Generated/MyService/Inspection.hs"}
+module-role {"family":"Router","kind":"generated","ownerKind":"router","ownerName":"router PagingRouter (line 4)","path":"Skel6Router/Generated/MyService/PagingRouter/Router.hs"}
+module-role {"family":"RouterHoles","kind":"hole","ownerKind":"router","ownerName":"router PagingRouter (line 4)","path":"Skel6Router/MyService/PagingRouter/RouterHoles.hs"}
+module-role {"family":"RouterHarness","kind":"generated","ownerKind":"router","ownerName":"router PagingRouter (line 4)","path":"Skel6Router/Generated/MyService/PagingRouter/RouterHarness.hs"}
+module-role {"family":"Domain","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate Page (line 17)","path":"Skel6Router/Generated/MyService/Page/Domain.hs"}
+module-role {"family":"Codec","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate Page (line 17)","path":"Skel6Router/Generated/MyService/Page/Codec.hs"}
+module-role {"family":"Transducer","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate Page (line 17)","path":"Skel6Router/Generated/MyService/Page/Transducer.hs"}
+module-role {"family":"BehaviorContract","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate Page (line 17)","path":"Skel6Router/Generated/MyService/Page/BehaviorContract.hs"}
+module-role {"family":"BehaviorHoles","kind":"hole","ownerKind":"aggregate","ownerName":"aggregate behavior witnesses Page (line 17)","path":"Skel6Router/MyService/Page/BehaviorHoles.hs"}
+module-role {"family":"EventStream","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate Page (line 17)","path":"Skel6Router/Generated/MyService/Page/EventStream.hs"}
+module-role {"family":"Projection","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate Page (line 17)","path":"Skel6Router/Generated/MyService/Page/Projection.hs"}
+module-role {"family":"Harness","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate Page (line 17)","path":"Skel6Router/Generated/MyService/Page/Harness.hs"}
+generated Skel6Router/Generated/MyService/BehaviorSourceMap.hs
+generated Skel6Router/Generated/MyService/ReplayAudit.hs
+generated Skel6Router/Generated/MyService/Inspection.hs
+generated Skel6Router/Generated/MyService/PagingRouter/Router.hs
+hole Skel6Router/MyService/PagingRouter/RouterHoles.hs
+generated Skel6Router/Generated/MyService/PagingRouter/RouterHarness.hs
+generated Skel6Router/Generated/MyService/Page/Domain.hs
+generated Skel6Router/Generated/MyService/Page/Codec.hs
+generated Skel6Router/Generated/MyService/Page/Transducer.hs
+generated Skel6Router/Generated/MyService/Page/BehaviorContract.hs
+hole Skel6Router/MyService/Page/BehaviorHoles.hs
+generated Skel6Router/Generated/MyService/Page/EventStream.hs
+generated Skel6Router/Generated/MyService/Page/Projection.hs
+generated Skel6Router/Generated/MyService/Page/Harness.hs
+behavior {"aggregate":"Page","command":"SendPage","evidence":"generated-authoritative","key":"behavior-v1-333c07acc3005e8f","kind":"required-rejection","outputs":[],"source":"Delivered"}
+behavior {"aggregate":"Page","command":"SendPage","evidence":"generated-authoritative","key":"behavior-v1-75972c0c000e2777","kind":"live-transition","outputs":[{"command":"SendPage","ownership":"generated-command-identity"}],"source":"Pending"}
+router-selection {"fingerprint":null,"identity":null,"router":"PagingRouter","verification":"custom-unverified","version":null}
+semantic-impact {"declarations":[],"mappedSurfaceEvidenceVersion":1,"serviceInventory":[]}

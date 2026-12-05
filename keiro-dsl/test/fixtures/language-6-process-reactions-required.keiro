@@ -1,0 +1,27 @@
+language keiro-dsl 6
+context retirement
+
+process ExampleProcess
+  name "example"
+  input ExampleInput { exampleId }
+  correlate input.exampleId via idText
+  saga ExampleSaga category "exampleSaga"
+  target ExampleTarget
+  projections [ ]
+
+  on ExampleInput
+    advance RecordExample { exampleId }
+    schedule followUp
+
+  rejected => halt
+  poison => halt
+
+  timer followUp
+    id uuidv5 "example-timer:" <> correlationId
+    fireAt input.observedAt + 5m
+    payload { kind="example-follow-up" exampleId }
+    fire dispatch ExampleSaga@correlationId MarkTimerFired { exampleId }
+      fired-event-id uuidv5 "example-fired:" <> correlationId
+      on-ok Fired ; on-reject Fired ; on-ambiguous Retry ; on-error Retry ; not-mine Retry
+    decode unknown-status => Cancelled
+    max-attempts 5 dead-letter "example timer exceeded ceiling"

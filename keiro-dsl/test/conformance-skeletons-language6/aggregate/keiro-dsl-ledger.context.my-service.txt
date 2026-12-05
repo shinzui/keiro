@@ -1,0 +1,40 @@
+keiro-dsl scaffold record v1
+spec: /dev/stdin
+module-root: Skel6Aggregate
+layout: prefixed
+source-language {"declaredLanguageVersion":6,"effectiveLanguageVersion":6,"sourceForm":"declared"}
+semantic-contract {"languageSupport":"stable","languageVersion":6,"runtimeSemantics":"keiro-dsl/runtime-semantics/5"}
+naming-edition idiomatic-v2
+module-role {"family":"BehaviorSourceMap","kind":"generated","ownerKind":"context","ownerName":"context my-service behavior source map","path":"Skel6Aggregate/Generated/MyService/BehaviorSourceMap.hs"}
+module-role {"family":"Nominals","kind":"generated","ownerKind":"context","ownerName":"context my-service generated nominal declarations","path":"Skel6Aggregate/Generated/MyService/Nominals.hs"}
+module-role {"family":"Internal","kind":"generated","ownerKind":"context","ownerName":"context my-service generated nominal ID internals","path":"Skel6Aggregate/Generated/MyService/Nominals/Internal.hs"}
+module-role {"family":"ReplayAudit","kind":"generated","ownerKind":"context","ownerName":"context my-service replay-audit assembly","path":"Skel6Aggregate/Generated/MyService/ReplayAudit.hs"}
+module-role {"family":"Inspection","kind":"generated","ownerKind":"context","ownerName":"context my-service inspection catalog","path":"Skel6Aggregate/Generated/MyService/Inspection.hs"}
+module-role {"family":"Domain","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate Thing (line 6)","path":"Skel6Aggregate/Generated/MyService/Thing/Domain.hs"}
+module-role {"family":"Codec","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate Thing (line 6)","path":"Skel6Aggregate/Generated/MyService/Thing/Codec.hs"}
+module-role {"family":"Transducer","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate Thing (line 6)","path":"Skel6Aggregate/Generated/MyService/Thing/Transducer.hs"}
+module-role {"family":"BehaviorContract","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate Thing (line 6)","path":"Skel6Aggregate/Generated/MyService/Thing/BehaviorContract.hs"}
+module-role {"family":"BehaviorHoles","kind":"hole","ownerKind":"aggregate","ownerName":"aggregate behavior witnesses Thing (line 6)","path":"Skel6Aggregate/MyService/Thing/BehaviorHoles.hs"}
+module-role {"family":"EventStream","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate Thing (line 6)","path":"Skel6Aggregate/Generated/MyService/Thing/EventStream.hs"}
+module-role {"family":"Projection","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate Thing (line 6)","path":"Skel6Aggregate/Generated/MyService/Thing/Projection.hs"}
+module-role {"family":"Holes","kind":"hole","ownerKind":"aggregate","ownerName":"aggregate Thing (line 6)","path":"Skel6Aggregate/MyService/Thing/Holes.hs"}
+module-role {"family":"Harness","kind":"generated","ownerKind":"aggregate","ownerName":"aggregate Thing (line 6)","path":"Skel6Aggregate/Generated/MyService/Thing/Harness.hs"}
+generated Skel6Aggregate/Generated/MyService/BehaviorSourceMap.hs
+generated Skel6Aggregate/Generated/MyService/Nominals.hs
+generated Skel6Aggregate/Generated/MyService/Nominals/Internal.hs
+generated Skel6Aggregate/Generated/MyService/ReplayAudit.hs
+generated Skel6Aggregate/Generated/MyService/Inspection.hs
+generated Skel6Aggregate/Generated/MyService/Thing/Domain.hs
+generated Skel6Aggregate/Generated/MyService/Thing/Codec.hs
+generated Skel6Aggregate/Generated/MyService/Thing/Transducer.hs
+generated Skel6Aggregate/Generated/MyService/Thing/BehaviorContract.hs
+hole Skel6Aggregate/MyService/Thing/BehaviorHoles.hs
+generated Skel6Aggregate/Generated/MyService/Thing/EventStream.hs
+generated Skel6Aggregate/Generated/MyService/Thing/Projection.hs
+hole Skel6Aggregate/MyService/Thing/Holes.hs
+generated Skel6Aggregate/Generated/MyService/Thing/Harness.hs
+id-domain id-domain|name=ThingId|contract=keiro-dsl/id-domain/typeid-v7/1|prefix=thing|separator=_|json=canonical-json-text
+nominal-equality nominal-equality|name=ThingId|contract=keiro-dsl/nominal-equality/2|key=Text|domain=typeid-v7-text:thing:keiro-dsl/id-domain/typeid-v7/1|owner=generated
+behavior {"aggregate":"Thing","command":"DoThing","evidence":"generated-authoritative","key":"behavior-v1-9879aa7cdadb6004","kind":"required-rejection","outputs":[],"source":"Done"}
+behavior {"aggregate":"Thing","command":"DoThing","evidence":"generated-authoritative","key":"behavior-v1-c1b356b00484077a","kind":"live-transition","outputs":[{"obligation":"event-output-v1/Thing/live/Pending/DoThing/unguarded//ThingCompleted/Done/1/ThingCompleted","ownership":"hand-owned"}],"source":"Pending"}
+semantic-impact {"declarations":[],"mappedSurfaceEvidenceVersion":1,"serviceInventory":[]}

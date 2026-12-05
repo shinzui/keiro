@@ -1302,6 +1302,119 @@ test-suite keiro-dsl-conformance-skeletons
     time,
     uuid,
 
+-- The current new/scaffold output, compiled beside the frozen Language 4 suite.
+test-suite keiro-dsl-conformance-skeletons-language6
+  import: warnings, generated-output
+  ghc-options:
+    -Wno-error=unused-imports
+    -Wno-error=unused-matches
+
+  type: exitcode-stdio-1.0
+  hs-source-dirs:
+    test/conformance-skeletons-language6
+    test/conformance-skeletons-language6/aggregate
+    test/conformance-skeletons-language6/contract
+    test/conformance-skeletons-language6/emit
+    test/conformance-skeletons-language6/intake
+    test/conformance-skeletons-language6/process
+    test/conformance-skeletons-language6/router
+    test/conformance-skeletons-language6/workflow
+    test/conformance-skeletons-language6/workqueue
+
+  main-is: Main.hs
+  other-modules:
+    Skel6Aggregate.Generated.MyService.BehaviorSourceMap
+    Skel6Aggregate.Generated.MyService.Inspection
+    Skel6Aggregate.Generated.MyService.Nominals
+    Skel6Aggregate.Generated.MyService.Nominals.Internal
+    Skel6Aggregate.Generated.MyService.ReplayAudit
+    Skel6Aggregate.Generated.MyService.Thing.BehaviorContract
+    Skel6Aggregate.Generated.MyService.Thing.Codec
+    Skel6Aggregate.Generated.MyService.Thing.Domain
+    Skel6Aggregate.Generated.MyService.Thing.EventStream
+    Skel6Aggregate.Generated.MyService.Thing.Harness
+    Skel6Aggregate.Generated.MyService.Thing.Projection
+    Skel6Aggregate.Generated.MyService.Thing.Transducer
+    Skel6Aggregate.MyService.Thing.BehaviorHoles
+    Skel6Aggregate.MyService.Thing.Holes
+    Skel6Contract.Generated.MyService.MyContract.Contract
+    Skel6Emit.Generated.MyService.MyContract.Contract
+    Skel6Emit.Generated.MyService.ThingPublisher.Publisher
+    Skel6Intake.Generated.MyService.MyContract.Contract
+    Skel6Intake.Generated.MyService.ThingInbox.Inbox
+    Skel6Process.Generated.MyService.BehaviorSourceMap
+    Skel6Process.Generated.MyService.Incident.BehaviorContract
+    Skel6Process.Generated.MyService.Incident.Codec
+    Skel6Process.Generated.MyService.Incident.Domain
+    Skel6Process.Generated.MyService.Incident.EventStream
+    Skel6Process.Generated.MyService.Incident.Harness
+    Skel6Process.Generated.MyService.Incident.Projection
+    Skel6Process.Generated.MyService.Incident.Transducer
+    Skel6Process.Generated.MyService.IncidentProcess.Input
+    Skel6Process.Generated.MyService.IncidentProcess.Process
+    Skel6Process.Generated.MyService.IncidentProcess.ProcessHarness
+    Skel6Process.Generated.MyService.IncidentSaga.BehaviorContract
+    Skel6Process.Generated.MyService.IncidentSaga.Codec
+    Skel6Process.Generated.MyService.IncidentSaga.Domain
+    Skel6Process.Generated.MyService.IncidentSaga.EventStream
+    Skel6Process.Generated.MyService.IncidentSaga.Harness
+    Skel6Process.Generated.MyService.IncidentSaga.Projection
+    Skel6Process.Generated.MyService.IncidentSaga.Transducer
+    Skel6Process.Generated.MyService.Inspection
+    Skel6Process.Generated.MyService.Nominals
+    Skel6Process.Generated.MyService.Nominals.Internal
+    Skel6Process.Generated.MyService.ReplayAudit
+    Skel6Process.MyService.Incident.BehaviorHoles
+    Skel6Process.MyService.IncidentProcess.ProcessHoles
+    Skel6Process.MyService.IncidentSaga.BehaviorHoles
+    Skel6Router.Generated.MyService.BehaviorSourceMap
+    Skel6Router.Generated.MyService.Inspection
+    Skel6Router.Generated.MyService.Page.BehaviorContract
+    Skel6Router.Generated.MyService.Page.Codec
+    Skel6Router.Generated.MyService.Page.Domain
+    Skel6Router.Generated.MyService.Page.EventStream
+    Skel6Router.Generated.MyService.Page.Harness
+    Skel6Router.Generated.MyService.Page.Projection
+    Skel6Router.Generated.MyService.Page.Transducer
+    Skel6Router.Generated.MyService.PagingRouter.Router
+    Skel6Router.Generated.MyService.PagingRouter.RouterHarness
+    Skel6Router.Generated.MyService.ReplayAudit
+    Skel6Router.MyService.Page.BehaviorHoles
+    Skel6Router.MyService.PagingRouter.RouterHoles
+    Skel6Workflow.Generated.MyService.HospitalTransferReservation.WorkflowFacts
+    Skel6Workflow.Generated.MyService.HospitalTransferReservation.WorkflowRuntime
+    Skel6Workqueue.Generated.MyService.AcceptedTransferNeeds.ReadModel
+    Skel6Workqueue.Generated.MyService.AcceptedTransferNeeds.ReadModelHarness
+    Skel6Workqueue.Generated.MyService.AcceptedTransferNeeds.ReadModelTable
+    Skel6Workqueue.Generated.MyService.Inspection
+    Skel6Workqueue.Generated.MyService.ProjectionCatalog
+    Skel6Workqueue.Generated.MyService.ReservationWork.Queue
+    Skel6Workqueue.Generated.MyService.ReservationWork.QueueCodec
+    Skel6Workqueue.Generated.MyService.ReservationWork.QueuePolicy
+    Skel6Workqueue.Generated.MyService.TransferDecisions.ReadModel
+    Skel6Workqueue.Generated.MyService.TransferDecisions.ReadModelHarness
+    Skel6Workqueue.Generated.MyService.TransferDecisions.ReadModelTable
+    Skel6Workqueue.MyService.AcceptedTransferNeeds.ReadModelHoles
+    Skel6Workqueue.MyService.ProjectionCatalog.ProjectionCatalogHoles
+    Skel6Workqueue.MyService.TransferDecisions.ReadModelHoles
+
+  build-depends:
+    aeson >=2.2 && <2.3,
+    base >=4.21 && <5,
+    containers,
+    effectful-core,
+    hasql-transaction,
+    keiki >=0.9 && <0.10,
+    keiro,
+    keiro-core,
+    keiro-pgmq,
+    kiroku-store,
+    mmzk-typeid >=0.7 && <0.8,
+    shibuya-core ^>=0.13.0.1,
+    text >=2.1 && <2.2,
+    time,
+    uuid,
+
 -- EP-7 cold-start: a fresh `subscription` aggregate authored from only the skill
 -- notation, scaffolded + hand-filled, compiling against keiki/keiro with a green
 -- spec-derived harness — proof the authoring loop closes on a non-corpus spec.

@@ -1,0 +1,48 @@
+-- keiro-dsl build manifest for /dev/stdin
+-- Paste the complete fragment below into the consuming Cabal stanza.
+-- The generated layer is overwritten on every scaffold; hole modules are
+-- create-if-absent (filled by hand).
+
+default-language: GHC2024
+default-extensions:
+    DuplicateRecordFields
+    NoFieldSelectors
+    OverloadedRecordDot
+    OverloadedStrings
+
+other-modules:
+    Skel6Process.Generated.MyService.BehaviorSourceMap
+    Skel6Process.Generated.MyService.Incident.BehaviorContract
+    Skel6Process.Generated.MyService.Incident.Codec
+    Skel6Process.Generated.MyService.Incident.Domain
+    Skel6Process.Generated.MyService.Incident.EventStream
+    Skel6Process.Generated.MyService.Incident.Harness
+    Skel6Process.Generated.MyService.Incident.Projection
+    Skel6Process.Generated.MyService.Incident.Transducer
+    Skel6Process.Generated.MyService.IncidentProcess.Input
+    Skel6Process.Generated.MyService.IncidentProcess.Process
+    Skel6Process.Generated.MyService.IncidentProcess.ProcessHarness
+    Skel6Process.Generated.MyService.IncidentSaga.BehaviorContract
+    Skel6Process.Generated.MyService.IncidentSaga.Codec
+    Skel6Process.Generated.MyService.IncidentSaga.Domain
+    Skel6Process.Generated.MyService.IncidentSaga.EventStream
+    Skel6Process.Generated.MyService.IncidentSaga.Harness
+    Skel6Process.Generated.MyService.IncidentSaga.Projection
+    Skel6Process.Generated.MyService.IncidentSaga.Transducer
+    Skel6Process.Generated.MyService.Inspection
+    Skel6Process.Generated.MyService.Nominals
+    Skel6Process.Generated.MyService.Nominals.Internal
+    Skel6Process.Generated.MyService.ReplayAudit
+    Skel6Process.MyService.Incident.BehaviorHoles
+    Skel6Process.MyService.IncidentProcess.ProcessHoles
+    Skel6Process.MyService.IncidentSaga.BehaviorHoles
+
+build-depends:
+    , aeson
+    , base
+    , keiki
+    , keiro
+    , shibuya-core
+    , text
+    , time
+    , uuid

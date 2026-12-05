@@ -69,9 +69,39 @@ target capacity_change_candidates_table {
   reset = clear
 }
 
+target incident_dashboard_table {
+  schema = "incident_command"
+  table = "incident_dashboard"
+  reset = clear
+}
+
+projection-owner incident_dashboard_writer {
+  source = aggregate Incident
+  delivery = inline
+  group = incident_reporting
+  targets = [ incident_dashboard_table ]
+  order = 40
+  replay = explicit
+}
+
+target field_resource_assignments_table {
+  schema = "incident_command"
+  table = "field_resource_assignments"
+  reset = clear
+}
+
+projection-owner field_resource_assignments_writer {
+  source = aggregate FieldResource
+  delivery = inline
+  group = incident_reporting
+  targets = [ field_resource_assignments_table ]
+  order = 50
+  replay = explicit
+}
+
 rebuild-group incident_reporting {
-  targets = [ evacuation_zones_table command_audit_history_table capacity_change_candidates_table ]
-  order = [ evacuation_zones_table command_audit_history_table capacity_change_candidates_table ]
+  targets = [ evacuation_zones_table command_audit_history_table capacity_change_candidates_table incident_dashboard_table field_resource_assignments_table ]
+  order = [ evacuation_zones_table command_audit_history_table capacity_change_candidates_table incident_dashboard_table field_resource_assignments_table ]
 }
 
 projection-owner evacuation_zones_writer {
@@ -108,8 +138,6 @@ projection-owner capacity_change_candidates_writer {
 }
 
 readmodel incident_dashboard {
-  table = "incident_dashboard"
-  schema = "incident_command"
   columns {
     incident_id text required
     severity text required
@@ -126,8 +154,10 @@ readmodel incident_dashboard {
     last_seen bigint required
   }
   version = 1
-  shape = "fnv1a:9d42f7941cb4eb1a"
+  shape = "fnv1a:75b9b2a63c9f731d"
   freshness = immediate
+  group = incident_reporting
+  targets = [ incident_dashboard_table ]
 }
 
 readmodel evacuation_zones {
@@ -147,8 +177,6 @@ readmodel evacuation_zones {
 }
 
 readmodel field_resource_assignments {
-  table = "field_resource_assignments"
-  schema = "incident_command"
   columns {
     resource_id text required
     capability text required
@@ -157,13 +185,13 @@ readmodel field_resource_assignments {
     last_seen bigint required
   }
   version = 1
-  shape = "fnv1a:d6b2ee1c42287d01"
+  shape = "fnv1a:e4afe91048cf2f67"
   freshness = immediate
+  group = incident_reporting
+  targets = [ field_resource_assignments_table ]
 }
 
 readmodel pending_transfer_needs {
-  table = "pending_transfer_needs"
-  schema = "incident_command"
   columns {
     incident_id text required
     triage_record_id text required
@@ -173,8 +201,10 @@ readmodel pending_transfer_needs {
     last_seen bigint required
   }
   version = 1
-  shape = "fnv1a:a960a62a26114735"
+  shape = "fnv1a:5a76694465751804"
   freshness = immediate
+  group = incident_reporting
+  targets = [ capacity_change_candidates_table ]
 }
 
 readmodel command_audit_history {
@@ -306,18 +336,6 @@ aggregate Incident
     goto IncidentClosedVertex
 
   wire kind=ctorName fields=camelCase schemaVersion=1
-  projection incident_dashboard key=incidentId
-    status-map {
-      IncidentDeclared=>open
-      CommanderAssigned=>open
-      SafetyPerimeterEstablished=>open
-      ResourceDispatched=>open
-      EvacuationOrdered=>evacuating
-      IncidentTriageRecorded=>active
-      EvacuationCompleted=>stabilized
-      TransferPlanReconsidered=>active
-      IncidentClosed=>closed
-    }
 
 aggregate Triage
   regs
@@ -366,8 +384,6 @@ aggregate Triage
     goto TriageCollecting
 
   wire kind=ctorName fields=camelCase schemaVersion=1
-  projection pending_transfer_needs key=incidentId
-    status-map partial { TransferNeedEmitted=>pending }
 
 aggregate FieldResource
   regs
@@ -413,26 +429,19 @@ aggregate FieldResource
     goto ResourceAvailable
 
   wire kind=ctorName fields=camelCase schemaVersion=1
-  projection field_resource_assignments key=resourceId
-    status-map {
-      ResourceRegistered=>available
-      ResourceAssigned=>assigned
-      ResourceReleased=>available
-    }
 
 aggregate Escalation
   regs
     incidentId IncidentId = placeholder
     lastSeverity Severity = Minor
     escalationLevel Int = 0
-    timerIdScheduled Text = ""
     acknowledged Bool = False
     mutualAidDispatched Bool = False
     terminal Bool = False
     escalationState EscalationVertex = EscalationIdle
   states EscalationIdle AwaitingAcknowledgement Escalated EscalationSettled!
 
-  command NoteCriticalIncident { incidentId severity timerId:Text }
+  command NoteCriticalIncident { incidentId severity }
   command AcknowledgeEscalation { incidentId }
   command MarkEscalationTimerFired { incidentId timerId:Text }
 
@@ -443,7 +452,6 @@ aggregate Escalation
   EscalationIdle -- NoteCriticalIncident -->
     write incidentId := cmd.incidentId
     write lastSeverity := severity
-    write timerIdScheduled := timerId
     write escalationState := EscalationVertex.AwaitingAcknowledgement
     emit CriticalIncidentNoted
     goto AwaitingAcknowledgement
@@ -469,29 +477,30 @@ aggregate Escalation
 
 process IncidentEscalation
   name "incident-escalation"
-  input CriticalIncidentDeclared { incidentId severity raisedAt:Time }
+  reactions version 1
+  input CriticalIncidentDeclared { incidentId:IncidentId severity:Severity raisedAt:Time }
   correlate input.incidentId via idText
   saga Escalation category "incidentEscalation"
   target Incident
-  projections [ incident_dashboard ]
+  projections [ ]
 
   on CriticalIncidentDeclared
-    advance NoteCriticalIncident { incidentId severity timerId=timer.id }
-    schedule escalationDeadline
+    advance NoteCriticalIncident { incidentId severity }
+    schedule escalationDeadline fireAt input.raisedAt + 5m { incidentId }
 
-  dispatch-id strategy=uuidv5 from=(name, correlationId, sourceEventId, emitIndex)
+  dispatch-id strategy=uuidv5 from=(name, correlationId, sourceEventId, targetStreamName, occurrence)
   rejected => halt
   poison => halt
 
+  timers max-attempts 5 dead-letter "incident escalation timer exceeded ceiling"
+
   timer escalationDeadline
     id uuidv5 "incident-escalation-timer:" <> correlationId
-    fireAt input.raisedAt + 5m
-    payload { kind="incident-escalation-deadline" incidentId }
+    payload { kind="incident-escalation-deadline" incidentId:IncidentId }
     fire dispatch Escalation@correlationId MarkEscalationTimerFired { incidentId timerId }
       fired-event-id uuidv5 "incident-escalation-fired:" <> correlationId
       on-ok Fired ; on-reject Fired ; on-ambiguous Retry ; on-error Retry ; not-mine Retry
     decode unknown-status => Cancelled
-    max-attempts 5 dead-letter "incident escalation timer exceeded ceiling"
 
 router ResourceDispatchRouter
   name "incident-command-resource-dispatch"
@@ -499,7 +508,7 @@ router ResourceDispatchRouter
   key input.resourceId via resourceDispatchKey
   resolve stable via read-model field_resource_assignments row { resourceId status currentIncidentId }
   target FieldResource
-  projections [ field_resource_assignments ]
+  projections [ ]
   dispatch-each AssignResource { resourceId=resolved.resourceId commandId=input.commandId incidentId=input.incidentId }
     on-appended AckOk ; on-duplicate AckOk ; on-failed Retry
   dispatch-id strategy=uuidv5 from=(name, key, sourceEventId, targetStreamName, occurrence)
@@ -512,7 +521,7 @@ router CapacityChangeRouter
   key input.messageId via raw
   resolve stable via read-model capacity_change_candidates row { incidentId pendingTransferNeeds commandId }
   target Incident
-  projections [ incident_dashboard ]
+  projections [ ]
   dispatch-each ReconsiderTransferPlan {
     incidentId=resolved.incidentId
     commandId=resolved.commandId

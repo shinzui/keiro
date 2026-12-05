@@ -9,6 +9,16 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
 - Add the `keiro-ui-ops` Seihou blueprint for mounting DSL-generated aggregate
   inspectors and service topology at a consumer's keiro-ui inspection URL.
 
+### Language 6 and pre-1.0 deprecation
+
+- **keiro-dsl**: Language 6 becomes stable and `keiro-dsl new` emits Language 6
+  starters. A process requires `reactions` and a read model requires `group =`.
+- Languages 1–5 and unversioned source remain executable during deprecation.
+  `keiro-dsl check --deny DeprecatedLanguageVersion` can enforce the switch.
+  The later breaking release will end support for retired source, APIs and
+  data contracts. Prepare each workspace and its retained data using the
+  [pre-1.0 migration guide](docs/guides/migrating-keiro-pre-1.0-compatibility.md).
+
 ### Bug Fixes
 
 - **keiro**: Re-arming a scheduled timer without a trace context keeps its stored

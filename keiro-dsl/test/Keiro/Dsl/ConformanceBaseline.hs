@@ -126,7 +126,7 @@ conformanceBaselineSpec = describe "conformance baseline" $ do
       (.sourceForm) observation `shouldBe` (.exceptionSourceForm) exception
       (.sourceEffectiveVersion) observation `shouldBe` (.exceptionEffectiveVersion) exception
       (.exceptionRole) exception
-        `shouldBe` "compatibility-proof"
+        `shouldSatisfy` (`elem` ["compatibility-proof", "negative-proof"])
       (.exceptionReason) exception `shouldSatisfy` (not . T.null . T.strip)
 
   it "accounts for every compiled conformance component and primary generated banner" $ do

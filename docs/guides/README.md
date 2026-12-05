@@ -76,6 +76,7 @@ are adopting:
 - [Checked Mapping Adoption](checked-mapping-adoption.md) runs the candidate
   Language 6 checked-value example from a clean scaffold, fills total bindings,
   preserves create-once code, and stages replay-safe reader-first rollout.
+- [Migrate to Keiro Language 6 before 1.0](migrating-keiro-pre-1.0-compatibility.md) covers deprecation, current APIs, and stored-data adoption.
 - [Migrating to the keiro-dsl 0.15 record API](migrating-keiro-dsl-record-api-0.15.md)
   updates generated consumers and services for the 0.15 record API.
 - [Evolve Events Safely](evolve-events-safely.md) shows the event codec and the

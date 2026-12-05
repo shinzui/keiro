@@ -1,13 +1,13 @@
 ---
 type: Reference
 title: Keiro DSL Reference
-description: Introduce the Keiro DSL, its stable Language 5 and candidate Language 6 contracts, and source file structure, and index the topic reference pages.
+description: Introduce the Keiro DSL, its stable Language 6 contract and predecessor deprecation, and source file structure, and index the topic reference pages.
 docId: DOC-23
 tags: [keiro, dsl, language-5, language-6, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5-5
   at: 2026-11-18T18:28:55Z
-timestamp: 2026-12-03T23:01:00Z
+timestamp: 2026-12-05T04:13:00Z
 ---
 
 # Keiro DSL Reference
@@ -21,25 +21,15 @@ transducers, runtime wiring, conformance harnesses, and create-once modules for
 the behavior that remains application-owned. The generated application uses
 ordinary Keiro APIs; the DSL is not interpreted in production.
 
-This reference describes **Language 5**, the published stable language and
-recommended contract for new released-only specifications, and **Language 6**,
-the candidate that extends it. This reference documents those two contracts.
-Languages 1 through 4 remain deprecated compatibility implementations.
-[ADR 49](../adr/0049-language-6-is-the-sole-pre-1-0-coverage-and-data-support-baseline.md)
-schedules Languages 1–5 and legacy positional managers to retire before 1.0;
-that policy does not promote Language 6 today. Sources begin with:
+This reference describes **Language 6**, the stable contract for new source in
+the deprecation release. Languages 1–5 and unversioned sources still run during
+the migration period and produce deprecation warnings. New sources start with:
 
 ```keiro
-language keiro-dsl 5
+language keiro-dsl 6
 ```
 
-**Language 6** ships in the 0.22.0.0 toolchain as the active candidate.
-Package releases and stable language publication are separate decisions. It is registered and fully checked,
-scaffolded, and conformance-tested, but it has not crossed the published
-compatibility boundary: the candidate may still be corrected in place until it
-is published. It extends Language 5 with the following additions:
-
-| Candidate Language 6 addition | Reference |
+| Language 6 addition | Reference |
 | --- | --- |
 | `idempotence delegated` intake | [Intakes](keiro-dsl-integration.md#intakes) |
 | First-class process reactions with multiple typed inputs | [Processes and timers](keiro-dsl-processes-and-routers.md#processes-and-timers) |
@@ -58,12 +48,12 @@ is published. It extends Language 5 with the following additions:
 | Same-declaration structural enum equality and qualified constructor literals | [Structural enum equality](keiro-dsl-types-and-mappings.md#exact-equality-for-structural-enums-candidate-language-6) |
 | `from intake … event …` sources on process and router inputs | [Declared input sources](keiro-dsl-processes-and-routers.md#declared-input-sources) |
 
-Each addition is refused below Language 6 with
-`LanguageFeatureRequiresVersion`, and each is inert for a source that does not
-use it. Candidate-only examples say so explicitly and begin with
-`language keiro-dsl 6`; released-only services should remain on Language 5
-until the candidate is published. `keiro-dsl new` selects
-`currentStableLanguageVersion`, so starters remain on Language 5 until then.
+Inputs using new syntax below Language 6 receive
+`LanguageFeatureRequiresVersion`. Language 6 requires `reactions` for
+processes and `group =` for read models. `keiro-dsl new` writes Language 6
+skeletons. Use the [pre-1.0 migration guide](../guides/migrating-keiro-pre-1.0-compatibility.md)
+to update existing applications.
+
 [Checked Mapping Adoption](../guides/checked-mapping-adoption.md) walks through
 the checked value mappings end to end.
 
@@ -105,7 +95,7 @@ declarations and any combination of these node families:
 | `dispatch` | Read-model-driven fan-out and deduplicated queue enqueueing. |
 | `readmodel` | Registered SQL query identity, shape, and query freshness. |
 | `workflow` | Durable named steps, waits, sleeps, children, patches, rotation, and extension points. |
-| `fragment` | Ordered body items from a separate package at one extension point of a host workflow. Candidate Language 6. |
+| `fragment` | Ordered body items from a separate package at one extension point of a host workflow. Language 6. |
 | `operation` | Named command, query, signal, or workflow-run entry point. |
 
 The language deliberately separates declarative facts from hand-owned behavior.
@@ -113,7 +103,7 @@ For example, an aggregate transition can declare a guard and register writes
 that Keiro can generate, while a router resolver, read-model SQL body, workflow
 body, or explicitly opaque transition stays in a create-once Haskell module.
 
-Candidate Language 6 adds `extension <point> [prefixed]` as a top-level
+Language 6 adds `extension <point> [prefixed]` as a top-level
 workflow body item. A fragment uses `fragment <Identifier>`,
 `name "<wire-word>"`, `of "<workflow stable name>" at <point>`, and `body`
 followed by its ordered body items. [Workflow fragments](keiro-dsl-workflows-and-operations.md#workflow-fragments)

@@ -5,13 +5,13 @@ Run everything from the repo root (`/Users/shinzui/Keikaku/bokuno/keiro`).
 ### 1. Write the spec
 
 Author `service.keiro` in the notation (`NOTATION.md`). The first line is always
-`language keiro-dsl 6`; a `new <kind>` starter prints `language keiro-dsl 5`, so change that line
-before anything else. Then write `context <name>` and exactly the nodes the feature needs.
+`language keiro-dsl 6`. A `new <kind>` starter writes that declaration. Then write `context <name>` and exactly the nodes the feature needs.
 Prefer the smallest spec that captures the decisions; the deterministic boilerplate is derived,
 so don't hand-write it.
 
-When the task touches an existing source on Language 5, change its preamble to 6 first and
-confirm with `diff` that the preamble change alone is `ADDITIVE` and `replay-neutral`. A source on
+When the task touches an existing source on Language 5, check whether it already uses
+reaction bodies and grouped read models. Update the declaration and review `diff` before
+treating the change as `ADDITIVE` and `replay-neutral`. A source on
 Languages 1 through 4, or with no preamble, is deprecated: migrate it to Language 6 as a separate,
 reviewed change before adding features, and let `check` and `diff` surface what the older contract
 allowed that Language 6 rejects.

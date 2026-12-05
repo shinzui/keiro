@@ -1,0 +1,26 @@
+-- keiro-dsl build manifest for /dev/stdin
+-- Paste the complete fragment below into the consuming Cabal stanza.
+-- The generated layer is overwritten on every scaffold; hole modules are
+-- create-if-absent (filled by hand).
+
+default-language: GHC2024
+default-extensions:
+    DuplicateRecordFields
+    NoFieldSelectors
+    OverloadedRecordDot
+    OverloadedStrings
+
+other-modules:
+    Skel6Emit.Generated.MyService.MyContract.Contract
+    Skel6Emit.Generated.MyService.ThingPublisher.Publisher
+
+build-depends:
+    , aeson
+    , base
+    , effectful-core
+    , hasql-transaction
+    , keiro
+    , keiro-core
+    , kiroku-store
+    , mmzk-typeid
+    , text

@@ -59,9 +59,9 @@ grammarTests = do
   it "parses a source on a braces router input" $ do
     parsed <- parseFixture "test/fixtures/topology/incident-command-sourced.keiro"
     lookup "CapacityChangeRouter" (routerSources parsed)
-      `shouldBe` Just (Just ("hospitalInbox", "HospitalCapacitySnapshotPublished" :| [], 511))
+      `shouldBe` Just (Just ("hospitalInbox", "HospitalCapacitySnapshotPublished" :| [], 520))
 
-  it "parses a source on a legacy process input" $ do
+  it "parses a source on a timer-backed reaction input" $ do
     original <- readFixtureText "test/fixtures/topology/hospital-capacity.keiro"
     let sourced =
           T.replace
@@ -71,7 +71,7 @@ grammarTests = do
     sourced `shouldNotBe` original
     parsed <- either (fail . T.unpack) pure (parseText "hospital-capacity.keiro" sourced)
     [(processId, inputName, source) | (processId, inputName, source@(Just _)) <- processSources parsed]
-      `shouldBe` [("HospitalSurge", "SurgeInput", Just ("incidentInbox", "IncidentTransferNeedDeclared" :| [], 497))]
+      `shouldBe` [("HospitalSurge", "SurgeInput", Just ("incidentInbox", "IncidentTransferNeedDeclared" :| [], 491))]
     validationErrors parsed `shouldBe` []
 
   it "prints the clause where it was written, and the printed form parses back to the same sources" $

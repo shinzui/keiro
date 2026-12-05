@@ -83,12 +83,14 @@ harnessForServiceWithGoldens = harnessForCheckedWithGoldens
 -- | Emit the harness test module for one aggregate. Like 'scaffoldAggregate',
 -- it takes the 'Spec' for the shared id\/enum declarations. This compatibility
 -- wrapper selects legacy/version-1 runtime semantics.
+{-# DEPRECATED harnessFor "Use harnessForService with a checked service." #-}
 harnessFor :: Context -> Spec -> Aggregate -> [ScaffoldModule]
 harnessFor = harnessForWithGoldens []
 
 -- | Emit an aggregate harness with checked-in old-payload fixtures embedded
 -- as string literals. Embedding keeps the generated test independent of runtime
 -- file paths while retaining the golden file as regeneration source of truth.
+{-# DEPRECATED harnessForWithGoldens "Use harnessForServiceWithGoldens with a checked service." #-}
 harnessForWithGoldens :: [GoldenPayload] -> Context -> Spec -> Aggregate -> [ScaffoldModule]
 harnessForWithGoldens goldens ctx spec =
   harnessForServiceWithGoldens goldens ctx (legacyCheckedService spec)
@@ -268,6 +270,7 @@ routerHarnessFactValuesForService service router = case (.source) ((.resolve) ro
 -- expected directly from the notation next to the value produced by the shared
 -- derivation helpers. Committed conformance expectations pin the lowered values,
 -- while a shape-fixture drift makes the generated harness itself fail.
+{-# DEPRECATED harnessReadModel "Use harnessReadModelForService with a checked service." #-}
 harnessReadModel :: Context -> Spec -> ReadModelNode -> [ScaffoldModule]
 harnessReadModel ctx spec = harnessReadModelForService ctx (legacyCheckedService spec)
 

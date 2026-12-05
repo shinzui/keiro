@@ -14,6 +14,14 @@ workspace keiro-dsl/test/fixtures/checked-mapping-replay-workspace/service.keiro
 # This published-language-4 fixture proves compatibility and must not be rewritten
 # when `keiro-dsl new` advances to an unreleased candidate authoring language.
 frozen keiro-dsl/test/conformance-skeletons
+skeleton aggregate Skel6Aggregate keiro-dsl/test/conformance-skeletons-language6/aggregate
+skeleton contract Skel6Contract keiro-dsl/test/conformance-skeletons-language6/contract
+skeleton emit Skel6Emit keiro-dsl/test/conformance-skeletons-language6/emit
+skeleton intake Skel6Intake keiro-dsl/test/conformance-skeletons-language6/intake
+skeleton process Skel6Process keiro-dsl/test/conformance-skeletons-language6/process
+skeleton router Skel6Router keiro-dsl/test/conformance-skeletons-language6/router
+skeleton workflow Skel6Workflow keiro-dsl/test/conformance-skeletons-language6/workflow
+skeleton workqueue Skel6Workqueue keiro-dsl/test/conformance-skeletons-language6/workqueue
 
 extra-args keiro-dsl/test/conformance-structural --codec-comparison ArtifactInfo --comparison-out keiro-dsl/test/conformance-structural/Generated/StructuralConformance/Structural/CodecCompare/ArtifactInfo.hs
 extra-args keiro-dsl/test/conformance-structural-nominals --codec-comparison TemplateState --comparison-out keiro-dsl/test/conformance-structural-nominals/Generated/StructuralNominalLeaves/Structural/CodecCompare/TemplateState.hs

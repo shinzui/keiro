@@ -27,6 +27,7 @@ module Keiro.Dsl.LanguageVersion
     capabilityFoldSegment,
     LanguageSupport (..),
     LanguageMaturity (..),
+    LanguageLifecycle (..),
     languageSupportText,
     LanguageDefinition (..),
     definitionRuntimeSemantics,
@@ -108,6 +109,8 @@ declaredLanguageVersionMaybe LegacyUnversioned = Nothing
 declaredLanguageVersionMaybe DeclaredLanguage {declaredLanguageVersion = version} = Just version
 
 -- | The body-parser configuration selected by a released version.
+{-# DEPRECATED LanguageBodyParser "Use LanguageDefinition.syntaxProfile and syntaxProfileSupportsFeature." #-}
+
 data LanguageBodyParser
   = LanguageBodyParserV1
   | LanguageBodyParserV2
@@ -226,6 +229,14 @@ data LanguageMaturity
   | CandidateLanguage
   deriving stock (Eq, Ord, Show)
 
+-- | Whether a recognized contract is current, still executable during its
+-- migration period, or recognized only so the tool can explain its removal.
+data LanguageLifecycle
+  = CurrentLanguage
+  | DeprecatedLanguage
+  | RetiredLanguage
+  deriving stock (Eq, Ord, Show)
+
 -- | One language-registry entry. Published entries are immutable; an active
 -- pre-release candidate is not a published compatibility contract yet.
 data LanguageDefinition = LanguageDefinition
@@ -237,7 +248,8 @@ data LanguageDefinition = LanguageDefinition
     syntaxProfile :: !SyntaxProfile,
     runtimeSemanticsProfile :: !RuntimeSemanticsProfile,
     support :: !LanguageSupport,
-    maturity :: !LanguageMaturity
+    maturity :: !LanguageMaturity,
+    lifecycle :: !LanguageLifecycle
   }
   deriving stock (Eq, Show, Generic)
 
@@ -268,12 +280,12 @@ version6 = LanguageVersion 6
 -- entries are append-only; any future pre-release candidate is amended in place.
 languageRegistry :: NonEmpty LanguageDefinition
 languageRegistry =
-  LanguageDefinition version1 Nothing LanguageBodyParserV1 profileV1 runtimeProfileV1 CompatibilityOnly PublishedLanguage
-    :| [ LanguageDefinition version2 (Just version1) LanguageBodyParserV2 profileV2 runtimeProfileV1 CompatibilityOnly PublishedLanguage,
-         LanguageDefinition version3 (Just version2) LanguageBodyParserV2 profileV2 runtimeProfileV2 CompatibilityOnly PublishedLanguage,
-         LanguageDefinition version4 (Just version3) LanguageBodyParserV2 profileV3 runtimeProfileV3 CompatibilityOnly PublishedLanguage,
-         LanguageDefinition version5 (Just version4) LanguageBodyParserV2 profileV4 runtimeProfileV4 Stable PublishedLanguage,
-         LanguageDefinition version6 (Just version5) LanguageBodyParserV2 profileV5 runtimeProfileV5 Candidate CandidateLanguage
+  LanguageDefinition version1 Nothing LanguageBodyParserV1 profileV1 runtimeProfileV1 CompatibilityOnly PublishedLanguage DeprecatedLanguage
+    :| [ LanguageDefinition version2 (Just version1) LanguageBodyParserV2 profileV2 runtimeProfileV1 CompatibilityOnly PublishedLanguage DeprecatedLanguage,
+         LanguageDefinition version3 (Just version2) LanguageBodyParserV2 profileV2 runtimeProfileV2 CompatibilityOnly PublishedLanguage DeprecatedLanguage,
+         LanguageDefinition version4 (Just version3) LanguageBodyParserV2 profileV3 runtimeProfileV3 CompatibilityOnly PublishedLanguage DeprecatedLanguage,
+         LanguageDefinition version5 (Just version4) LanguageBodyParserV2 profileV4 runtimeProfileV4 CompatibilityOnly PublishedLanguage DeprecatedLanguage,
+         LanguageDefinition version6 (Just version5) LanguageBodyParserV2 profileV5 runtimeProfileV5 Stable PublishedLanguage CurrentLanguage
        ]
 
 profileV1 :: SyntaxProfile
@@ -322,7 +334,29 @@ profileV5 :: SyntaxProfile
 profileV5 =
   SyntaxProfile
     "keiro-dsl/syntax-profile/5"
-    (Set.insert WorkflowFragmentSyntax $ Set.insert ContractEnvelopeDiscriminatorSyntax $ Set.insert ContractOptionalFieldSyntax $ Set.insert InputSourceSyntax $ Set.insert MappedRegisterConstructionSyntax $ Set.insert ContractListFieldSyntax (Set.insert ExplicitIdAdmissionDomainSyntax (Set.insert RefinedBase16Syntax (Set.insert TextSetSyntax (Set.insert CalendarDaySyntax (Set.insert BareStructuralMappingSyntax (Set.insert WorkqueueFifoHeadsSyntax (Set.insert KeyedMapSyntax (Set.insert ContractDeclaredIdSyntax (Set.insert ProcessReactionSyntax (Set.insert DelegatedInboxSyntax ((.features) profileV4))))))))))))
+    ( Set.union
+        ( Set.fromList
+            [ GroupedReadModelSyntax,
+              WorkflowFragmentSyntax,
+              ContractEnvelopeDiscriminatorSyntax,
+              ContractOptionalFieldSyntax,
+              InputSourceSyntax,
+              MappedRegisterConstructionSyntax,
+              ContractListFieldSyntax,
+              ExplicitIdAdmissionDomainSyntax,
+              RefinedBase16Syntax,
+              TextSetSyntax,
+              CalendarDaySyntax,
+              BareStructuralMappingSyntax,
+              WorkqueueFifoHeadsSyntax,
+              KeyedMapSyntax,
+              ContractDeclaredIdSyntax,
+              ProcessReactionSyntax,
+              DelegatedInboxSyntax
+            ]
+        )
+        ((.features) profileV4)
+    )
 
 runtimeProfileV1 :: RuntimeSemanticsProfile
 runtimeProfileV1 =
@@ -422,6 +456,7 @@ data LanguageFeature
   | WorkflowFragmentSyntax
   | ContractOptionalFieldSyntax
   | ContractEnvelopeDiscriminatorSyntax
+  | GroupedReadModelSyntax
   deriving stock (Eq, Ord, Show)
 
 -- | The first released contract that owns each grammar feature.
@@ -470,13 +505,15 @@ instance FromJSON SourceLanguage where
       ("declared", Nothing) -> fail "declared source must include declaredLanguageVersion"
       (other, _) -> fail ("unknown source form: " <> T.unpack other)
 
--- | Stable codes for failures detected before a body grammar is selected.
+-- | Stable codes for language selection and language-specific syntax failures.
 data SourceLanguageErrorCode
   = InvalidLanguageVersion
   | UnsupportedLanguageVersion
   | DuplicateLanguagePreamble
   | MisplacedLanguagePreamble
   | LanguageFeatureRequiresVersion
+  | ProcessReactionsRequired
+  | ReadModelGroupRequired
   deriving stock (Eq, Ord, Show)
 
 sourceLanguageErrorCodeText :: SourceLanguageErrorCode -> Text
@@ -526,33 +563,22 @@ sourceLanguageDiagnosticMessage diagnostic = detail
         "duplicate language preamble; exactly one may appear before `context`"
       MisplacedLanguagePreamble ->
         "misplaced language preamble; it must be the first significant clause before `context`"
+      ProcessReactionsRequired ->
+        "this language requires a `reactions` block for every process"
+      ReadModelGroupRequired ->
+        "this language requires `group =` for every readmodel"
       LanguageFeatureRequiresVersion ->
         "selected syntax requires keiro-dsl language version "
           <> languageVersionText requiredVersion
           <> "; selected version "
           <> maybe token languageVersionText ((.declaredVersion) diagnostic)
         where
-          requiredVersion =
-            case reverse publishedCompatibilityVersions of
-              latestCompatibility : _ -> latestCompatibility
-              [] -> case reverse publishedVersions of
-                latestPublished : _ -> latestPublished
-                [] -> NE.last ((.supportedVersions) diagnostic)
-          supportedDefinitions =
-            [ (version, definition)
-            | version <- NE.toList ((.supportedVersions) diagnostic),
-              Just definition <- [lookupLanguageDefinition version]
-            ]
-          publishedVersions =
-            [version | (version, definition) <- supportedDefinitions, (.maturity) definition == PublishedLanguage]
-          -- Released compatibility diagnostics are byte-stable. Publishing a
-          -- successor must not rewrite the predecessor version they recommend.
-          publishedCompatibilityVersions =
-            [ version
-            | (version, definition) <- supportedDefinitions,
-              (.maturity) definition == PublishedLanguage,
-              (.support) definition == CompatibilityOnly
-            ]
+          -- Language 4 was the published compatibility target for earlier
+          -- grammar diagnostics. Keep that recommendation pinned through D.
+          featureVersions = (.supportedVersions) diagnostic
+          requiredVersion
+            | version4 `elem` featureVersions = version4
+            | otherwise = NE.head featureVersions
 
 -- | A parsed document with its source declaration preserved beside its graph.
 data ParsedSource = ParsedSource

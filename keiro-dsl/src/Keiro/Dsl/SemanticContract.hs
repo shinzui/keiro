@@ -10,6 +10,7 @@ module Keiro.Dsl.SemanticContract
     effectiveRuntimeSemantics,
     effectiveLanguageSupport,
     languageContractNotice,
+    languageDeprecationNotice,
     effectiveLanguageContract,
     effectiveLanguageContractForVersion,
     runtimeSemanticsFingerprintSegments,
@@ -34,6 +35,7 @@ import Data.Text qualified as T
 import Keiro.Dsl.Grammar (Spec)
 import Keiro.Dsl.LanguageVersion
   ( LanguageDefinition (..),
+    LanguageLifecycle (..),
     LanguageSupport (..),
     LanguageVersion,
     ParsedSource (..),
@@ -49,6 +51,7 @@ import Keiro.Dsl.LanguageVersion
     lookupLanguageDefinition,
     runtimeProfileFoldSegments,
     runtimeProfileIdentifier,
+    sourceFormText,
   )
 import Keiro.Dsl.ProjectionSupply (ProjectionSupplyAnalysis, analyzeProjectionSupplies)
 import Keiro.Dsl.TypeGraph (TypeGraph, TypeGraphError, resolveTypeGraph)
@@ -70,7 +73,7 @@ data EffectiveLanguageContract = EffectiveLanguageContract
 effectiveRuntimeSemantics :: EffectiveLanguageContract -> Text
 effectiveRuntimeSemantics = runtimeProfileIdentifier . (.runtimeProfile)
 
--- | Lifecycle classification derived from the authoritative language registry.
+-- | Publication support classification from the authoritative registry.
 effectiveLanguageSupport :: EffectiveLanguageContract -> LanguageSupport
 effectiveLanguageSupport contract =
   fromMaybe
@@ -81,7 +84,7 @@ effectiveLanguageSupport contract =
 -- stable and active candidate sources stay silent.
 languageContractNotice :: FilePath -> Text -> EffectiveLanguageContract -> Maybe Text
 languageContractNotice subject sourceFormSummary contract
-  | effectiveLanguageSupport contract /= CompatibilityOnly = Nothing
+  | effectiveLanguageSupport contract /= CompatibilityOnly || (.contractLanguageVersion) contract >= currentStableLanguageVersion = Nothing
   | otherwise =
       Just
         ( T.pack subject
@@ -99,6 +102,26 @@ languageContractNotice subject sourceFormSummary contract
             <> languageVersionText currentStableLanguageVersion
             <> "` to adopt the published stable contract"
         )
+
+-- | The migration notice applies to both explicit predecessor declarations and
+-- the unversioned source form that selects Language 1.
+languageDeprecationNotice :: SourceLanguage -> Maybe Text
+languageDeprecationNotice sourceLanguage = do
+  definition <- lookupLanguageDefinition version
+  case (.lifecycle) definition of
+    DeprecatedLanguage ->
+      Just
+        ( "keiro-dsl language "
+            <> languageVersionText version
+            <> " ("
+            <> sourceFormText sourceLanguage
+            <> ") is deprecated and will be removed in a later pre-1.0 release; migrate to `language keiro-dsl "
+            <> languageVersionText currentStableLanguageVersion
+            <> "`"
+        )
+    _ -> Nothing
+  where
+    version = effectiveLanguageVersion sourceLanguage
 
 instance ToJSON EffectiveLanguageContract where
   toJSON contract =
@@ -225,5 +248,6 @@ checkedServiceForContract languageContract spec =
 
 -- | Compatibility bridge for callers that historically supplied only 'Spec'.
 -- Such a caller necessarily opts into the legacy/version-1 runtime semantics.
+{-# DEPRECATED legacyCheckedService "Use checkedSource with parsed source, or checkedService with explicit source provenance." #-}
 legacyCheckedService :: Spec -> CheckedService
 legacyCheckedService = checkedService LegacyUnversioned

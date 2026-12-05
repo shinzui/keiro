@@ -17,6 +17,7 @@ module Keiro.Dsl.Validate
     parseDiagnosticCode,
     renderDiagnostic,
     minimumLanguageDiagnostics,
+    deprecatedLanguageDiagnostics,
     runtimeTimerStatuses,
     canonicalEnvelopeHeaders,
     validateService,
@@ -59,7 +60,7 @@ import Keiro.Dsl.ProjectionSupply
 import Keiro.Dsl.ReadModelShape (deriveShapeHash)
 import Keiro.Dsl.RouterSelection qualified as RouterSelection
 import Keiro.Dsl.RuntimePackage (isCabalPackageName)
-import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..), checkedLanguageContract, checkedProjectionSupplies, checkedSpec, checkedTypeGraph, legacyCheckedService)
+import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..), checkedLanguageContract, checkedProjectionSupplies, checkedSpec, checkedTypeGraph, languageDeprecationNotice, legacyCheckedService)
 import Keiro.Dsl.TypeGraph
 import Keiro.Integration.Event qualified as Event
 import Numeric (showHex)
@@ -534,6 +535,7 @@ data DiagnosticCode
     EvtFieldWireKeyChanged
   | -- ExecPlan 193: a CI-required released language floor was not met.
     LanguageVersionBelowMinimum
+  | DeprecatedLanguageVersion
   | -- ExecPlan 194: scaffold's empty-node refusals are reported by check at
     -- the owning declaration before planning begins.
     AggregateEmpty
@@ -864,8 +866,22 @@ minimumLanguageDiagnostics floorVersion sourceLanguage
       ]
   where
     effectiveVersion = effectiveLanguageVersion sourceLanguage
-    sourceLanguageLine LegacyUnversioned = 1
-    sourceLanguageLine DeclaredLanguage {languageVersionLoc = Loc lineNumber} = lineNumber
+
+deprecatedLanguageDiagnostics :: SourceLanguage -> [Diagnostic]
+deprecatedLanguageDiagnostics sourceLanguage =
+  [ Diagnostic
+      { line = sourceLanguageLine sourceLanguage,
+        severity = Warning,
+        code = DeprecatedLanguageVersion,
+        message,
+        relatedLocations = []
+      }
+  | Just message <- [languageDeprecationNotice sourceLanguage]
+  ]
+
+sourceLanguageLine :: SourceLanguage -> Int
+sourceLanguageLine LegacyUnversioned = 1
+sourceLanguageLine DeclaredLanguage {languageVersionLoc = Loc lineNumber} = lineNumber
 
 -- | Reserved wall-clock atom names. Sampling any of these inside a guard or
 -- write breaks deterministic replay: TIME IS INJECTED, NOT SAMPLED.
@@ -886,6 +902,7 @@ validateService service =
 -- | Compatibility wrapper for callers that have only a normalized graph. It
 -- explicitly selects legacy/version-1 semantics; production source/workspace
 -- routes use 'validateService'.
+{-# DEPRECATED validateSpec "Use validateService with a checked service." #-}
 validateSpec :: Spec -> [Diagnostic]
 validateSpec = validateService . legacyCheckedService
 

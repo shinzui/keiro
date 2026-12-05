@@ -21,6 +21,7 @@ okf_version: "0.2"
 - [Guarded Catalog Commands](guarded-catalog-commands.md) - Enforce a relational identity precondition atomically with a synchronous catalog command while keeping rich query views asynchronous.
 - [Inline Projections](inline-projections.md) - Build transactionally consistent read models inside the command transaction.
 - [Integration Events With Kafka](integration-events-with-kafka.md) - Publish and consume Keiro integration events through Kafka with stable envelopes.
+- [Migrate to Keiro Language 6 before 1.0](migrating-keiro-pre-1.0-compatibility.md) - Update Keiro source and runtime APIs during deprecation and prepare stored data for the later compatibility cutoff.
 - [Migrating to the keiro-dsl 0.15 record API](migrating-keiro-dsl-record-api-0.15.md) - Update generated consumers and services for the keiro-dsl 0.15 record API.
 - [Migrating to `ValidatedEventStream`](migrating-to-validated-event-stream.md) - Move aggregate hydration and folds onto Keiro's replay-safe validated stream boundary.
 - [Process Managers And Timers](process-managers-and-timers.md) - Coordinate multi-step processes with persisted manager state and durable timers.

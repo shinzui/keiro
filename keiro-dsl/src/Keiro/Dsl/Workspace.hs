@@ -76,6 +76,7 @@ module Keiro.Dsl.Workspace
     WorkspaceLocation (..),
     WorkspaceFile (..),
     WorkspaceFailure (..),
+    deprecatedWorkspaceLanguageDiagnostics,
     renderWorkspaceDiagnostic,
     renderWorkspaceFailure,
     workspaceDisplayPath,
@@ -119,7 +120,7 @@ import Keiro.Dsl.SourceIndex
     repathSemanticSourceIndex,
     unionSemanticSourceIndexes,
   )
-import Keiro.Dsl.Validate (Diagnostic (..), DiagnosticCode (..), Severity (..), nodeIdentity, validateService)
+import Keiro.Dsl.Validate (Diagnostic (..), DiagnosticCode (..), Severity (..), deprecatedLanguageDiagnostics, nodeIdentity, validateService)
 import Numeric.Natural (Natural)
 import System.Directory (doesFileExist)
 import System.FilePath (takeBaseName, takeDirectory, takeFileName, (</>))
@@ -800,6 +801,19 @@ emptyWorkspaceBaseline workspace =
 checkedWorkspace :: WorkspaceSpec -> CheckedService
 checkedWorkspace workspace =
   checkedServiceForContract ((.languageContract) workspace) ((.mergedSpec) workspace)
+
+deprecatedWorkspaceLanguageDiagnostics :: WorkspaceSpec -> [WorkspaceDiagnostic]
+deprecatedWorkspaceLanguageDiagnostics workspace =
+  [ WorkspaceDiagnostic
+      { locations = WorkspaceLocation (WorkspaceMemberFile ((.path) member)) line "" :| [],
+        severity = Warning,
+        code = DeprecatedLanguageVersion,
+        sourceLanguageCause = Nothing,
+        message
+      }
+  | member <- (.members) workspace,
+    Diagnostic {line, message} <- deprecatedLanguageDiagnostics ((.sourceLanguage) member)
+  ]
 
 -- | Validate a composed workspace. This runs the /existing/ whole-spec
 -- validator over the merged spec once and maps each diagnostic's line back

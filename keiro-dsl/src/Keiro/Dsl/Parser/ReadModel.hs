@@ -6,7 +6,7 @@ where
 
 import Keiro.Dsl.Frontend.Internal (FrontendContext, frontendSupportsFeature)
 import Keiro.Dsl.Grammar
-import Keiro.Dsl.LanguageVersion (LanguageFeature (MappedConsumerSurfaceSyntax, ProjectionCatalogSyntax, SeparatedProjectionQueryPolicySyntax))
+import Keiro.Dsl.LanguageVersion (LanguageFeature (GroupedReadModelSyntax, MappedConsumerSurfaceSyntax, ProjectionCatalogSyntax, SeparatedProjectionQueryPolicySyntax), SourceLanguageErrorCode (ReadModelGroupRequired))
 import Keiro.Dsl.Parser.Core
 import Keiro.Dsl.Parser.Mapped (pMappedTypeExpr)
 import Text.Megaparsec
@@ -14,7 +14,7 @@ import Text.Megaparsec
 pReadModel :: FrontendContext -> P ReadModelNode
 pReadModel context = do
   loc <- getLoc
-  keyword "readmodel"
+  modelKeyword <- withOwnedSpan (keyword "readmodel")
   name <- ident
   _ <- symbol "{"
   (table, schema) <-
@@ -42,7 +42,15 @@ pReadModel context = do
     if frontendSupportsFeature context SeparatedProjectionQueryPolicySyntax
       then pSeparatedPolicy
       else pLegacyPolicy
-  group <- optionalLanguageFeature context ProjectionCatalogSyntax "group" (try (symbol "group" *> symbol "=" *> ident))
+  let groupClause = symbol "group" *> symbol "=" *> ident
+  group <-
+    if frontendSupportsFeature context GroupedReadModelSyntax
+      then do
+        marker <- optional (lookAhead (keyword "group"))
+        case marker of
+          Just () -> Just <$> groupClause
+          Nothing -> contextualFailureAt (spanOf modelKeyword) ReadModelGroupRequired
+      else optionalLanguageFeature context ProjectionCatalogSyntax "group" (try groupClause)
   observedTargets <- case group of
     Nothing -> pure []
     Just _ -> symbol "targets" *> symbol "=" *> brackets (many ident)

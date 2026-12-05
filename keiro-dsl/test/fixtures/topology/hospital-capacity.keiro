@@ -95,9 +95,24 @@ target accepted_transfer_needs_table {
   reset = clear
 }
 
+target transfer_decisions_table {
+  schema = "hospital_capacity"
+  table = "transfer_decisions"
+  reset = clear
+}
+
+projection-owner transfer_decisions_writer {
+  source = aggregate Reservation
+  delivery = inline
+  group = hospital_routing
+  targets = [ transfer_decisions_table ]
+  order = 40
+  replay = explicit
+}
+
 rebuild-group hospital_routing {
-  targets = [ transfer_candidates_table accepted_transfer_needs_table ]
-  order = [ transfer_candidates_table accepted_transfer_needs_table ]
+  targets = [ transfer_candidates_table accepted_transfer_needs_table transfer_decisions_table ]
+  order = [ transfer_candidates_table accepted_transfer_needs_table transfer_decisions_table ]
 }
 
 projection-owner transfer_candidates_writer {
@@ -125,8 +140,6 @@ projection-owner accepted_transfer_needs_writer {
 }
 
 readmodel hospital_readiness {
-  table = "hospital_readiness"
-  schema = "hospital_capacity"
   columns {
     hospital_id text required
     divert_status text required
@@ -141,13 +154,13 @@ readmodel hospital_readiness {
     last_seen bigint required
   }
   version = 1
-  shape = "fnv1a:bdba8264c0857a2f"
+  shape = "fnv1a:910fb1214d645a32"
   freshness = immediate
+  group = hospital_routing
+  targets = [ transfer_candidates_table ]
 }
 
 readmodel transfer_decisions {
-  table = "transfer_decisions"
-  schema = "hospital_capacity"
   columns {
     reservation_id text required
     hospital_id text required
@@ -160,8 +173,10 @@ readmodel transfer_decisions {
     last_seen bigint required
   }
   version = 1
-  shape = "fnv1a:9df0bdb5c8d16660"
+  shape = "fnv1a:2f731b5a44ef126b"
   freshness = immediate
+  group = hospital_routing
+  targets = [ transfer_decisions_table ]
 }
 
 readmodel transfer_candidates {
@@ -273,12 +288,6 @@ aggregate Hospital
     goto HospitalOperational
 
   wire kind=ctorName fields=camelCase schemaVersion=1
-  projection hospital_readiness key=hospitalId
-    status-map {
-      HospitalStatusReported=>operational
-      HospitalSurgeActivated=>surge
-      HospitalSupplyConstraintNoted=>constrained
-    }
 
 aggregate Capacity
   regs
@@ -324,12 +333,6 @@ aggregate Capacity
     goto CapacityOpen
 
   wire kind=ctorName fields=camelCase schemaVersion=1
-  projection hospital_readiness key=hospitalId
-    status-map {
-      CapacityReported=>reported
-      IcuBedReserved=>reserved
-      IcuReservationReleased=>open
-    }
 
 aggregate Reservation
   regs
@@ -389,14 +392,6 @@ aggregate Reservation
     goto ReservationReleased
 
   wire kind=ctorName fields=camelCase schemaVersion=1
-  projection transfer_decisions key=reservationId
-    status-map {
-      TransferReservationCreated=>held
-      TransferReservationConfirmed=>confirmed
-      TransferReservationExpired=>expired
-      PatientAdmitted=>admitted
-      TransferReservationReleased=>released
-    }
 
 aggregate Supply
   regs
@@ -463,13 +458,12 @@ aggregate Surge
     hospitalId HospitalId = placeholder
     availableIcuBeds Int = 0
     redDemand Int = 0
-    timerIdScheduled Text = ""
     surgeRequested Bool = False
     timerFired Bool = False
     surgeState SurgeVertex = SurgeIdle
   states SurgeIdle SurgeRequested SurgeFollowedUp!
 
-  command NoteSurgeThreshold { hospitalId availableIcuBeds:Int redDemand:Int timerId:Text }
+  command NoteSurgeThreshold { hospitalId availableIcuBeds:Int redDemand:Int }
   command MarkSurgeTimerFired { hospitalId timerId:Text }
 
   event SurgeThresholdNoted = fields(NoteSurgeThreshold)
@@ -479,7 +473,6 @@ aggregate Surge
     write hospitalId := cmd.hospitalId
     write availableIcuBeds := cmd.availableIcuBeds
     write redDemand := cmd.redDemand
-    write timerIdScheduled := timerId
     write surgeRequested := true
     write surgeState := SurgeVertex.SurgeRequested
     emit SurgeThresholdNoted
@@ -494,31 +487,32 @@ aggregate Surge
 
 process HospitalSurge
   name "hospital-surge"
-  input SurgeInput { hospitalId availableIcuBeds:Int redDemand:Int observedAt:Time }
+  reactions version 1
+  input SurgeInput { hospitalId:HospitalId availableIcuBeds:Int redDemand:Int observedAt:Time }
   correlate input.hospitalId via idText
   saga Surge category "hospitalSurge"
   target Hospital
-  projections [ hospital_readiness ]
+  projections [ ]
 
   on SurgeInput
-    advance NoteSurgeThreshold { hospitalId availableIcuBeds redDemand timerId=timer.id }
+    advance NoteSurgeThreshold { hospitalId availableIcuBeds redDemand }
     dispatch Hospital@input.hospitalId ActivateSurge { hospitalId }
       on-appended AckOk ; on-duplicate AckOk ; on-failed Retry
-    schedule surgeFollowUp
+    schedule surgeFollowUp fireAt input.observedAt + 5m { hospitalId }
 
-  dispatch-id strategy=uuidv5 from=(name, correlationId, sourceEventId, emitIndex)
+  dispatch-id strategy=uuidv5 from=(name, correlationId, sourceEventId, targetStreamName, occurrence)
   rejected => halt
   poison => halt
 
+  timers max-attempts 5 dead-letter "hospital surge timer exceeded ceiling"
+
   timer surgeFollowUp
     id uuidv5 "hospital-surge-timer:" <> correlationId
-    fireAt input.observedAt + 5m
-    payload { kind="hospital-surge-follow-up" hospitalId }
+    payload { kind="hospital-surge-follow-up" hospitalId:HospitalId }
     fire dispatch Surge@correlationId MarkSurgeTimerFired { hospitalId timerId }
       fired-event-id uuidv5 "hospital-surge-fired:" <> correlationId
       on-ok Fired ; on-reject Fired ; on-ambiguous Retry ; on-error Retry ; not-mine Retry
     decode unknown-status => Cancelled
-    max-attempts 5 dead-letter "hospital surge timer exceeded ceiling"
 
 router TransferNeedRouter
   name "hospital-capacity-transfer-need"
@@ -526,7 +520,7 @@ router TransferNeedRouter
   key input.messageId via raw
   resolve stable via read-model transfer_candidates row { hospitalId divertStatus availableIcuBeds reservationId commandId expirationDeadline lifeCriticalOverride }
   target Reservation
-  projections [ transfer_decisions ]
+  projections [ ]
   dispatch-each RequestTransferReservation {
     reservationId=resolved.reservationId
     hospitalId=resolved.hospitalId

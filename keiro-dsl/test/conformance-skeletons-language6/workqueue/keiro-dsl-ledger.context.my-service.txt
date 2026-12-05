@@ -1,0 +1,51 @@
+keiro-dsl scaffold record v1
+spec: /dev/stdin
+module-root: Skel6Workqueue
+layout: prefixed
+source-language {"declaredLanguageVersion":6,"effectiveLanguageVersion":6,"sourceForm":"declared"}
+semantic-contract {"languageSupport":"stable","languageVersion":6,"runtimeSemantics":"keiro-dsl/runtime-semantics/5"}
+naming-edition idiomatic-v2
+module-role {"family":"ProjectionCatalog","kind":"generated","ownerKind":"projection-catalog","ownerName":"projection-catalog my-service","path":"Skel6Workqueue/Generated/MyService/ProjectionCatalog.hs"}
+module-role {"family":"ProjectionCatalogHoles","kind":"hole","ownerKind":"projection-catalog","ownerName":"projection-catalog my-service","path":"Skel6Workqueue/MyService/ProjectionCatalog/ProjectionCatalogHoles.hs"}
+module-role {"family":"Inspection","kind":"generated","ownerKind":"context","ownerName":"context my-service inspection catalog","path":"Skel6Workqueue/Generated/MyService/Inspection.hs"}
+module-role {"family":"ReadModelTable","kind":"generated","ownerKind":"readmodel","ownerName":"readmodel acceptedTransferNeeds (line 45)","path":"Skel6Workqueue/Generated/MyService/AcceptedTransferNeeds/ReadModelTable.hs"}
+module-role {"family":"ReadModel","kind":"generated","ownerKind":"readmodel","ownerName":"readmodel acceptedTransferNeeds (line 45)","path":"Skel6Workqueue/Generated/MyService/AcceptedTransferNeeds/ReadModel.hs"}
+module-role {"family":"ReadModelHoles","kind":"hole","ownerKind":"readmodel","ownerName":"readmodel acceptedTransferNeeds (line 45)","path":"Skel6Workqueue/MyService/AcceptedTransferNeeds/ReadModelHoles.hs"}
+module-role {"family":"ReadModelHarness","kind":"generated","ownerKind":"readmodel","ownerName":"readmodel acceptedTransferNeeds (line 45)","path":"Skel6Workqueue/Generated/MyService/AcceptedTransferNeeds/ReadModelHarness.hs"}
+module-role {"family":"ReadModelTable","kind":"generated","ownerKind":"readmodel","ownerName":"readmodel transferDecisions (line 57)","path":"Skel6Workqueue/Generated/MyService/TransferDecisions/ReadModelTable.hs"}
+module-role {"family":"ReadModel","kind":"generated","ownerKind":"readmodel","ownerName":"readmodel transferDecisions (line 57)","path":"Skel6Workqueue/Generated/MyService/TransferDecisions/ReadModel.hs"}
+module-role {"family":"ReadModelHoles","kind":"hole","ownerKind":"readmodel","ownerName":"readmodel transferDecisions (line 57)","path":"Skel6Workqueue/MyService/TransferDecisions/ReadModelHoles.hs"}
+module-role {"family":"ReadModelHarness","kind":"generated","ownerKind":"readmodel","ownerName":"readmodel transferDecisions (line 57)","path":"Skel6Workqueue/Generated/MyService/TransferDecisions/ReadModelHarness.hs"}
+module-role {"family":"Queue","kind":"generated","ownerKind":"workqueue","ownerName":"workqueue reservationWork (line 68)","path":"Skel6Workqueue/Generated/MyService/ReservationWork/Queue.hs"}
+module-role {"family":"QueuePolicy","kind":"generated","ownerKind":"workqueue","ownerName":"workqueue reservationWork (line 68)","path":"Skel6Workqueue/Generated/MyService/ReservationWork/QueuePolicy.hs"}
+module-role {"family":"QueueCodec","kind":"generated","ownerKind":"workqueue","ownerName":"workqueue reservationWork (line 68)","path":"Skel6Workqueue/Generated/MyService/ReservationWork/QueueCodec.hs"}
+generated Skel6Workqueue/Generated/MyService/ProjectionCatalog.hs
+hole Skel6Workqueue/MyService/ProjectionCatalog/ProjectionCatalogHoles.hs
+generated Skel6Workqueue/Generated/MyService/Inspection.hs
+generated Skel6Workqueue/Generated/MyService/AcceptedTransferNeeds/ReadModelTable.hs
+generated Skel6Workqueue/Generated/MyService/AcceptedTransferNeeds/ReadModel.hs
+hole Skel6Workqueue/MyService/AcceptedTransferNeeds/ReadModelHoles.hs
+generated Skel6Workqueue/Generated/MyService/AcceptedTransferNeeds/ReadModelHarness.hs
+generated Skel6Workqueue/Generated/MyService/TransferDecisions/ReadModelTable.hs
+generated Skel6Workqueue/Generated/MyService/TransferDecisions/ReadModel.hs
+hole Skel6Workqueue/MyService/TransferDecisions/ReadModelHoles.hs
+generated Skel6Workqueue/Generated/MyService/TransferDecisions/ReadModelHarness.hs
+generated Skel6Workqueue/Generated/MyService/ReservationWork/Queue.hs
+generated Skel6Workqueue/Generated/MyService/ReservationWork/QueuePolicy.hs
+generated Skel6Workqueue/Generated/MyService/ReservationWork/QueueCodec.hs
+projection-catalog-fact cursor|acceptedTransferNeeds|accepted-transfer-needs|45
+projection-catalog-fact cursor|transferDecisions|transfer-decisions|57
+projection-catalog-fact delivery|accepted_transfer_needs_writer|subscription|21
+projection-catalog-fact delivery|transfer_decisions_writer|subscription|33
+projection-catalog-fact freshness|acceptedTransferNeeds|immediate|45
+projection-catalog-fact freshness|transferDecisions|immediate|57
+projection-catalog-fact group|transfer_dispatch|accepted_transfer_needs_rows,transfer_decision_rows|accepted_transfer_needs_rows,transfer_decision_rows|16
+projection-catalog-fact owner|accepted_transfer_needs_writer|category:acceptedTransferNeeds|transfer_dispatch|accepted_transfer_needs_rows|10|accepted-transfer-needs|accepted-transfer-needs-v1|from-beginning|explicit|21
+projection-catalog-fact owner|transfer_decisions_writer|category:transferDecisions|transfer_dispatch|transfer_decision_rows|20|transfer-decisions|transfer-decisions-v1|from-beginning|explicit|33
+projection-catalog-fact query|acceptedTransferNeeds|transfer_dispatch|accepted_transfer_needs_rows|accepted_transfer_needs_rows|45
+projection-catalog-fact query|transferDecisions|transfer_dispatch|transfer_decision_rows|transfer_decision_rows|57
+projection-catalog-fact supply|acceptedTransferNeeds|accepted_transfer_needs_writer|transfer_dispatch|accepted_transfer_needs_rows|45|21
+projection-catalog-fact supply|transferDecisions|transfer_decisions_writer|transfer_dispatch|transfer_decision_rows|57|33
+projection-catalog-fact target|accepted_transfer_needs_rows|my_service|accepted_transfer_needs|clear||4
+projection-catalog-fact target|transfer_decision_rows|my_service|transfer_decisions|clear||10
+semantic-impact {"declarations":[],"mappedSurfaceEvidenceVersion":1,"serviceInventory":[]}

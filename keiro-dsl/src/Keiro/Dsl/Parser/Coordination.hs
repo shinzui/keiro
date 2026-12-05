@@ -9,9 +9,9 @@ import Data.List (intersperse)
 import Data.List.NonEmpty qualified as NE
 import Data.Text (Text)
 import Data.Text qualified as T
-import Keiro.Dsl.Frontend.Internal (FrontendContext)
+import Keiro.Dsl.Frontend.Internal (FrontendContext, frontendSupportsFeature)
 import Keiro.Dsl.Grammar
-import Keiro.Dsl.LanguageVersion (LanguageFeature (DeclarativeRouterSelectionSyntax, InputSourceSyntax, ProcessReactionSyntax))
+import Keiro.Dsl.LanguageVersion (LanguageFeature (DeclarativeRouterSelectionSyntax, InputSourceSyntax, ProcessReactionSyntax), SourceLanguageErrorCode (ProcessReactionsRequired))
 import Keiro.Dsl.Parser.Core
 import Keiro.Dsl.Parser.Expression (pExpr)
 import Keiro.Dsl.Parser.Mapped (pMappedTypeExpr)
@@ -26,11 +26,18 @@ import Text.Megaparsec.Char (char)
 pProcess :: FrontendContext -> P (ProcessNode, [Located SurfaceElement])
 pProcess context = do
   loc <- getLoc
-  keyword "process"
+  processKeyword <- withOwnedSpan (keyword "process")
   pid <- ident
   keyword "name"
   nm <- stringLit
-  (processBody, corr, saga, tgt, projs, rejected, poison, reactionSpans) <- try (pReactionProcessBody context) <|> pLegacyProcessBody context
+  (processBody, corr, saga, tgt, projs, rejected, poison, reactionSpans) <-
+    if frontendSupportsFeature context ProcessReactionSyntax
+      then do
+        marker <- optional (lookAhead (keyword "reactions"))
+        case marker of
+          Just () -> pReactionProcessBody context
+          Nothing -> contextualFailureAt (spanOf processKeyword) ProcessReactionsRequired
+      else try (pReactionProcessBody context) <|> pLegacyProcessBody context
   let processNode =
         ProcessNode
           { id = pid,

@@ -1,0 +1,13 @@
+keiro-dsl scaffold record v1
+spec: /dev/stdin
+module-root: Skel6Emit
+layout: prefixed
+source-language {"declaredLanguageVersion":6,"effectiveLanguageVersion":6,"sourceForm":"declared"}
+semantic-contract {"languageSupport":"stable","languageVersion":6,"runtimeSemantics":"keiro-dsl/runtime-semantics/5"}
+naming-edition idiomatic-v2
+module-role {"family":"Contract","kind":"generated","ownerKind":"contract","ownerName":"contract myContract (line 4)","path":"Skel6Emit/Generated/MyService/MyContract/Contract.hs"}
+module-role {"family":"Publisher","kind":"generated","ownerKind":"publisher","ownerName":"publisher thingPublisher (line 26)","path":"Skel6Emit/Generated/MyService/ThingPublisher/Publisher.hs"}
+generated Skel6Emit/Generated/MyService/MyContract/Contract.hs
+generated Skel6Emit/Generated/MyService/ThingPublisher/Publisher.hs
+id-domain id-domain|name=contract:myContract.ThingAccepted.thingId|contract=keiro-dsl/id-domain/typeid-v7/1|prefix=thing|separator=_|json=canonical-json-text
+semantic-impact {"declarations":[],"mappedSurfaceEvidenceVersion":1,"serviceInventory":[]}
