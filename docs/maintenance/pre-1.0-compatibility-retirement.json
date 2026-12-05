@@ -2,7 +2,7 @@
   "schema": "keiro.compatibility-retirement/v1",
   "phase": "deprecation",
   "baselineRevision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
-  "candidateRevision": "92ea174a55d679d874b37633e6317da94ada3bcc",
+  "candidateRevision": "d4a87494098c8c56919b9ddddd0f40270bf4c113",
   "releases": {
     "deprecation": {
       "plannedVersion": "0.27.0.0"
@@ -945,7 +945,7 @@
       "disposition": "remove-at-R",
       "knownDependents": [],
       "retiredDataContracts": [
-        "workflow identities outside checked constructor admission"
+        "identities admitted only through historical unchecked application construction"
       ],
       "coverageMappings": [
         "workflow"
@@ -958,6 +958,8 @@
       "files": [
         "keiro-dsl/src/Keiro/Dsl/Harness.hs",
         "keiro-dsl/test/fixtures/workflow-evolution-language6.keiro",
+        "keiro-ops/src/Keiro/Ops/Workflow.hs",
+        "keiro-ops/src/Keiro/Ops/WorkflowHeaderCache.hs",
         "keiro/src/Keiro/Workflow/Types.hs"
       ],
       "replacement": "Preserve the declared Language 6 workflow name and its existing journal identity through the M5 constructor change",
@@ -967,7 +969,7 @@
       "coverageMappings": [
         "workflow"
       ],
-      "evidence": "The current generator constructs WorkflowName for the declared literal hospital-transfer-reservation. Changing the generator to mkWorkflowName would reject its hyphen and prevent continuing a current workflow. Treat constructor exposure and the identity emitted by current DSL source as separate obligations."
+      "evidence": "The current generator constructs WorkflowName for the declared literal hospital-transfer-reservation. Changing the generator to mkWorkflowName would reject its hyphen and prevent continuing a current workflow. Operator commands and the header cache also reconstruct lookup keys from the stored name and ID. Preserve lookup and continuation for current generated identities before hiding the raw constructors."
     },
     {
       "key": "workspace-legacy-ledgers",
@@ -1332,9 +1334,35 @@
           "keiro-dsl/test/fixtures/process-reactions-minimal.keiro"
         ]
       },
-      "partialEvidence": "The Language 6 ordinary suite covers source diagnostics, member-attributed grammar and semantic failure, contextual identifiers and direct/workspace round trips. This row still groups the remaining retained grammar, semantic and CLI assertions from older fixtures and embedded sources. Review each before the D boundary."
+      "partialEvidence": "The Language 6 ordinary suite covers source diagnostics, member-attributed grammar and semantic failure, contextual identifiers and direct/workspace round trips. This row still groups the remaining retained grammar, semantic and CLI assertions from older fixtures and embedded sources. Review each before the D boundary.",
+      "releasedFrontend07": {
+        "acceptance": "Retire successful execution of language-legacy, language-v1, language-v2, language-v3 and the Language 1 valid workspace. Keep canonical rendering, direct/workspace parsing parity and supported parser API signatures.",
+        "featureGates": "Retire refusals tied to predecessor language profiles. Current aggregate-scalar, nominal-scalar and behavior ownership proofs cover the previously gated Integer, typed expressions, bound nominals and explicit implementations.",
+        "failureClasses": "Keep invalid, zero, duplicate and misplaced preamble diagnostics, the body grammar failure class, VertexCtorCollision and workspace member attribution. The ordinary Language 6 cases exercise these classes independently of the archived 0.7 inputs."
+      }
     },
-    "behavior": {"oldCase": "Current checks on legacy generator and harness paths", "status": "planned", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-history-dependent-holes/Main.hs", "assertion": "behavior conformance passes", "sources": ["keiro-dsl/test/fixtures/history-dependent-holes.keiro"]}},
+    "behavior": {
+      "oldCase": "Current checks on legacy generator and harness paths",
+      "status": "verified",
+      "replacement": {
+        "kind": "language-6",
+        "test": "keiro-dsl/test/conformance-aggregates-language6/behavior-complete/BehaviorOwnershipProof.hs",
+        "assertion": "behaviorConformancePassedWith",
+        "additionalAssertions": [
+          "behaviorCoverageReport"
+        ],
+        "sources": [
+          "keiro-dsl/test/fixtures/behavior-complete-language6.keiro"
+        ],
+        "compiledComponent": "keiro-dsl-conformance-aggregates-language6"
+      },
+      "evidence": {
+        "result": "pass",
+        "revision": "d4a87494098c8c56919b9ddddd0f40270bf4c113",
+        "command": "nix develop -c bash keiro-dsl/test/source-anchor-mutation-test.sh && nix develop -c bash keiro-dsl/test/behavior-complete-mutation-test.sh"
+      },
+      "assertionDisposition": "The current fixture preserves known behavior ownership, required rejection, forward/replay attribution and stable witness keys. Its strict report exposes the unverified witnesses. The current mutations verify exact source movement, preservation of filled Holes, and named wrong witness, selector, replay, and defining-edge failures."
+    },
     "skeleton": {
       "oldCase": "Frozen language-4 skeleton generation and compilation",
       "status": "verified",
@@ -2507,7 +2535,26 @@
       }
     },
     "keiro-dsl-conformance-workflow-full": {"oldCase": "keiro-dsl/test/conformance-workflow-full/Main.hs (complete stable Language 5 workflow scaffold proof)", "status": "verified", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-workflow-language6/Main.hs", "assertion": "filled workflow resumes and continues as new", "additionalAssertions": ["the next generation restores the delivered payload in its seed", "workflow runtime preserves declared await and patch keys"], "sources": ["keiro-dsl/test/fixtures/workflow-evolution-language6.keiro"]}, "oldTest": "keiro-dsl/test/conformance-workflow-full/Main.hs", "oldAssertionLabels": [], "evidence": {"result": "pass", "revision": "1c6612133c30c5299c274d13b2839edd175d5b77", "command": "nix develop -c cabal test keiro-dsl:keiro-dsl-conformance-id-admission-domains keiro-dsl:keiro-dsl-conformance-workflow-language6 --enable-tests --test-show-details=direct"}},
-    "keiro-dsl-conformance-process-runtime": {"oldCase": "keiro-dsl/test/conformance-process-runtime/Main.hs (published Language 4 process runtime proof)", "status": "planned", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-process-timers/Main.hs", "assertion": "main", "sources": ["keiro-dsl/test/fixtures/process-timers.keiro"]}, "oldTest": "keiro-dsl/test/conformance-process-runtime/Main.hs", "oldAssertionLabels": []},
+    "keiro-dsl-conformance-process-runtime": {
+      "oldCase": "keiro-dsl/test/conformance-process-runtime/Main.hs (published Language 4 process runtime proof)",
+      "status": "verified",
+      "replacement": {
+        "kind": "language-6",
+        "test": "keiro-dsl/test/Main.hs",
+        "assertion": "requires an ambiguous Language 6 timer command to retry",
+        "sources": [
+          "keiro-dsl/test/fixtures/process-timers.keiro"
+        ]
+      },
+      "oldTest": "keiro-dsl/test/conformance-process-runtime/Main.hs",
+      "oldAssertionLabels": [],
+      "evidence": {
+        "result": "pass",
+        "revision": "7b7e8eb94f8343de317fcc2764fa70f0c9a61475",
+        "command": "nix develop -c cabal test keiro-dsl-test --enable-tests --test-show-details=direct --test-option=--match --test-option=\"requires an ambiguous Language 6 timer command to retry\""
+      },
+      "assertionDisposition": "The generated Language 6 timer handler yields no fired event for an ambiguous command. The current authoring gate rejects declaring that outcome as Fired. Existing process-timers runtime coverage exercises generated identity, typed requests, timer ownership, successful and benign-rejection completion, and worker policies. The legacy timer writer itself is retired."
+    },
     "keiro-dsl-conformance-router-runtime": {
       "oldCase": "keiro-dsl/test/conformance-router-runtime/Main.hs (published Language 4 router runtime proof)",
       "status": "verified",
@@ -2667,7 +2714,7 @@
         "service facade exposes router facts",
         "validated hospital event stream constructs"
       ],
-      "partialEvidence": "The ordinary Language 6 suite verifies facade generation and public keys for the consolidated router. The Language 6 router component executes the generated router and catalog-backed query. The repeatable compiled service-package facade proof still needs a Language 6 fixture."
+      "partialEvidence": "The ordinary Language 6 suite verifies facade generation and the public aggregate, read-model, and router keys. The Language 6 router component executes the generated router and catalog-backed query. The current generated facade separately compiled with the router component's resolved Cabal units and ran aggregate/projection checks and router fact lookup. The checked-in separate service-package mutation proof still uses Language 4."
     },
     "keiro-dsl-conformance-process": {
       "oldCase": "keiro-dsl/test/conformance-process/Main.hs (published Language 4 process scaffold proof)",
@@ -3076,6 +3123,15 @@
     "keiro/keiro.cabal": ["keiro-test", "keiro-retention", "workflow-recording-test"]
   },
   "verification": {
+    "consolidatedDeprecationCoverage": {
+      "revision": "d4a87494098c8c56919b9ddddd0f40270bf4c113",
+      "command": "nix develop -c env PGHOST=\"$PWD/db\" KEIRO_TOPOLOGY_FIXTURES=\"$PWD/keiro-dsl/test/fixtures/topology\" just verify",
+      "result": "pass",
+      "dslSuitesPassed": 72,
+      "mainSuiteExamplesPassed": 1028,
+      "conformanceInvocations": 85,
+      "scope": "Uninterrupted working-tree correctness verification with the current implementation and deprecation-phase coverage. Includes the runtime and migration suites, reaction and hydration probes, the separate predecessor service package, and the current retirement checker. Two existing PGMQ cases were pending. The published D candidate and release-gate performance receipts remain separate acceptance evidence."
+    },
     "archive": "The two new compiled suites ran with --enable-tests from unpacked keiro and keiro-dsl source archives.",
     "cliDeprecation": {
       "command": "nix develop -c bash keiro-dsl/test/compatibility-retirement-test.sh deprecation",
@@ -3148,7 +3204,7 @@
       "refused": 2,
       "refusals": "Both unreadable-member cases were editor-tooling example workspaces in mori://shinzui/keiro-syntax."
     },
-    "scope": "Verified mappings name passing current tests. Other replacement rows remain planned and need assertion-level migration review."
+    "scope": "48 mappings have passing current evidence. The shared frontend assertion audit and the repeatable current service-package facade proof remain planned."
   },
   "retiredInvocations": [
     "check-replay-compatibility.py",
