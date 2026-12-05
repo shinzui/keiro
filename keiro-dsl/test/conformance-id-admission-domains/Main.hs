@@ -43,6 +43,7 @@ main = do
                ("public contract preserves UUIDv5", parseIdentitiesPayload (encodeIdentitiesPayload contractPayload) == Right contractPayload),
                ("queue payload preserves nested and direct IDs", parseIdentityWork (encodeIdentityWork queuePayload) == Right queuePayload),
                ("implicit wrong versions remain rejected", isRejected (parseLegacyId "legacy_00041061050r3gg28a1c60t3gf")),
+               ("malformed identifiers are rejected by current construction and event decode", malformedAdmissionRejected),
                ("wrong prefixes remain rejected", isRejected (parseLegacyId "other_58kj0y515rbwebzaxwzzknjqnk"))
              ]
   forM_ assertions $ \(label, passed) -> putStrLn ((if passed then "PASS  " else "FAIL  ") <> label)
@@ -56,6 +57,17 @@ keyRoundTrip =
 
 isRejected :: Either problem value -> Bool
 isRejected = either (const True) (const False)
+
+malformedAdmissionRejected :: Bool
+malformedAdmissionRejected =
+  isRejected (parseLegacyId raw) && case parseIdentityLedgerEvent kind invalidPayload of
+    Left reason -> "legacyId" `T.isInfixOf` reason
+    Right _ -> False
+  where
+    raw = "legacy_NOT-TYPEID"
+    event = IdentityRecorded (IdentityRecordedData Bindings.uuidV5 Bindings.mixedEnvelope)
+    kind = eventType identityLedgerCodec event
+    invalidPayload = replaceObjectField "legacyId" (String raw) (encodeIdentityLedgerEvent event)
 
 serializedMultiEventReplay :: Bool
 serializedMultiEventReplay =

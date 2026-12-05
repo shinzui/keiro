@@ -3,7 +3,7 @@ spec: keiro-dsl/test/fixtures/structural-nominal-leaves.keiro
 module-root: (none)
 layout: prefixed
 source-language {"declaredLanguageVersion":6,"effectiveLanguageVersion":6,"sourceForm":"declared"}
-semantic-contract {"languageSupport":"candidate","languageVersion":6,"runtimeSemantics":"keiro-dsl/runtime-semantics/5"}
+semantic-contract {"languageSupport":"stable","languageVersion":6,"runtimeSemantics":"keiro-dsl/runtime-semantics/5"}
 naming-edition idiomatic-v2
 module-role {"family":"StructuralConformance","kind":"generated","ownerKind":"context","ownerName":"context structural-nominal-leaves structural conformance","path":"Generated/StructuralNominalLeaves/StructuralConformance.hs"}
 module-role {"family":"BehaviorSourceMap","kind":"generated","ownerKind":"context","ownerName":"context structural-nominal-leaves behavior source map","path":"Generated/StructuralNominalLeaves/BehaviorSourceMap.hs"}

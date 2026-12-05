@@ -255,14 +255,25 @@ expectedStableGeneratedPaths suite = case (.suiteGeneration) suite of
       Left refusals -> expectationFailure (show refusals) >> fail "stable workspace scaffold refusal"
       Right value -> pure value
     pure (generatedPaths (map fst ((.modules) plan)))
-  "skeletons" -> fmap (sort . nub . concat) . forM skeletonModuleRoots $ \(skeletonKind, root) -> do
-    source <- case skeletonFor skeletonKind of
-      Left problem -> expectationFailure (T.unpack problem) >> fail "invalid stable skeleton"
-      Right value -> pure value
-    service <- parseCheckedSource ("new:" <> T.unpack skeletonKind) source
-    let baseContext = defaultContext (checkedSpec service).context
-        scaffoldContext = Context {name = baseContext.name, moduleRoot = root, placement = baseContext.placement}
-    pure (generatedPaths (scaffoldServiceModules scaffoldContext service))
+  "skeletons" -> do
+    manifest <- readRepoText "keiro-dsl/test/conformance-corpus-manifest.txt"
+    let suiteDirectory = T.pack ("keiro-dsl" </> (.suiteDirectory) suite) <> "/"
+        entries =
+          [ (kind, root, T.unpack relative)
+          | line <- T.lines manifest,
+            ["skeleton", kind, root, output] <- [T.words line],
+            Just relative <- [T.stripPrefix suiteDirectory output]
+          ]
+    unless (not (null entries)) $
+      expectationFailure (T.unpack ((.suiteComponent) suite <> " has no skeleton generation rows"))
+    fmap (sort . nub . concat) . forM entries $ \(skeletonKind, root, relative) -> do
+      source <- case skeletonFor skeletonKind of
+        Left problem -> expectationFailure (T.unpack problem) >> fail "invalid stable skeleton"
+        Right value -> pure value
+      service <- parseCheckedSource ("new:" <> T.unpack skeletonKind) source
+      let baseContext = defaultContext (checkedSpec service).context
+          scaffoldContext = Context {name = baseContext.name, moduleRoot = root, placement = baseContext.placement}
+      pure (map (relative </>) (generatedPaths (scaffoldServiceModules scaffoldContext service)))
   other -> expectationFailure (T.unpack ((.suiteComponent) suite <> " has invalid stable generation mode " <> other)) >> fail "invalid stable generation mode"
 
 generatedPathsForSource :: FilePath -> IO [FilePath]
@@ -300,18 +311,6 @@ workspaceContext workspace =
       moduleRoot = maybe "" id ((.moduleRoot) workspace),
       placement = maybe GeneratedPrefix id ((.layout) workspace)
     }
-
-skeletonModuleRoots :: [(Text, Text)]
-skeletonModuleRoots =
-  [ ("aggregate", "SkelAggregate"),
-    ("process", "SkelProcess"),
-    ("router", "SkelRouter"),
-    ("contract", "SkelContract"),
-    ("intake", "SkelIntake"),
-    ("emit", "SkelEmit"),
-    ("workqueue", "SkelQueue"),
-    ("workflow", "SkelWorkflow")
-  ]
 
 readBaseline :: IO ConformanceBaseline
 readBaseline = do

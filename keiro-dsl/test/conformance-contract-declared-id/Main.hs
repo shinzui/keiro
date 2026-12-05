@@ -44,6 +44,9 @@ main = do
   let encoded = encodeTemplatesPayload payload
       checks =
         [ ("declared contract IDs round-trip", encoded == payloadJson claimIdText && parseTemplatesPayload encoded == Right payload),
+          ("contract dispatch and topic names are public", messageTypeOf payload == "TemplateClaimed" && templateEventsTopic == "templates.events"),
+          ("unknown discriminator reports its field and the known type", rejectsUnknownDiscriminator),
+          ("missing required contract field is named", rejectsMissingField),
           ("literal and declared forms retain identical JSON text", equalTemplateFields encoded),
           ("wrong-prefix consumer ID is rejected at $.claimId", rejectsWrongPrefix),
           ("contract-only nominal conformance", all snd structuralConformanceAssertions)
@@ -54,6 +57,14 @@ main = do
   where
     equalTemplateFields (Object fields) = KeyMap.lookup "templateId" fields == KeyMap.lookup "legacyTemplateId" fields
     equalTemplateFields _ = False
+    rejectsUnknownDiscriminator =
+      case parseTemplatesPayload (object ["messageType" .= ("UnknownMessage" :: Text)]) of
+        Left reason -> all (`T.isInfixOf` reason) ["$.messageType", "UnknownMessage", "TemplateClaimed"]
+        Right _ -> False
+    rejectsMissingField =
+      case parseTemplatesPayload (object ["messageType" .= ("TemplateClaimed" :: Text)]) of
+        Left reason -> "templateId" `T.isInfixOf` reason
+        Right _ -> False
     rejectsWrongPrefix = case parseTemplatesPayload (payloadJson ("template_" <> canonicalSuffix)) of
       Left problem -> "$.claimId" `T.isInfixOf` problem
       Right _ -> False

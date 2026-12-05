@@ -3,7 +3,7 @@ spec: keiro-dsl/test/fixtures/contract-rollout-after.keiro
 module-root: After
 layout: prefixed
 source-language {"declaredLanguageVersion":6,"effectiveLanguageVersion":6,"sourceForm":"declared"}
-semantic-contract {"languageSupport":"candidate","languageVersion":6,"runtimeSemantics":"keiro-dsl/runtime-semantics/5"}
+semantic-contract {"languageSupport":"stable","languageVersion":6,"runtimeSemantics":"keiro-dsl/runtime-semantics/5"}
 naming-edition idiomatic-v2
 module-role {"family":"Contract","kind":"generated","ownerKind":"contract","ownerName":"contract presence (line 4)","path":"After/Generated/ContractRollout/Presence/Contract.hs"}
 module-role {"family":"Contract","kind":"generated","ownerKind":"contract","ownerName":"contract origin (line 16)","path":"After/Generated/ContractRollout/Origin/Contract.hs"}

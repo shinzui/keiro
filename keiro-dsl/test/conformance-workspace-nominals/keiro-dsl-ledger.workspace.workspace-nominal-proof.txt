@@ -11,7 +11,7 @@ member domain/shared.keiro
 source-language {"declaredLanguageVersion":6,"effectiveLanguageVersion":6,"path":"domain/project-artifact.keiro","sourceForm":"declared"}
 source-language {"declaredLanguageVersion":6,"effectiveLanguageVersion":6,"path":"domain/project.keiro","sourceForm":"declared"}
 source-language {"declaredLanguageVersion":6,"effectiveLanguageVersion":6,"path":"domain/shared.keiro","sourceForm":"declared"}
-semantic-contract {"languageSupport":"candidate","languageVersion":6,"runtimeSemantics":"keiro-dsl/runtime-semantics/5"}
+semantic-contract {"languageSupport":"stable","languageVersion":6,"runtimeSemantics":"keiro-dsl/runtime-semantics/5"}
 module {"kind":"generated","path":"Generated/WorkspaceNominalProof/StructuralConformance.hs","roleFamily":"StructuralConformance","roleOwnerKind":"context","roleOwnerName":"context workspace-nominal-proof structural conformance"}
 module {"kind":"generated","path":"Generated/WorkspaceNominalProof/BehaviorSourceMap.hs","roleFamily":"BehaviorSourceMap","roleOwnerKind":"context","roleOwnerName":"context workspace-nominal-proof behavior source map"}
 module {"kind":"generated","owner":"domain/project-artifact.keiro","path":"Generated/WorkspaceNominalProof/Structural/Shape/ArtifactClaim.hs","roleFamily":"ArtifactClaim","roleOwnerKind":"domain/project-artifact.keiro:","roleOwnerName":"domain/project-artifact.keiro: mapped structural ArtifactClaim (line 4)"}

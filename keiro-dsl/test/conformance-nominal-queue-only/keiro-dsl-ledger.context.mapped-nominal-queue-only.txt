@@ -3,7 +3,7 @@ spec: keiro-dsl/test/fixtures/mapped-nominal-queue-only.keiro
 module-root: (none)
 layout: prefixed
 source-language {"declaredLanguageVersion":6,"effectiveLanguageVersion":6,"sourceForm":"declared"}
-semantic-contract {"languageSupport":"candidate","languageVersion":6,"runtimeSemantics":"keiro-dsl/runtime-semantics/5"}
+semantic-contract {"languageSupport":"stable","languageVersion":6,"runtimeSemantics":"keiro-dsl/runtime-semantics/5"}
 naming-edition idiomatic-v2
 module-role {"family":"StructuralConformance","kind":"generated","ownerKind":"context","ownerName":"context mapped-nominal-queue-only structural conformance","path":"Generated/MappedNominalQueueOnly/StructuralConformance.hs"}
 module-role {"family":"Nominals","kind":"generated","ownerKind":"context","ownerName":"context mapped-nominal-queue-only generated nominal declarations","path":"Generated/MappedNominalQueueOnly/Nominals.hs"}

@@ -3,7 +3,7 @@ spec: keiro-dsl/test/fixtures/contract-declared-id.keiro
 module-root: (none)
 layout: prefixed
 source-language {"declaredLanguageVersion":6,"effectiveLanguageVersion":6,"sourceForm":"declared"}
-semantic-contract {"languageSupport":"candidate","languageVersion":6,"runtimeSemantics":"keiro-dsl/runtime-semantics/5"}
+semantic-contract {"languageSupport":"stable","languageVersion":6,"runtimeSemantics":"keiro-dsl/runtime-semantics/5"}
 naming-edition idiomatic-v2
 module-role {"family":"StructuralConformance","kind":"generated","ownerKind":"context","ownerName":"context contract-declared-id structural conformance","path":"Generated/ContractDeclaredId/StructuralConformance.hs"}
 module-role {"family":"Nominals","kind":"generated","ownerKind":"context","ownerName":"context contract-declared-id generated nominal declarations","path":"Generated/ContractDeclaredId/Nominals.hs"}
