@@ -1,5 +1,8 @@
 # Keiro User Documentation Log
 
+## 2026-12-06
+* **Update**: Record current projection distance and outbox envelope APIs after removing deprecated aliases
+
 ## 2026-12-05
 
 * **Update**: Align the DSL CLI, entry points and roadmap with the Language 6 deprecation release.

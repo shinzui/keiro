@@ -4460,7 +4460,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
           Rebuild.abandonRebuild counterReadModel
       abandoned ^. #status `shouldBe` Abandoned
 
-    it "records matching global position distance and projection lag gauges" $ \storeHandle -> do
+    it "records the current global position distance gauge" $ \storeHandle -> do
       (exporter, metricsRef) <- inMemoryMetricExporter
       (provider, _env) <-
         createMeterProvider
@@ -4478,18 +4478,16 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       Right (Right _) <-
         Store.runStoreIO storeHandle $
           runCommand defaultRunCommandOptions counterEventStream target (Add 1)
-      -- The subscription cursor is never advanced, so both the preferred and
-      -- compatibility gauges record the same non-negative position distance.
+      -- The unadvanced subscription cursor has a positive distance from the visible head.
       Right () <-
         Store.runStoreIO storeHandle $
           recordProjectionGlobalPositionDistance (Just keiroMetrics) counterAsyncProjection
       _ <- forceFlushMeterProvider provider Nothing
       exported <- readIORef metricsRef
       let scalars = flattenScalarPoints exported
-          preferred = lookup "keiro.projection.global_position_distance" scalars
-          compatibility = lookup "keiro.projection.lag" scalars
-      preferred `shouldBe` compatibility
-      case preferred of
+          distance = lookup "keiro.projection.global_position_distance" scalars
+      lookup "keiro.projection.lag" scalars `shouldBe` Nothing
+      case distance of
         Just (IntNumber n) -> n `shouldSatisfy` (>= 1)
         other -> expectationFailure ("expected an integer global position distance, got " <> show other)
 
@@ -4535,8 +4533,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       let scalars = flattenScalarPoints exported
       lookup "keiro.projection.global_position_distance" scalars
         `shouldBe` Just (IntNumber 0)
-      lookup "keiro.projection.lag" scalars
-        `shouldBe` Just (IntNumber 0)
+      lookup "keiro.projection.lag" scalars `shouldBe` Nothing
 
     it "counts a position-wait timeout in the timeout counter" $ \storeHandle -> do
       (exporter, metricsRef) <- inMemoryMetricExporter

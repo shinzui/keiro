@@ -42,7 +42,6 @@ module Keiro.Projection
     countAsyncProjectionDedupForBefore,
     pruneAsyncProjectionDedupForBefore,
     recordProjectionGlobalPositionDistance,
-    recordProjectionLag,
   )
 where
 
@@ -598,8 +597,7 @@ pruneAsyncProjectionDedupForBefore projectionName cutoff =
 --
 -- There is no in-library polling drain loop today (the application drives
 -- 'applyAsyncProjection' per event), so this is the entry point an application
--- calls once per drain pass after applying a batch. The preferred and legacy
--- gauges record the same value during the 0.11 compatibility interval.
+-- calls once per drain pass after applying a batch.
 recordProjectionGlobalPositionDistance ::
   (IOE :> es, Store :> es) =>
   Maybe KeiroMetrics ->
@@ -615,16 +613,6 @@ recordProjectionGlobalPositionDistance metrics projection = do
             inventory
       distance = globalPositionDistance visibleHead checkpoint
   Telemetry.recordProjectionGlobalPositionDistance metrics distance
-  Telemetry.recordProjectionLag metrics distance
-
--- | Deprecated compatibility name for 'recordProjectionGlobalPositionDistance'.
-{-# DEPRECATED recordProjectionLag "Use recordProjectionGlobalPositionDistance; the value is a global position distance, not an event count." #-}
-recordProjectionLag ::
-  (IOE :> es, Store :> es) =>
-  Maybe KeiroMetrics ->
-  AsyncProjection ->
-  Eff es ()
-recordProjectionLag = recordProjectionGlobalPositionDistance
 
 -- | The non-negative distance between two opaque global positions.
 globalPositionDistance :: GlobalPosition -> GlobalPosition -> Int64

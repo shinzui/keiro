@@ -57,7 +57,6 @@ module Keiro.Outbox
     IntegrationProducerConfigError (..),
     IntegrationEventDraft (..),
     mkIntegrationProducer,
-    mintIntegrationEvent,
     freshIntegrationEvent,
     draftToEvent,
     enqueueProducerEventTx,
@@ -211,17 +210,6 @@ data IntegrationEventDraft = IntegrationEventDraft
     attributes :: !(Maybe Value)
   }
   deriving stock (Generic, Eq, Show)
-
--- | Mint a fresh @messageId@ (TypeID with the producer's prefix) and build
--- the full 'IntegrationEvent' from the draft. Lives in 'IO' because TypeID
--- generation reads the global UUIDv7 sequence counter.
-mintIntegrationEvent ::
-  (IOE :> es) =>
-  IntegrationProducer e ->
-  IntegrationEventDraft ->
-  Eff es IntegrationEvent
-mintIntegrationEvent = freshIntegrationEvent
-{-# DEPRECATED mintIntegrationEvent "Use enqueueProducerEventTx for replay-safe producer identity, or freshIntegrationEvent for explicitly fresh envelopes." #-}
 
 -- | Generate an explicitly fresh envelope. Persist it before retrying; this
 -- helper alone provides no producer replay identity or provenance defaulting.

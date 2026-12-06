@@ -11,6 +11,11 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
 - **keiro** requires an explicit arming generation on workflow-sleep timer
   payloads and an envelope on parent-journal child results. Finish or migrate
   work written with earlier formats before upgrading from Keiro 0.27.0.0.
+- **keiro** removes `mintIntegrationEvent` and `recordProjectionLag`. Use
+  `enqueueProducerEventTx` for replay-safe producer enqueue or
+  `freshIntegrationEvent` for a new envelope. Record projection distance with
+  `recordProjectionGlobalPositionDistance` and update dashboards to
+  `keiro.projection.global_position_distance`.
 
 ## 0.27.0.0 — 2026-12-05
 

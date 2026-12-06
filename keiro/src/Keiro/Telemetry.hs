@@ -96,7 +96,6 @@ module Keiro.Telemetry
     keiroTimerStuckName,
     keiroTimerRequeuedName,
     keiroProjectionGlobalPositionDistanceName,
-    keiroProjectionLagName,
     keiroProjectionWaitTimeoutsName,
     keiroProjectionRebuildStartsName,
     keiroProjectionRebuildResumesName,
@@ -152,7 +151,6 @@ module Keiro.Telemetry
     recordTimerStuck,
     recordTimerRequeued,
     recordProjectionGlobalPositionDistance,
-    recordProjectionLag,
     recordProjectionWaitTimeouts,
     recordProjectionRebuildStarts,
     recordProjectionRebuildResumes,
@@ -850,9 +848,6 @@ keiroTimerRequeuedName = "keiro.timer.requeued"
 keiroProjectionGlobalPositionDistanceName :: Text
 keiroProjectionGlobalPositionDistanceName = "keiro.projection.global_position_distance"
 
-keiroProjectionLagName :: Text
-keiroProjectionLagName = "keiro.projection.lag"
-
 keiroProjectionWaitTimeoutsName :: Text
 keiroProjectionWaitTimeoutsName = "keiro.projection.wait.timeouts"
 
@@ -987,7 +982,6 @@ data KeiroMetrics = KeiroMetrics
     timerStuck :: Gauge Int64,
     timerRequeued :: Counter Int64,
     projectionGlobalPositionDistance :: Gauge Int64,
-    projectionLag :: Gauge Int64,
     projectionWaitTimeouts :: Counter Int64,
     projectionRebuildStarts :: Counter Int64,
     projectionRebuildResumes :: Counter Int64,
@@ -1051,7 +1045,6 @@ newKeiroMetrics meter = liftIO $ do
   timerStuck' <- gaugeI64 keiroTimerStuckName "{timer}" "Timers stuck in the Firing state past threshold."
   timerRequeued' <- counterI64 keiroTimerRequeuedName "{timer}" "Timers moved from firing back to scheduled after a stale claim."
   projectionGlobalPositionDistance' <- gaugeI64 keiroProjectionGlobalPositionDistanceName "{position}" "Global position distance between the captured store position and a projection's slowest durable member checkpoint."
-  projectionLag' <- gaugeI64 keiroProjectionLagName "{position}" "Deprecated compatibility gauge for the global position distance between the captured store position and a projection's slowest durable member checkpoint."
   projectionWaitTimeouts' <- counterI64 keiroProjectionWaitTimeoutsName "{timeout}" "Position-wait calls that timed out before the projection caught up."
   projectionRebuildStarts' <- counterI64 keiroProjectionRebuildStartsName "{run}" "Catalog projection rebuild runs started."
   projectionRebuildResumes' <- counterI64 keiroProjectionRebuildResumesName "{run}" "Catalog projection rebuild invocations resumed."
@@ -1107,7 +1100,6 @@ newKeiroMetrics meter = liftIO $ do
         timerStuck = timerStuck',
         timerRequeued = timerRequeued',
         projectionGlobalPositionDistance = projectionGlobalPositionDistance',
-        projectionLag = projectionLag',
         projectionWaitTimeouts = projectionWaitTimeouts',
         projectionRebuildStarts = projectionRebuildStarts',
         projectionRebuildResumes = projectionRebuildResumes',
@@ -1227,9 +1219,6 @@ recordTimerRequeued = recordCounter timerRequeued
 
 recordProjectionGlobalPositionDistance :: (MonadIO m) => Maybe KeiroMetrics -> Int64 -> m ()
 recordProjectionGlobalPositionDistance = recordGaugeI64 projectionGlobalPositionDistance
-
-recordProjectionLag :: (MonadIO m) => Maybe KeiroMetrics -> Int64 -> m ()
-recordProjectionLag = recordGaugeI64 projectionLag
 
 recordProjectionWaitTimeouts :: (MonadIO m) => Maybe KeiroMetrics -> Int64 -> m ()
 recordProjectionWaitTimeouts = recordCounter projectionWaitTimeouts

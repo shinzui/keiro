@@ -8,7 +8,7 @@ spelling while deriving their target and structural facts from current v2 output
 rows intentionally
 over-approximate selector use so no consumer occurrence is silently omitted during review.
 
-Inventory: 1190 generated modules, 847 record declarations, 3559 fields, 36084 field-label occurrences, 0 local default-pragmas, and 268 hand-owned conformance modules.
+Inventory: 1156 generated modules, 829 record declarations, 3473 fields, 35304 field-label occurrences, 0 local default-pragmas, and 258 hand-owned conformance modules.
 
 The `idiomatic-v2` manifest defaults are `DuplicateRecordFields`, `NoFieldSelectors`,
 `OverloadedRecordDot`, and `OverloadedStrings`. Constructor names, arity, field order, wire
@@ -2667,43 +2667,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-router/Generated/IncidentPaging/Page/Domain.hs:15` | `SendPageData` | data | `responderId` | `responderId` | `!Text` | `(.responderId)` or constructor pattern |
 | `keiro-dsl/test/conformance-router/Generated/IncidentPaging/Page/Domain.hs:23` | `PageSentData` | data | `incidentId` | `incidentId` | `!Text` | `(.incidentId)` or constructor pattern |
 | `keiro-dsl/test/conformance-router/Generated/IncidentPaging/Page/Domain.hs:24` | `PageSentData` | data | `responderId` | `responderId` | `!Text` | `(.responderId)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/BehaviorSourceMap.hs:12` | `BehaviorSourceLocation` | data | `sourceFile` | `file` | `!FilePath` | `(.file)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/BehaviorSourceMap.hs:13` | `BehaviorSourceLocation` | data | `sourceLine` | `line` | `!Int` | `(.line)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/BehaviorSourceMap.hs:14` | `BehaviorSourceLocation` | data | `sourceColumn` | `column` | `!Int` | `(.column)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:37` | `BehaviorKey` | newtype | `unBehaviorKey` | `unBehaviorKey` | `Text` | explicit `unBehaviorKey` positional function |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:53` | `BehaviorRequirement` | data | `requirementKey` | `key` | `!BehaviorKey` | `(.key)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:54` | `BehaviorRequirement` | data | `requirementKind` | `kind` | `!ObligationKind` | `(.kind)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:55` | `BehaviorRequirement` | data | `requirementEvidence` | `evidence` | `!EvidenceLevel` | `(.evidence)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:56` | `BehaviorRequirement` | data | `requirementGuardCoverage` | `guardCoverage` | `!GuardCoverage` | `(.guardCoverage)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:57` | `BehaviorRequirement` | data | `requirementSource` | `source` | `!PageVertex` | `(.source)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:58` | `BehaviorRequirement` | data | `requirementCommandName` | `commandName` | `!Text` | `(.commandName)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:59` | `BehaviorRequirement` | data | `requirementExpectedEdge` | `expectedEdge` | `!(Maybe (K.EdgeRef PageVertex))` | `(.expectedEdge)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:60` | `BehaviorRequirement` | data | `requirementTarget` | `target` | `!(Maybe PageVertex)` | `(.target)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:61` | `BehaviorRequirement` | data | `requirementEventKinds` | `eventKinds` | `![Text]` | `(.eventKinds)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:77` | `BehaviorWitness` | data | `witnessKey` | `key` | `BehaviorKey` | `(.key)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:78` | `BehaviorWitness` | data | `witnessHistory` | `history` | `[PageEvent]` | `(.history)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:79` | `BehaviorWitness` | data | `witnessCommand` | `command` | `PageCommand` | `(.command)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:80` | `BehaviorWitness` | data | `witnessExpected` | `expected` | `LiveExpectation` | `(.expected)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:83` | `BehaviorWitness` | data | `witnessKey` | `key` | `BehaviorKey` | `(.key)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:84` | `BehaviorWitness` | data | `witnessHistoryPrefix` | `historyPrefix` | `[PageEvent]` | `(.historyPrefix)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:85` | `BehaviorWitness` | data | `witnessObservedChunk` | `observedChunk` | `[PageEvent]` | `(.observedChunk)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:90` | `BehaviorFailure` | data | `failureKey` | `key` | `!BehaviorKey` | `(.key)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:91` | `BehaviorFailure` | data | `failureSubject` | `subject` | `!Text` | `(.subject)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:92` | `BehaviorFailure` | data | `failureCode` | `code` | `!Text` | `(.code)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:93` | `BehaviorFailure` | data | `failureDetail` | `detail` | `!Text` | `(.detail)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:106` | `BehaviorConformanceReport` | data | `reportRequired` | `required` | `![BehaviorKey]` | `(.required)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:107` | `BehaviorConformanceReport` | data | `reportFilled` | `filled` | `![BehaviorKey]` | `(.filled)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:108` | `BehaviorConformanceReport` | data | `reportPending` | `pending` | `![BehaviorKey]` | `(.pending)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:109` | `BehaviorConformanceReport` | data | `reportMissing` | `missing` | `![BehaviorKey]` | `(.missing)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:110` | `BehaviorConformanceReport` | data | `reportDuplicate` | `duplicate` | `![BehaviorKey]` | `(.duplicate)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:111` | `BehaviorConformanceReport` | data | `reportStale` | `stale` | `![BehaviorKey]` | `(.stale)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:112` | `BehaviorConformanceReport` | data | `reportFailed` | `failed` | `![BehaviorFailure]` | `(.failed)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:113` | `BehaviorConformanceReport` | data | `reportVerified` | `verified` | `![BehaviorKey]` | `(.verified)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:114` | `BehaviorConformanceReport` | data | `reportUnverified` | `unverified` | `![BehaviorKey]` | `(.unverified)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Domain.hs:14` | `SendPageData` | data | `incidentId` | `incidentId` | `!Text` | `(.incidentId)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Domain.hs:15` | `SendPageData` | data | `responderId` | `responderId` | `!Text` | `(.responderId)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Domain.hs:23` | `PageSentData` | data | `incidentId` | `incidentId` | `!Text` | `(.incidentId)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Domain.hs:24` | `PageSentData` | data | `responderId` | `responderId` | `!Text` | `(.responderId)` or constructor pattern |
 | `keiro-dsl/test/conformance-router-language6/Generated/TransferRouting/BehaviorSourceMap.hs:12` | `BehaviorSourceLocation` | data | `file` | `file` | `!FilePath` | `(.file)` or constructor pattern |
 | `keiro-dsl/test/conformance-router-language6/Generated/TransferRouting/BehaviorSourceMap.hs:13` | `BehaviorSourceLocation` | data | `line` | `line` | `!Int` | `(.line)` or constructor pattern |
 | `keiro-dsl/test/conformance-router-language6/Generated/TransferRouting/BehaviorSourceMap.hs:14` | `BehaviorSourceLocation` | data | `column` | `column` | `!Int` | `(.column)` or constructor pattern |
@@ -2746,43 +2709,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-router-language6/Generated/TransferRouting/Structural/Shape/HospitalLoadRow.hs:10` | `HospitalLoadRowShape` | data | `availableBeds` | `availableBeds` | `!Int` | `(.availableBeds)` or constructor pattern |
 | `keiro-dsl/test/conformance-router-language6/Generated/TransferRouting/Structural/Shape/TransferRouteInput.hs:8` | `TransferRouteInputShape` | data | `transferNeedId` | `transferNeedId` | `!Text` | `(.transferNeedId)` or constructor pattern |
 | `keiro-dsl/test/conformance-router-language6/Generated/TransferRouting/Structural/Shape/TransferRouteInput.hs:9` | `TransferRouteInputShape` | data | `region` | `region` | `!Text` | `(.region)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/BehaviorSourceMap.hs:12` | `BehaviorSourceLocation` | data | `sourceFile` | `file` | `!FilePath` | `(.file)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/BehaviorSourceMap.hs:13` | `BehaviorSourceLocation` | data | `sourceLine` | `line` | `!Int` | `(.line)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/BehaviorSourceMap.hs:14` | `BehaviorSourceLocation` | data | `sourceColumn` | `column` | `!Int` | `(.column)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:37` | `BehaviorKey` | newtype | `unBehaviorKey` | `unBehaviorKey` | `Text` | explicit `unBehaviorKey` positional function |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:53` | `BehaviorRequirement` | data | `requirementKey` | `key` | `!BehaviorKey` | `(.key)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:54` | `BehaviorRequirement` | data | `requirementKind` | `kind` | `!ObligationKind` | `(.kind)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:55` | `BehaviorRequirement` | data | `requirementEvidence` | `evidence` | `!EvidenceLevel` | `(.evidence)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:56` | `BehaviorRequirement` | data | `requirementGuardCoverage` | `guardCoverage` | `!GuardCoverage` | `(.guardCoverage)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:57` | `BehaviorRequirement` | data | `requirementSource` | `source` | `!PageVertex` | `(.source)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:58` | `BehaviorRequirement` | data | `requirementCommandName` | `commandName` | `!Text` | `(.commandName)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:59` | `BehaviorRequirement` | data | `requirementExpectedEdge` | `expectedEdge` | `!(Maybe (K.EdgeRef PageVertex))` | `(.expectedEdge)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:60` | `BehaviorRequirement` | data | `requirementTarget` | `target` | `!(Maybe PageVertex)` | `(.target)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:61` | `BehaviorRequirement` | data | `requirementEventKinds` | `eventKinds` | `![Text]` | `(.eventKinds)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:77` | `BehaviorWitness` | data | `witnessKey` | `key` | `BehaviorKey` | `(.key)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:78` | `BehaviorWitness` | data | `witnessHistory` | `history` | `[PageEvent]` | `(.history)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:79` | `BehaviorWitness` | data | `witnessCommand` | `command` | `PageCommand` | `(.command)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:80` | `BehaviorWitness` | data | `witnessExpected` | `expected` | `LiveExpectation` | `(.expected)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:83` | `BehaviorWitness` | data | `witnessKey` | `key` | `BehaviorKey` | `(.key)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:84` | `BehaviorWitness` | data | `witnessHistoryPrefix` | `historyPrefix` | `[PageEvent]` | `(.historyPrefix)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:85` | `BehaviorWitness` | data | `witnessObservedChunk` | `observedChunk` | `[PageEvent]` | `(.observedChunk)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:90` | `BehaviorFailure` | data | `failureKey` | `key` | `!BehaviorKey` | `(.key)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:91` | `BehaviorFailure` | data | `failureSubject` | `subject` | `!Text` | `(.subject)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:92` | `BehaviorFailure` | data | `failureCode` | `code` | `!Text` | `(.code)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:93` | `BehaviorFailure` | data | `failureDetail` | `detail` | `!Text` | `(.detail)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:106` | `BehaviorConformanceReport` | data | `reportRequired` | `required` | `![BehaviorKey]` | `(.required)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:107` | `BehaviorConformanceReport` | data | `reportFilled` | `filled` | `![BehaviorKey]` | `(.filled)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:108` | `BehaviorConformanceReport` | data | `reportPending` | `pending` | `![BehaviorKey]` | `(.pending)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:109` | `BehaviorConformanceReport` | data | `reportMissing` | `missing` | `![BehaviorKey]` | `(.missing)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:110` | `BehaviorConformanceReport` | data | `reportDuplicate` | `duplicate` | `![BehaviorKey]` | `(.duplicate)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:111` | `BehaviorConformanceReport` | data | `reportStale` | `stale` | `![BehaviorKey]` | `(.stale)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:112` | `BehaviorConformanceReport` | data | `reportFailed` | `failed` | `![BehaviorFailure]` | `(.failed)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:113` | `BehaviorConformanceReport` | data | `reportVerified` | `verified` | `![BehaviorKey]` | `(.verified)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:114` | `BehaviorConformanceReport` | data | `reportUnverified` | `unverified` | `![BehaviorKey]` | `(.unverified)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Domain.hs:14` | `SendPageData` | data | `incidentId` | `incidentId` | `!Text` | `(.incidentId)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Domain.hs:15` | `SendPageData` | data | `responderId` | `responderId` | `!Text` | `(.responderId)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Domain.hs:23` | `PageSentData` | data | `incidentId` | `incidentId` | `!Text` | `(.incidentId)` or constructor pattern |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Domain.hs:24` | `PageSentData` | data | `responderId` | `responderId` | `!Text` | `(.responderId)` or constructor pattern |
 | `keiro-dsl/test/conformance-scalar-expressions/Generated/AggregateScalarExpressions/BehaviorSourceMap.hs:12` | `BehaviorSourceLocation` | data | `sourceFile` | `file` | `!FilePath` | `(.file)` or constructor pattern |
 | `keiro-dsl/test/conformance-scalar-expressions/Generated/AggregateScalarExpressions/BehaviorSourceMap.hs:13` | `BehaviorSourceLocation` | data | `sourceLine` | `line` | `!Int` | `(.line)` or constructor pattern |
 | `keiro-dsl/test/conformance-scalar-expressions/Generated/AggregateScalarExpressions/BehaviorSourceMap.hs:14` | `BehaviorSourceLocation` | data | `sourceColumn` | `column` | `!Int` | `(.column)` or constructor pattern |
@@ -3478,24 +3404,12 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:11` | `FragmentFacts` | data | `sleeps` | `sleeps` | `![String]` | `(.sleeps)` or constructor pattern |
 | `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:12` | `FragmentFacts` | data | `children` | `children` | `![String]` | `(.children)` or constructor pattern |
 | `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:13` | `FragmentFacts` | data | `patches` | `patches` | `![String]` | `(.patches)` or constructor pattern |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:8` | `WorkflowFacts` | data | `workflowFactName` | `name` | `!String` | `(.name)` or constructor pattern |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:9` | `WorkflowFacts` | data | `workflowFactIdVia` | `idVia` | `!String` | `(.idVia)` or constructor pattern |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:10` | `WorkflowFacts` | data | `workflowFactIdField` | `idField` | `!String` | `(.idField)` or constructor pattern |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:11` | `WorkflowFacts` | data | `workflowFactBody` | `body` | `![String]` | `(.body)` or constructor pattern |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:12` | `WorkflowFacts` | data | `workflowFactAwaitLabels` | `awaitLabels` | `![String]` | `(.awaitLabels)` or constructor pattern |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:13` | `WorkflowFacts` | data | `workflowFactPatchIds` | `patchIds` | `![String]` | `(.patchIds)` or constructor pattern |
 | `keiro-dsl/test/conformance-workflow-language6/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:8` | `WorkflowFacts` | data | `name` | `name` | `!String` | `(.name)` or constructor pattern |
 | `keiro-dsl/test/conformance-workflow-language6/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:9` | `WorkflowFacts` | data | `idVia` | `idVia` | `!String` | `(.idVia)` or constructor pattern |
 | `keiro-dsl/test/conformance-workflow-language6/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:10` | `WorkflowFacts` | data | `idField` | `idField` | `!String` | `(.idField)` or constructor pattern |
 | `keiro-dsl/test/conformance-workflow-language6/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:11` | `WorkflowFacts` | data | `body` | `body` | `![String]` | `(.body)` or constructor pattern |
 | `keiro-dsl/test/conformance-workflow-language6/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:12` | `WorkflowFacts` | data | `awaitLabels` | `awaitLabels` | `![String]` | `(.awaitLabels)` or constructor pattern |
 | `keiro-dsl/test/conformance-workflow-language6/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:13` | `WorkflowFacts` | data | `patchIds` | `patchIds` | `![String]` | `(.patchIds)` or constructor pattern |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:8` | `WorkflowFacts` | data | `workflowFactName` | `name` | `!String` | `(.name)` or constructor pattern |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:9` | `WorkflowFacts` | data | `workflowFactIdVia` | `idVia` | `!String` | `(.idVia)` or constructor pattern |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:10` | `WorkflowFacts` | data | `workflowFactIdField` | `idField` | `!String` | `(.idField)` or constructor pattern |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:11` | `WorkflowFacts` | data | `workflowFactBody` | `body` | `![String]` | `(.body)` or constructor pattern |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:12` | `WorkflowFacts` | data | `workflowFactAwaitLabels` | `awaitLabels` | `![String]` | `(.awaitLabels)` or constructor pattern |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:13` | `WorkflowFacts` | data | `workflowFactPatchIds` | `patchIds` | `![String]` | `(.patchIds)` or constructor pattern |
 | `keiro-dsl/test/conformance-workspace-nominals/Generated/WorkspaceNominalProof/BehaviorSourceMap.hs:12` | `BehaviorSourceLocation` | data | `sourceFile` | `file` | `!FilePath` | `(.file)` or constructor pattern |
 | `keiro-dsl/test/conformance-workspace-nominals/Generated/WorkspaceNominalProof/BehaviorSourceMap.hs:13` | `BehaviorSourceLocation` | data | `sourceLine` | `line` | `!Int` | `(.line)` or constructor pattern |
 | `keiro-dsl/test/conformance-workspace-nominals/Generated/WorkspaceNominalProof/BehaviorSourceMap.hs:14` | `BehaviorSourceLocation` | data | `sourceColumn` | `column` | `!Int` | `(.column)` or constructor pattern |
@@ -28548,342 +28462,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-router/Generated/IncidentPaging/ServiceOncall/ReadModelHarness.hs:31` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-router/Generated/IncidentPaging/ServiceOncall/ReadModelTable.hs:7` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-router/Generated/IncidentPaging/ServiceOncall/ReadModelTable.hs:7` | `reference` | record-dot `(.reference)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/BehaviorSourceMap.hs:1` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/BehaviorSourceMap.hs:9` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/BehaviorSourceMap.hs:9` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/BehaviorSourceMap.hs:16` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/BehaviorSourceMap.hs:19` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/BehaviorSourceMap.hs:25` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/BehaviorSourceMap.hs:26` | `location` | record-dot `(.location)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/BehaviorSourceMap.hs:26` | `column` | record-dot `(.column)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/BehaviorSourceMap.hs:26` | `file` | record-dot `(.file)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/BehaviorSourceMap.hs:26` | `line` | record-dot `(.line)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/BehaviorSourceMap.hs:27` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/BehaviorSourceMap.hs:27` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/BehaviorSourceMap.hs:27` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Inspection.hs:15` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Inspection.hs:15` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Inspection.hs:20` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Inspection.hs:43` | `state` | record-dot `(.state)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Inspection.hs:44` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Inspection.hs:47` | `state` | record-dot `(.state)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:4` | `unBehaviorKey` | record-dot `(.unBehaviorKey)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:26` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:26` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:30` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:30` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:31` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:31` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:33` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:33` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:34` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:34` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:35` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:35` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:37` | `unBehaviorKey` | record-dot `(.unBehaviorKey)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:38` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:41` | `unBehaviorKey` | record-dot `(.unBehaviorKey)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:41` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:44` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:47` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:50` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:63` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:66` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:72` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:87` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:95` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:99` | `unBehaviorKey` | record-dot `(.unBehaviorKey)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:99` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:100` | `subject` | record-dot `(.subject)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:101` | `code` | record-dot `(.code)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:102` | `detail` | record-dot `(.detail)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:116` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:121` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:122` | `filled` | record-dot `(.filled)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:123` | `pending` | record-dot `(.pending)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:124` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:125` | `duplicate` | record-dot `(.duplicate)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:126` | `stale` | record-dot `(.stale)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:127` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:128` | `verified` | record-dot `(.verified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:129` | `unverified` | record-dot `(.unverified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:134` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:136` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:137` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:138` | `evidence` | record-dot `(.evidence)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:139` | `guardCoverage` | record-dot `(.guardCoverage)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:140` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:141` | `commandName` | record-dot `(.commandName)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:142` | `expectedEdge` | record-dot `(.expectedEdge)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:143` | `target` | record-dot `(.target)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:144` | `eventKinds` | record-dot `(.eventKinds)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:148` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:149` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:150` | `evidence` | record-dot `(.evidence)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:151` | `guardCoverage` | record-dot `(.guardCoverage)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:152` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:153` | `commandName` | record-dot `(.commandName)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:154` | `expectedEdge` | record-dot `(.expectedEdge)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:155` | `target` | record-dot `(.target)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:156` | `eventKinds` | record-dot `(.eventKinds)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:163` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:163` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:164` | `evidence` | record-dot `(.evidence)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:164` | `history` | record-dot `(.history)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:166` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:168` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:169` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:174` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:175` | `filled` | record-dot `(.filled)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:175` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:176` | `pending` | record-dot `(.pending)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:176` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:177` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:177` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:178` | `duplicate` | record-dot `(.duplicate)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:178` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:179` | `stale` | record-dot `(.stale)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:179` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:180` | `unBehaviorKey` | record-dot `(.unBehaviorKey)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:180` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:180` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:181` | `verified` | record-dot `(.verified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:181` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:182` | `unverified` | record-dot `(.unverified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:182` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:185` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:189` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:191` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:200` | `pending` | record-dot `(.pending)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:201` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:202` | `duplicate` | record-dot `(.duplicate)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:203` | `stale` | record-dot `(.stale)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:204` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:205` | `unverified` | record-dot `(.unverified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:211` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:212` | `filled` | record-dot `(.filled)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:213` | `pending` | record-dot `(.pending)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:214` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:215` | `duplicate` | record-dot `(.duplicate)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:216` | `stale` | record-dot `(.stale)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:217` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:218` | `verified` | record-dot `(.verified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:219` | `unverified` | record-dot `(.unverified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:220` | `unBehaviorKey` | record-dot `(.unBehaviorKey)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:220` | `subject` | record-dot `(.subject)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:220` | `detail` | record-dot `(.detail)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:220` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:220` | `code` | record-dot `(.code)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:220` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:222` | `duplicate` | record-dot `(.duplicate)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:222` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:222` | `pending` | record-dot `(.pending)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:222` | `stale` | record-dot `(.stale)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:222` | `line` | record-dot `(.line)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:222` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:223` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:227` | `pending` | record-dot `(.pending)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:228` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:229` | `duplicate` | record-dot `(.duplicate)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:230` | `stale` | record-dot `(.stale)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:231` | `unBehaviorKey` | record-dot `(.unBehaviorKey)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:231` | `subject` | record-dot `(.subject)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:231` | `detail` | record-dot `(.detail)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:231` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:231` | `code` | record-dot `(.code)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:231` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:234` | `unBehaviorKey` | record-dot `(.unBehaviorKey)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:234` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:237` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:238` | `filled` | record-dot `(.filled)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:239` | `pending` | record-dot `(.pending)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:240` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:241` | `duplicate` | record-dot `(.duplicate)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:242` | `stale` | record-dot `(.stale)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:243` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:244` | `verified` | record-dot `(.verified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:245` | `unverified` | record-dot `(.unverified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:246` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:250` | `pending` | record-dot `(.pending)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:251` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:251` | `history` | record-dot `(.history)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:252` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:255` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:255` | `history` | record-dot `(.history)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:256` | `history` | record-dot `(.history)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:257` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:257` | `history` | record-dot `(.history)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:257` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:258` | `commandName` | record-dot `(.commandName)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:258` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:258` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:258` | `state` | record-dot `(.state)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:259` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:260` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:261` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:262` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:265` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:266` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:267` | `accepted` | record-dot `(.accepted)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:267` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:268` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:269` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:270` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:272` | `accepted` | record-dot `(.accepted)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:272` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:272` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:275` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:276` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:277` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:284` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:288` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:290` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:290` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:291` | `eventKinds` | record-dot `(.eventKinds)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:291` | `envelope` | record-dot `(.envelope)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:291` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:294` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:302` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:302` | `mode` | record-dot `(.mode)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:303` | `expectedEdge` | record-dot `(.expectedEdge)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:303` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:304` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:304` | `target` | record-dot `(.target)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:307` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:307` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:309` | `history` | record-dot `(.history)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:309` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:310` | `history` | record-dot `(.history)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:310` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:310` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:314` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:316` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:316` | `target` | record-dot `(.target)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:318` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:321` | `trace` | record-dot `(.trace)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:323` | `expectedEdge` | record-dot `(.expectedEdge)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:323` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:324` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:324` | `phase` | record-dot `(.phase)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:324` | `mode` | record-dot `(.mode)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:325` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:325` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:326` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:326` | `target` | record-dot `(.target)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:327` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:328` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:328` | `trace` | record-dot `(.trace)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:331` | `history` | record-dot `(.history)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:331` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:332` | `history` | record-dot `(.history)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:332` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:334` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:334` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:341` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:352` | `evidence` | record-dot `(.evidence)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:353` | `guardCoverage` | record-dot `(.guardCoverage)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:357` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:358` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:359` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:366` | `detail` | record-dot `(.detail)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:366` | `code` | record-dot `(.code)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:368` | `detail` | record-dot `(.detail)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:368` | `code` | record-dot `(.code)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:371` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:372` | `unBehaviorKey` | record-dot `(.unBehaviorKey)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:372` | `commandName` | record-dot `(.commandName)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:372` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:372` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:373` | `code` | record-dot `(.code)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:374` | `detail` | record-dot `(.detail)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:377` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:379` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:382` | `unBehaviorKey` | record-dot `(.unBehaviorKey)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:384` | `unBehaviorKey` | record-dot `(.unBehaviorKey)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/BehaviorContract.hs:386` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Codec.hs:12` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Codec.hs:12` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Codec.hs:14` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Codec.hs:14` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Codec.hs:40` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Codec.hs:41` | `incidentId` | record-dot `(.incidentId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Codec.hs:42` | `responderId` | record-dot `(.responderId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Codec.hs:53` | `incidentId` | record-dot `(.incidentId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Codec.hs:54` | `responderId` | record-dot `(.responderId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Codec.hs:56` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Domain.hs:11` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Domain.hs:17` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Domain.hs:20` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Domain.hs:26` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Domain.hs:29` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/EventStream.hs:17` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/EventStream.hs:17` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/EventStream.hs:19` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/EventStream.hs:20` | `via` | record-dot `(.via)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/EventStream.hs:21` | `safe` | record-dot `(.safe)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/EventStream.hs:25` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/EventStream.hs:25` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Harness.hs:10` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Harness.hs:16` | `verified` | record-dot `(.verified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Harness.hs:26` | `responderId` | record-dot `(.responderId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Harness.hs:26` | `incidentId` | record-dot `(.incidentId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Harness.hs:30` | `responderId` | record-dot `(.responderId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Harness.hs:30` | `incidentId` | record-dot `(.incidentId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Harness.hs:34` | `plan` | record-dot `(.plan)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Harness.hs:38` | `responderId` | record-dot `(.responderId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Harness.hs:38` | `incidentId` | record-dot `(.incidentId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Harness.hs:39` | `accepted` | record-dot `(.accepted)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Harness.hs:39` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Harness.hs:42` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Harness.hs:45` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Harness.hs:47` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Harness.hs:50` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Transducer.hs:13` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Transducer.hs:13` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Transducer.hs:15` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Transducer.hs:15` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Transducer.hs:16` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Transducer.hs:16` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Transducer.hs:30` | `incidentId` | record-dot `(.incidentId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Transducer.hs:31` | `responderId` | record-dot `(.responderId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Transducer.hs:43` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Transducer.hs:46` | `unverified` | record-dot `(.unverified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Transducer.hs:48` | `sequence` | record-dot `(.sequence)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Transducer.hs:52` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Transducer.hs:52` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Transducer.hs:53` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Transducer.hs:54` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Transducer.hs:55` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/Page/Transducer.hs:55` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/PagingRouter/Router.hs:11` | `target` | record-dot `(.target)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/PagingRouter/Router.hs:11` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/PagingRouter/Router.hs:16` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/PagingRouter/Router.hs:16` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/PagingRouter/Router.hs:19` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/PagingRouter/RouterHarness.hs:7` | `incidentId` | record-dot `(.incidentId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/PagingRouter/RouterHarness.hs:9` | `responderId` | record-dot `(.responderId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/PagingRouter/RouterHarness.hs:11` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/PagingRouter/RouterHarness.hs:11` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/ReplayAudit.hs:4` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/ReplayAudit.hs:11` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/ReplayAudit.hs:11` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/ReplayAudit.hs:13` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/ReplayAudit.hs:13` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/ServiceOncall/ReadModel.hs:18` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/ServiceOncall/ReadModel.hs:18` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/ServiceOncall/ReadModel.hs:25` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/ServiceOncall/ReadModel.hs:55` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/ServiceOncall/ReadModelHarness.hs:5` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/ServiceOncall/ReadModelHarness.hs:5` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/ServiceOncall/ReadModelHarness.hs:9` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/ServiceOncall/ReadModelHarness.hs:9` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/ServiceOncall/ReadModelHarness.hs:12` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/ServiceOncall/ReadModelHarness.hs:15` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/ServiceOncall/ReadModelHarness.hs:26` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/ServiceOncall/ReadModelHarness.hs:30` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/ServiceOncall/ReadModelHarness.hs:31` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/ServiceOncall/ReadModelTable.hs:7` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-full/Generated/IncidentPaging/ServiceOncall/ReadModelTable.hs:7` | `reference` | record-dot `(.reference)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-router-language6/Generated/TransferRouting/BehaviorSourceMap.hs:1` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-router-language6/Generated/TransferRouting/BehaviorSourceMap.hs:9` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-router-language6/Generated/TransferRouting/BehaviorSourceMap.hs:9` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
@@ -29308,342 +28886,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-router-language6/Generated/TransferRouting/StructuralProjections.hs:75` | `region` | record-dot `(.region)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-router-language6/Generated/TransferRouting/StructuralProjections.hs:78` | `region` | record-dot `(.region)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-router-language6/Generated/TransferRouting/StructuralProjections.hs:90` | `transferNeedId` | record-dot `(.transferNeedId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/BehaviorSourceMap.hs:1` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/BehaviorSourceMap.hs:9` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/BehaviorSourceMap.hs:9` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/BehaviorSourceMap.hs:16` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/BehaviorSourceMap.hs:19` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/BehaviorSourceMap.hs:25` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/BehaviorSourceMap.hs:26` | `location` | record-dot `(.location)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/BehaviorSourceMap.hs:26` | `column` | record-dot `(.column)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/BehaviorSourceMap.hs:26` | `file` | record-dot `(.file)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/BehaviorSourceMap.hs:26` | `line` | record-dot `(.line)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/BehaviorSourceMap.hs:27` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/BehaviorSourceMap.hs:27` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/BehaviorSourceMap.hs:27` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Inspection.hs:15` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Inspection.hs:15` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Inspection.hs:20` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Inspection.hs:43` | `state` | record-dot `(.state)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Inspection.hs:44` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Inspection.hs:47` | `state` | record-dot `(.state)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:4` | `unBehaviorKey` | record-dot `(.unBehaviorKey)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:26` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:26` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:30` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:30` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:31` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:31` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:33` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:33` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:34` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:34` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:35` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:35` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:37` | `unBehaviorKey` | record-dot `(.unBehaviorKey)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:38` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:41` | `unBehaviorKey` | record-dot `(.unBehaviorKey)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:41` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:44` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:47` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:50` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:63` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:66` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:72` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:87` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:95` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:99` | `unBehaviorKey` | record-dot `(.unBehaviorKey)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:99` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:100` | `subject` | record-dot `(.subject)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:101` | `code` | record-dot `(.code)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:102` | `detail` | record-dot `(.detail)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:116` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:121` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:122` | `filled` | record-dot `(.filled)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:123` | `pending` | record-dot `(.pending)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:124` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:125` | `duplicate` | record-dot `(.duplicate)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:126` | `stale` | record-dot `(.stale)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:127` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:128` | `verified` | record-dot `(.verified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:129` | `unverified` | record-dot `(.unverified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:134` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:136` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:137` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:138` | `evidence` | record-dot `(.evidence)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:139` | `guardCoverage` | record-dot `(.guardCoverage)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:140` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:141` | `commandName` | record-dot `(.commandName)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:142` | `expectedEdge` | record-dot `(.expectedEdge)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:143` | `target` | record-dot `(.target)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:144` | `eventKinds` | record-dot `(.eventKinds)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:148` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:149` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:150` | `evidence` | record-dot `(.evidence)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:151` | `guardCoverage` | record-dot `(.guardCoverage)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:152` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:153` | `commandName` | record-dot `(.commandName)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:154` | `expectedEdge` | record-dot `(.expectedEdge)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:155` | `target` | record-dot `(.target)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:156` | `eventKinds` | record-dot `(.eventKinds)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:163` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:163` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:164` | `evidence` | record-dot `(.evidence)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:164` | `history` | record-dot `(.history)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:166` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:168` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:169` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:174` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:175` | `filled` | record-dot `(.filled)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:175` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:176` | `pending` | record-dot `(.pending)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:176` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:177` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:177` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:178` | `duplicate` | record-dot `(.duplicate)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:178` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:179` | `stale` | record-dot `(.stale)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:179` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:180` | `unBehaviorKey` | record-dot `(.unBehaviorKey)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:180` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:180` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:181` | `verified` | record-dot `(.verified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:181` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:182` | `unverified` | record-dot `(.unverified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:182` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:185` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:189` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:191` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:200` | `pending` | record-dot `(.pending)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:201` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:202` | `duplicate` | record-dot `(.duplicate)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:203` | `stale` | record-dot `(.stale)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:204` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:205` | `unverified` | record-dot `(.unverified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:211` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:212` | `filled` | record-dot `(.filled)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:213` | `pending` | record-dot `(.pending)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:214` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:215` | `duplicate` | record-dot `(.duplicate)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:216` | `stale` | record-dot `(.stale)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:217` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:218` | `verified` | record-dot `(.verified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:219` | `unverified` | record-dot `(.unverified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:220` | `unBehaviorKey` | record-dot `(.unBehaviorKey)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:220` | `subject` | record-dot `(.subject)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:220` | `detail` | record-dot `(.detail)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:220` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:220` | `code` | record-dot `(.code)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:220` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:222` | `duplicate` | record-dot `(.duplicate)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:222` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:222` | `pending` | record-dot `(.pending)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:222` | `stale` | record-dot `(.stale)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:222` | `line` | record-dot `(.line)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:222` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:223` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:227` | `pending` | record-dot `(.pending)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:228` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:229` | `duplicate` | record-dot `(.duplicate)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:230` | `stale` | record-dot `(.stale)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:231` | `unBehaviorKey` | record-dot `(.unBehaviorKey)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:231` | `subject` | record-dot `(.subject)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:231` | `detail` | record-dot `(.detail)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:231` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:231` | `code` | record-dot `(.code)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:231` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:234` | `unBehaviorKey` | record-dot `(.unBehaviorKey)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:234` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:237` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:238` | `filled` | record-dot `(.filled)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:239` | `pending` | record-dot `(.pending)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:240` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:241` | `duplicate` | record-dot `(.duplicate)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:242` | `stale` | record-dot `(.stale)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:243` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:244` | `verified` | record-dot `(.verified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:245` | `unverified` | record-dot `(.unverified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:246` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:250` | `pending` | record-dot `(.pending)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:251` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:251` | `history` | record-dot `(.history)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:252` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:255` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:255` | `history` | record-dot `(.history)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:256` | `history` | record-dot `(.history)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:257` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:257` | `history` | record-dot `(.history)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:257` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:258` | `commandName` | record-dot `(.commandName)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:258` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:258` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:258` | `state` | record-dot `(.state)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:259` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:260` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:261` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:262` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:265` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:266` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:267` | `accepted` | record-dot `(.accepted)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:267` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:268` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:269` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:270` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:272` | `accepted` | record-dot `(.accepted)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:272` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:272` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:275` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:276` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:277` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:284` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:288` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:290` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:290` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:291` | `eventKinds` | record-dot `(.eventKinds)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:291` | `envelope` | record-dot `(.envelope)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:291` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:294` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:302` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:302` | `mode` | record-dot `(.mode)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:303` | `expectedEdge` | record-dot `(.expectedEdge)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:303` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:304` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:304` | `target` | record-dot `(.target)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:307` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:307` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:309` | `history` | record-dot `(.history)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:309` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:310` | `history` | record-dot `(.history)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:310` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:310` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:314` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:316` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:316` | `target` | record-dot `(.target)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:318` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:321` | `trace` | record-dot `(.trace)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:323` | `expectedEdge` | record-dot `(.expectedEdge)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:323` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:324` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:324` | `phase` | record-dot `(.phase)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:324` | `mode` | record-dot `(.mode)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:325` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:325` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:326` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:326` | `target` | record-dot `(.target)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:327` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:328` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:328` | `trace` | record-dot `(.trace)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:331` | `history` | record-dot `(.history)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:331` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:332` | `history` | record-dot `(.history)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:332` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:334` | `failed` | record-dot `(.failed)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:334` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:341` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:352` | `evidence` | record-dot `(.evidence)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:353` | `guardCoverage` | record-dot `(.guardCoverage)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:357` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:358` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:359` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:366` | `detail` | record-dot `(.detail)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:366` | `code` | record-dot `(.code)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:368` | `detail` | record-dot `(.detail)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:368` | `code` | record-dot `(.code)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:371` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:372` | `unBehaviorKey` | record-dot `(.unBehaviorKey)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:372` | `commandName` | record-dot `(.commandName)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:372` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:372` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:373` | `code` | record-dot `(.code)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:374` | `detail` | record-dot `(.detail)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:377` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:379` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:382` | `unBehaviorKey` | record-dot `(.unBehaviorKey)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:384` | `unBehaviorKey` | record-dot `(.unBehaviorKey)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/BehaviorContract.hs:386` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Codec.hs:12` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Codec.hs:12` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Codec.hs:14` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Codec.hs:14` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Codec.hs:40` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Codec.hs:41` | `incidentId` | record-dot `(.incidentId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Codec.hs:42` | `responderId` | record-dot `(.responderId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Codec.hs:53` | `incidentId` | record-dot `(.incidentId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Codec.hs:54` | `responderId` | record-dot `(.responderId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Codec.hs:56` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Domain.hs:11` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Domain.hs:17` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Domain.hs:20` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Domain.hs:26` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Domain.hs:29` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/EventStream.hs:17` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/EventStream.hs:17` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/EventStream.hs:19` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/EventStream.hs:20` | `via` | record-dot `(.via)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/EventStream.hs:21` | `safe` | record-dot `(.safe)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/EventStream.hs:25` | `command` | record-dot `(.command)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/EventStream.hs:25` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Harness.hs:10` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Harness.hs:16` | `verified` | record-dot `(.verified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Harness.hs:26` | `responderId` | record-dot `(.responderId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Harness.hs:26` | `incidentId` | record-dot `(.incidentId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Harness.hs:30` | `responderId` | record-dot `(.responderId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Harness.hs:30` | `incidentId` | record-dot `(.incidentId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Harness.hs:34` | `plan` | record-dot `(.plan)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Harness.hs:38` | `responderId` | record-dot `(.responderId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Harness.hs:38` | `incidentId` | record-dot `(.incidentId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Harness.hs:39` | `accepted` | record-dot `(.accepted)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Harness.hs:39` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Harness.hs:42` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Harness.hs:45` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Harness.hs:47` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Harness.hs:50` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Transducer.hs:13` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Transducer.hs:13` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Transducer.hs:15` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Transducer.hs:15` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Transducer.hs:16` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Transducer.hs:16` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Transducer.hs:30` | `incidentId` | record-dot `(.incidentId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Transducer.hs:31` | `responderId` | record-dot `(.responderId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Transducer.hs:43` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Transducer.hs:46` | `unverified` | record-dot `(.unverified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Transducer.hs:48` | `sequence` | record-dot `(.sequence)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Transducer.hs:52` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Transducer.hs:52` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Transducer.hs:53` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Transducer.hs:54` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Transducer.hs:55` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/Page/Transducer.hs:55` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/PagingRouter/Router.hs:11` | `target` | record-dot `(.target)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/PagingRouter/Router.hs:11` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/PagingRouter/Router.hs:16` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/PagingRouter/Router.hs:16` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/PagingRouter/Router.hs:19` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/PagingRouter/RouterHarness.hs:7` | `incidentId` | record-dot `(.incidentId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/PagingRouter/RouterHarness.hs:9` | `responderId` | record-dot `(.responderId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/PagingRouter/RouterHarness.hs:11` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/PagingRouter/RouterHarness.hs:11` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/ReplayAudit.hs:4` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/ReplayAudit.hs:11` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/ReplayAudit.hs:11` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/ReplayAudit.hs:13` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/ReplayAudit.hs:13` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/ServiceOncall/ReadModel.hs:18` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/ServiceOncall/ReadModel.hs:18` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/ServiceOncall/ReadModel.hs:25` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/ServiceOncall/ReadModel.hs:55` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/ServiceOncall/ReadModelHarness.hs:5` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/ServiceOncall/ReadModelHarness.hs:5` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/ServiceOncall/ReadModelHarness.hs:9` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/ServiceOncall/ReadModelHarness.hs:9` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/ServiceOncall/ReadModelHarness.hs:12` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/ServiceOncall/ReadModelHarness.hs:15` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/ServiceOncall/ReadModelHarness.hs:26` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/ServiceOncall/ReadModelHarness.hs:30` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/ServiceOncall/ReadModelHarness.hs:31` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/ServiceOncall/ReadModelTable.hs:7` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-runtime/Generated/IncidentPaging/ServiceOncall/ReadModelTable.hs:7` | `reference` | record-dot `(.reference)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-scalar-expressions/Generated/AggregateScalarExpressions/BehaviorSourceMap.hs:1` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-scalar-expressions/Generated/AggregateScalarExpressions/BehaviorSourceMap.hs:9` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-scalar-expressions/Generated/AggregateScalarExpressions/BehaviorSourceMap.hs:9` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
@@ -36398,32 +35640,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:26` | `sleeps` | record-dot `(.sleeps)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:27` | `children` | record-dot `(.children)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-fragment/Generated/ExamplesPack/ExamplesFlows/FragmentFacts.hs:28` | `patches` | record-dot `(.patches)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:4` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:15` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:20` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:21` | `idVia` | record-dot `(.idVia)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:22` | `reservationId` | record-dot `(.reservationId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:22` | `idField` | record-dot `(.idField)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:23` | `body` | record-dot `(.body)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:24` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:25` | `patchIds` | record-dot `(.patchIds)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:31` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:32` | `idVia` | record-dot `(.idVia)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:33` | `idField` | record-dot `(.idField)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:34` | `body` | record-dot `(.body)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:35` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:35` | `awaits` | record-dot `(.awaits)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:36` | `patchIds` | record-dot `(.patchIds)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:36` | `patches` | record-dot `(.patches)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:7` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:15` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:15` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:26` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:27` | `labels` | record-dot `(.labels)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:27` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:34` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:40` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-full/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:49` | `patches` | record-dot `(.patches)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-language6/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:4` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-language6/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:15` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-language6/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:20` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
@@ -36450,32 +35666,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-workflow-language6/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:34` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-language6/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:40` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workflow-language6/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:49` | `patches` | record-dot `(.patches)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:4` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:15` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:20` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:21` | `idVia` | record-dot `(.idVia)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:22` | `reservationId` | record-dot `(.reservationId)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:22` | `idField` | record-dot `(.idField)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:23` | `body` | record-dot `(.body)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:24` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:25` | `patchIds` | record-dot `(.patchIds)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:31` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:32` | `idVia` | record-dot `(.idVia)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:33` | `idField` | record-dot `(.idField)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:34` | `body` | record-dot `(.body)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:35` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:35` | `awaits` | record-dot `(.awaits)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:36` | `patchIds` | record-dot `(.patchIds)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs:36` | `patches` | record-dot `(.patches)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:7` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:15` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:15` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:26` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:27` | `labels` | record-dot `(.labels)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:27` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:34` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:40` | `awaitLabels` | record-dot `(.awaitLabels)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs:49` | `patches` | record-dot `(.patches)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workspace-nominals/Generated/WorkspaceNominalProof/BehaviorSourceMap.hs:1` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workspace-nominals/Generated/WorkspaceNominalProof/BehaviorSourceMap.hs:9` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-workspace-nominals/Generated/WorkspaceNominalProof/BehaviorSourceMap.hs:9` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
@@ -38990,40 +38180,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-router/IncidentPaging/ServiceOncall/ReadModelHoles.hs:10` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-router/IncidentPaging/ServiceOncall/ReadModelHoles.hs:17` | `via` | record-dot `(.via)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-router/IncidentPaging/ServiceOncall/ReadModelHoles.hs:24` | `safe` | record-dot `(.safe)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/Page/Holes.hs:8` | `body` | record-dot `(.body)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/Page/Holes.hs:16` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/Page/Holes.hs:16` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/Page/Holes.hs:19` | `body` | record-dot `(.body)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/Page/Holes.hs:20` | `line` | record-dot `(.line)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/Page/Holes.hs:32` | `responderId` | record-dot `(.responderId)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/Page/Holes.hs:32` | `incidentId` | record-dot `(.incidentId)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterHoles.hs:6` | `source` | record-dot `(.source)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterHoles.hs:8` | `identities` | record-dot `(.identities)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterHoles.hs:8` | `target` | record-dot `(.target)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterHoles.hs:9` | `source` | record-dot `(.source)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterHoles.hs:10` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterHoles.hs:10` | `name` | record-dot `(.name)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterHoles.hs:11` | `key` | record-dot `(.key)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterHoles.hs:14` | `duplicate` | record-dot `(.duplicate)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterHoles.hs:15` | `via` | record-dot `(.via)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterValue.hs:13` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterValue.hs:13` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterValue.hs:25` | `stock` | record-dot `(.stock)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterValue.hs:31` | `incidentId` | record-dot `(.incidentId)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterValue.hs:31` | `target` | record-dot `(.target)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterValue.hs:32` | `incidentId` | record-dot `(.incidentId)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterValue.hs:32` | `command` | record-dot `(.command)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterValue.hs:35` | `incidentId` | record-dot `(.incidentId)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterValue.hs:35` | `target` | record-dot `(.target)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterValue.hs:36` | `incidentId` | record-dot `(.incidentId)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterValue.hs:36` | `command` | record-dot `(.command)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterValue.hs:51` | `name` | record-dot `(.name)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterValue.hs:52` | `incidentId` | record-dot `(.incidentId)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterValue.hs:52` | `key` | record-dot `(.key)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/ServiceOncall/ReadModelHoles.hs:10` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/ServiceOncall/ReadModelHoles.hs:10` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/ServiceOncall/ReadModelHoles.hs:17` | `via` | record-dot `(.via)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/ServiceOncall/ReadModelHoles.hs:24` | `safe` | record-dot `(.safe)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-router-language6/Conformance/DeclarativeRouter/Bindings.hs:9` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-router-language6/Conformance/DeclarativeRouter/Bindings.hs:9` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-router-language6/Conformance/DeclarativeRouter/Bindings.hs:11` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
@@ -39076,24 +38232,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-router-language6/TransferRouting/ProjectionCatalog/ProjectionCatalogHoles.hs:10` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-router-language6/TransferRouting/ProjectionCatalog/ProjectionCatalogHoles.hs:11` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-router-language6/TransferRouting/ProjectionCatalog/ProjectionCatalogHoles.hs:11` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-runtime/IncidentPaging/Page/Holes.hs:8` | `body` | record-dot `(.body)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-runtime/IncidentPaging/Page/Holes.hs:17` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-runtime/IncidentPaging/Page/Holes.hs:17` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-runtime/IncidentPaging/Page/Holes.hs:20` | `body` | record-dot `(.body)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-runtime/IncidentPaging/Page/Holes.hs:21` | `line` | record-dot `(.line)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-runtime/IncidentPaging/PagingRouter/RouterHoles.hs:6` | `source` | record-dot `(.source)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-runtime/IncidentPaging/PagingRouter/RouterHoles.hs:8` | `identities` | record-dot `(.identities)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-runtime/IncidentPaging/PagingRouter/RouterHoles.hs:8` | `target` | record-dot `(.target)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-runtime/IncidentPaging/PagingRouter/RouterHoles.hs:9` | `source` | record-dot `(.source)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-runtime/IncidentPaging/PagingRouter/RouterHoles.hs:10` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-runtime/IncidentPaging/PagingRouter/RouterHoles.hs:10` | `name` | record-dot `(.name)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-runtime/IncidentPaging/PagingRouter/RouterHoles.hs:11` | `key` | record-dot `(.key)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-runtime/IncidentPaging/PagingRouter/RouterHoles.hs:14` | `duplicate` | record-dot `(.duplicate)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-runtime/IncidentPaging/PagingRouter/RouterHoles.hs:15` | `via` | record-dot `(.via)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-runtime/IncidentPaging/ServiceOncall/ReadModelHoles.hs:10` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-runtime/IncidentPaging/ServiceOncall/ReadModelHoles.hs:10` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-runtime/IncidentPaging/ServiceOncall/ReadModelHoles.hs:17` | `via` | record-dot `(.via)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-router-runtime/IncidentPaging/ServiceOncall/ReadModelHoles.hs:24` | `safe` | record-dot `(.safe)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-scalar-expressions/AggregateScalarExpressions/ScalarAccount/Holes.hs:8` | `envelope` | record-dot `(.envelope)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-scalar-expressions/AggregateScalarExpressions/ScalarAccount/Holes.hs:8` | `code` | record-dot `(.code)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-scalar-expressions/AggregateScalarExpressions/ScalarAccount/Holes.hs:18` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
@@ -39638,10 +38776,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-v2/HospitalCapacity/Reservation/Holes.hs:47` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-v2/HospitalCapacity/Reservation/Holes.hs:48` | `triageNote` | record-dot `(.triageNote)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-v2/HospitalCapacity/Reservation/Holes.hs:49` | `expected` | record-dot `(.expected)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-workflow-full/HospitalCapacity/HospitalTransferReservation/WorkflowBody.hs:4` | `body` | record-dot `(.body)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-workflow-full/HospitalCapacity/HospitalTransferReservation/WorkflowBody.hs:5` | `body` | record-dot `(.body)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-workflow-full/HospitalCapacity/HospitalTransferReservation/WorkflowBody.hs:7` | `labels` | record-dot `(.labels)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-workflow-full/HospitalCapacity/HospitalTransferReservation/WorkflowBody.hs:23` | `stock` | record-dot `(.stock)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-workspace-nominals/WorkspaceNominalProof/Bindings.hs:10` | `claimId` | record-dot `(.claimId)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-workspace-nominals/WorkspaceNominalProof/Bindings.hs:18` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-workspace-nominals/WorkspaceNominalProof/Bindings.hs:18` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
@@ -39877,20 +39011,11 @@ These files are inventory inputs only. Edition adoption must not rewrite their b
 | `keiro-dsl/test/conformance-router/IncidentPaging/Page/Holes.hs` | `Generated.IncidentPaging.Page.Domain` |
 | `keiro-dsl/test/conformance-router/IncidentPaging/PagingRouter/RouterHoles.hs` | none |
 | `keiro-dsl/test/conformance-router/IncidentPaging/ServiceOncall/ReadModelHoles.hs` | `Generated.IncidentPaging.ServiceOncall.ReadModelTable` |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/Page/BehaviorHoles.hs` | `Generated.IncidentPaging.Page.BehaviorContract` |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/Page/Holes.hs` | `Generated.IncidentPaging.Page.Domain` |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterHoles.hs` | none |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/PagingRouter/RouterValue.hs` | `Generated.IncidentPaging.Page.Domain`, `Generated.IncidentPaging.Page.EventStream`, `Generated.IncidentPaging.PagingRouter.Router` |
-| `keiro-dsl/test/conformance-router-full/IncidentPaging/ServiceOncall/ReadModelHoles.hs` | `Generated.IncidentPaging.ServiceOncall.ReadModelTable` |
 | `keiro-dsl/test/conformance-router-language6/Conformance/DeclarativeRouter/Bindings.hs` | `Generated.TransferRouting.Structural.Shape.HospitalLoadRow`, `Generated.TransferRouting.Structural.Shape.TransferRouteInput` |
 | `keiro-dsl/test/conformance-router-language6/TransferRouting/Hospital/BehaviorHoles.hs` | `Generated.TransferRouting.Hospital.BehaviorContract` |
 | `keiro-dsl/test/conformance-router-language6/TransferRouting/HospitalLoad/ReadModelHoles.hs` | `Generated.TransferRouting.HospitalLoad.QueryContract`, `Generated.TransferRouting.HospitalLoad.ReadModelTable` |
 | `keiro-dsl/test/conformance-router-language6/TransferRouting/ManualHospitalRouter/RouterHoles.hs` | `Generated.TransferRouting.Hospital.Domain`, `Generated.TransferRouting.Hospital.EventStream`, `Generated.TransferRouting.HospitalLoad.ReadModel`, `Generated.TransferRouting.ManualHospitalRouter.Router` |
 | `keiro-dsl/test/conformance-router-language6/TransferRouting/ProjectionCatalog/ProjectionCatalogHoles.hs` | none |
-| `keiro-dsl/test/conformance-router-runtime/IncidentPaging/Page/BehaviorHoles.hs` | `Generated.IncidentPaging.Page.BehaviorContract` |
-| `keiro-dsl/test/conformance-router-runtime/IncidentPaging/Page/Holes.hs` | `Generated.IncidentPaging.Page.Domain` |
-| `keiro-dsl/test/conformance-router-runtime/IncidentPaging/PagingRouter/RouterHoles.hs` | none |
-| `keiro-dsl/test/conformance-router-runtime/IncidentPaging/ServiceOncall/ReadModelHoles.hs` | `Generated.IncidentPaging.ServiceOncall.ReadModelTable` |
 | `keiro-dsl/test/conformance-scalar-expressions/AggregateScalarExpressions/ScalarAccount/BehaviorHoles.hs` | `Generated.AggregateScalarExpressions.ScalarAccount.BehaviorContract` |
 | `keiro-dsl/test/conformance-scalar-expressions/AggregateScalarExpressions/ScalarAccount/Holes.hs` | `Generated.AggregateScalarExpressions.ScalarAccount.Domain` |
 | `keiro-dsl/test/conformance-scalar-expressions/ScalarExpressions/Bindings.hs` | `Generated.AggregateScalarExpressions.Structural.Shape.Limits` |
@@ -39941,7 +39066,6 @@ These files are inventory inputs only. Edition adoption must not rewrite their b
 | `keiro-dsl/test/conformance-topology-machine/TopologyMachine/OrderSaga/BehaviorHoles.hs` | `Generated.TopologyMachine.OrderSaga.BehaviorContract` |
 | `keiro-dsl/test/conformance-v2/HospitalCapacity/Reservation/BehaviorHoles.hs` | `Generated.HospitalCapacity.Reservation.BehaviorContract` |
 | `keiro-dsl/test/conformance-v2/HospitalCapacity/Reservation/Holes.hs` | `Generated.HospitalCapacity.Reservation.Domain` |
-| `keiro-dsl/test/conformance-workflow-full/HospitalCapacity/HospitalTransferReservation/WorkflowBody.hs` | none |
 | `keiro-dsl/test/conformance-workspace-nominals/WorkspaceNominalProof/Bindings.hs` | `Generated.WorkspaceNominalProof.Structural.Shape.ArtifactClaim`, `Generated.WorkspaceNominalProof.Structural.Shape.ProjectClaim` |
 | `keiro-dsl/test/conformance-workspace-nominals/WorkspaceNominalProof/Domain.hs` | none |
 | `keiro-dsl/test/conformance-workspace-nominals/WorkspaceNominalProof/Project/BehaviorHoles.hs` | `Generated.WorkspaceNominalProof.Project.BehaviorContract` |

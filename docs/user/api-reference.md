@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: API Reference
-timestamp: 2026-11-18T22:00:00Z
+timestamp: 2026-12-06T14:22:55Z
 description: Map Keiro's public modules and their user-facing interfaces.
 docId: DOC-2
 tags: [keiro, api, modules, reference]
@@ -305,7 +305,6 @@ Types and functions:
 - `pruneAsyncProjectionDedupBefore`, `countAsyncProjectionDedupForBefore`,
   `pruneAsyncProjectionDedupForBefore`
 - `recordProjectionGlobalPositionDistance`
-- `recordProjectionLag` (deprecated compatibility alias)
 
 Use the catalog-derived entry points for managed projections: both consult the
 same rebuild-group fence inside the append or dedup/write transaction and
@@ -973,9 +972,9 @@ Use emission index zero for a single-draft mapper. Missing source provenance def
 recorded event. Outcomes are `ProducerInserted`, `ProducerDuplicateIdentical`, and
 `ProducerIdentityConflict`; conflicts contain field classes, never payload values. Handle a
 conflict in the same checkpoint transaction and call `recordProducerEnqueueOutcome` after the
-runner returns. `mintIntegrationEvent` remains a deprecated alias for `freshIntegrationEvent`;
-those fresh helpers do not supply producer replay identity. The signature change and historical
-random-ID cutover are documented in [the outbox guide](outbox.md).
+runner returns. `freshIntegrationEvent` creates an envelope with a new TypeID. Use
+`enqueueProducerEventTx` when retrying work from a recorded producer event. The historical
+random-ID cutover is documented in [the outbox guide](outbox.md).
 
 ## `Keiro.Outbox.Identity`
 
@@ -1026,12 +1025,9 @@ set is `accepted`, `rejected`, and `no_op`. The
 rejection/no-op payloads are never labels, error classes, span descriptions, or
 dead-letter reasons, and typed rejection/no-op keeps successful span status.
 
-The preferred projection gauge is
-`keiro.projection.global_position_distance` with unit `{position}`. The
-historical `keiro.projection.lag` gauge remains a deprecated 0.11 compatibility
-instrument and receives the same value. Both measure from the newest visible
-event to the slowest durable subscription member, so a caught-up projection
-reports zero after tail hard-deletion. Neither value counts relevant events.
+The projection gauge `keiro.projection.global_position_distance` measures from
+the newest visible event to the slowest durable subscription member in units
+of `{position}`. A caught-up projection reports zero after tail hard-deletion.
 
 ## `Keiro.Inspection.Aggregate`
 

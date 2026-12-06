@@ -925,11 +925,13 @@
       "key": "obsolete-outbox-and-projection-api",
       "symbols": [
         "mintIntegrationEvent",
-        "recordProjectionLag"
+        "recordProjectionLag",
+        "keiroProjectionLagName"
       ],
       "files": [
         "keiro/src/Keiro/Outbox.hs",
-        "keiro/src/Keiro/Projection.hs"
+        "keiro/src/Keiro/Projection.hs",
+        "keiro/src/Keiro/Telemetry.hs"
       ],
       "replacement": "enqueueProducerEventTx, freshIntegrationEvent and recordProjectionGlobalPositionDistance",
       "disposition": "remove-at-R",
@@ -938,7 +940,7 @@
       "coverageMappings": [
         "read-model"
       ],
-      "evidence": "The marked aliases call the current implementation. Choose producer replay identity explicitly at each former mint call."
+      "evidence": "No generated or hand-written in-repository callers use the retired aliases. The current projection recorder exports one distance gauge, and the current calls choose producer replay identity or a fresh envelope explicitly."
     },
     {
       "key": "workflow-identity-construction",
@@ -2488,7 +2490,7 @@
       }
     },
     "keiro-dsl-conformance-workflow": {"oldCase": "keiro-dsl/test/conformance-workflow/Main.hs (stable Language 5 workflow scaffold proof)", "status": "verified", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-workflow-language6/Main.hs", "assertion": "workflow facts pin the complete declared structure", "additionalAssertions": [], "sources": ["keiro-dsl/test/fixtures/workflow-evolution-language6.keiro"]}, "oldTest": "keiro-dsl/test/conformance-workflow/Main.hs", "oldAssertionLabels": ["awaits", "body", "idField", "idVia", "name", "patches"], "evidence": {"result": "pass", "revision": "1c6612133c30c5299c274d13b2839edd175d5b77", "command": "nix develop -c cabal test keiro-dsl:keiro-dsl-conformance-id-admission-domains keiro-dsl:keiro-dsl-conformance-workflow-language6 --enable-tests --test-show-details=direct"}},
-    "keiro-dsl-conformance-workflow-runtime": {"oldCase": "keiro-dsl/test/conformance-workflow-runtime/Main.hs (stable live workflow allocation and completion proof)", "status": "verified", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-workflow-language6/Main.hs", "assertion": "a generated await also suspends a single-generation workflow", "additionalAssertions": ["signalling the single-generation await transitions the row", "the single-generation workflow completes with the delivered payload", "workflow runtime preserves declared await and patch keys"], "sources": ["keiro-dsl/test/fixtures/workflow-evolution-language6.keiro"]}, "oldTest": "keiro-dsl/test/conformance-workflow-runtime/Main.hs", "oldAssertionLabels": ["generated await allocated an opaque id", "workflow resumed with the payload", "workflow runtime conformance"], "evidence": {"result": "pass", "revision": "1c6612133c30c5299c274d13b2839edd175d5b77", "command": "nix develop -c cabal test keiro-dsl:keiro-dsl-conformance-id-admission-domains keiro-dsl:keiro-dsl-conformance-workflow-language6 --enable-tests --test-show-details=direct"}},
+    "keiro-dsl-conformance-workflow-runtime": {"oldCase": "keiro-dsl/test/conformance-workflow-runtime/Main.hs (stable live workflow allocation and completion proof)", "status": "verified", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-workflow-language6/Main.hs", "assertion": "a generated await also suspends a single-generation workflow", "additionalAssertions": ["signalling the single-generation await transitions the row", "the single-generation workflow completes with the delivered payload", "workflow runtime preserves declared await and patch keys"], "sources": ["keiro-dsl/test/fixtures/workflow-evolution-language6.keiro"]}, "archivedTest": "keiro-0.27.0.0:keiro-dsl/test/conformance-workflow-runtime/Main.hs", "oldAssertionLabels": ["generated await allocated an opaque id", "workflow resumed with the payload", "workflow runtime conformance"], "evidence": {"result": "pass", "revision": "1c6612133c30c5299c274d13b2839edd175d5b77", "command": "nix develop -c cabal test keiro-dsl:keiro-dsl-conformance-id-admission-domains keiro-dsl:keiro-dsl-conformance-workflow-language6 --enable-tests --test-show-details=direct"}},
     "keiro-dsl-conformance-process-full": {
       "oldCase": "keiro-dsl/test/conformance-process-full/Main.hs (published Language 4 complete process scaffold proof)",
       "status": "verified",
@@ -2539,7 +2541,7 @@
         ]
       }
     },
-    "keiro-dsl-conformance-workflow-full": {"oldCase": "keiro-dsl/test/conformance-workflow-full/Main.hs (complete stable Language 5 workflow scaffold proof)", "status": "verified", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-workflow-language6/Main.hs", "assertion": "filled workflow resumes and continues as new", "additionalAssertions": ["the next generation restores the delivered payload in its seed", "workflow runtime preserves declared await and patch keys"], "sources": ["keiro-dsl/test/fixtures/workflow-evolution-language6.keiro"]}, "oldTest": "keiro-dsl/test/conformance-workflow-full/Main.hs", "oldAssertionLabels": [], "evidence": {"result": "pass", "revision": "1c6612133c30c5299c274d13b2839edd175d5b77", "command": "nix develop -c cabal test keiro-dsl:keiro-dsl-conformance-id-admission-domains keiro-dsl:keiro-dsl-conformance-workflow-language6 --enable-tests --test-show-details=direct"}},
+    "keiro-dsl-conformance-workflow-full": {"oldCase": "keiro-dsl/test/conformance-workflow-full/Main.hs (complete stable Language 5 workflow scaffold proof)", "status": "verified", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-workflow-language6/Main.hs", "assertion": "filled workflow resumes and continues as new", "additionalAssertions": ["the next generation restores the delivered payload in its seed", "workflow runtime preserves declared await and patch keys"], "sources": ["keiro-dsl/test/fixtures/workflow-evolution-language6.keiro"]}, "archivedTest": "keiro-0.27.0.0:keiro-dsl/test/conformance-workflow-full/Main.hs", "oldAssertionLabels": [], "evidence": {"result": "pass", "revision": "1c6612133c30c5299c274d13b2839edd175d5b77", "command": "nix develop -c cabal test keiro-dsl:keiro-dsl-conformance-id-admission-domains keiro-dsl:keiro-dsl-conformance-workflow-language6 --enable-tests --test-show-details=direct"}},
     "keiro-dsl-conformance-process-runtime": {
       "oldCase": "keiro-dsl/test/conformance-process-runtime/Main.hs (published Language 4 process runtime proof)",
       "status": "verified",
@@ -2576,7 +2578,7 @@
           "keiro-dsl/test/fixtures/declarative-router/language6.keiro"
         ]
       },
-      "oldTest": "keiro-dsl/test/conformance-router-runtime/Main.hs",
+      "archivedTest": "keiro-0.27.0.0:keiro-dsl/test/conformance-router-runtime/Main.hs",
       "oldAssertionLabels": [
         "harness pins target-keyed inputs",
         "id discriminates occurrence",
@@ -2684,7 +2686,7 @@
           "keiro-dsl/test/fixtures/declarative-router/language6.keiro"
         ]
       },
-      "oldTest": "keiro-dsl/test/conformance-router-full/Main.hs",
+      "archivedTest": "keiro-0.27.0.0:keiro-dsl/test/conformance-router-full/Main.hs",
       "oldAssertionLabels": [
         "harness policy",
         "resolver returns the expected targets",
@@ -3116,7 +3118,7 @@
   "testComponents": {
     "jitsurei/jitsurei.cabal": ["jitsurei-test"],
     "jitsurei/ops-http/jitsurei-ops-http.cabal": ["jitsurei-ops-http-test"],
-    "keiro-dsl/keiro-dsl.cabal": ["keiro-dsl-test", "keiro-dsl-import-planning-test", "keiro-dsl-haskell-name-test", "keiro-dsl-runtime-vocabulary-test", "keiro-dsl-conformance", "keiro-dsl-conformance-aggregate-scalars", "keiro-dsl-conformance-aggregate-scalar-expressions", "keiro-dsl-conformance-history-dependent-holes", "keiro-dsl-conformance-behavior-complete", "keiro-dsl-conformance-domain-outcomes", "keiro-dsl-conformance-nominal-scalars", "keiro-dsl-conformance-workspace-nominals", "keiro-dsl-conformance-structural", "keiro-dsl-conformance-structural-nominals", "keiro-dsl-conformance-bare-containers", "keiro-dsl-conformance-calendar-days", "keiro-dsl-conformance-structural-text-sets", "keiro-dsl-conformance-refined-base16", "keiro-dsl-conformance-mapped-queue", "keiro-dsl-conformance-mapped-readmodel", "keiro-dsl-conformance-import-planning", "keiro-dsl-conformance-codec-compare", "keiro-dsl-conformance-replay", "keiro-dsl-conformance-snapshot", "keiro-dsl-conformance-skeletons-language6", "keiro-dsl-conformance-coldstart", "keiro-dsl-conformance-contract", "keiro-dsl-conformance-contract-declared-id", "keiro-dsl-conformance-contract-list-fields", "keiro-dsl-conformance-contract-foreign-event", "keiro-dsl-conformance-contract-rollout", "keiro-dsl-conformance-contract-v1-compat", "keiro-dsl-conformance-intake-runtime", "keiro-dsl-conformance-intake-delegated", "keiro-dsl-conformance-intake-delegated-noop", "keiro-dsl-conformance-intake-full", "keiro-dsl-conformance-publisher-runtime", "keiro-dsl-conformance-queue", "keiro-dsl-conformance-queue-runtime", "keiro-dsl-conformance-readmodel-runtime", "keiro-dsl-conformance-keyword-segments", "keiro-dsl-conformance-projection-catalog", "keiro-dsl-conformance-dispatch-full", "keiro-dsl-conformance-workflow", "keiro-dsl-conformance-workflow-runtime", "keiro-dsl-conformance-process-full", "keiro-dsl-conformance-workflow-full", "keiro-dsl-conformance-workflow-language6", "keiro-dsl-conformance-process-runtime", "keiro-dsl-conformance-process-reactions", "keiro-dsl-conformance-topology-machine", "keiro-dsl-conformance-process-timers", "keiro-dsl-conformance-process-state-authority", "keiro-dsl-conformance-router-runtime", "keiro-dsl-conformance-declarative-router", "keiro-dsl-conformance-router-language6", "keiro-dsl-conformance-router", "keiro-dsl-conformance-router-full", "keiro-dsl-conformance-process", "keiro-dsl-conformance-v2", "keiro-dsl-conformance-id-domain-migration", "keiro-dsl-conformance-id-admission-domains", "keiro-dsl-conformance-checked-mapping-replay", "keiro-dsl-conformance-mapped-register-construction", "keiro-dsl-conformance-initial-guarded-pair", "keiro-dsl-conformance-replay-disjointness", "keiro-dsl-conformance-mapped-structural-enum-equality", "keiro-dsl-conformance-workflow-fragment", "keiro-dsl-conformance-aggregates-language6", "keiro-dsl-conformance-projections-language6"],
+    "keiro-dsl/keiro-dsl.cabal": ["keiro-dsl-test", "keiro-dsl-import-planning-test", "keiro-dsl-haskell-name-test", "keiro-dsl-runtime-vocabulary-test", "keiro-dsl-conformance", "keiro-dsl-conformance-aggregate-scalars", "keiro-dsl-conformance-aggregate-scalar-expressions", "keiro-dsl-conformance-history-dependent-holes", "keiro-dsl-conformance-behavior-complete", "keiro-dsl-conformance-domain-outcomes", "keiro-dsl-conformance-nominal-scalars", "keiro-dsl-conformance-workspace-nominals", "keiro-dsl-conformance-structural", "keiro-dsl-conformance-structural-nominals", "keiro-dsl-conformance-bare-containers", "keiro-dsl-conformance-calendar-days", "keiro-dsl-conformance-structural-text-sets", "keiro-dsl-conformance-refined-base16", "keiro-dsl-conformance-mapped-queue", "keiro-dsl-conformance-mapped-readmodel", "keiro-dsl-conformance-import-planning", "keiro-dsl-conformance-codec-compare", "keiro-dsl-conformance-replay", "keiro-dsl-conformance-snapshot", "keiro-dsl-conformance-skeletons-language6", "keiro-dsl-conformance-coldstart", "keiro-dsl-conformance-contract", "keiro-dsl-conformance-contract-declared-id", "keiro-dsl-conformance-contract-list-fields", "keiro-dsl-conformance-contract-foreign-event", "keiro-dsl-conformance-contract-rollout", "keiro-dsl-conformance-contract-v1-compat", "keiro-dsl-conformance-intake-runtime", "keiro-dsl-conformance-intake-delegated", "keiro-dsl-conformance-intake-delegated-noop", "keiro-dsl-conformance-intake-full", "keiro-dsl-conformance-publisher-runtime", "keiro-dsl-conformance-queue", "keiro-dsl-conformance-queue-runtime", "keiro-dsl-conformance-readmodel-runtime", "keiro-dsl-conformance-keyword-segments", "keiro-dsl-conformance-projection-catalog", "keiro-dsl-conformance-dispatch-full", "keiro-dsl-conformance-workflow", "keiro-dsl-conformance-process-full", "keiro-dsl-conformance-workflow-language6", "keiro-dsl-conformance-process-runtime", "keiro-dsl-conformance-process-reactions", "keiro-dsl-conformance-topology-machine", "keiro-dsl-conformance-process-timers", "keiro-dsl-conformance-process-state-authority", "keiro-dsl-conformance-declarative-router", "keiro-dsl-conformance-router-language6", "keiro-dsl-conformance-router", "keiro-dsl-conformance-process", "keiro-dsl-conformance-v2", "keiro-dsl-conformance-id-domain-migration", "keiro-dsl-conformance-id-admission-domains", "keiro-dsl-conformance-checked-mapping-replay", "keiro-dsl-conformance-mapped-register-construction", "keiro-dsl-conformance-initial-guarded-pair", "keiro-dsl-conformance-replay-disjointness", "keiro-dsl-conformance-mapped-structural-enum-equality", "keiro-dsl-conformance-workflow-fragment", "keiro-dsl-conformance-aggregates-language6", "keiro-dsl-conformance-projections-language6"],
     "keiro-dsl/test/conformance-service-package/runtime/src/keiro-dsl-conformance.workspace.workspace-proof/keiro-workspace-proof-conformance.cabal": ["conformance"],
     "keiro-migrations/keiro-migrations.cabal": ["keiro-migrations-test", "keiro-migrations-legacy-test"],
     "keiro-ops-http/keiro-ops-http.cabal": ["keiro-ops-http-test"],

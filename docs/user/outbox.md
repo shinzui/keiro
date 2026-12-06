@@ -7,7 +7,7 @@ tags: [keiro, outbox, integration-events, reference]
 generated:
   by: human:nadeem
   at: 2026-09-18T04:06:27Z
-timestamp: 2026-11-14T23:17:22Z
+timestamp: 2026-12-06T14:22:55Z
 ---
 
 # Durable Outbox
@@ -309,9 +309,8 @@ rows remain retained and cannot be revived by producer replay.
 The helper signature is source-incompatible: replace caller-generated
 `OutboxId` and the outer `Eff` preparation with the recorded event plus stable
 emission index, and handle the typed result. `enqueueIntegrationEventTx`
-continues to accept caller-owned envelopes. `freshIntegrationEvent` explicitly
-creates fresh TypeIDs; the old `mintIntegrationEvent` name is deprecated.
-Neither fresh helper provides source-event replay identity.
+continues to accept caller-owned envelopes. `freshIntegrationEvent` creates a
+new TypeID. For source-event replay identity, use `enqueueProducerEventTx`.
 
 There is no automatic bridge from historical random message IDs. Before
 switching an existing subscription, drain in-flight old attempts and preserve

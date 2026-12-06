@@ -2,7 +2,7 @@
 type: Runbook
 title: Operations
 description: Deploy and operate Keiro applications, workers, rebuilds, retries, and production checks.
-timestamp: 2026-12-02T05:30:55Z
+timestamp: 2026-12-06T14:22:55Z
 docId: DOC-15
 tags: [keiro, operations, deployment, runbook]
 generated:
@@ -659,9 +659,6 @@ Async projection path (`Keiro.Projection` / `Keiro.ReadModel`):
   the subscription's slowest durable member checkpoint, recorded each drain
   pass. Investigate a steadily growing distance, but do not interpret it as a
   count of relevant events.
-- `keiro.projection.lag` — Gauge, `{position}` — deprecated compatibility alias
-  recorded with the same value for the 0.11 release series. Migrate dashboards
-  to `keiro.projection.global_position_distance`.
 - `keiro.projection.wait.timeouts` — Counter, `{timeout}` — position-wait calls that timed
   out before the projection caught up. A rising rate means read-after-write waits are not
   being satisfied in time.
