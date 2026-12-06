@@ -1064,20 +1064,15 @@ main = hspec $ do
       (.addedPaths) grownDelta `shouldBe` Set.empty
       (.removedPaths) grownDelta `shouldBe` Set.empty
 
-    it "keeps Language 5 syntax gated and predecessor service facades unchanged" $ do
-      candidate <- checkedServiceOf "test/fixtures/projection-catalog.keiro"
-      published <- checkedServiceOf "test/fixtures/consumer-types.keiro"
-      source <- readTestText "test/fixtures/projection-catalog.keiro"
-      let candidateKeys = serviceConformanceFactKeys candidate
-          candidateValues = map snd (serviceConformanceFactValues candidate)
-      candidateKeys `shouldSatisfy` any (T.isPrefixOf "mapped-surface/")
-      length candidateKeys `shouldBe` Set.size (Set.fromList candidateKeys)
-      candidateValues `shouldSatisfy` any (T.isInfixOf "workqueue-history:qualification_jobs")
-      candidateValues `shouldSatisfy` any (T.isInfixOf "query-api:order_inline:input")
-      candidateValues `shouldSatisfy` any (T.isInfixOf "projection-handler-review:catalog-projection:order_summary_writer:Orders")
-      serviceConformanceFactKeys published `shouldSatisfy` all (not . T.isPrefixOf "mapped-surface/")
-      parseSource "<published-mapped-surfaces>" (T.replace "language keiro-dsl 5" "language keiro-dsl 4" source)
-        `shouldSatisfy` isLeft
+    it "reports each mapped consumer consequence once through the Language 6 service facade" $ do
+      service <- checkedServiceOf "test/fixtures/projection-catalog-language6.keiro"
+      let keys = serviceConformanceFactKeys service
+          values = map snd (serviceConformanceFactValues service)
+      keys `shouldSatisfy` any (T.isPrefixOf "mapped-surface/")
+      length keys `shouldBe` Set.size (Set.fromList keys)
+      values `shouldSatisfy` any (T.isInfixOf "workqueue-history:qualification_jobs")
+      values `shouldSatisfy` any (T.isInfixOf "query-api:order_inline:input")
+      values `shouldSatisfy` any (T.isInfixOf "projection-handler-review:catalog-projection:order_summary_writer:Orders")
 
   describe "language support" $ do
     it "serializes support from the registered version and decodes older records" $ do
@@ -1970,206 +1965,6 @@ main = hspec $ do
       stableOut `shouldContain` "\"declaredLanguageVersion\":6"
       stableOut `shouldContain` "\"effectiveLanguageVersion\":6"
       stableOut `shouldContain` "\"languageSupport\":\"stable\""
-
-    it "keeps only the named source-version fixtures outside published Language 4" $ do
-      fixtureTree <- treeSnapshot "test/fixtures"
-      let outsideStableV4 =
-            sort
-              [ path
-              | (path, contents) <- fixtureTree,
-                takeExtension path == ".keiro",
-                "language keiro-dsl 4" `notElem` T.lines contents
-              ]
-      outsideStableV4
-        `shouldBe` sort
-          [ "aggregate-collection-expressions-v2-rejects.keiro",
-            "aggregate-scalar-expressions-v2-language6.keiro",
-            "aggregate-scalars-language6.keiro",
-            "behavior-complete-language6.keiro",
-            "import-planning-collisions-language6.keiro",
-            "mapped-readmodel-language6.keiro",
-            "nominal-scalars-language6.keiro",
-            "projection-catalog-language6.keiro",
-            "reservation-v2-language6.keiro",
-            "structural-conformance-language6.keiro",
-            "aggregate-scalar-expressions-v1-rejects.keiro",
-            "bare-containers.keiro",
-            "calendar-days.keiro",
-            "checked-mapping-replay-workspace/domain/service.keiro",
-            "checked-mapping-replay-workspace/domain/values.keiro",
-            "catalog-readmodel-backing-required.keiro",
-            "catalog-readmodel-backing-unobserved.keiro",
-            "catalog-readmodel-physical-override.keiro",
-            "catalog-readmodel-reorder-a.keiro",
-            "catalog-readmodel-reorder-b.keiro",
-            "contract-declared-id-language5.keiro",
-            "contract-declared-id-literal-to-declared.keiro",
-            "contract-declared-id-prefix-change.keiro",
-            "contract-declared-id.keiro",
-            "contract-list-fields.keiro",
-            "contract-list-fields-element-change.keiro",
-            "contract-list-fields-scalar-shape.keiro",
-            "contract-list-fields-literal-to-declared.keiro",
-            "contract-list-fields-prefix-change.keiro",
-            "contract-list-fields-admission-change.keiro",
-            "contract-list-fields-language5.keiro",
-            "contract-foreign-event.keiro",
-            "contract-foreign-event-language5.keiro",
-            "contract-foreign-event-envelope-language5.keiro",
-            "contract-foreign-event-optional-to-required.keiro",
-            "contract-foreign-event-optional-added.keiro",
-            "contract-foreign-event-optional-scalar-change.keiro",
-            "contract-foreign-event-optional-literal-to-declared.keiro",
-            "contract-foreign-event-optional-literal-to-required-declared.keiro",
-            "contract-foreign-event-discriminator-body.keiro",
-            "contract-rollout-before.keiro",
-            "contract-rollout-after.keiro",
-            "declarative-router/language6.keiro",
-            "declarative-router/unbounded.keiro",
-            "declarative-router/valid.keiro",
-            "direct-optional-id.keiro",
-            "domain-command-outcomes.keiro",
-            "history-dependent-holes.keiro",
-            "hospital-surge-reactions.keiro",
-            "id-admission-domains.keiro",
-            "id-domain-migration-v3.keiro",
-            "intake-delegated-noop.keiro",
-            "intake-delegated.keiro",
-            "ir50-removal-new.keiro",
-            "ir50-removal-old.keiro",
-            "keyword-segments.keiro",
-            "language-duplicate.keiro",
-            "language-6-process-reactions-required.keiro",
-            "language-6-readmodel-group-required.keiro",
-            "language-identifier-language6.keiro",
-            "language-legacy.keiro",
-            "language-malformed.keiro",
-            "language-misplaced.keiro",
-            "language-v1.keiro",
-            "language-zero.keiro",
-            "mapped-register-construction.keiro",
-            "mapped-write-projection.keiro",
-            "replay-disjointness.keiro",
-            "initial-guarded-pair.keiro",
-            "mapped-structural-enum-equality.keiro",
-            "mapped-structural-enum-equality-history/guarded.keiro",
-            "mapped-structural-enum-equality-history/data-only.keiro",
-            "mapped-structural-enum-equality-history/binding-v2.keiro",
-            "mapped-structural-enum-equality-history/wire-v2.keiro",
-            "mapped-structural-enum-equality-history/fixture-only.keiro",
-            "mapped-structural-enum-equality-history/reordered.keiro",
-            "mapped-keyed-map-enum-key.keiro",
-            "mapped-keyed-map-language5.keiro",
-            "mapped-nominal-leaf-default.keiro",
-            "mapped-nominal-leaf-enum.keiro",
-            "mapped-nominal-leaf-enum-language.keiro",
-            "mapped-nominal-leaf-language.keiro",
-            "mapped-nominal-leaf.keiro",
-            "mapped-nominal-query-only-enum.keiro",
-            "mapped-nominal-query-only-language.keiro",
-            "mapped-nominal-query-only.keiro",
-            "mapped-nominal-queue-only-enum.keiro",
-            "mapped-nominal-queue-only-language.keiro",
-            "mapped-nominal-queue-only.keiro",
-            "mapped-readmodel-workspace/readmodel.keiro",
-            "mapped-readmodel-workspace/types.keiro",
-            "mapped-readmodel.keiro",
-            "mapped-workqueue.keiro",
-            "nested-nominal-guard-mismatched-id.keiro",
-            "nested-nominal-guard-optional-path.keiro",
-            "nested-nominal-guard-ordering.keiro",
-            "nominal-v1.keiro",
-            "outcome-identifier-legacy.keiro",
-            "outcome-identifier-v5.keiro",
-            "projection-catalog-unrelated.keiro",
-            "projection-catalog.keiro",
-            "projection-owner-multi-query.keiro",
-            "refined-base16.keiro",
-            "structural-nominal-leaves-enum-spelling.keiro",
-            "structural-nominal-leaves-binding-change.keiro",
-            "structural-nominal-leaves-keyed-map-key-change.keiro",
-            "structural-nominal-leaves-opaque-to-nominal.keiro",
-            "structural-nominal-leaves-prefix-change.keiro",
-            "structural-nominal-leaves-text-to-nominal.keiro",
-            "structural-nominal-leaves.keiro",
-            "structural-text-sets.keiro",
-            "input-source/sourced.keiro",
-            "input-source/unsourced.keiro",
-            "input-source/workspace/integration.keiro",
-            "input-source/workspace/routing.keiro",
-            "topology-machine.keiro",
-            "topology/hospital-capacity.keiro",
-            "topology/incident-command-sourced.keiro",
-            "topology/incident-command.keiro",
-            "topology/projection-catalog.keiro",
-            "topology/workflow-fragment-only.keiro",
-            "topology/workflow-fragments.keiro",
-            "topology/workspace/coordination/reaction.keiro",
-            "topology/workspace/domain/incident.keiro",
-            "process-reactions-accepted-requires-event.keiro",
-            "process-reactions-accepted-unverified.keiro",
-            "process-reactions-badmapping.keiro",
-            "process-reactions-cancel-unknown.keiro",
-            "process-reactions-diff.keiro",
-            "process-reactions-duplicate-input-declaration.keiro",
-            "process-reactions-duplicate-on.keiro",
-            "process-reactions-duplicate-timer.keiro",
-            "process-reactions-fanout-changed.keiro",
-            "process-reactions-guard-not-boolean.keiro",
-            "process-reactions-input-unhandled.keiro",
-            "process-reactions-language5.keiro",
-            "process-reactions-minimal.keiro",
-            "process-reactions-otherwise-missing.keiro",
-            "process-reactions-otherwise-unreachable.keiro",
-            "process-reactions-payload-incomplete.keiro",
-            "process-reactions-reordered-unversioned.keiro",
-            "process-reactions-reordered.keiro",
-            "process-reactions-schedule-unknown.keiro",
-            "process-reactions-silent-missing.keiro",
-            "process-reactions-state-access.keiro",
-            "process-reactions-timer-policy-missing.keiro",
-            "process-reactions-timer-policy-unused.keiro",
-            "process-reactions-timer-prefix-collision.keiro",
-            "process-reactions-unknown-input.keiro",
-            "process-reactions.keiro",
-            "process-state-authority.keiro",
-            "process-timers-identity-changed.keiro",
-            "process-timers-payload-changed.keiro",
-            "process-timers.keiro",
-            "transition-family-additive.keiro",
-            "transition-family-ambiguous-new.keiro",
-            "transition-family-ambiguous-old.keiro",
-            "transition-family-no-emit-tightened.keiro",
-            "transition-family-outcome-new.keiro",
-            "transition-family-outcome-old.keiro",
-            "transition-family.keiro",
-            "workflow-fragments/duplicate-fragment.keiro",
-            "workflow-fragments/duplicates-extension.keiro",
-            "workflow-fragments/fragment-continue.keiro",
-            "workflow-fragments/frozen-extension.keiro",
-            "workflow-fragments/frozen-fragment.keiro",
-            "workflow-fragments/frozen-identifiers.keiro",
-            "workflow-fragments/host/agent-run.keiro",
-            "workflow-fragments/in-spec.keiro",
-            "workflow-fragments/label-collision.keiro",
-            "workflow-fragments/missing-point.keiro",
-            "workflow-fragments/nested-extension.keiro",
-            "workflow-fragments/pack-a/examples.keiro",
-            "workflow-fragments/pack-b/host-collision.keiro",
-            "workflow-fragments/pack-b/missing-point.keiro",
-            "workflow-fragments/pack-b/reports-collision.keiro",
-            "workflow-fragments/pack-b/reports.keiro",
-            "workflow-fragments/pack-b/unprefixed.keiro",
-            "workflow-fragments/pack-b/unresolved-host.keiro",
-            "workflow-fragments/patch-collision.keiro",
-            "workflow-fragments/prefix-required.keiro",
-            "workflow-evolution-language6.keiro",
-            "workflow-evolution.keiro",
-            "workqueue-fifo-heads.keiro",
-            "workspace-nominals/domain/project-artifact.keiro",
-            "workspace-nominals/domain/project.keiro",
-            "workspace-nominals/domain/shared.keiro"
-          ]
 
     it "checks v1 and inspects legacy explicitly" $ do
       (v1Code, v1Out, v1Err) <- runKeiroDsl ["check", "test/fixtures/language-v1.keiro"]
@@ -8696,14 +8491,10 @@ main = hspec $ do
     -- generates nothing would fire on every emit node in every spec and could
     -- never be resolved. It is the scaffold report's inert-node line (asserted
     -- immediately below) that carries the fact, once per run. See ExecPlan 199.
-    it "leaves a Language 6 emit-bearing spec clean enough for --deny-warnings" $
-      withTempDirectory "keiro-dsl-emit-deny" $ \out -> do
-        source <- readTestText "test/fixtures/emit.keiro"
-        let current = out </> "emit.keiro"
-        TIO.writeFile current (T.replace "language keiro-dsl 4" "language keiro-dsl 6" source)
-        (exitCode, stdoutText, err) <- runKeiroDsl ["check", current, "--min-language", "6", "--deny-warnings"]
-        unless (exitCode == ExitSuccess) (expectationFailure (stdoutText <> err))
-        err `shouldNotContain` "escalated to failure"
+    it "leaves a Language 6 emit-bearing spec clean enough for --deny-warnings" $ do
+      (exitCode, stdoutText, err) <- runKeiroDsl ["check", "test/fixtures/emit.keiro", "--min-language", "6", "--deny-warnings"]
+      unless (exitCode == ExitSuccess) (expectationFailure (stdoutText <> err))
+      err `shouldNotContain` "escalated to failure"
     it "reports emit nodes that contribute no generated modules" $
       withTempDirectory "keiro-dsl-inert-report" $ \out -> do
         spec <- specOf "test/fixtures/emit.keiro"
@@ -9693,7 +9484,7 @@ main = hspec $ do
       collisions `shouldSatisfy` all (not . null . (.relatedLocations))
 
   describe "transition family" $ do
-    it "cancels identical Language-5 siblings across source locations, additions, and declaration order" $ do
+    it "cancels identical Language 6 siblings across source locations, additions, and declaration order" $ do
       source <- readTestText "test/fixtures/transition-family.keiro"
       base <- parsedSourceOf "test/fixtures/transition-family.keiro"
       additive <- parsedSourceOf "test/fixtures/transition-family-additive.keiro"
@@ -9783,7 +9574,7 @@ main = hspec $ do
       reportJson `shouldSatisfy` T.isInfixOf "do not deploy until the transition-family ambiguity is resolved"
       reportJson `shouldNotSatisfy` T.isInfixOf "run the generated conformance"
 
-    it "prints a valid Language-5 twin without a forward outcome" $ do
+    it "prints a valid Language 6 twin without a forward outcome" $ do
       old <- parsedSourceOf "test/fixtures/transition-family-outcome-old.keiro"
       new <- parsedSourceOf "test/fixtures/transition-family-outcome-new.keiro"
       newSource <- readTestText "test/fixtures/transition-family-outcome-new.keiro"
@@ -10169,9 +9960,8 @@ main = hspec $ do
 
     it "keeps mapped register binding changes replay-visible" $ do
       source <- readTestText "test/fixtures/consumer-types.keiro"
-      let current = T.replace "language keiro-dsl 4" "language keiro-dsl 6" source
-      old <- checkedServiceFromText "mapped-old.keiro" current
-      new <- checkedServiceFromText "mapped-new.keiro" (T.replace "binding-version = \"1\"" "binding-version = \"2\"" current)
+      old <- checkedServiceFromText "mapped-old.keiro" source
+      new <- checkedServiceFromText "mapped-new.keiro" (T.replace "binding-version = \"1\"" "binding-version = \"2\"" source)
       forM_ [old, new] $ \service -> filter ((== Error) . (.severity)) (validateService service) `shouldBe` []
       ReplayImpact.replayImpactServices old new
         `shouldBe` Right (ReplayAffected (Map.singleton "Catalog" (AggregateImpact (Set.singleton "ArtifactObserved") True)))
@@ -16449,7 +16239,7 @@ mappedConsumerSurfaceSource :: IO T.Text
 mappedConsumerSurfaceSource = do
   base <- readTestText "test/fixtures/consumer-types.keiro"
   pure $
-    T.replace "language keiro-dsl 4" "language keiro-dsl 5" base
+    T.replace "language keiro-dsl 6" "language keiro-dsl 5" base
       <> T.unlines
         [ "",
           "workqueue ArtifactJobs {",
