@@ -6,18 +6,28 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
 
 ## [Unreleased]
 
-- Add the `keiro-ui-ops` Seihou blueprint for mounting DSL-generated aggregate
-  inspectors and service topology at a consumer's keiro-ui inspection URL.
+## 0.27.0.0 — 2026-12-05
 
-### Language 6 and pre-1.0 deprecation
+### Breaking Changes
 
 - **keiro-dsl**: Language 6 becomes stable and `keiro-dsl new` emits Language 6
-  starters. A process requires `reactions` and a read model requires `group =`.
-- Languages 1–5 and unversioned source remain executable during deprecation.
-  `keiro-dsl check --deny DeprecatedLanguageVersion` can enforce the switch.
-  The later breaking release will end support for retired source, APIs and
-  data contracts. Prepare each workspace and its retained data using the
-  [pre-1.0 migration guide](docs/guides/migrating-keiro-pre-1.0-compatibility.md).
+  starters. Language 6 processes require `reactions` and read models require
+  `group =`. Languages 1–5 and unversioned input remain executable during
+  deprecation and emit `DeprecatedLanguageVersion`.
+- **keiro-dsl**: A projected field in a `write` expression now fails validation.
+  The DSL library adds grammar and diagnostic constructors and a language
+  lifecycle field. Update exhaustive matches and direct construction when
+  upgrading a DSL library consumer.
+
+### New Features
+
+- **keiro-dsl**: Compose separately owned workflow fragments through declared
+  extension points. Topology schema `/3` describes fragments and their host
+  edges, and **keiro-ops** can mount that topology.
+- **keiro**: Record workflow step, await, and patch encounters with an in-memory
+  journal using `Keiro.Workflow.Recording`.
+- Add Seihou guidance for adopting Keiro and mounting DSL-generated aggregate
+  inspectors and service topology in keiro-ui.
 
 ### Bug Fixes
 
@@ -26,6 +36,22 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
   keeps its creation link; a supplied context still replaces the pair (BUG-14).
   Binaries built before this fix still clear the context when they re-arm, so during
   a rolling deployment the stored context is safe only from schedulers that carry it.
+- **keiro-dsl**: Fix generated imports and harnesses for mapped queues,
+  command outcomes, multiple guarded initial edges, and reaction timers. Check
+  ambiguous timer outcomes before generation and report a removed replay body
+  without aborting the compatibility report.
+
+### Other Changes
+
+- This is the pre-1.0 deprecation release. The planned breaking release
+  0.28.0.0 ends support for retired source, runtime APIs and data formats.
+  Use `keiro-dsl check --deny DeprecatedLanguageVersion` to check the source
+  transition and the [pre-1.0 migration guide](docs/guides/migrating-keiro-pre-1.0-compatibility.md)
+  to decide how to handle old stored and in-flight work.
+- Workflow raw constructors and unmanaged projection registration and rebuild
+  direct applications toward checked identity construction and catalog APIs.
+- Release verification reuses isolated conformance builds and gates workflow
+  runtime performance. The native database migration sequence stays the same.
 
 ## 0.26.0.0 — 2026-11-18
 

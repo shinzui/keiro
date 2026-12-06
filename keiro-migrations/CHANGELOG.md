@@ -6,6 +6,12 @@ All notable changes to `keiro-migrations` are recorded here. The format follows
 
 ## [Unreleased]
 
+## 0.27.0.0 — 2026-12-05
+
+### Other Changes
+
+- Removed the unused Codd source pin from the release workspace. The native migration set is unchanged.
+
 ## 0.26.0.0 — 2026-11-18
 
 ### Other Changes

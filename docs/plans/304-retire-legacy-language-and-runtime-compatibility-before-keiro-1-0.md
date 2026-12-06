@@ -87,7 +87,7 @@ The implementation has reached deprecation preparation. Package publication is t
 - [ ] M7: Verify current-only coverage and actual compile/test work reduction, prepare release R, and distill the final policy into ADRs.
 
 
-Implementation handoff (2026-12-05). [The retirement inventory](../maintenance/pre-1.0-compatibility-retirement.json) records 48 verified mappings and two planned mappings, the baseline costs, and 23 prepared consumer requests. The new aggregate and projection drivers cover nine Language 6 fixtures in two Cabal components. Finish the shared frontend assertion audit and the repeatable Language 6 service-package proof, then verify the versioned D candidate and record its publication with the cutoff guidance. M4–M7 depend on that publication.
+Implementation handoff (2026-12-05). [The retirement inventory](../maintenance/pre-1.0-compatibility-retirement.json) records 48 verified mappings and two planned mappings, the baseline costs, and 23 prepared consumer requests. The new aggregate and projection drivers cover nine Language 6 fixtures in two Cabal components. Verify and publish D with the cutoff guidance. The shared frontend assertion audit and repeatable Language 6 service-package proof remain required before removal, alongside D publication.
 
 
 ## Surprises & Discoveries
@@ -167,6 +167,8 @@ Decision (2026-11-03): M4 preserves the misplaced-preamble report by scanning fo
 
 
 Decision (2026-12-05): The deprecation target is `0.27.0.0` and the proposed removal target is `0.28.0.0`. Hackage and the upstream package tags agreed on `0.26.0.0` as the latest published set at preparation time. The targets reflect the PVP breaking version step and remain subject to rechecking before the release version bump. D must be published with cutoff guidance before the removal code starts.
+
+Decision (2026-12-05). The owner authorized publishing D before continuing the two open coverage items. D ships the predecessor coverage with the normal release gates. Complete the shared frontend audit and repeatable Language 6 service-package proof before removing the coverage they replace.
 
 
 ## Outcomes & Retrospective

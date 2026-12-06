@@ -6,6 +6,12 @@ All notable changes to `keiro-test-support` are recorded here. The format follow
 
 ## [Unreleased]
 
+## 0.27.0.0 — 2026-12-05
+
+### Other Changes
+
+- Updated the shared package cohort to 0.27.0.0.
+
 ## 0.26.0.0 — 2026-11-18
 
 ### Other Changes

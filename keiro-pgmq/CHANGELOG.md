@@ -6,6 +6,12 @@ All notable changes to `keiro-pgmq` are recorded here. The format follows
 
 ## [Unreleased]
 
+## 0.27.0.0 — 2026-12-05
+
+### Other Changes
+
+- Updated the shared package cohort to 0.27.0.0.
+
 ## 0.26.0.0 — 2026-11-18
 
 ### Other Changes

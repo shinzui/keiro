@@ -6,6 +6,8 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
 
 ## [Unreleased]
 
+## 0.27.0.0 — 2026-12-05
+
 ### New Features
 
 - Language 6 adds workflow extension points and separately owned
@@ -17,8 +19,11 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
   `WorkflowFragmentSyntax`, `WorkflowFragmentKind`, `Extends` and the new
   fragment, extension and composition `DiagnosticCode` constructors.
 
-
 ### Breaking Changes
+
+- Language 6 is stable. It requires a `reactions` block on processes and a
+  `group =` clause on read models. `LanguageDefinition` gains `lifecycle`.
+  Exhaustive matches on DSL diagnostics and grammar types need the new cases.
 
 - A projected field in a `write` expression is now an error. Keiki supports
   field projections in guards only, and its default validation reports
@@ -33,7 +38,11 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
   gains `AggregateExpressionWriteProjectionUnsupported`; exhaustive matches on
   either type need the new constructor.
 
-### Fixed
+### Bug Fixes
+
+- Reaction timers reject `on-ambiguous Fired` with `AmbiguousMarkedBenign`.
+- Reaction process scaffolds name their direct dependencies and dispatch each
+  timer to its declared aggregate, including the saga.
 
 - Generated mapped queue codecs now import nominal types only when the payload
   type names them. Nested structural payloads still use the nominal codecs
@@ -61,6 +70,12 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
   when a write expression reads a projected field of a mapped register or
   command field. It reports the new error
   `AggregateExpressionWriteProjectionUnsupported` at the projection (BUG-16).
+
+### Other Changes
+
+- `keiro-dsl new` emits Language 6. Languages 1–5 and unversioned source
+  still execute and emit `DeprecatedLanguageVersion`. The removal target is
+  0.28.0.0. See the [pre-1.0 migration guide](../docs/guides/migrating-keiro-pre-1.0-compatibility.md).
 
 ## 0.26.0.0 — 2026-11-18
 

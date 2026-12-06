@@ -9,6 +9,7 @@ edit. What to edit is in the edge prompt.
 
 | Keiro | `kiroku-store` | `kiroku-store-migrations` | `keiki` | `shibuya-core` |
 |---|---|---|---|---|
+| 0.27.0.0 | `^>=0.13.0.1` | `^>=0.7.3.0` | `>=0.9 && <0.10` | `^>=0.13.0.1` |
 | 0.26.0.0 | `^>=0.13.0.1` | `^>=0.7.3.0` | `>=0.9 && <0.10` | `^>=0.13.0.1` |
 | 0.25.1.0 | `^>=0.13.0.1` | `^>=0.7.3.0` | `>=0.9 && <0.10` | `^>=0.13.0.1` |
 | 0.25.0.0 | `^>=0.13.0.1` | `^>=0.7.3.0` | `>=0.9 && <0.10` | `^>=0.13.0.1` |
@@ -120,3 +121,8 @@ Keiro 0.26.0.0 retains the 0.25.0.0 upstream cohort, adapter requirements, and
 migration plan. Its edge covers the new `serviceTopology` hook field, the
 `Topology` operational command, the `HostOptions.topology` field and the
 `keiro-dsl` library type changes; there is no migration or ledger fixup.
+
+Keiro 0.27.0.0 retains the 0.26.0.0 upstream cohort, adapter requirements, and
+native migration sequence. The edge covers Language 6 stabilization, the
+deprecation and later removal of old source/runtime contracts, and DSL library
+and topology upgrades.

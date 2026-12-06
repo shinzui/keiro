@@ -6,6 +6,8 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 
 ## [Unreleased]
 
+## 0.27.0.0 — 2026-12-05
+
 ### New Features
 
 - `Keiro.Workflow.Recording` runs a workflow body with an in-memory journal and
@@ -18,6 +20,13 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
   keeps its creation link; a supplied context still replaces the pair (BUG-14).
   Binaries built before this fix still clear the context when they re-arm, so during
   a rolling deployment the stored context is safe only from schedulers that carry it.
+
+### Other Changes
+
+- Deprecated the raw `WorkflowName` and `WorkflowId` constructors for new
+  application identities. Use `mkWorkflowName` and `mkWorkflowId` for checked
+  construction. The unmanaged projection registration and rebuild entry points
+  direct consumers to the catalog and group rebuild APIs.
 
 ## 0.26.0.0 — 2026-11-18
 
