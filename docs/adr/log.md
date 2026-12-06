@@ -1,5 +1,8 @@
 # Bundle Update Log
 
+## 2026-12-06
+* **Update**: Require arming generation on workflow-sleep payloads after the compatibility cutoff
+
 ## 2026-12-05
 
 * **Update**: ADR-49 records the tested distinction between current direct nominal ID replay and new admission.

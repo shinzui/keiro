@@ -6,6 +6,12 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- **keiro** requires an explicit arming generation on workflow-sleep timer
+  payloads and an envelope on parent-journal child results. Finish or migrate
+  work written with earlier formats before upgrading from Keiro 0.27.0.0.
+
 ## 0.27.0.0 — 2026-12-05
 
 ### Breaking Changes

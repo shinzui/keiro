@@ -6,13 +6,13 @@ docId: DOC-33
 tags: [keiro, dsl, language-6, migration]
 generated:
   by: openai-codex/gpt-6.2-sol
-  at: 2026-12-05T04:13:00Z
-timestamp: 2026-12-05T04:13:00Z
+  at: 2026-12-06T14:19:05Z
+timestamp: 2026-12-06T14:19:05Z
 ---
 
 # Migrate to Keiro Language 6 before 1.0
 
-The planned deprecation release, 0.27.0.0 (D), makes Language 6 stable.
+The published deprecation release, 0.27.0.0 (D), made Language 6 stable.
 Languages 1–5 and source without a language declaration still run in D.
 `keiro-dsl check` emits `DeprecatedLanguageVersion` for those inputs. The
 later breaking release (R, targeted for 0.28.0.0) ends their execution and
@@ -86,8 +86,12 @@ will reach R.
 | Workflow journal and timers | Journal codec version 1 uses a `kind` discriminator. `StepRecorded` carries `stepName`, `result` and `recordedAt`. A child await result carries `ok`, `cancelled` or `failed`. A sleep timer has `kind: keiro.workflow.sleep`, a full `sleep:` step name in `step`, and an integer `gen` identifying its owner. Keep the workflow step index used for recovery. |
 | Scaffold history | Keep the `keiro-dsl scaffold record v1` context ledger or `keiro-dsl workspace scaffold record v1` workspace ledger with explicit Language 6 and `idiomatic-v2` rows. The workspace ledger records the source language of each member. Preserve the recorded Hole hashes during adoption. |
 
-Keep the published D package set and its matching `keiro-dsl-0.27.0.0` Git tag
-once released. From that tag, `nix develop -c cabal build all` builds the
+A sleep timer missing `gen` fails decoding before it can append a completion.
+A raw child result fails when the parent resumes. Finish those workflows on D
+or migrate their stored data before starting them under R.
+
+Keep the published D package set and its matching `keiro-dsl-0.27.0.0` Git tag.
+From that tag, `nix develop -c cabal build all` builds the
 matching source tree. Keep D isolated with old data until the application's
 adoption rehearsal passes. Record source and API readiness separately from the
 disposition of stored and in-flight work. Check the release notes for the

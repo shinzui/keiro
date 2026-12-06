@@ -39,8 +39,8 @@
 --   registered the link). On the hit path
 --   it decodes a tagged parent-journal envelope: @{"ok": result}@ returns the
 --   child result, @{"cancelled": true}@ throws 'WorkflowChildCancelled',
---   @{"failed": reason}@ throws 'WorkflowChildFailed', and legacy raw values are
---   still decoded as pre-envelope successful results.
+--   @{"failed": reason}@ throws 'WorkflowChildFailed'. A stored result without
+--   a recognised envelope raises 'WorkflowStepDecodeError'.
 -- * __'runChildWorkflow'__ is what the resume worker selects (instead of bare
 --   'Keiro.Workflow.runWorkflowWith') for any workflow that is some parent's child:
 --   on 'Completed' it runs 'childCompletionHook', which flips the child row to
@@ -443,7 +443,7 @@ decodeChildResult childNm childWid key raw =
           throwIO (WorkflowChildCancelled childNm childWid)
       | Just (Aeson.String reason) <- KeyMap.lookup "failed" obj ->
           throwIO (WorkflowChildFailed childNm childWid reason)
-    _ -> decodeOrThrow raw
+    _ -> throwIO (WorkflowStepDecodeError key "invalid child result envelope; expected ok, cancelled, or failed")
   where
     decodeOrThrow value =
       case Aeson.fromJSON value of

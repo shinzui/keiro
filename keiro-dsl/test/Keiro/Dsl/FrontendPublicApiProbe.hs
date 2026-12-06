@@ -1,6 +1,4 @@
--- | Compile-time evidence for the public parser and renderer surface released
--- by keiro-dsl-0.7.0.0. Later frontend refactors may change implementations,
--- but these assignments must keep compiling.
+-- | Compile-time evidence for the public parser and renderer signatures.
 module Keiro.Dsl.FrontendPublicApiProbe
   ( apiProbe,
   )

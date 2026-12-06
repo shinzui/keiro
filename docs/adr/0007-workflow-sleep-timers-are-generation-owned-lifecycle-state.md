@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Workflow sleep timers are generation-owned lifecycle state
 description: The workflow generation that first arms a sleep owns that timer, its fire_at/wake_after hint, and its completion.
-timestamp: 2026-08-06T04:20:00Z
+timestamp: 2026-12-06T14:04:04Z
 docId: ADR-7
 status: Accepted
 date: 2026-07-23
@@ -39,12 +39,12 @@ lifecycle rules for the sleep timer that produces such a result.
 ## Decision
 
 The workflow generation that first arms a sleep owns that timer and its
-completion. New workflow-sleep payloads carry the arming generation, and firing
-appends directly to that generation through `prepareJournalAppend`. Legacy
-payloads recover the generation by matching their deterministic timer id
-against candidate generation ids. A stale re-fire therefore becomes an
-idempotent append check on its original generation and never targets a later
-generation.
+completion. Workflow-sleep payloads carry the arming generation in `gen`. The
+worker appends through `prepareJournalAppend` to that generation. A stale re-fire
+checks the original generation for an existing append. A workflow-sleep payload
+without `gen` reaches the worker as a decode failure before any journal append.
+Keiro 0.27.0.0 can finish those timers before an environment adopts the removal
+release. The current writer retains the generation-0 timer ID formula.
 
 The timer insert that wins first-arm-wins scheduling owns both `fire_at` and
 the workflow instance's `wake_after` hint. `scheduleTimerOnceTx` reports whether

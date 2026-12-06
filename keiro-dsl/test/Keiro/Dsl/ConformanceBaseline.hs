@@ -1,4 +1,4 @@
-module Keiro.Dsl.ConformanceBaseline (conformanceBaselineSpec) where
+module Keiro.Dsl.ConformanceBaseline (conformanceBaselineSpec, readRepoText) where
 
 import Control.Monad (filterM, forM, forM_, unless)
 import Data.Aeson (FromJSON (..), withObject, (.!=), (.:), (.:?))
@@ -10,14 +10,17 @@ import Data.Maybe (listToMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
-import Keiro.Dsl.FrontendCompatibility (SourceExpectation (..), observeSource, readRepoText)
 import Keiro.Dsl.Grammar (Spec (..))
 import Keiro.Dsl.LanguageVersion
   ( LanguageDefinition (..),
     LanguageMaturity (..),
     LanguageSupport (..),
+    ParseFailure (..),
+    ParsedSource (sourceLanguage),
+    SourceLanguageDiagnostic (declaredVersion),
     currentAuthoringLanguageVersion,
     currentStableLanguageVersion,
+    effectiveLanguageVersion,
     languageVersion,
     languageVersionNumber,
     lookupLanguageDefinition,
@@ -29,6 +32,7 @@ import Keiro.Dsl.ScaffoldRun (planIndexedServiceScaffold, planIndexedServiceScaf
 import Keiro.Dsl.SemanticContract (CheckedService, checkedSource, checkedSpec)
 import Keiro.Dsl.Skeleton (skeletonFor)
 import Keiro.Dsl.SourceIndex (ParsedSourceDocument (..), SemanticSourceIndex)
+import Keiro.Dsl.Validate (Diagnostic (severity), Severity (Error), validateService)
 import Keiro.Dsl.Workspace (WorkspaceSpec (..), fileContentSource, loadWorkspace)
 import Keiro.Dsl.WorkspaceScaffold (WorkspacePlan (..), planWorkspaceScaffold)
 import Numeric.Natural (Natural)
@@ -36,6 +40,52 @@ import System.Directory (doesDirectoryExist, doesFileExist, listDirectory)
 import System.Environment (lookupEnv)
 import System.FilePath (takeDirectory, takeExtension, (</>))
 import Test.Hspec
+import Text.Read (readMaybe)
+
+data SourceObservation = SourceObservation
+  { sourceForm :: !Text,
+    sourceEffectiveVersion :: !(Maybe Natural),
+    sourceAccepted :: !Bool
+  }
+
+observeSource :: FilePath -> IO SourceObservation
+observeSource path = do
+  source <- readRepoText path
+  let (headerForm, headerVersion) = sourceHeader source
+  pure $ case parseSource path source of
+    Left (SourceLanguageFailure diagnostic) ->
+      SourceObservation headerForm (languageVersionNumber <$> diagnostic.declaredVersion) False
+    Left (BodyGrammarFailure _) ->
+      SourceObservation headerForm (supportedHeaderVersion headerVersion) False
+    Right parsed ->
+      SourceObservation
+        headerForm
+        (Just (languageVersionNumber (effectiveLanguageVersion parsed.sourceLanguage)))
+        (all ((/= Error) . (.severity)) (validateService (checkedSource parsed)))
+
+readRepoText :: FilePath -> IO Text
+readRepoText path = resolveRepoFile path >>= TIO.readFile
+
+sourceHeader :: Text -> (Text, Maybe Natural)
+sourceHeader source = case firstSignificantLine source of
+  Just lineText
+    | Just token <- T.stripPrefix "language keiro-dsl " lineText ->
+        ("declared", readMaybe (T.unpack (T.strip token)))
+  _ -> ("legacy-unversioned", Nothing)
+
+firstSignificantLine :: Text -> Maybe Text
+firstSignificantLine =
+  listToMaybe
+    . filter (\lineText -> not (T.null lineText) && not ("#" `T.isPrefixOf` lineText))
+    . map T.strip
+    . T.lines
+
+supportedHeaderVersion :: Maybe Natural -> Maybe Natural
+supportedHeaderVersion raw = do
+  number <- raw
+  version <- languageVersion number
+  _ <- lookupLanguageDefinition version
+  pure number
 
 data FixtureException = FixtureException
   { exceptionPath :: !FilePath,
@@ -155,7 +205,7 @@ conformanceBaselineSpec = describe "conformance baseline" $ do
           forM_ sources $ \source -> do
             observation <- observeSource source
             (.sourceForm) observation `shouldBe` "declared"
-            (.sourceResult) observation `shouldBe` "accept"
+            (.sourceAccepted) observation `shouldBe` True
             (.sourceEffectiveVersion) observation `shouldBe` Just primaryVersion
           banners <- generatedBannerLines directory
           unless (not (null banners)) $

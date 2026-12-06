@@ -360,7 +360,6 @@ import Keiro.Workflow.Resume
   )
 import Keiro.Workflow.Sleep
   ( drainWorkflowSleepTimers,
-    matchSleepTimerGeneration,
     parseSleepPayload,
     runWorkflowTimerWorker,
     sleepNamed,
@@ -13666,29 +13665,47 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
     it "round-trips and recognises its timer payload" $ do
       parseSleepPayload (sleepTimerPayload 2 "sleep:cool")
-        `shouldBe` Just ("sleep:cool", Just 2)
+        `shouldBe` Right (Just ("sleep:cool", 2))
       parseSleepPayload
         ( object
             [ "kind" Aeson..= ("keiro.workflow.sleep" :: Text),
               "step" Aeson..= ("sleep:legacy" :: Text)
             ]
         )
-        `shouldBe` Just ("sleep:legacy", Nothing)
+        `shouldSatisfy` either (Text.isInfixOf "gen") (const False)
       parseSleepPayload (object ["kind" Aeson..= ("counter-timeout" :: Text)])
-        `shouldBe` Nothing
-
-    it "recovers a legacy payload's generation from its deterministic timer id" $ do
-      let name = WorkflowName "wf"
-          wid = WorkflowId "w-legacy"
-          full = "sleep:cool"
-      for_ [0 .. 2] $ \gen ->
-        matchSleepTimerGeneration name wid 2 full (sleepTimerId name wid gen full)
-          `shouldBe` Just gen
+        `shouldBe` Right Nothing
 
     it "prefixes the journal step name with the reserved sleep prefix" $
       sleepStepName (StepName "cool") `shouldBe` "sleep:cool"
 
     around (withFreshStore fixture) $ do
+      it "refuses a retired workflow sleep payload without journaling or routing to the process worker" $ \storeHandle -> do
+        let name = WorkflowName "sleepdemo"
+            wid = WorkflowId "retired"
+            stepKey = "sleep:cool"
+            timerId = sleepTimerId name wid 0 stepKey
+        now <- getCurrentTime
+        let request =
+              TimerRequest
+                { traceContext = Nothing,
+                  timerId,
+                  processManagerName = "sleepdemo",
+                  correlationId = "retired",
+                  fireAt = now,
+                  payload = object ["kind" Aeson..= ("keiro.workflow.sleep" :: Text), "step" Aeson..= (stepKey :: Text)]
+                }
+        Right () <- Store.runStoreIO storeHandle $ Store.runTransaction (scheduleTimerTx request)
+        fallbackCalled <- newIORef False
+        Store.runStoreIO
+          storeHandle
+          (runWorkflowTimerWorker Nothing now (\_ -> liftIO (writeIORef fallbackCalled True) *> pure Nothing))
+          `shouldThrow` \case
+            WorkflowStepDecodeError _ problem -> "gen" `Text.isInfixOf` problem
+            _ -> False
+        readIORef fallbackCalled `shouldReturn` False
+        Store.runStoreIO storeHandle (stepExists name wid 0 stepKey) `shouldReturn` Right False
+
       it "arms a timer and suspends, then a fired timer resumes the workflow" $ \storeHandle -> do
         counter <- newIORef (0 :: Int)
         let name = WorkflowName "sleepdemo"
@@ -13719,7 +13736,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         timerRow `shouldSatisfy` \case
           Just (status, payload) ->
             status == "scheduled"
-              && parseSleepPayload payload == Just ("sleep:cool", Just 0)
+              && parseSleepPayload payload == Right (Just ("sleep:cool", 0))
           Nothing -> False
         -- Fire the timer through the routing worker (no PM fallback needed).
         fireTime <- getCurrentTime
@@ -15260,6 +15277,29 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         repair `shouldBe` Right Suspended
         completed <- Store.runStoreIO storeHandle $ runWorkflow parentName parentId body
         completed `shouldBe` Right (Completed "packed+labelled")
+
+  describe "Keiro.Workflow.Child stored result envelope" $ around (withFreshStore fixture) $ do
+    it "refuses a retired raw child result before appending a parent completion" $ \storeHandle -> do
+      let parentName = WorkflowName "parent"
+          parentId = WorkflowId "raw-child-result"
+          childId = WorkflowId "c1"
+          resultKey = childResultStepName childId
+          child = ChildHandle (WorkflowName "child") childId :: ChildHandle Text
+      now <- getCurrentTime
+      _ <-
+        Store.runStoreIO storeHandle $
+          appendJournalEntry parentName parentId (StepRecorded resultKey (toJSON ("raw result" :: Text)) now)
+      Store.runStoreIO storeHandle (runWorkflow parentName parentId (awaitChild child))
+        `shouldThrow` \case
+          WorkflowStepDecodeError key problem -> key == resultKey && "envelope" `Text.isInfixOf` problem
+          _ -> False
+      Right journal <-
+        Store.runStoreIO storeHandle $
+          Store.readStreamForward (workflowGenerationStreamName parentName parentId 0) (StreamVersion 0) 100
+      traverse (decodeRecorded workflowJournalCodec) (Vector.toList journal)
+        `shouldSatisfy` \case
+          Right [StepRecorded key _ _] -> key == resultKey
+          _ -> False
 
   describe "Keiro.Workflow.Child durable failed delivery" $ around (withFreshStore fixture) $ do
     it "delivers a persisted child failure after the parent rotates past the failure journal" $ \storeHandle -> do

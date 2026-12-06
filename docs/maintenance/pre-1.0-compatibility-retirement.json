@@ -1114,7 +1114,7 @@
       "coverageMappings": [
         "workflow"
       ],
-      "evidence": "sleepTimerPayload writes gen. parseSleepPayload and workflowSleepFireAction can currently fall back to matching the timer against a generation."
+      "evidence": "sleepTimerPayload writes gen. The worker refusal test rejects a payload missing gen before journaling or invoking the process timer fallback. The fixed sleep timer IDs and generation rotation tests still pass."
     },
     {
       "key": "workflow-raw-child-result",
@@ -1131,7 +1131,7 @@
       "coverageMappings": [
         "workflow"
       ],
-      "evidence": "childOkEnvelope writes an ok object. decodeChildResult also tries a raw-value success decode."
+      "evidence": "childOkEnvelope writes an ok object. The refusal test seeds a raw value in a parent journal and checks WorkflowStepDecodeError and the unchanged journal."
     },
     {
       "key": "workflow-awakeable-adoption",
@@ -1339,7 +1339,7 @@
           "keiro-dsl/test/fixtures/process-reactions-minimal.keiro"
         ]
       },
-      "partialEvidence": "The Language 6 ordinary suite covers source diagnostics, member-attributed grammar and semantic failure, contextual identifiers and direct/workspace round trips. This row still groups the remaining retained grammar, semantic and CLI assertions from older fixtures and embedded sources. Review each before the D boundary.",
+      "partialEvidence": "Language 6 exercises the source spans, public parser projections, grammar and semantic failure attribution, quoted bindings, bounded literals, and same-version workspace admission. The shared predecessor fixtures still need per-assertion dispositions before disabling their execution.",
       "releasedFrontend07": {
         "acceptance": "Retire successful execution of language-legacy, language-v1, language-v2, language-v3 and the Language 1 valid workspace. Keep canonical rendering, direct/workspace parsing parity and supported parser API signatures.",
         "featureGates": "Retire refusals tied to predecessor language profiles. Current aggregate-scalar, nominal-scalar and behavior ownership proofs cover the previously gated Integer, typed expressions, bound nominals and explicit implementations.",
@@ -2005,7 +2005,7 @@
         "baselineCapture": "Evaluate stateCodec lifecycleEventStreamDef and read stateCodecVersion, shapeHash, and stateShapeHash in nix develop -c cabal repl keiro-dsl:keiro-dsl-conformance-mapped-register-construction --enable-tests."
       }
     },
-    "keiro-dsl-conformance-skeletons": {"oldCase": "keiro-dsl/test/conformance-skeletons/Main.hs (compiled released-language-4 skeleton corpus retained without unrelated banner rewrites)", "status": "verified", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-skeletons-language6/Main.hs", "assertion": "harnessAssertions", "additionalAssertions": ["workflowFacts.body", "Language 6 skeletons compile"], "sources": [], "compiledComponent": "keiro-dsl-conformance-skeletons-language6"}, "oldTest": "keiro-dsl/test/conformance-skeletons/Main.hs", "oldAssertionLabels": [], "evidence": {"result": "pass", "revision": "1c6612133c30c5299c274d13b2839edd175d5b77", "command": "nix develop -c cabal test keiro-dsl:tests --enable-tests --test-show-details=direct", "scope": "The skeleton component passed independently in this run."}},
+    "keiro-dsl-conformance-skeletons": {"oldCase": "keiro-dsl/test/conformance-skeletons/Main.hs (compiled released-language-4 skeleton corpus retained without unrelated banner rewrites)", "status": "verified", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-skeletons-language6/Main.hs", "assertion": "harnessAssertions", "additionalAssertions": ["workflowFacts.body", "Language 6 skeletons compile"], "sources": [], "compiledComponent": "keiro-dsl-conformance-skeletons-language6"}, "archivedTest": "keiro-0.27.0.0:keiro-dsl/test/conformance-skeletons/Main.hs", "oldAssertionLabels": [], "evidence": {"result": "pass", "revision": "1c6612133c30c5299c274d13b2839edd175d5b77", "command": "nix develop -c cabal test keiro-dsl:tests --enable-tests --test-show-details=direct", "scope": "The skeleton component passed independently in this run."}},
     "keiro-dsl-conformance-coldstart": {
       "oldCase": "Published Language 4 cold-start subscription compilation and generated harness",
       "status": "verified",
@@ -2700,14 +2700,23 @@
     },
     "keiro-dsl-conformance-newsurface": {
       "oldCase": "keiro-dsl/test/conformance-newsurface/Main.hs (published Language 4 surface integration and service-facade compilation proof)",
-      "status": "planned",
+      "status": "verified",
       "replacement": {
-        "kind": "current-runtime",
-        "test": "keiro-dsl/test/Main.hs",
-        "assertion": "main",
-        "sources": []
+        "kind": "language-6",
+        "test": "keiro-dsl/test/conformance-router-language6/Main.hs",
+        "assertion": "custom router dispatches the accepted request to each resolved target",
+        "additionalAssertions": [
+          "router query uses its catalog-owned category-head wait",
+          "custom router uses the generated name and the declared input key",
+          "custom router uses generated rejection and poison policies",
+          "custom router hand-owned query resolves the expected physical targets",
+          "custom router harness captures resolution, dispatch and error policies"
+        ],
+        "sources": [
+          "keiro-dsl/test/fixtures/declarative-router/language6.keiro"
+        ]
       },
-      "oldTest": "keiro-dsl/test/conformance-newsurface/Main.hs",
+      "archivedTest": "keiro-0.27.0.0:keiro-dsl/test/conformance-newsurface/Main.hs",
       "oldAssertionLabels": [
         "read-model facts",
         "rejected commands dead-letter",
@@ -2719,7 +2728,21 @@
         "service facade exposes router facts",
         "validated hospital event stream constructs"
       ],
-      "partialEvidence": "The ordinary Language 6 suite verifies facade generation and the public aggregate, read-model, and router keys. The Language 6 router component executes the generated router and catalog-backed query. The current generated facade separately compiled with the router component's resolved Cabal units and ran aggregate/projection checks and router fact lookup. The checked-in separate service-package mutation proof still uses Language 4."
+      "assertionDisposition": "The Language 6 router test exercises catalog-backed selection, validated event streams, exact target and command values, and worker policies. The separate generated service package exercises aggregate and catalog-backed read-model harnesses and accepts the namespaced router facts through its public facade. The workflow mutation proves the generated facade detects a changed fact without modifying accepted expectations.",
+      "evidence": {
+        "result": "pass",
+        "revision": "be4dc451001982b61d48cf6852ec3fcf12cbce1d",
+        "command": "nix develop -c just service-package-proof",
+        "associatedCommand": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-router-language6 --test-show-details=direct",
+        "facadeExpectations": "keiro-dsl/test/conformance-service-package/runtime/src/keiro-dsl-conformance.workspace.workspace-proof/src/KeiroConformance/Expectations.hs",
+        "serviceSources": [
+          "keiro-dsl/test/conformance-service-package/domain/alpha.keiro",
+          "keiro-dsl/test/conformance-service-package/domain/assignment.keiro",
+          "keiro-dsl/test/conformance-service-package/domain/beta.keiro",
+          "keiro-dsl/test/conformance-service-package/domain/evidence.keiro",
+          "keiro-dsl/test/conformance-service-package/domain/shared.keiro"
+        ]
+      }
     },
     "keiro-dsl-conformance-process": {
       "oldCase": "keiro-dsl/test/conformance-process/Main.hs (published Language 4 process scaffold proof)",
@@ -3077,43 +3100,23 @@
     "keiro-dsl/test/fixtures/workspace-unresolved/domain/shared.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
     "keiro-dsl/test/fixtures/workspace/domain/project-artifact.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
     "keiro-dsl/test/fixtures/workspace/domain/project.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/fixtures/workspace/domain/shared.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/frontend-0.7/sources/body-grammar-invalid.keiro": {"version": 2, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/frontend-0.7/sources/feature-explicit-implementation-v1.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/frontend-0.7/sources/feature-integer-v1.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/frontend-0.7/sources/feature-nominal-binding-v1.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/frontend-0.7/sources/feature-typed-expression-v1.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/frontend-0.7/sources/language-duplicate.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/frontend-0.7/sources/language-legacy.keiro": {"version": null, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/frontend-0.7/sources/language-malformed.keiro": {"version": null, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/frontend-0.7/sources/language-misplaced.keiro": {"version": null, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/frontend-0.7/sources/language-v1.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/frontend-0.7/sources/language-v2.keiro": {"version": 2, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/frontend-0.7/sources/language-v3.keiro": {"version": 3, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/frontend-0.7/sources/language-zero.keiro": {"version": 0, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/frontend-0.7/sources/semantic-invalid.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/frontend-0.7/workspaces/member-parse-failed/domain/a.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/frontend-0.7/workspaces/member-parse-failed/domain/b.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/frontend-0.7/workspaces/valid/domain/project-artifact.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/frontend-0.7/workspaces/valid/domain/project.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/frontend-0.7/workspaces/valid/domain/shared.keiro": {"version": 1, "classification": "deprecation-input", "coverageMappings": ["frontend"]}
+    "keiro-dsl/test/fixtures/workspace/domain/shared.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]}
   },
   "embeddedInventory": {
-    "keiro-dsl/test/Keiro/Dsl/ConformanceBaseline.hs": {"literals": {"language keiro-dsl ": 1}, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/Keiro/Dsl/FrontendCompatibility.hs": {"literals": {"context feature": 4, "context parity": 1, "context source-fixture": 1, "context svc": 5, "language keiro-dsl ": 1, "language keiro-dsl 1": 2, "language keiro-dsl 2": 2, "language keiro-dsl 3": 1, "language keiro-dsl nope": 1}, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/Keiro/Dsl/FrontendProfiles.hs": {"literals": {"context owned": 1, "context profile": 26, "language keiro-dsl ": 1, "language keiro-dsl 1": 2, "language keiro-dsl 5": 1, "language keiro-dsl 999999": 3, "language keiro-dsl nope": 3}, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/Keiro/Dsl/FrontendSurface.hs": {"literals": {"context empty": 1, "context empty   # trailing": 2, "context ordering": 1, "context owned": 1, "context parser-parity": 1, "context semantic-source-index": 1, "context spans": 1, "context tabs": 1, "context unicode": 1, "language keiro-dsl 2": 2, "language keiro-dsl 4": 1}, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/Keiro/Dsl/ConformanceBaseline.hs": {"literals": {"language keiro-dsl ": 2}, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/Keiro/Dsl/FrontendProfiles.hs": {"literals": {"context profile": 26, "context svc": 1, "language keiro-dsl ": 1, "language keiro-dsl 5": 1, "language keiro-dsl 999999": 3, "language keiro-dsl nope": 3}, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/Keiro/Dsl/FrontendSurface.hs": {"literals": {"context empty": 1, "context ordering": 1, "context parser-parity": 1, "context semantic-source-index": 1, "context spans": 1, "context tabs": 1, "context unicode": 1}, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
     "keiro-dsl/test/Keiro/Dsl/InputSourceSpec.hs": {"literals": {"context probe": 2, "language keiro-dsl ": 2}, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
     "keiro-dsl/test/Keiro/Dsl/MappedRegisterConstruction.hs": {"literals": {"context mapped-register-construction": 1, "context roots": 3, "language keiro-dsl ": 2, "language keiro-dsl 5": 2}, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
     "keiro-dsl/test/Keiro/Dsl/MappedStructuralEnumEquality.hs": {"literals": {"context mapped-structural-enum-equality": 2, "language keiro-dsl ": 3, "language keiro-dsl 5": 1}, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
     "keiro-dsl/test/Keiro/Dsl/TopologySpec.hs": {"literals": {"context topology-legacy": 1, "context topology-operations": 1, "context topology-reaction": 1}, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/Main.hs": {"literals": {"context adoption-demo": 2, "context aliases": 7, "context await-binding-collision": 1, "context bare-optional-event": 1, "context clean-scalar": 1, "context contract-declared-id-invalid": 1, "context contract-field-alias-diff": 1, "context contract-shapes": 1, "context demo-project": 1, "context direct-day": 1, "context direct-id-admission": 1, "context direct-text-set": 1, "context duplicate-behavior": 1, "context empty-envelope": 1, "context eventless-change": 1, "context eventless-noop": 1, "context explicit-id-admission": 1, "context feature-gates": 4, "context field-alias-diff": 1, "context field-alias-neutrality": 1, "context field-alias-version-diff": 1, "context field-rename-diff": 1, "context fieldless-body": 1, "context helper-collision": 2, "context hole-owned": 1, "context hole-owned-helper-collision": 1, "context hospital-capacity": 8, "context invalid-contract-prefix": 1, "context language-contract": 2, "context language-floor": 1, "context legacy-probes": 1, "context located": 1, "context nested-id-admission": 1, "context nominal-day": 1, "context nominal-type-confusion": 1, "context optional-name": 1, "context orders": 2, "context output-command-mismatch": 1, "context parser-probe": 1, "context preamble-proof": 1, "context primitive": 2, "context projection-alias-collision": 1, "context provenance": 2, "context readable-renderer": 1, "context report-floor": 1, "context repro": 1, "context samples": 2, "context scalar-ambiguity": 1, "context scalar-bool-write": 1, "context scalar-errors": 1, "context scalar-hole": 2, "context scalar-int-bounds": 1, "context semantic-pair": 1, "context shadow": 1, "context strict-profile": 1, "context svc": 22, "context symbolic-text-set": 1, "context transfer-routing": 2, "context transition-family-language": 1, "context transition-layout": 1, "language keiro-dsl ": 7, "language keiro-dsl -1": 1, "language keiro-dsl 0": 1, "language keiro-dsl 1": 14, "language keiro-dsl 2": 21, "language keiro-dsl 3": 8, "language keiro-dsl 4": 39, "language keiro-dsl 5": 13, "language keiro-dsl 999999": 4, "language keiro-dsl nope": 1}, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
+    "keiro-dsl/test/Main.hs": {"literals": {"context adoption-demo": 2, "context aliases": 7, "context await-binding-collision": 1, "context bare-optional-event": 1, "context clean-scalar": 1, "context contract-declared-id-invalid": 1, "context contract-field-alias-diff": 1, "context contract-shapes": 1, "context demo-project": 1, "context direct-day": 1, "context direct-id-admission": 1, "context direct-text-set": 1, "context duplicate-behavior": 1, "context empty-envelope": 1, "context eventless-change": 1, "context eventless-noop": 1, "context explicit-id-admission": 1, "context feature-gates": 4, "context field-alias-diff": 1, "context field-alias-neutrality": 1, "context field-alias-version-diff": 1, "context field-rename-diff": 1, "context fieldless-body": 1, "context helper-collision": 2, "context hole-owned": 1, "context hole-owned-helper-collision": 1, "context hospital-capacity": 8, "context invalid-contract-prefix": 1, "context language-contract": 2, "context language-floor": 1, "context legacy-probes": 1, "context located": 1, "context nested-id-admission": 1, "context nominal-day": 1, "context nominal-type-confusion": 1, "context optional-name": 1, "context orders": 2, "context output-command-mismatch": 1, "context parser-probe": 1, "context preamble-proof": 1, "context primitive": 2, "context projection-alias-collision": 1, "context provenance": 2, "context readable-renderer": 1, "context report-floor": 1, "context repro": 1, "context samples": 2, "context scalar-ambiguity": 1, "context scalar-bool-write": 1, "context scalar-errors": 1, "context scalar-hole": 2, "context scalar-int-bounds": 1, "context semantic-pair": 1, "context shadow": 1, "context strict-profile": 1, "context svc": 20, "context symbolic-text-set": 1, "context transfer-routing": 2, "context transition-family-language": 1, "context transition-layout": 1, "language keiro-dsl ": 7, "language keiro-dsl -1": 1, "language keiro-dsl 0": 1, "language keiro-dsl 1": 14, "language keiro-dsl 2": 20, "language keiro-dsl 3": 8, "language keiro-dsl 4": 39, "language keiro-dsl 5": 13, "language keiro-dsl 999999": 4, "language keiro-dsl nope": 1}, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
     "keiro-dsl/test/compatibility-retirement-test.sh": {"literals": {"context old-language": 2, "context probe": 1, "language keiro-dsl %s": 3, "language keiro-dsl 999999": 1}, "classification": "deprecation-input", "coverageMappings": ["frontend"]}
   },
   "testComponents": {
     "jitsurei/jitsurei.cabal": ["jitsurei-test"],
     "jitsurei/ops-http/jitsurei-ops-http.cabal": ["jitsurei-ops-http-test"],
-    "keiro-dsl/keiro-dsl.cabal": ["keiro-dsl-test", "keiro-dsl-import-planning-test", "keiro-dsl-haskell-name-test", "keiro-dsl-runtime-vocabulary-test", "keiro-dsl-conformance", "keiro-dsl-conformance-aggregate-scalars", "keiro-dsl-conformance-aggregate-scalar-expressions", "keiro-dsl-conformance-history-dependent-holes", "keiro-dsl-conformance-behavior-complete", "keiro-dsl-conformance-domain-outcomes", "keiro-dsl-conformance-nominal-scalars", "keiro-dsl-conformance-workspace-nominals", "keiro-dsl-conformance-structural", "keiro-dsl-conformance-structural-nominals", "keiro-dsl-conformance-bare-containers", "keiro-dsl-conformance-calendar-days", "keiro-dsl-conformance-structural-text-sets", "keiro-dsl-conformance-refined-base16", "keiro-dsl-conformance-mapped-queue", "keiro-dsl-conformance-mapped-readmodel", "keiro-dsl-conformance-import-planning", "keiro-dsl-conformance-codec-compare", "keiro-dsl-conformance-replay", "keiro-dsl-conformance-snapshot", "keiro-dsl-conformance-skeletons", "keiro-dsl-conformance-skeletons-language6", "keiro-dsl-conformance-coldstart", "keiro-dsl-conformance-contract", "keiro-dsl-conformance-contract-declared-id", "keiro-dsl-conformance-contract-list-fields", "keiro-dsl-conformance-contract-foreign-event", "keiro-dsl-conformance-contract-rollout", "keiro-dsl-conformance-contract-v1-compat", "keiro-dsl-conformance-intake-runtime", "keiro-dsl-conformance-intake-delegated", "keiro-dsl-conformance-intake-delegated-noop", "keiro-dsl-conformance-intake-full", "keiro-dsl-conformance-publisher-runtime", "keiro-dsl-conformance-queue", "keiro-dsl-conformance-queue-runtime", "keiro-dsl-conformance-readmodel-runtime", "keiro-dsl-conformance-keyword-segments", "keiro-dsl-conformance-projection-catalog", "keiro-dsl-conformance-dispatch-full", "keiro-dsl-conformance-workflow", "keiro-dsl-conformance-workflow-runtime", "keiro-dsl-conformance-process-full", "keiro-dsl-conformance-workflow-full", "keiro-dsl-conformance-workflow-language6", "keiro-dsl-conformance-process-runtime", "keiro-dsl-conformance-process-reactions", "keiro-dsl-conformance-topology-machine", "keiro-dsl-conformance-process-timers", "keiro-dsl-conformance-process-state-authority", "keiro-dsl-conformance-router-runtime", "keiro-dsl-conformance-declarative-router", "keiro-dsl-conformance-router-language6", "keiro-dsl-conformance-router", "keiro-dsl-conformance-router-full", "keiro-dsl-conformance-newsurface", "keiro-dsl-conformance-process", "keiro-dsl-conformance-v2", "keiro-dsl-conformance-id-domain-migration", "keiro-dsl-conformance-id-admission-domains", "keiro-dsl-conformance-checked-mapping-replay", "keiro-dsl-conformance-mapped-register-construction", "keiro-dsl-conformance-initial-guarded-pair", "keiro-dsl-conformance-replay-disjointness", "keiro-dsl-conformance-mapped-structural-enum-equality", "keiro-dsl-conformance-workflow-fragment", "keiro-dsl-conformance-aggregates-language6", "keiro-dsl-conformance-projections-language6"],
+    "keiro-dsl/keiro-dsl.cabal": ["keiro-dsl-test", "keiro-dsl-import-planning-test", "keiro-dsl-haskell-name-test", "keiro-dsl-runtime-vocabulary-test", "keiro-dsl-conformance", "keiro-dsl-conformance-aggregate-scalars", "keiro-dsl-conformance-aggregate-scalar-expressions", "keiro-dsl-conformance-history-dependent-holes", "keiro-dsl-conformance-behavior-complete", "keiro-dsl-conformance-domain-outcomes", "keiro-dsl-conformance-nominal-scalars", "keiro-dsl-conformance-workspace-nominals", "keiro-dsl-conformance-structural", "keiro-dsl-conformance-structural-nominals", "keiro-dsl-conformance-bare-containers", "keiro-dsl-conformance-calendar-days", "keiro-dsl-conformance-structural-text-sets", "keiro-dsl-conformance-refined-base16", "keiro-dsl-conformance-mapped-queue", "keiro-dsl-conformance-mapped-readmodel", "keiro-dsl-conformance-import-planning", "keiro-dsl-conformance-codec-compare", "keiro-dsl-conformance-replay", "keiro-dsl-conformance-snapshot", "keiro-dsl-conformance-skeletons-language6", "keiro-dsl-conformance-coldstart", "keiro-dsl-conformance-contract", "keiro-dsl-conformance-contract-declared-id", "keiro-dsl-conformance-contract-list-fields", "keiro-dsl-conformance-contract-foreign-event", "keiro-dsl-conformance-contract-rollout", "keiro-dsl-conformance-contract-v1-compat", "keiro-dsl-conformance-intake-runtime", "keiro-dsl-conformance-intake-delegated", "keiro-dsl-conformance-intake-delegated-noop", "keiro-dsl-conformance-intake-full", "keiro-dsl-conformance-publisher-runtime", "keiro-dsl-conformance-queue", "keiro-dsl-conformance-queue-runtime", "keiro-dsl-conformance-readmodel-runtime", "keiro-dsl-conformance-keyword-segments", "keiro-dsl-conformance-projection-catalog", "keiro-dsl-conformance-dispatch-full", "keiro-dsl-conformance-workflow", "keiro-dsl-conformance-workflow-runtime", "keiro-dsl-conformance-process-full", "keiro-dsl-conformance-workflow-full", "keiro-dsl-conformance-workflow-language6", "keiro-dsl-conformance-process-runtime", "keiro-dsl-conformance-process-reactions", "keiro-dsl-conformance-topology-machine", "keiro-dsl-conformance-process-timers", "keiro-dsl-conformance-process-state-authority", "keiro-dsl-conformance-router-runtime", "keiro-dsl-conformance-declarative-router", "keiro-dsl-conformance-router-language6", "keiro-dsl-conformance-router", "keiro-dsl-conformance-router-full", "keiro-dsl-conformance-process", "keiro-dsl-conformance-v2", "keiro-dsl-conformance-id-domain-migration", "keiro-dsl-conformance-id-admission-domains", "keiro-dsl-conformance-checked-mapping-replay", "keiro-dsl-conformance-mapped-register-construction", "keiro-dsl-conformance-initial-guarded-pair", "keiro-dsl-conformance-replay-disjointness", "keiro-dsl-conformance-mapped-structural-enum-equality", "keiro-dsl-conformance-workflow-fragment", "keiro-dsl-conformance-aggregates-language6", "keiro-dsl-conformance-projections-language6"],
     "keiro-dsl/test/conformance-service-package/runtime/src/keiro-dsl-conformance.workspace.workspace-proof/keiro-workspace-proof-conformance.cabal": ["conformance"],
     "keiro-migrations/keiro-migrations.cabal": ["keiro-migrations-test", "keiro-migrations-legacy-test"],
     "keiro-ops-http/keiro-ops-http.cabal": ["keiro-ops-http-test"],

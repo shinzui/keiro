@@ -4,13 +4,9 @@ import Control.Monad (forM_)
 import Data.List (find)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Keiro.Dsl.ConformanceBaseline (readRepoText)
 import Keiro.Dsl.Frontend
-import Keiro.Dsl.FrontendCompatibility
-  ( CompatibilityManifest (..),
-    SourceExpectation (..),
-    readCompatibilityManifest,
-    readRepoText,
-  )
+import Keiro.Dsl.FrontendPublicApiProbe (apiProbe)
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.LanguageVersion
 import Keiro.Dsl.Parser (parseSource, parseSourceDocument, parseSpec, parseSpecText)
@@ -42,7 +38,7 @@ frontendSurfaceSpec = do
 
     it "locates Unicode-prefixed syntax and excludes trailing comments" $ do
       let leading = "# λ🙂\n"
-          preambleText = "language keiro-dsl 2"
+          preambleText = "language keiro-dsl 6"
           contextText = "context spans"
           idText = "id ThingId prefix=thing"
           source = leading <> preambleText <> "\n" <> contextText <> "\n" <> idText <> "   # trailing\n\n"
@@ -73,8 +69,8 @@ frontendSurfaceSpec = do
         other -> expectationFailure ("unexpected surface shape: " <> show other)
 
     it "covers a complete multi-line aggregate and an empty document body" $ do
-      aggregateSource <- readRepoText "keiro-dsl/test/fixtures/aggregate-scalars.keiro"
-      aggregateSurface <- parseSurfaceRight "aggregate-scalars.keiro" aggregateSource
+      aggregateSource <- readRepoText "keiro-dsl/test/fixtures/aggregate-scalars-language6.keiro"
+      aggregateSurface <- parseSurfaceRight "aggregate-scalars-language6.keiro" aggregateSource
       let aggregateStart = T.length (fst (T.breakOn "aggregate ScalarLedger" aggregateSource))
           aggregateEnd = T.length (T.stripEnd aggregateSource)
       case aggregateSurface of
@@ -94,7 +90,7 @@ frontendSurfaceSpec = do
             fields `shouldContain` [("observedAt", "observedAt:Time")]
             expressions `shouldContain` ["cmd.observedAt >= reg.observedAt && cmd.revision >= reg.revision"]
         other -> expectationFailure ("unexpected aggregate surface shape: " <> show other)
-      emptySurface <- parseSurfaceRight "empty.keiro" "context empty   # trailing\n"
+      emptySurface <- parseSurfaceRight "empty.keiro" "language keiro-dsl 6\ncontext empty   # trailing\n"
       case emptySurface of
         SurfaceSource
           { spec =
@@ -108,7 +104,7 @@ frontendSurfaceSpec = do
     it "owns exact terminal-state and complete generated, replay-only, Hole, and adjacent transition syntax" $ do
       let source =
             T.unlines
-              [ "language keiro-dsl 2",
+              [ "language keiro-dsl 6",
                 "context semantic-source-index",
                 "aggregate Journey",
                 "  regs",
@@ -193,7 +189,7 @@ frontendSurfaceSpec = do
       parseSpecText richParitySource `shouldBe` Right lowered.spec
 
     it "preserves top-level source order before grouping the semantic graph" $ do
-      let source = T.unlines ["context ordering", "id FirstId prefix=first", "enum Mode { On=on Off=off }", "id SecondId prefix=second"]
+      let source = T.unlines ["language keiro-dsl 6", "context ordering", "id FirstId prefix=first", "enum Mode { On=on Off=off }", "id SecondId prefix=second"]
       surface <- parseSurfaceRight "ordering.keiro" source
       case surface of
         SurfaceSource {spec = Located {value = SurfaceSpec {items}}} ->
@@ -203,7 +199,7 @@ frontendSurfaceSpec = do
       map (.name) lowered.spec.enums `shouldBe` ["Mode"]
 
     it "refuses surface evidence attributed to another source" $ do
-      surface <- parseSurfaceRight "owned.keiro" "context owned\n"
+      surface <- parseSurfaceRight "owned.keiro" "language keiro-dsl 6\ncontext owned\n"
       let corrupted = case surface of
             SurfaceSource {source, language, preamble, spec = Located {span = SourceSpan {start, end}, value}} ->
               SurfaceSource
@@ -216,15 +212,10 @@ frontendSurfaceSpec = do
         Left LoweringFailure {code = SourceNameMismatch} -> pure ()
         other -> expectationFailure ("expected source ownership failure, got " <> show other)
 
-    it "lowers every accepted 0.7 fixture to the compatibility result" $ do
-      manifest <- readCompatibilityManifest
-      forM_ [row | row <- manifest.manifestSources, row.sourceResult == "accept"] $ \row -> do
-        source <- readRepoText row.sourcePath
-        surface <- parseSurfaceRight row.sourcePath source
-        lowered <- lowerRight surface
-        parseSource row.sourcePath source `shouldBe` Right lowered
-
   describe "parser module boundaries" $ do
+    it "keeps current public parser, renderer, and selector signatures compiling" $
+      apiProbe `shouldBe` ()
+
     it "keeps the public parser facade free of Megaparsec and grammar productions" $ do
       facade <- readRepoText "keiro-dsl/src/Keiro/Dsl/Parser.hs"
       facade `shouldNotSatisfy` T.isInfixOf "Text.Megaparsec"
@@ -318,31 +309,31 @@ exactSpanCases :: [ExactSpanCase]
 exactSpanCases =
   [ ExactSpanCase
       { caseLabel = "tracks a leading tab with Megaparsec tab stops",
-        caseSource = "\tcontext tabs\n",
+        caseSource = "language keiro-dsl 6\n\tcontext tabs\n",
         caseSelector = SelectContext,
         caseOwnedSyntax = "context tabs"
       },
     ExactSpanCase
       { caseLabel = "counts Unicode characters before owned syntax",
-        caseSource = "# λ🙂\ncontext unicode\n",
+        caseSource = "# λ🙂\nlanguage keiro-dsl 6\ncontext unicode\n",
         caseSelector = SelectContext,
         caseOwnedSyntax = "context unicode"
       },
     ExactSpanCase
       { caseLabel = "tracks LF lines and excludes trailing spaces and comments",
-        caseSource = "# leading\n\ncontext lf\nid LfId prefix=lf   # trailing\n",
+        caseSource = "# leading\n\nlanguage keiro-dsl 6\ncontext lf\nid LfId prefix=lf   # trailing\n",
         caseSelector = SelectFirstItem,
         caseOwnedSyntax = "id LfId prefix=lf"
       },
     ExactSpanCase
       { caseLabel = "tracks CRLF lines and excludes trailing comments",
-        caseSource = "# leading\r\ncontext crlf\r\nid CrlfId prefix=crlf  # trailing\r\n",
+        caseSource = "# leading\r\nlanguage keiro-dsl 6\r\ncontext crlf\r\nid CrlfId prefix=crlf  # trailing\r\n",
         caseSelector = SelectFirstItem,
         caseOwnedSyntax = "id CrlfId prefix=crlf"
       },
     ExactSpanCase
       { caseLabel = "tracks mixed LF and CRLF sequences",
-        caseSource = "# first\r\n# second\ncontext mixed\r\nid MixedId prefix=mixed\n",
+        caseSource = "# first\r\n# second\nlanguage keiro-dsl 6\r\ncontext mixed\r\nid MixedId prefix=mixed\n",
         caseSelector = SelectFirstItem,
         caseOwnedSyntax = "id MixedId prefix=mixed"
       },
@@ -354,7 +345,7 @@ exactSpanCases =
       },
     ExactSpanCase
       { caseLabel = "ends an empty document body at its context clause",
-        caseSource = "context empty   # trailing\r\n",
+        caseSource = "language keiro-dsl 6\ncontext empty   # trailing\r\n",
         caseSelector = SelectDocumentBody,
         caseOwnedSyntax = "context empty"
       },
@@ -376,7 +367,7 @@ richParitySource :: Text
 richParitySource =
   T.concat
     [ "# leading λ🙂\r\n",
-      "language keiro-dsl 4\n",
+      "language keiro-dsl 6\n",
       "context parser-parity\r\n",
       "aggregate SpanMatrix\n",
       "  regs\r\n",

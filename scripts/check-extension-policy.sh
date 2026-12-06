@@ -97,13 +97,8 @@ while IFS= read -r generated_file; do
   done <"$generated_file"
 done < <(git ls-files '*.hs' | rg '(^|/)Generated/')
 
-# The skeleton corpus is the deliberately frozen idiomatic-v1 consumer. Every
-# replayed idiomatic-v2 Generated module inherits its record syntax from the
-# generated manifest and must not carry a local record-default pragma.
+# Generated modules inherit record syntax from the generated manifest.
 while IFS= read -r generated_file; do
-  case "$generated_file" in
-    keiro-dsl/test/conformance-skeletons/*) continue ;;
-  esac
   if rg -n '^\{-# LANGUAGE (DuplicateRecordFields|FieldSelectors|NoFieldSelectors|OverloadedRecordDot) #-\}$' "$generated_file"; then
     echo "extension policy: $generated_file overrides or duplicates idiomatic-v2 record defaults" >&2
     failed=1

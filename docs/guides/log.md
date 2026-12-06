@@ -1,5 +1,8 @@
 # Keiro Guides Log
 
+## 2026-12-06
+* **Update**: Record the published deprecation release and workflow payload cutoff
+
 ## 2026-12-05
 
 * **Update**: Distinguish stable Language 6 checked mappings from the earlier candidate releases.

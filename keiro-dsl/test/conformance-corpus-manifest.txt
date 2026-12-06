@@ -2,7 +2,6 @@ keiro-dsl conformance corpus manifest v1
 # Rows supplement facts that scaffold records cannot retain. Paths are repository-relative.
 # workspace <manifest-path> <out-dir>
 # skeleton <kind> <module-root> <out-dir>
-# frozen <out-dir>
 # extra-args <out-dir> <keiro-dsl scaffold arguments...>
 # uncompiled-generated <generated-module-path>
 # legacy-generated <generated-module-path>
@@ -11,9 +10,7 @@ workspace keiro-dsl/test/fixtures/workspace-nominals/service.keiro-workspace kei
 workspace keiro-dsl/test/conformance-service-package/service.keiro-workspace keiro-dsl/test/conformance-service-package/runtime/src
 workspace keiro-dsl/test/fixtures/checked-mapping-replay-workspace/service.keiro-workspace keiro-dsl/test/conformance-checked-mapping-replay
 
-# This published-language-4 fixture proves compatibility and must not be rewritten
-# when `keiro-dsl new` advances to an unreleased candidate authoring language.
-frozen keiro-dsl/test/conformance-skeletons
+# Compile the current starter for each distinct public skeleton.
 skeleton aggregate Skel6Aggregate keiro-dsl/test/conformance-skeletons-language6/aggregate
 skeleton contract Skel6Contract keiro-dsl/test/conformance-skeletons-language6/contract
 skeleton emit Skel6Emit keiro-dsl/test/conformance-skeletons-language6/emit
@@ -160,9 +157,6 @@ uncompiled-generated keiro-dsl/test/conformance-router/Generated/IncidentPaging/
 uncompiled-generated keiro-dsl/test/conformance-router/Generated/IncidentPaging/ServiceOncall/ReadModel.hs
 uncompiled-generated keiro-dsl/test/conformance-router/Generated/IncidentPaging/ServiceOncall/ReadModelHarness.hs
 uncompiled-generated keiro-dsl/test/conformance-router/Generated/IncidentPaging/ServiceOncall/ReadModelTable.hs
-uncompiled-generated keiro-dsl/test/conformance-skeletons/SkelProcess/Generated/MyService/Hospital/BehaviorContract.hs
-uncompiled-generated keiro-dsl/test/conformance-skeletons/SkelProcess/Generated/MyService/Surge/BehaviorContract.hs
-uncompiled-generated keiro-dsl/test/conformance-skeletons/SkelRouter/Generated/MyService/Page/BehaviorContract.hs
 uncompiled-generated keiro-dsl/test/conformance-snapshot/Generated/HospitalCapacity/Reservation/BehaviorContract.hs
 uncompiled-generated keiro-dsl/test/conformance-snapshot/Generated/HospitalCapacity/Reservation/Harness.hs
 uncompiled-generated keiro-dsl/test/conformance-snapshot/Generated/HospitalCapacity/Reservation/Projection.hs
@@ -171,4 +165,3 @@ uncompiled-generated keiro-dsl/test/conformance-workflow-full/Generated/Hospital
 uncompiled-generated keiro-dsl/test/conformance-workflow-runtime/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowFacts.hs
 uncompiled-generated keiro-dsl/test/conformance-workflow/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs
 uncompiled-generated keiro-dsl/test/conformance/Generated/HospitalCapacity/Reservation/BehaviorContract.hs
-legacy-generated keiro-dsl/test/conformance-newsurface/Generated/TransferRouting/Conformance.hs

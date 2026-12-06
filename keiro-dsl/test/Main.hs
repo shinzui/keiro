@@ -73,7 +73,6 @@ import Keiro.Dsl.Expression
 import Keiro.Dsl.FoldFingerprint (FoldSurfaceError (..))
 import Keiro.Dsl.FoldFingerprint qualified as CheckedFold
 import Keiro.Dsl.Frontend (FrontendErrorCode (..), FrontendFailure (..), LoweringFailure (..), LoweringFailureCode (..), lowerSurfaceDocument, parseSurfaceSource, renderFrontendFailure)
-import Keiro.Dsl.FrontendCompatibility (frontendCompatibilitySpec)
 import Keiro.Dsl.FrontendProfiles (frontendProfilesSpec)
 import Keiro.Dsl.FrontendSurface (frontendSurfaceSpec)
 import Keiro.Dsl.GeneratedHaskellLanguage (RewriteState (..), modernizeGeneratedHaskellSourceWithState)
@@ -246,7 +245,6 @@ stableSourceLanguage =
 main :: IO ()
 main = hspec $ do
   conformanceBaselineSpec
-  frontendCompatibilitySpec
   frontendSurfaceSpec
   mappedRegisterConstructionSpec
   mappedStructuralEnumEqualitySpec
@@ -1691,7 +1689,7 @@ main = hspec $ do
     it "retains one effective contract for same-version workspaces and refuses mixed versions" $ do
       let manifest = "service semantic-workspace\nspec domain/a.keiro\nspec domain/b.keiro\n"
           v1Body = "language keiro-dsl 1\ncontext semantic-workspace\n"
-          v2Body = "language keiro-dsl 2\ncontext semantic-workspace\n"
+          currentBody = "language keiro-dsl 6\ncontext semantic-workspace\n"
           sourceWith b =
             memoryContentSource
               ( Map.fromList
@@ -1705,13 +1703,13 @@ main = hspec $ do
               ( Map.fromList
                   [ ("service.keiro-workspace", manifest),
                     ("domain/a.keiro", v1Body),
-                    ("domain/b.keiro", v2Body)
+                    ("domain/b.keiro", currentBody)
                   ]
               )
-      sameVersion <- loadWorkspace (sourceWith v2Body) "service.keiro-workspace"
+      sameVersion <- loadWorkspace (sourceWith currentBody) "service.keiro-workspace"
       case sameVersion of
         Right workspace -> do
-          Just ((.contractLanguageVersion) (checkedLanguageContract (checkedWorkspace workspace))) `shouldBe` languageVersion 2
+          Just ((.contractLanguageVersion) (checkedLanguageContract (checkedWorkspace workspace))) `shouldBe` languageVersion 6
           validateService (checkedWorkspace workspace) `shouldBe` []
         Left failure -> expectationFailure (show failure)
       mixed <- loadWorkspace mixedSource "service.keiro-workspace"
@@ -5960,7 +5958,8 @@ main = hspec $ do
     it "parses an escaped emit-map value as exactly one row" $ do
       let src =
             T.unlines
-              [ "context svc",
+              [ "language keiro-dsl 6",
+                "context svc",
                 "",
                 "emit e {",
                 "  contract c",
@@ -5983,16 +5982,16 @@ main = hspec $ do
             (.event) row `shouldBe` "ThingAccepted"
           rows -> expectationFailure ("expected one emit-map row, got " <> show (length rows))
     it "rejects a raw newline inside a quoted string" $ do
-      let src = "context svc\n\ncontract c {\n  schemaVersion 1\n  discriminator kind\n  topic events \"first\nsecond\"\n}\n"
+      let src = "language keiro-dsl 6\ncontext svc\n\ncontract c {\n  schemaVersion 1\n  discriminator kind\n  topic events \"first\nsecond\"\n}\n"
       parseSpec "<raw-newline>" src `shouldSatisfy` leftContains "unescaped newline"
     it "rejects an unknown escape sequence" $ do
-      let src = "context svc\n\ncontract c {\n  schemaVersion 1\n  discriminator kind\n  topic events \"bad\\q\"\n}\n"
+      let src = "language keiro-dsl 6\ncontext svc\n\ncontract c {\n  schemaVersion 1\n  discriminator kind\n  topic events \"bad\\q\"\n}\n"
       parseSpec "<unknown-escape>" src `shouldSatisfy` leftContains "unknown escape"
     it "round-trips adversarial text through topics, emit maps, and quoted bindings" $
       property $
         forAll genAdversarialText $ \t ->
           let spec = escapedSpec t
-              rendered = renderSpec spec
+              rendered = "language keiro-dsl 6\n" <> renderSpec spec
            in counterexample (T.unpack rendered) (parseSpec "<escaped-round-trip>" rendered === Right spec)
 
   describe "partial status maps" $ do
@@ -6007,18 +6006,18 @@ main = hspec $ do
     it "rejects a duplicate goto at the second clause" $ do
       err <- parseErrorOf "<duplicate-goto>" duplicateGotoSpec
       err `shouldSatisfy` T.isInfixOf "duplicate goto"
-      err `shouldSatisfy` T.isInfixOf "<duplicate-goto>:10:"
+      err `shouldSatisfy` T.isInfixOf "<duplicate-goto>:11:"
     it "rejects duplicate wire and projection blocks at their second occurrences" $ do
       wireErr <- parseErrorOf "<duplicate-wire>" duplicateWireSpec
       wireErr `shouldSatisfy` T.isInfixOf "duplicate wire block"
-      wireErr `shouldSatisfy` T.isInfixOf "<duplicate-wire>:8:"
+      wireErr `shouldSatisfy` T.isInfixOf "<duplicate-wire>:9:"
       projectionErr <- parseErrorOf "<duplicate-projection>" duplicateProjectionSpec
       projectionErr `shouldSatisfy` T.isInfixOf "duplicate projection block"
-      projectionErr `shouldSatisfy` T.isInfixOf "<duplicate-projection>:9:"
+      projectionErr `shouldSatisfy` T.isInfixOf "<duplicate-projection>:10:"
     it "anchors a missing goto on the transition line" $ do
       err <- parseErrorOf "<missing-goto>" missingGotoSpec
       err `shouldSatisfy` T.isInfixOf "missing a goto clause"
-      err `shouldSatisfy` T.isInfixOf "<missing-goto>:8:"
+      err `shouldSatisfy` T.isInfixOf "<missing-goto>:9:"
     it "stops before a misplaced dispatch-id and expects schedule at its start" $ do
       let src = misplacedDispatchIdSpec
           expectedPosition =
@@ -6037,6 +6036,12 @@ main = hspec $ do
       it ("rejects overflow at " <> site) $ do
         err <- parseErrorOf ("<overflow-" <> site <> ">") src
         err `shouldSatisfy` T.isInfixOf ("decimal literal " <> decimalOverflow <> " is out of range")
+    it "rejects an overflowing reaction timer attempt limit" $ do
+      source <- readTestText "test/fixtures/process-reactions-minimal.keiro"
+      let policy = "  timers max-attempts " <> decimalOverflow <> " dead-letter \"incidents.dead\"\n"
+          withOverflow = T.replace "\naggregate IncidentSaga" ("\n" <> policy <> "\naggregate IncidentSaga") source
+      err <- parseErrorOf "<reaction-timer-overflow>" withOverflow
+      err `shouldSatisfy` T.isInfixOf ("decimal literal " <> decimalOverflow <> " is out of range")
     it "accepts maxBound without changing its value" $ do
       spec <- parseInlineSpec "<max-bound>" (wireDecimalSpec (T.pack (show (maxBound :: Int))))
       [wire.schemaVersion | NAggregate aggregate <- (.nodes) spec, Just wire <- [(.wire) aggregate]]
@@ -12231,28 +12236,14 @@ main = hspec $ do
               ".readModelFactResults",
               "aggregate/Hospital/",
               "readmodel/hospital_load/",
-              "router/HospitalTransferRouter/"
+              "router/HospitalTransferRouter/",
+              "qualified as Hospital",
+              "qualified as HospitalLoad"
             ]
             (\fragment -> (.text) facade `shouldSatisfy` T.isInfixOf fragment)
           (.text) facade `shouldNotSatisfy` T.isInfixOf "TransferRouting.Hospital.Holes"
-
-    it "normalizes aggregate and read-model checks behind one base-only API" $ do
-      service <- checkedServiceOf "test/fixtures/transfer-routing.keiro"
-      let ctx = defaultContext ((checkedSpec service).context)
-      case serviceHarnessModule ctx service of
-        Left duplicates -> expectationFailure ("unexpected duplicate fact keys: " <> show duplicates)
-        Right facade -> do
-          committed <- readTestText ("test/conformance-newsurface/" <> (.path) facade)
-          normalizeGenerated committed `shouldBe` normalizeGenerated ((.text) facade)
-          moduleNameOf ((.path) facade) `shouldBe` "Generated.TransferRouting.Conformance"
-          (.text) facade `shouldSatisfy` T.isInfixOf ".harnessAssertions"
-          (.text) facade `shouldSatisfy` T.isInfixOf ".readModelFactResults"
-          (.text) facade `shouldSatisfy` T.isInfixOf "aggregate/Hospital/"
-          (.text) facade `shouldSatisfy` T.isInfixOf "readmodel/hospital_load/"
-          (.text) facade `shouldSatisfy` T.isInfixOf "qualified as Hospital"
-          (.text) facade `shouldSatisfy` T.isInfixOf "qualified as HospitalLoad"
           (.text) facade `shouldNotSatisfy` T.isInfixOf "qualified as Harness"
-          (.text) facade `shouldNotSatisfy` T.isInfixOf "TransferRouting.Hospital.Holes"
+
     it "projects process, router, and workflow facts with qualified stable keys" $ do
       processService <- checkedServiceOf "test/fixtures/hospital-surge.keiro"
       routerService <- checkedServiceOf "test/fixtures/incident-paging/incident-paging.keiro"
@@ -13530,10 +13521,10 @@ main = hspec $ do
     it "matches the committed compiling Generated conformance modules (modulo whitespace)" $ do
       mods <- scaffoldFixture "test/fixtures/reservation.keiro"
       mapM_ assertMatchesCommitted [m | m <- mods, (.kind) m == Generated]
-    it "matches every committed new-surface Generated module (modulo formatting)" $ do
-      modules <- scaffoldFixture "test/fixtures/transfer-routing.keiro"
+    it "matches the compiled Language 6 router service modules (modulo formatting)" $ do
+      modules <- scaffoldFixture "test/fixtures/declarative-router/language6.keiro"
       forM_ [m | m <- modules, (.kind) m == Generated] $ \m -> do
-        committed <- readTestText ("test/conformance-newsurface/" <> (.path) m)
+        committed <- readTestText ("test/conformance-router-language6/" <> (.path) m)
         normalizeGenerated committed `shouldBe` normalizeGenerated ((.text) m)
     it "scaffolds the register-free OrderStream smoke target without error" $ do
       mods <- scaffoldFixture "test/fixtures/order.keiro"
@@ -16927,7 +16918,8 @@ parseErrorOf sourceName src = case parseSpec sourceName src of
 duplicateGotoSpec :: T.Text
 duplicateGotoSpec =
   T.unlines
-    [ "context svc",
+    [ "language keiro-dsl 6",
+      "context svc",
       "",
       "aggregate Thing",
       "  regs",
@@ -16942,7 +16934,8 @@ duplicateGotoSpec =
 missingGotoSpec :: T.Text
 missingGotoSpec =
   T.unlines
-    [ "context svc",
+    [ "language keiro-dsl 6",
+      "context svc",
       "",
       "aggregate Thing",
       "  regs",
@@ -16956,7 +16949,8 @@ missingGotoSpec =
 duplicateWireSpec :: T.Text
 duplicateWireSpec =
   T.unlines
-    [ "context svc",
+    [ "language keiro-dsl 6",
+      "context svc",
       "",
       "aggregate Thing",
       "  regs",
@@ -16969,15 +16963,16 @@ duplicateWireSpec =
 duplicateProjectionSpec :: T.Text
 duplicateProjectionSpec =
   T.unlines
-    [ "context svc",
+    [ "language keiro-dsl 6",
+      "context svc",
       "",
       "aggregate Thing",
       "  regs",
       "  states Open",
       "",
-      "  projection first consistency=Strong key=thingId",
+      "  projection first key=thingId",
       "    status-map partial { }",
-      "  projection second consistency=Eventual key=thingId"
+      "  projection second key=thingId"
     ]
 
 projectionWithoutConsistencySpec :: T.Text
@@ -16995,7 +16990,8 @@ projectionWithoutConsistencySpec =
 malformedRegisterSpec :: T.Text
 malformedRegisterSpec =
   T.unlines
-    [ "context svc",
+    [ "language keiro-dsl 6",
+      "context svc",
       "",
       "aggregate Thing",
       "  regs",
@@ -17036,7 +17032,8 @@ decimalOverflowSpecs =
 eventVersionDecimalSpec :: T.Text -> T.Text
 eventVersionDecimalSpec value =
   T.unlines
-    [ "context svc",
+    [ "language keiro-dsl 6",
+      "context svc",
       "",
       "aggregate Thing",
       "  regs",
@@ -17048,7 +17045,8 @@ eventVersionDecimalSpec value =
 wireDecimalSpec :: T.Text -> T.Text
 wireDecimalSpec value =
   T.unlines
-    [ "context svc",
+    [ "language keiro-dsl 6",
+      "context svc",
       "",
       "aggregate Thing",
       "  regs",
@@ -17060,7 +17058,8 @@ wireDecimalSpec value =
 contractDecimalSpec :: T.Text -> T.Text
 contractDecimalSpec value =
   T.unlines
-    [ "context svc",
+    [ "language keiro-dsl 6",
+      "context svc",
       "",
       "contract Contract {",
       "  schemaVersion " <> value,
@@ -17071,7 +17070,8 @@ contractDecimalSpec value =
 decodeDecimalSpec :: T.Text -> T.Text
 decodeDecimalSpec value =
   T.unlines
-    [ "context svc",
+    [ "language keiro-dsl 6",
+      "context svc",
       "",
       "intake Inbox {",
       "  contract Contract",
@@ -17086,7 +17086,8 @@ decodeDecimalSpec value =
 publisherDecimalSpec :: T.Text -> T.Text
 publisherDecimalSpec value =
   T.unlines
-    [ "context svc",
+    [ "language keiro-dsl 6",
+      "context svc",
       "",
       "publisher Publisher {",
       "  emit Emit",
@@ -17100,7 +17101,8 @@ publisherDecimalSpec value =
 workqueueDecimalSpec :: T.Text -> T.Text
 workqueueDecimalSpec value =
   T.unlines
-    [ "context svc",
+    [ "language keiro-dsl 6",
+      "context svc",
       "",
       "workqueue Queue {",
       "  queue logical = \"queue\"",
@@ -17281,8 +17283,21 @@ escapedSpec value =
             idempotencyKey = DeriveSpec Nothing,
             loc = noLoc
           },
-      NProcess (processWithLiteral value)
+      NProcess ((processWithLiteral value) {body = ReactionProcessBody reactions})
     ]
+  where
+    literal = FieldBinding "literal" (Just ("\"" <> value <> "\""))
+    advance = AdvanceReaction "Advance" [literal] Nothing False noLoc
+    arm = ReactionArm UnconditionalArm (ArmActions (Just advance) []) noLoc
+    reactions =
+      ReactionBody
+        { version = 1,
+          versionLoc = noLoc,
+          inputs = InputDecl "Input" [] Nothing Nothing noLoc :| [],
+          reactions = ReactionNode "Input" (arm :| []) noLoc :| [],
+          timerPolicy = Nothing,
+          timers = []
+        }
 
 processWithLiteral :: T.Text -> ProcessNode
 processWithLiteral value =

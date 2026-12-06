@@ -50,7 +50,7 @@
 --   in its @payload@ (see 'sleepTimerPayload' / 'parseSleepPayload'). This is how
 --   a single timer worker distinguishes workflow sleeps from ordinary
 --   process-manager timers, routes each correctly, and pins a fire to the
---   generation that armed it. Legacy payloads without @gen@ remain supported.
+--   generation that armed it. The generation field is required.
 --
 -- * __Deterministic timer id.__ The timer id is a v5 UUID over
 --   @(\"keiro\":\"workflow-sleep\":name:id:generation:sleepStepName)@ for
@@ -91,7 +91,6 @@ module Keiro.Workflow.Sleep
     sleepStepName,
     sleepTimerPayload,
     parseSleepPayload,
-    matchSleepTimerGeneration,
     workflowSleepKind,
   )
 where
@@ -99,7 +98,8 @@ where
 import Data.Aeson (Value (..), object)
 import Data.Aeson qualified as Aeson
 import Data.Aeson.KeyMap qualified as KeyMap
-import Data.List (find)
+import Data.Aeson.Types (parseEither)
+import Data.Bifunctor (first)
 import Data.Text qualified as Text
 import Data.Time (NominalDiffTime, addUTCTime)
 import Data.UUID.V5 qualified as UUID.V5
@@ -130,7 +130,6 @@ import Keiro.Workflow
     WorkflowName (..),
     awaitStep,
     clearWorkflowWakeAfterTx,
-    currentGeneration,
     currentRunGeneration,
     currentWorkflow,
     currentWorkflowTracer,
@@ -166,25 +165,17 @@ sleepTimerPayload gen fullStep =
       "gen" Aeson..= gen
     ]
 
--- | Recognise and extract a workflow-sleep payload. The result contains the
--- full step name and the generation when the payload records one. 'Nothing' in
--- the generation slot denotes a legacy workflow-sleep payload written before
--- generation pinning; an overall 'Nothing' denotes any other timer (for example,
--- a process manager's).
-parseSleepPayload :: Value -> Maybe (Text, Maybe Int)
+-- | Recognise a workflow-sleep timer and read its journal step and generation.
+-- Other timer kinds return @Right Nothing@ for dispatch to their own handler.
+-- A sleep with missing or malformed fields is a decode failure.
+parseSleepPayload :: Value -> Either Text (Maybe (Text, Int))
 parseSleepPayload = \case
-  Object o
-    | KeyMap.lookup "kind" o == Just (String workflowSleepKind) ->
-        case KeyMap.lookup "step" o of
-          Just (String s) ->
-            case KeyMap.lookup "gen" o of
-              Nothing -> Just (s, Nothing)
-              Just value ->
-                case Aeson.fromJSON value of
-                  Aeson.Success gen -> Just (s, Just gen)
-                  Aeson.Error {} -> Nothing
-          _ -> Nothing
-  _ -> Nothing
+  Object fields
+    | KeyMap.lookup "kind" fields == Just (String workflowSleepKind) ->
+        if KeyMap.member "gen" fields
+          then first Text.pack (Just <$> parseEither (\o -> (,) <$> o Aeson..: "step" <*> o Aeson..: "gen") fields)
+          else Left "workflow sleep payload is missing gen. Finish these timers on Keiro 0.27.0.0 before upgrading."
+  _ -> Right Nothing
 
 -- ---------------------------------------------------------------------------
 -- Deterministic ids and step names
@@ -225,23 +216,6 @@ sleepTimerId name wid gen fullStep =
             Text.pack (show gen),
             fullStep
           ]
-
--- | Recover the generation represented by a deterministic workflow-sleep
--- timer id. Candidate generations from @currentGen@ down to zero are tested
--- against 'sleepTimerId'; this lets a new worker pin legacy payloads that do not
--- carry an explicit generation. Returns 'Nothing' only for an operator-crafted
--- or otherwise non-matching timer id.
-matchSleepTimerGeneration ::
-  WorkflowName ->
-  WorkflowId ->
-  Int ->
-  Text ->
-  TimerId ->
-  Maybe Int
-matchSleepTimerGeneration name wid currentGen fullStep timerId =
-  find
-    (\gen -> sleepTimerId name wid gen fullStep == timerId)
-    (reverse [0 .. max 0 currentGen])
 
 -- | The durable journal step name for a sleep: the user's suffix prefixed with
 -- 'sleepStepPrefix'. @'sleepStepName' (StepName \"cool\") == \"sleep:cool\"@. The
@@ -334,8 +308,9 @@ workflowSleepFireAction = workflowSleepFireActionTraced Nothing
 workflowSleepFireActionTraced :: (Store :> es, IOE :> es) => Maybe Tracer -> TimerRow -> Eff es (Maybe EventId)
 workflowSleepFireActionTraced tracer row =
   case parseSleepPayload (row ^. #payload) of
-    Nothing -> pure Nothing
-    Just (full, payloadGen) -> do
+    Left problem -> throwIO (WorkflowStepDecodeError "workflow-sleep timer payload" problem)
+    Right Nothing -> pure Nothing
+    Right (Just (full, targetGen)) -> do
       let name = WorkflowName (row ^. #processManagerName)
           wid = WorkflowId (row ^. #correlationId)
       Instance.lookupInstance name wid >>= \case
@@ -345,15 +320,6 @@ workflowSleepFireActionTraced tracer row =
               void (cancelTimer (row ^. #timerId))
               pure Nothing
         _ -> do
-          targetGen <-
-            case payloadGen of
-              Just gen -> pure gen
-              Nothing -> do
-                currentGen <- currentGeneration name wid
-                pure $
-                  fromMaybe
-                    currentGen
-                    (matchSleepTimerGeneration name wid currentGen full (row ^. #timerId))
           now <- liftIO getCurrentTime
           metadata <- journalTraceMetadata tracer
           appendTx <-

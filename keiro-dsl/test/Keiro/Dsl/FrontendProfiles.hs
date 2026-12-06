@@ -5,8 +5,8 @@ import Data.List (tails)
 import Data.List.NonEmpty qualified as NE
 import Data.Text (Text)
 import Data.Text qualified as T
+import Keiro.Dsl.ConformanceBaseline (readRepoText)
 import Keiro.Dsl.Frontend
-import Keiro.Dsl.FrontendCompatibility (readRepoText)
 import Keiro.Dsl.LanguageVersion
 import Keiro.Dsl.Parser (parseSource)
 import Keiro.Dsl.SemanticContract
@@ -137,9 +137,16 @@ frontendProfilesSpec = do
           policy <- readRepoText path
           policy `shouldNotSatisfy` T.isInfixOf "keiro-dsl/runtime-semantics/"
 
-    it "checks every real feature marker against the exact selected profile" $ do
+    it "parses every supported feature marker under the current profile" $ do
+      forM_ featureCases $ \FeatureCase {feature, marker, body} -> do
+        languageSupportsFeature currentStableLanguageVersion feature `shouldBe` True
+        case parseSurfaceSource "current-profile.keiro" (preamble 6 <> body) of
+          Left failure -> expectationFailure (T.unpack (marker <> ": " <> renderFrontendFailure failure))
+          Right _ -> pure ()
+
+    it "checks every real feature marker against the predecessor profiles" $ do
       forM_ featureCases $ \FeatureCase {feature, marker, body} ->
-        forM_ [1, 2, 3, 4, 5, 6] $ \versionNumber -> do
+        forM_ [1, 2, 3, 4, 5] $ \versionNumber -> do
           let sourceName = "profile-" <> show versionNumber <> ".keiro"
               source = preamble versionNumber <> body
           case (languageSupportsFeature (version versionNumber) feature, parseSurfaceSource sourceName source) of
@@ -165,7 +172,7 @@ frontendProfilesSpec = do
       assertSourceSelection UnsupportedLanguageVersion "language keiro-dsl 999999\ncontext unregistered\n" "language keiro-dsl 999999"
 
     it "reports ordinary body syntax with expected items and a point span" $ do
-      let source = "language keiro-dsl 1\ncontext body\nlayout\n"
+      let source = "language keiro-dsl 6\ncontext body\nlayout\n"
       case parseSurfaceSource "body.keiro" source of
         Left FrontendFailure {phase, code, span = SourceSpan {start, end}, message, expected} -> do
           phase `shouldBe` BodyParsingPhase
@@ -175,8 +182,16 @@ frontendProfilesSpec = do
           expected `shouldSatisfy` (not . null)
         other -> expectationFailure ("expected structured body failure, got " <> show other)
 
+    it "reports an incomplete typed expression before the next transition clause" $ do
+      case parseSurfaceSource "expression.keiro" invalidExpressionSource of
+        Left failure -> do
+          failure.code `shouldBe` BodySyntaxError
+          startLine failure.span `shouldBe` 10
+          failure.message `shouldSatisfy` T.isInfixOf "unexpected reserved word goto"
+        Right _ -> expectationFailure "expected a body syntax failure"
+
     it "converts lowering refusals into the common phase/code/span model" $ do
-      surface <- parseRight "owned.keiro" "context owned\n"
+      surface <- parseRight "owned.keiro" "language keiro-dsl 6\ncontext owned\n"
       let corrupted = case surface of
             SurfaceSource {source, language, preamble = sourcePreamble, spec = Located {span = SourceSpan {start, end}, value}} ->
               SurfaceSource
@@ -194,17 +209,32 @@ frontendProfilesSpec = do
               span `shouldBe` loweringSpan
         Right _ -> expectationFailure "expected lowering refusal"
 
-    it "keeps the released compatibility renderer byte-identical" $ do
+    it "keeps structured and public parse failure rendering byte-identical" $ do
       forM_
         [ "language keiro-dsl nope\ncontext malformed\n",
           "language keiro-dsl 999999\ncontext unregistered\n",
           preamble 1 <> featureBody TypedAggregateExpressionSyntax,
-          "language keiro-dsl 1\ncontext\n"
+          "language keiro-dsl 6\ncontext\n"
         ]
         $ \source -> case (parseSurfaceSource "compat.keiro" source, parseSource "compat.keiro" source) of
           (Left frontendFailure, Left compatibilityFailure) ->
             renderFrontendFailure frontendFailure `shouldBe` renderParseFailure compatibilityFailure
           other -> expectationFailure ("expected matching failures, got " <> show other)
+
+invalidExpressionSource :: Text
+invalidExpressionSource =
+  T.unlines
+    [ "language keiro-dsl 6",
+      "context svc",
+      "aggregate Thing",
+      "  regs",
+      "    value Int = 0",
+      "  states Open",
+      "  command Move { amount:Int }",
+      "  Open -- Move -->",
+      "    guard cmd.amount +",
+      "    goto Open"
+    ]
 
 data FeatureCase = FeatureCase
   { feature :: !LanguageFeature,

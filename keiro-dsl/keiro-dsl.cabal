@@ -228,7 +228,6 @@ test-suite keiro-dsl-test
   other-modules:
     Keiro.Dsl.ConformanceBaseline
     Keiro.Dsl.ConsumerEnumLiterals
-    Keiro.Dsl.FrontendCompatibility
     Keiro.Dsl.FrontendProfiles
     Keiro.Dsl.FrontendPublicApiProbe
     Keiro.Dsl.FrontendSurface
@@ -1202,107 +1201,7 @@ test-suite keiro-dsl-conformance-snapshot
     keiro,
     text >=2.1 && <2.2,
 
--- EP-106 M6: every distinct `new <kind>` skeleton is scaffolded into this
--- committed tree. Compiling the union proves a starter that passes `check`
--- cannot emit syntactically or type-invalid Haskell.
--- The only corpus suite whose hole modules are deliberately *unfilled*: it
--- exists to prove `keiro-dsl new <kind>` scaffolds a skeleton that compiles, so
--- its create-once files still carry their `-- HOLE` markers. A template cannot
--- be clean under -Wunused-imports/-Wunused-matches by construction — its imports
--- and its command binder are there for the fill that has not happened yet — so
--- those two classes are non-fatal here and everywhere-else-fatal. Every other
--- warning class remains an error, and the generated modules in this suite are
--- held to the same standard as the rest of the corpus.
-test-suite keiro-dsl-conformance-skeletons
-  import: warnings, generated-output
-  ghc-options:
-    -Wno-error=unused-imports
-    -Wno-error=unused-matches
-
-  type: exitcode-stdio-1.0
-  hs-source-dirs: test/conformance-skeletons
-  main-is: Main.hs
-  other-modules:
-    SkelAggregate.Generated.MyService.Nominals
-    SkelAggregate.Generated.MyService.Nominals.Internal
-    SkelAggregate.Generated.MyService.ReplayAudit
-    SkelAggregate.Generated.MyService.Thing.BehaviorContract
-    SkelAggregate.Generated.MyService.Thing.Codec
-    SkelAggregate.Generated.MyService.Thing.Domain
-    SkelAggregate.Generated.MyService.Thing.EventStream
-    SkelAggregate.Generated.MyService.Thing.Harness
-    SkelAggregate.Generated.MyService.Thing.Projection
-    SkelAggregate.Generated.MyService.Thing.Transducer
-    SkelAggregate.MyService.Thing.BehaviorHoles
-    SkelAggregate.MyService.Thing.Holes
-    SkelContract.Generated.MyService.MyContract.Contract
-    SkelEmit.Generated.MyService.MyContract.Contract
-    SkelEmit.Generated.MyService.ThingPublisher.Publisher
-    SkelIntake.Generated.MyService.MyContract.Contract
-    SkelIntake.Generated.MyService.ThingInbox.Inbox
-    SkelProcess.Generated.MyService.Hospital.Codec
-    SkelProcess.Generated.MyService.Hospital.Domain
-    SkelProcess.Generated.MyService.Hospital.EventStream
-    SkelProcess.Generated.MyService.Hospital.Harness
-    SkelProcess.Generated.MyService.Hospital.Projection
-    SkelProcess.Generated.MyService.Hospital.Transducer
-    SkelProcess.Generated.MyService.HospitalSurge.Process
-    SkelProcess.Generated.MyService.HospitalSurge.ProcessHarness
-    SkelProcess.Generated.MyService.Nominals
-    SkelProcess.Generated.MyService.Nominals.Internal
-    SkelProcess.Generated.MyService.ReplayAudit
-    SkelProcess.Generated.MyService.Surge.Codec
-    SkelProcess.Generated.MyService.Surge.Domain
-    SkelProcess.Generated.MyService.Surge.EventStream
-    SkelProcess.Generated.MyService.Surge.Harness
-    SkelProcess.Generated.MyService.Surge.Projection
-    SkelProcess.Generated.MyService.Surge.Transducer
-    SkelProcess.MyService.Hospital.Holes
-    SkelProcess.MyService.HospitalSurge.ProcessHoles
-    SkelProcess.MyService.Surge.Holes
-    SkelQueue.Generated.MyService.AcceptedTransferNeeds.ReadModel
-    SkelQueue.Generated.MyService.AcceptedTransferNeeds.ReadModelHarness
-    SkelQueue.Generated.MyService.AcceptedTransferNeeds.ReadModelTable
-    SkelQueue.Generated.MyService.ReservationWork.Queue
-    SkelQueue.Generated.MyService.ReservationWork.QueueCodec
-    SkelQueue.Generated.MyService.ReservationWork.QueuePolicy
-    SkelQueue.Generated.MyService.TransferDecisions.ReadModel
-    SkelQueue.Generated.MyService.TransferDecisions.ReadModelHarness
-    SkelQueue.Generated.MyService.TransferDecisions.ReadModelTable
-    SkelQueue.MyService.AcceptedTransferNeeds.ReadModelHoles
-    SkelQueue.MyService.TransferDecisions.ReadModelHoles
-    SkelRouter.Generated.MyService.Page.Codec
-    SkelRouter.Generated.MyService.Page.Domain
-    SkelRouter.Generated.MyService.Page.EventStream
-    SkelRouter.Generated.MyService.Page.Harness
-    SkelRouter.Generated.MyService.Page.Projection
-    SkelRouter.Generated.MyService.Page.Transducer
-    SkelRouter.Generated.MyService.PagingRouter.Router
-    SkelRouter.Generated.MyService.PagingRouter.RouterHarness
-    SkelRouter.Generated.MyService.ReplayAudit
-    SkelRouter.MyService.Page.Holes
-    SkelRouter.MyService.PagingRouter.RouterHoles
-    SkelWorkflow.Generated.MyService.HospitalTransferReservation.WorkflowFacts
-    SkelWorkflow.Generated.MyService.HospitalTransferReservation.WorkflowRuntime
-
-  build-depends:
-    aeson >=2.2 && <2.3,
-    base >=4.21 && <5,
-    containers,
-    effectful-core,
-    hasql-transaction,
-    keiki >=0.9 && <0.10,
-    keiro,
-    keiro-core,
-    keiro-pgmq,
-    kiroku-store,
-    mmzk-typeid >=0.7 && <0.8,
-    shibuya-core ^>=0.13.0.1,
-    text >=2.1 && <2.2,
-    time,
-    uuid,
-
--- The current new/scaffold output, compiled beside the frozen Language 4 suite.
+-- Compile the generated runtime and its create-once files for each current starter.
 test-suite keiro-dsl-conformance-skeletons-language6
   import: warnings, generated-output
   ghc-options:
@@ -2444,50 +2343,6 @@ test-suite keiro-dsl-conformance-router-full
     effectful-core,
     keiki >=0.9 && <0.10,
     keiro,
-    shibuya-core ^>=0.13.0.1,
-    text >=2.1 && <2.2,
-
--- MP-15/EP-110 M6 cold-start: a fresh agent, given only the authoring skill
--- and feature sentence, produced this aggregate + readmodel + router service.
--- The component compiles generated output and hand-owned fills together and
--- runs the aggregate, readmodel, router-policy, and live Router assertions.
-test-suite keiro-dsl-conformance-newsurface
-  import: warnings, generated-output
-  type: exitcode-stdio-1.0
-  hs-source-dirs: test/conformance-newsurface
-  main-is: Main.hs
-  other-modules:
-    Generated.TransferRouting.BehaviorSourceMap
-    Generated.TransferRouting.Conformance
-    Generated.TransferRouting.Hospital.BehaviorContract
-    Generated.TransferRouting.Hospital.Codec
-    Generated.TransferRouting.Hospital.Domain
-    Generated.TransferRouting.Hospital.EventStream
-    Generated.TransferRouting.Hospital.Harness
-    Generated.TransferRouting.Hospital.Projection
-    Generated.TransferRouting.Hospital.Transducer
-    Generated.TransferRouting.HospitalLoad.ReadModel
-    Generated.TransferRouting.HospitalLoad.ReadModelHarness
-    Generated.TransferRouting.HospitalLoad.ReadModelTable
-    Generated.TransferRouting.HospitalTransferRouter.Router
-    Generated.TransferRouting.HospitalTransferRouter.RouterHarness
-    Generated.TransferRouting.Inspection
-    Generated.TransferRouting.ReplayAudit
-    TransferRouting.Hospital.BehaviorHoles
-    TransferRouting.Hospital.Holes
-    TransferRouting.HospitalLoad.ReadModelHoles
-    TransferRouting.HospitalTransferRouter.RouterHoles
-    TransferRouting.HospitalTransferRouter.RouterValue
-
-  build-depends:
-    aeson >=2.2 && <2.3,
-    base >=4.21 && <5,
-    containers >=0.6 && <0.8,
-    effectful-core,
-    hasql-transaction,
-    keiki >=0.9 && <0.10,
-    keiro,
-    kiroku-store,
     shibuya-core ^>=0.13.0.1,
     text >=2.1 && <2.2,
 

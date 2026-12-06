@@ -126,10 +126,40 @@ PY
 else
   for version in 1 2 3 4 5; do
     printf 'language keiro-dsl %s\ncontext old-language\n' "$version" > "$scratch/old.keiro"
-    refuse RetiredLanguageVersion check "$scratch/old.keiro"
+    refuse RetiredLanguageVersion check "$scratch/old.keiro" --min-language 6
   done
+  for command in parse pretty inspect behavior-obligations; do
+    refuse RetiredLanguageVersion "$command" "$scratch/old.keiro"
+  done
+
+  sed '1s/ 6$/ 5/' "$scratch/workspace/domain/process.keiro" > "$scratch/workspace/domain/retired.keiro"
+  printf 'service process-reactions-minimal\nspec domain/process.keiro\nspec domain/retired.keiro\n' > "$scratch/workspace/mixed.keiro-workspace"
+  refuse RetiredLanguageVersion scaffold "$scratch/workspace/mixed.keiro-workspace" --out "$scratch/refused"
+  rg -F 'domain/retired.keiro' "$scratch/stderr"
+  test ! -e "$scratch/refused"
+
   printf 'context old-language\n' > "$scratch/old.keiro"
   refuse MissingLanguageDeclaration check "$scratch/old.keiro"
+
+  mkdir "$scratch/diff"
+  git -C "$scratch/diff" init -q
+  sed '1s/ 6$/ 5/' "$scratch/aggregate.keiro" > "$scratch/diff/service.keiro"
+  git -C "$scratch/diff" add service.keiro
+  git -C "$scratch/diff" -c user.name=Keiro -c user.email=keiro@example.invalid -c core.hooksPath=/dev/null \
+    -c commit.gpgsign=false commit -qm 'test: record a retired language declaration'
+  cp "$scratch/aggregate.keiro" "$scratch/diff/service.keiro"
+  refuse RetiredLanguageVersion diff "$scratch/diff/service.keiro" --since HEAD
+  rg -F '0.27.0.0' "$scratch/stderr"
+
+  rg -v '^source-language ' "$workspace_ledger" > "$scratch/ledger-without-source.txt"
+  cp "$scratch/ledger-without-source.txt" "$workspace_ledger"
+  tree_before="$(find "$workspace_out" -type f -exec sha256sum {} + | LC_ALL=C sort)"
+  if "$cli" scaffold "$workspace" --out "$workspace_out" > "$scratch/stdout" 2> "$scratch/stderr"; then
+    printf 'unexpected successful scaffold with an unversioned ledger\n' >&2
+    exit 1
+  fi
+  rg -F '0.27.0.0' "$scratch/stderr"
+  [[ "$(find "$workspace_out" -type f -exec sha256sum {} + | LC_ALL=C sort)" == "$tree_before" ]]
 fi
 
 printf 'ok: compatibility retirement %s proof\n' "$phase"

@@ -24,8 +24,10 @@ import Keiro.Workflow
     step,
   )
 import Keiro.Workflow.Awakeable (AwakeableId, signalAwakeable)
-import Keiro.Workflow.Types (PatchId (..), mkWorkflowId)
+import Keiro.Workflow.Instance (WorkflowInstanceRow (generation), lookupInstance)
+import Keiro.Workflow.Types (PatchId (..), mkWorkflowId, workflowGenerationStreamName)
 import Kiroku.Store.Effect (Store)
+import Kiroku.Store.Types (StreamName (..))
 
 newtype RolloverSeed = RolloverSeed Text
   deriving stock (Generic)
@@ -41,6 +43,11 @@ main = do
       let options = Runtime.withDeclaredPatches defaultWorkflowRunOptions
           runReservation = expectRight =<< runStore (runWorkflowWith options Runtime.workflowName workflowId (reservationWorkflow returnedId))
 
+      assert "the generated workflow name preserves its generation-0 journal identity"
+        (workflowGenerationStreamName Runtime.workflowName workflowId 0 == StreamName "wf:hospital-transfer-reservation-language-6-reservation")
+      assert "the generated workflow name preserves its rotated journal identity"
+        (workflowGenerationStreamName Runtime.workflowName workflowId 1 == StreamName "wf:hospital-transfer-reservation-language-6-reservation#1")
+
       first <- runReservation
       assert "generated await allocates a durable opaque ID" (first == Suspended)
 
@@ -53,6 +60,8 @@ main = do
 
       third <- runReservation
       assert "the next generation restores the delivered payload in its seed" (third == Completed "confirmed summary after first-generation")
+      instanceRow <- expectRight =<< runStore (lookupInstance Runtime.workflowName workflowId)
+      assert "the current workflow name and ID look up the rotated instance" (fmap (.generation) instanceRow == Just 1)
 
       completionId <- expectRight (mkWorkflowId "language-6-completion")
       completionAwait <- newIORef Nothing

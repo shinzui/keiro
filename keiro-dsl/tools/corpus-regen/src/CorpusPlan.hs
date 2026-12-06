@@ -59,9 +59,6 @@ data CorpusEntry
         ceRoot :: Text,
         ceOutDir :: FilePath
       }
-  | FrozenCorpus
-      { ceOutDir :: FilePath
-      }
   deriving stock (Eq, Show)
 
 entryOutDir :: CorpusEntry -> FilePath
@@ -69,7 +66,6 @@ entryOutDir = \case
   SingleSpec {ceOutDir} -> ceOutDir
   WorkspaceSpec {ceOutDir} -> ceOutDir
   SkeletonRun {ceOutDir} -> ceOutDir
-  FrozenCorpus {ceOutDir} -> ceOutDir
 
 renderInvocation :: CorpusEntry -> [String]
 renderInvocation SingleSpec {ceSpecPath, ceOutDir, ceModuleRoot, ceCollocate, ceExtraArgs} =
@@ -82,12 +78,10 @@ renderInvocation WorkspaceSpec {ceManifestPath, ceOutDir, ceApplyGeneratedHaskel
     <> ["--apply-generated-haskell-edition" | ceApplyGeneratedHaskellEdition]
 renderInvocation SkeletonRun {ceRoot, ceOutDir} =
   ["scaffold", "/dev/stdin", "--out", ceOutDir, "--module-root", T.unpack ceRoot]
-renderInvocation FrozenCorpus {} = []
 
 data Supplement = Supplement
   { supWorkspaces :: [(FilePath, FilePath)],
     supSkeletons :: [(Text, Text, FilePath)],
-    supFrozen :: [FilePath],
     supExtraArgs :: [(FilePath, [Text])],
     supExemptions :: [FilePath],
     supLegacyGenerated :: [FilePath]
@@ -149,8 +143,6 @@ parseSupplement path contents =
               checked [T.unpack manifest, T.unpack outDir] (WorkspaceRow (T.unpack manifest) (T.unpack outDir))
             ["skeleton", kind, root, outDir] ->
               checked [T.unpack outDir] (SkeletonRow kind root (T.unpack outDir))
-            ["frozen", outDir] ->
-              checked [T.unpack outDir] (FrozenRow (T.unpack outDir))
             "extra-args" : outDir : args
               | not (null args) ->
                   checked [T.unpack outDir] (ExtraArgsRow (T.unpack outDir) args)
@@ -163,31 +155,25 @@ parseSupplement path contents =
 data SupplementRow
   = WorkspaceRow FilePath FilePath
   | SkeletonRow Text Text FilePath
-  | FrozenRow FilePath
   | ExtraArgsRow FilePath [Text]
   | ExemptionRow FilePath
   | LegacyGeneratedRow FilePath
 
 emptySupplement :: Supplement
-emptySupplement = Supplement [] [] [] [] [] []
+emptySupplement = Supplement [] [] [] [] []
 
 addRow :: SupplementRow -> Supplement -> Supplement
-addRow row (Supplement workspaces skeletons frozen extraArgs exemptions legacyGenerated) = case row of
-  WorkspaceRow manifest outDir -> Supplement ((manifest, outDir) : workspaces) skeletons frozen extraArgs exemptions legacyGenerated
-  SkeletonRow kind root outDir -> Supplement workspaces ((kind, root, outDir) : skeletons) frozen extraArgs exemptions legacyGenerated
-  FrozenRow outDir -> Supplement workspaces skeletons (outDir : frozen) extraArgs exemptions legacyGenerated
-  ExtraArgsRow outDir args -> Supplement workspaces skeletons frozen ((outDir, args) : extraArgs) exemptions legacyGenerated
-  ExemptionRow path -> Supplement workspaces skeletons frozen extraArgs (path : exemptions) legacyGenerated
-  LegacyGeneratedRow path -> Supplement workspaces skeletons frozen extraArgs exemptions (path : legacyGenerated)
+addRow row (Supplement workspaces skeletons extraArgs exemptions legacyGenerated) = case row of
+  WorkspaceRow manifest outDir -> Supplement ((manifest, outDir) : workspaces) skeletons extraArgs exemptions legacyGenerated
+  SkeletonRow kind root outDir -> Supplement workspaces ((kind, root, outDir) : skeletons) extraArgs exemptions legacyGenerated
+  ExtraArgsRow outDir args -> Supplement workspaces skeletons ((outDir, args) : extraArgs) exemptions legacyGenerated
+  ExemptionRow path -> Supplement workspaces skeletons extraArgs (path : exemptions) legacyGenerated
+  LegacyGeneratedRow path -> Supplement workspaces skeletons extraArgs exemptions (path : legacyGenerated)
 
 validateSupplement :: Supplement -> [Text]
 validateSupplement supplement =
   duplicateMessages "workspace out-dir" (map snd supplement.supWorkspaces)
     <> duplicateMessages "extra-args out-dir" (map fst supplement.supExtraArgs)
-    <> duplicateMessages "frozen out-dir" supplement.supFrozen
-    <> [ "corpus out-dir cannot be both skeleton and frozen: " <> T.pack outDir
-       | outDir <- Set.toList (Set.fromList (map (\(_, _, outDir) -> outDir) supplement.supSkeletons) `Set.intersection` Set.fromList supplement.supFrozen)
-       ]
     <> duplicateMessages "uncompiled-generated path" supplement.supExemptions
     <> duplicateMessages "legacy-generated path" supplement.supLegacyGenerated
   where
@@ -245,8 +231,6 @@ buildPlan repoRoot supplement histories =
     ordinaryDirs = Set.fromList (map fst ordinaryRecords)
     workspaceDirs = Set.fromList (map fst workspaceRecords)
     skeletonDirs = Set.fromList [outDir | (_, _, outDir) <- supplement.supSkeletons]
-    frozenDirs = Set.fromList supplement.supFrozen
-    stdinClaimDirs = skeletonDirs `Set.union` frozenDirs
     singleEntries = map makeSingle ordinaryRecords
     workspaceEntries =
       [ WorkspaceSpec manifest outDir (record.namingEdition == IdiomaticNamingV1)
@@ -254,8 +238,7 @@ buildPlan repoRoot supplement histories =
         Just manifest <- [Map.lookup outDir workspaceRows]
       ]
     skeletonEntries = [SkeletonRun kind root outDir | (kind, root, outDir) <- supplement.supSkeletons]
-    frozenEntries = map FrozenCorpus supplement.supFrozen
-    orderedEntries = sortOn entryOutDir (singleEntries <> workspaceEntries) <> skeletonEntries <> frozenEntries
+    orderedEntries = sortOn entryOutDir (singleEntries <> workspaceEntries) <> skeletonEntries
     errors =
       ["no tracked scaffold records were found under keiro-dsl/test" | null histories]
         <> duplicateHistoryErrors
@@ -270,16 +253,13 @@ buildPlan repoRoot supplement histories =
       | outDir <- duplicates (map (historyOutDir repoRoot) histories)
       ]
     unclaimedStdinErrors =
-      [ "stdin scaffold record has no skeleton or frozen row: " <> T.pack outDir
-      | outDir <- Set.toList (stdinDirs `Set.difference` stdinClaimDirs)
+      [ "stdin scaffold record has no skeleton row: " <> T.pack outDir
+      | outDir <- Set.toList (stdinDirs `Set.difference` skeletonDirs)
       ]
     unclaimedSkeletonErrors =
       [ "skeleton rows have no stdin scaffold record: " <> T.pack outDir
       | outDir <- Set.toList (skeletonDirs `Set.difference` stdinDirs)
       ]
-        <> [ "frozen row has no stdin scaffold record: " <> T.pack outDir
-           | outDir <- Set.toList (frozenDirs `Set.difference` stdinDirs)
-           ]
     unclaimedWorkspaceRecordErrors =
       [ "workspace scaffold record has no workspace manifest row: " <> T.pack outDir
       | outDir <- Set.toList (workspaceDirs `Set.difference` Map.keysSet workspaceRows)
@@ -348,15 +328,11 @@ checkRecordDiskConsistency repoRoot entries = do
             [ normalise (ceOutDir </> moduleRootPath ceRoot)
             | SkeletonRun {ceRoot, ceOutDir} <- entries
             ]
-          frozenClaims =
-            [ normalise ceOutDir
-            | FrozenCorpus {ceOutDir} <- entries
-            ]
           manifestClaimed =
             Set.fromList
               [ path
               | path <- generatedOnDisk,
-                any (`pathWithin` path) (skeletonClaims <> frozenClaims)
+                any (`pathWithin` path) skeletonClaims
               ]
           legacyGenerated = Set.fromList supplement.supLegacyGenerated
           generatedSet = Set.fromList generatedOnDisk
