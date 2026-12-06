@@ -6,13 +6,13 @@ import Data.Text qualified as T
 import Data.List.NonEmpty qualified as NE
 import Generated.CheckedMappingReplay.ProjectionCatalog qualified as ProjectionCatalog
 import Keiro.Projection.Catalog qualified as Catalog
-import Keiro.ReadModel (ReadModel (..), readModelCursorAuthority, readModelDefaultFreshness)
+import Keiro.ReadModel (readModelCursorAuthority, readModelDefaultFreshness, readModelName, readModelShapeHash)
 
 -- | (fact, expected from notation, actual generated runtime value).
 readModelFacts :: [(String, String, String)]
 readModelFacts =
-  [ ("registryName", "checked-mapping-replay-replay-lookup", T.unpack replayLookupReadModel.name)
-  , ("shapeHash", "fnv1a:3c07a19c552c3547", T.unpack replayLookupReadModel.shapeHash)
+  [ ("registryName", "checked-mapping-replay-replay-lookup", T.unpack (readModelName replayLookupReadModel))
+  , ("shapeHash", "fnv1a:3c07a19c552c3547", T.unpack (readModelShapeHash replayLookupReadModel))
   , ("freshness", "WaitForHead EntireVisibleLog", show (readModelDefaultFreshness replayLookupReadModel))
   , ("cursorAuthority", "DurableQueryCursor \"checked-mapping-replay-writer\"", show (readModelCursorAuthority replayLookupReadModel))
   ]

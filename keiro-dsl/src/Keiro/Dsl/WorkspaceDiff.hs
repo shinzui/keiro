@@ -83,7 +83,6 @@ memberLanguageChanges old new =
   where
     oldByPath = Map.fromList [((.path) member, member) | member <- (.members) old]
     newByPath = Map.fromList [((.path) member, member) | member <- (.members) new]
-    sourceLine LegacyUnversioned = 1
     sourceLine DeclaredLanguage {languageVersionLoc = Loc lineNumber} = lineNumber
 
 -- | Preserve the existing headline/vector bytes and append indented citations.

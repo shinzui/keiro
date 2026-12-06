@@ -27,39 +27,43 @@ import Prelude hiding (span)
 
 parseSurfaceSource :: FilePath -> Text -> Either FrontendFailure SurfaceSource
 parseSurfaceSource src input = do
-  sourceLanguage <- selectSourceLanguage src input
-  definition <- case lookupLanguageDefinition (effectiveLanguageVersion sourceLanguage) of
-    Just value -> Right value
-    Nothing -> error "keiro-dsl internal invariant: source selection returned an unregistered language"
-  parseSelectedBody FrontendContext {source = src, language = sourceLanguage, definition}
+  sourceLanguage <- selectSourceLanguage misplacedPreamble src input
+  let context = currentFrontendContext src sourceLanguage
+      parser = do
+        sc
+        preamble <- withOwnedSpan (sourceLanguage <$ pDeclaredPreamble)
+        pSurfaceDocument context (Just preamble) DuplicateLanguagePreamble <* eof
+  case runParser parser src input of
+    Left bundle -> case firstContextualFailure bundle of
+      Just contextual ->
+        let diagnostic = contextualDiagnostic src sourceLanguage contextual
+            supported = languageVersionsSupportingFeature <$> (.feature) contextual
+         in Left (frontendFailureFromSourceDiagnostic BodyParsingPhase ((.span) contextual) supported diagnostic)
+      Nothing ->
+        Left
+          ( frontendFailureFromBody
+              BodyParsingPhase
+              (bundleFailureSpan bundle)
+              (bundleMessage bundle)
+              (bundleExpected bundle)
+              (BodyGrammarFailure (T.pack (errorBundlePretty bundle)))
+          )
+    Right surface -> Right surface
   where
-    parseSelectedBody context@FrontendContext {language = sourceLanguage} =
-      let laterPreambleCode = case sourceLanguage of
-            LegacyUnversioned -> MisplacedLanguagePreamble
-            DeclaredLanguage {} -> DuplicateLanguagePreamble
-          parser =
-            sc
-              *> case sourceLanguage of
-                LegacyUnversioned -> pSurfaceDocument context Nothing laterPreambleCode <* eof
-                DeclaredLanguage {} -> do
-                  locatedPreamble <- withOwnedSpan (sourceLanguage <$ pDeclaredPreamble)
-                  pSurfaceDocument context (Just locatedPreamble) laterPreambleCode <* eof
-       in case runParser parser src input of
-            Left bundle -> case firstContextualFailure bundle of
-              Just contextual ->
-                let diagnostic = contextualDiagnostic src sourceLanguage contextual
-                    supported = languageVersionsSupportingFeature <$> (.feature) contextual
-                 in Left (frontendFailureFromSourceDiagnostic BodyParsingPhase ((.span) contextual) supported diagnostic)
-              Nothing ->
-                Left
-                  ( frontendFailureFromBody
-                      BodyParsingPhase
-                      (bundleFailureSpan bundle)
-                      (bundleMessage bundle)
-                      (bundleExpected bundle)
-                      (BodyGrammarFailure (T.pack (errorBundlePretty bundle)))
-                  )
-            Right surface -> Right surface
+    misplacedPreamble source = do
+      let probeLanguage = DeclaredLanguage noLoc
+          context = currentFrontendContext src probeLanguage
+          parser = sc *> pSurfaceSpec context MisplacedLanguagePreamble <* eof
+      bundle <- either Just (const Nothing) (runParser parser src source)
+      contextual <- firstContextualFailure bundle
+      if (.code) contextual == MisplacedLanguagePreamble
+        then Just ((.span) contextual)
+        else Nothing
+
+currentFrontendContext :: FilePath -> SourceLanguage -> FrontendContext
+currentFrontendContext src sourceLanguage = case lookupLanguageDefinition currentStableLanguageVersion of
+  Just definition -> FrontendContext {source = src, language = sourceLanguage, definition}
+  Nothing -> error "keiro-dsl internal invariant: current language is unregistered"
 
 -- Top level
 --------------------------------------------------------------------------------

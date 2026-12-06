@@ -20,7 +20,7 @@ import Data.List (find, isInfixOf, partition, permutations, sort, (\\))
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TextEncoding
@@ -78,7 +78,7 @@ import Keiro.Dsl.FrontendSurface (frontendSurfaceSpec)
 import Keiro.Dsl.GeneratedHaskellLanguage (RewriteState (..), modernizeGeneratedHaskellSourceWithState)
 import Keiro.Dsl.Goldens (GoldenEvidence (..), GoldenPayload (..), emitGoldenPayloads, goldenRelativePath, goldensForDiff)
 import Keiro.Dsl.Grammar
-import Keiro.Dsl.Harness (harnessFor, harnessForService, harnessForWithGoldens, harnessReadModel, harnessRouter, harnessWorkflow)
+import Keiro.Dsl.Harness (harnessFor, harnessForService, harnessForWithGoldens, harnessRouter, harnessWorkflow)
 import Keiro.Dsl.HaskellImport
 import Keiro.Dsl.HaskellSourceMove
 import Keiro.Dsl.IdDomain (IdDomainContract (..), contractIdDomainContractFor, idDomainContractFor, idDomainIdentitiesForService)
@@ -101,9 +101,9 @@ import Keiro.Dsl.ReadModelShape (canonicalShape, deriveShapeHash, registryNameFo
 import Keiro.Dsl.ReplayImpact (AggregateImpact (..), CatalogReplayImpact (..), ReplayImpact (..))
 import Keiro.Dsl.ReplayImpact qualified as ReplayImpact
 import Keiro.Dsl.RouterSelection qualified as RouterSelection
-import Keiro.Dsl.Scaffold (Context (..), ModuleKind (..), ModuleRole (..), NominalGenerationOwner (..), NominalUseSite (..), ScaffoldModule (..), StructuralProjection (..), codecComparisonBanner, codecComparisonModule, defaultContext, firewallBreaches, genPrefixFor, generatedBanner, generatedBannerFor, generatedNominalModule, holePrefixFor, isGeneratedBannerLine, moduleRole, obsoleteGeneratedOutputHooks, pascal, planNominalGeneration, projectionSpecs, scaffoldAggregate, scaffoldAggregateForService, scaffoldContract, scaffoldContractForService, scaffoldInspection, scaffoldIntake, scaffoldProcess, scaffoldProjectionCatalog, scaffoldPublisher, scaffoldReadModel, scaffoldReadModelForService, scaffoldRefusals, scaffoldReplayAudit, scaffoldRouter, scaffoldStructural, scaffoldWorkqueue, scaffoldWorkqueueForService, windowSeconds)
+import Keiro.Dsl.Scaffold (Context (..), ModuleKind (..), ModuleRole (..), NominalGenerationOwner (..), NominalUseSite (..), ScaffoldModule (..), StructuralProjection (..), codecComparisonBanner, codecComparisonModule, defaultContext, firewallBreaches, genPrefixFor, generatedBanner, generatedBannerFor, generatedNominalModule, holePrefixFor, isGeneratedBannerLine, moduleRole, obsoleteGeneratedOutputHooks, pascal, planNominalGeneration, projectionSpecs, scaffoldAggregate, scaffoldAggregateForService, scaffoldContract, scaffoldContractForService, scaffoldInspection, scaffoldIntake, scaffoldProjectionCatalog, scaffoldPublisher, scaffoldReadModelForService, scaffoldRefusals, scaffoldReplayAudit, scaffoldRouter, scaffoldStructural, scaffoldWorkqueue, scaffoldWorkqueueForService, windowSeconds)
 import Keiro.Dsl.ScaffoldRecord (GeneratedHaskellNamingEdition (..), ScaffoldModuleRoleRow (..), ScaffoldRecord (..), parseRecord, projectionCatalogFacts, projectionCatalogFactsForService, recordFileName, renderRecord)
-import Keiro.Dsl.ScaffoldRun (GeneratedArtifactCategory (..), GeneratedArtifactImpact (..), GeneratedHaskellEditionImpact (..), GeneratedHaskellEditionUse (..), HoleUseForm (..), MappingDrift (..), QueryContractMigration (..), Refusal (..), ScaffoldReport (..), SourceLanguageDrift (..), StaleGeneratedEvidence (..), StaleModule (..), WriteDisposition (..), auditGeneratedHaskell, checkIndexedServiceDiagnostics, executeScaffold, executeScaffoldWithLanguage, executeServiceScaffold, executeServiceScaffoldWithRuntimePackage, executeServiceScaffoldWithRuntimePackageAndMigrations, executeServiceScaffoldWithRuntimePackageAndNameMigrations, generatedImportResolutionViolations, planIndexedServiceScaffold, planIndexedServiceScaffoldWithRuntimePackage, planningRefusalDiagnostics, pureRefusalsForService, renderRefusals, renderScaffoldReport, renderSemanticImpactReport, scaffoldModules, scaffoldServiceModules)
+import Keiro.Dsl.ScaffoldRun (GeneratedArtifactCategory (..), GeneratedArtifactImpact (..), GeneratedHaskellEditionImpact (..), GeneratedHaskellEditionUse (..), HoleUseForm (..), MappingDrift (..), QueryContractMigration (..), Refusal (..), ScaffoldReport (..), SourceLanguageDrift (..), StaleGeneratedEvidence (..), StaleModule (..), WriteDisposition (..), auditGeneratedHaskell, checkIndexedServiceDiagnostics, executeScaffoldWithLanguage, executeServiceScaffold, executeServiceScaffoldWithRuntimePackage, executeServiceScaffoldWithRuntimePackageAndMigrations, executeServiceScaffoldWithRuntimePackageAndNameMigrations, generatedImportResolutionViolations, planIndexedServiceScaffold, planIndexedServiceScaffoldWithRuntimePackage, planningRefusalDiagnostics, pureRefusalsForService, renderRefusals, renderScaffoldReport, renderSemanticImpactReport, scaffoldServiceModules)
 import Keiro.Dsl.SemanticContract
 import Keiro.Dsl.SemanticImpact
 import Keiro.Dsl.ServiceHarness
@@ -201,10 +201,10 @@ aggregateFoldSurface :: Spec -> Aggregate -> T.Text
 aggregateFoldSurface spec aggregate = aggregateFoldSurfaceForService (stableCheckedService spec) aggregate
 
 legacyAggregateFoldFingerprint :: Spec -> Aggregate -> T.Text
-legacyAggregateFoldFingerprint spec aggregate = aggregateFoldFingerprintForService (legacyCheckedService spec) aggregate
+legacyAggregateFoldFingerprint spec aggregate = aggregateFoldFingerprintForService (checkedCurrentSpec spec) aggregate
 
 legacyAggregateFoldSurface :: Spec -> Aggregate -> T.Text
-legacyAggregateFoldSurface spec aggregate = aggregateFoldSurfaceForService (legacyCheckedService spec) aggregate
+legacyAggregateFoldSurface spec aggregate = aggregateFoldSurfaceForService (checkedCurrentSpec spec) aggregate
 
 diffServices :: CheckedService -> CheckedService -> [Change]
 diffServices old new = resolvedFold (CheckedDiff.diffServices old new)
@@ -216,7 +216,7 @@ diffSpecs :: Spec -> Spec -> [Change]
 diffSpecs old new = diffServices (stableCheckedService old) (stableCheckedService new)
 
 legacyDiffSpecs :: Spec -> Spec -> [Change]
-legacyDiffSpecs old new = diffServices (legacyCheckedService old) (legacyCheckedService new)
+legacyDiffSpecs old new = diffServices (checkedCurrentSpec old) (checkedCurrentSpec new)
 
 diffWorkspaces :: WorkspaceSpec -> WorkspaceSpec -> [WorkspaceChange]
 diffWorkspaces old new = resolvedFold (CheckedWorkspaceDiff.diffWorkspaces old new)
@@ -227,7 +227,7 @@ replayImpactSpecs old new =
 
 legacyReplayImpactSpecs :: Spec -> Spec -> ReplayImpact
 legacyReplayImpactSpecs old new =
-  resolvedFold (ReplayImpact.replayImpactServices (legacyCheckedService old) (legacyCheckedService new))
+  resolvedFold (ReplayImpact.replayImpactServices (checkedCurrentSpec old) (checkedCurrentSpec new))
 
 nominalEqualityIdentities :: Spec -> [T.Text]
 nominalEqualityIdentities = nominalEqualityIdentitiesForService . stableCheckedService
@@ -236,11 +236,7 @@ stableCheckedService :: Spec -> CheckedService
 stableCheckedService = checkedService stableSourceLanguage
 
 stableSourceLanguage :: SourceLanguage
-stableSourceLanguage =
-  DeclaredLanguage
-    { declaredLanguageVersion = currentStableLanguageVersion,
-      languageVersionLoc = noLoc
-    }
+stableSourceLanguage = DeclaredLanguage noLoc
 
 main :: IO ()
 main = hspec $ do
@@ -347,7 +343,7 @@ main = hspec $ do
          in decodeBase16BytesText (renderBase16Bytes value) == Right value
 
   describe "mapped consumer surface" $ do
-    it "parses and canonically round-trips Language 5 queue and query expressions as atomic forms" $ do
+    it "parses and canonically round-trips Language 6 queue and query expressions as atomic forms" $ do
       source <- mappedConsumerSurfaceSource
       parsed <- case parseSource "<mapped-consumer>" source of
         Left failure -> expectationFailure (show failure) >> fail "unreachable"
@@ -431,10 +427,13 @@ main = hspec $ do
       base <- parseInlineSpec "<mapped-consumer-projections>" source
       let projection = ProjectionSpec "artifact_view" (Just Eventual) "key" Nothing noLoc
           withInlineProjection node = case node of
-            NAggregate aggregate -> NAggregate (aggregateWithProjection (Just projection) aggregate)
+            NAggregate aggregate -> Just (NAggregate (aggregateWithProjection (Just projection) aggregate))
             NReadModel readModel@ReadModelNode {name = "ArtifactLookup"} ->
-              NReadModel (readModelWithGroupAndObservedTargets (Just "artifact_group") ["artifact_target"] readModel)
-            other -> other
+              Just (NReadModel (readModelWithGroupAndObservedTargets (Just "artifact_group") ["artifact_target"] readModel))
+            NProjectionOwner ProjectionOwnerNode {name = "artifact_lookup_owner"} -> Nothing
+            NProjectionTarget ProjectionTargetNode {name = "artifact_lookup_table"} -> Nothing
+            NRebuildGroup RebuildGroupNode {name = "artifact_lookup_group"} -> Nothing
+            other -> Just other
           owner name sourceKind feed groupName targetNames replayPolicy =
             NProjectionOwner
               ProjectionOwnerNode
@@ -471,7 +470,7 @@ main = hspec $ do
                 }
           spec =
             specWithNodes
-              ( map withInlineProjection base.nodes
+              ( mapMaybe withInlineProjection base.nodes
                   <> [ target "artifact_target",
                        target "disjoint_target",
                        groupNode "artifact_group" "artifact_target",
@@ -664,7 +663,7 @@ main = hspec $ do
         let typedHole = case [value | value <- modules, (.kind) value == HoleStub, "ReadModelHoles.hs" `T.isSuffixOf` T.pack (value.path)] of
               [value] -> value
               values -> error ("expected one query hole, got " <> show (map (.path) values))
-            legacyHole = case [value | value <- scaffoldReadModel ctx readModel, (.kind) value == HoleStub] of
+            legacyHole = case [value | value <- scaffoldReadModelForService ctx service (readModelWithQueryTypes Nothing readModel), (.kind) value == HoleStub] of
               [value] -> value
               values -> error ("expected one legacy query hole, got " <> show (map (.path) values))
             holePath = out </> typedHole.path
@@ -1067,74 +1066,34 @@ main = hspec $ do
       values `shouldSatisfy` any (T.isInfixOf "projection-handler-review:catalog-projection:order_summary_writer:Orders")
 
   describe "language support" $ do
-    it "serializes support from the registered version and decodes older records" $ do
-      v1Contract <- maybe (expectationFailure "missing v1 contract" >> fail "unreachable") pure (effectiveLanguageContractForVersion =<< languageVersion 1)
-      v4Contract <- maybe (expectationFailure "missing v4 contract" >> fail "unreachable") pure (effectiveLanguageContractForVersion =<< languageVersion 4)
-      v5Contract <- maybe (expectationFailure "missing v5 contract" >> fail "unreachable") pure (effectiveLanguageContractForVersion =<< languageVersion 5)
-      v6Contract <- maybe (expectationFailure "missing v6 contract" >> fail "unreachable") pure (effectiveLanguageContractForVersion =<< languageVersion 6)
-      effectiveLanguageSupport v1Contract `shouldBe` CompatibilityOnly
-      effectiveLanguageSupport v4Contract `shouldBe` CompatibilityOnly
-      effectiveLanguageSupport v5Contract `shouldBe` CompatibilityOnly
-      effectiveLanguageSupport v6Contract `shouldBe` Stable
-      Aeson.toJSON v6Contract
+    it "serializes the current semantic contract and refuses a retired contract" $ do
+      let contract = effectiveLanguageContract currentTestLanguage
+      effectiveLanguageSupport contract `shouldBe` Stable
+      Aeson.toJSON contract
         `shouldBe` object
           [ "languageVersion" .= (6 :: Int),
             "runtimeSemantics" .= ("keiro-dsl/runtime-semantics/5" :: T.Text),
             "languageSupport" .= ("stable" :: T.Text)
           ]
-      Aeson.eitherDecode "{\"languageVersion\":1,\"runtimeSemantics\":\"keiro-dsl/runtime-semantics/1\"}"
-        `shouldBe` Right v1Contract
+      (Aeson.eitherDecode "{\"languageVersion\":1,\"runtimeSemantics\":\"keiro-dsl/runtime-semantics/1\"}" :: Either String EffectiveLanguageContract)
+        `shouldSatisfy` isLeft
 
-    it "surfaces non-stable contracts and enforces a released minimum language" $ do
-      let legacyPath = "test/fixtures/language-legacy.keiro"
-          stablePath = "test/fixtures/process-reactions-minimal.keiro"
-      (legacyCode, legacyOut, legacyErr) <- runKeiroDsl ["check", legacyPath]
-      legacyCode `shouldBe` ExitSuccess
-      legacyOut `shouldBe` "OK\n"
-      legacyErr `shouldContain` "language contract: effective keiro-dsl 1 (legacy-unversioned, compatibility-only, runtime semantics keiro-dsl/runtime-semantics/1)"
-      legacyErr `shouldContain` "language-6 strict spec-surface validation is not applied"
-
-      (stableCode, stableOut, stableErr) <- runKeiroDsl ["check", stablePath]
-      stableCode `shouldBe` ExitSuccess
-      stableOut `shouldBe` "OK\n"
-      stableErr `shouldBe` ""
-
-      (floorCode, floorOut, floorErr) <- runKeiroDsl ["check", legacyPath, "--min-language", "4"]
-      floorCode `shouldBe` ExitFailure 1
-      floorOut `shouldBe` ""
-      floorErr `shouldContain` "language-legacy.keiro:1: error[LanguageVersionBelowMinimum]"
-      floorErr `shouldContain` "effective language version 1 (legacy-unversioned) is below the required minimum 4"
-
-      (metCode, metOut, _) <- runKeiroDsl ["check", legacyPath, "--min-language", "1"]
-      metCode `shouldBe` ExitSuccess
-      metOut `shouldBe` "OK\n"
-
-      (unsupportedCode, _, unsupportedErr) <- runKeiroDsl ["check", legacyPath, "--min-language", "9"]
+    it "refuses both retired and unversioned input before applying a language floor" $ do
+      forM_
+        [ ("test/fixtures/language-v1.keiro", "RetiredLanguageVersion"),
+          ("test/fixtures/language-legacy.keiro", "MissingLanguageDeclaration")
+        ]
+        $ \(path, code) -> do
+          (status, stdoutText, stderrText) <- runKeiroDsl ["check", path, "--min-language", "6"]
+          status `shouldBe` ExitFailure 1
+          stdoutText `shouldBe` ""
+          stderrText `shouldContain` code
+          stderrText `shouldContain` "0.27.0.0"
+      let stablePath = "test/fixtures/process-reactions-minimal.keiro"
+      runKeiroDsl ["check", stablePath, "--min-language", "6"] `shouldReturn` (ExitSuccess, "OK\n", "")
+      (unsupportedCode, _, unsupportedErr) <- runKeiroDsl ["check", stablePath, "--min-language", "9"]
       unsupportedCode `shouldBe` ExitFailure 1
-      unsupportedErr `shouldContain` "supported versions: 1, 2, 3, 4, 5"
-
-    it "attributes a workspace language floor to its manifest and every member" $ do
-      let v1Member = T.unlines ["language keiro-dsl 1", "context language-floor"]
-      withInlineWorkspace
-        "keiro-dsl-language-floor"
-        ( "language-floor",
-          [ ("domain/a.keiro", v1Member),
-            ("domain/b.keiro", v1Member)
-          ]
-        )
-        $ \root _ _ -> do
-          let manifest = root </> "service.keiro-workspace"
-          (floorCode, floorOut, floorErr) <- runKeiroDsl ["check", manifest, "--min-language", "4"]
-          floorCode `shouldBe` ExitFailure 1
-          floorOut `shouldBe` ""
-          floorErr `shouldContain` (manifest <> ":1: error[LanguageVersionBelowMinimum]")
-          floorErr `shouldContain` "domain/a.keiro:1: note: member selects effective language version 1"
-          floorErr `shouldContain` "domain/b.keiro:1: note: member selects effective language version 1"
-          floorErr `shouldContain` "workspace, 0 legacy-unversioned member(s)"
-
-          (metCode, metOut, _) <- runKeiroDsl ["check", manifest, "--min-language", "1"]
-          metCode `shouldBe` ExitSuccess
-          metOut `shouldBe` "OK\n"
+      unsupportedErr `shouldContain` "supported versions: 6"
 
   describe "warning enforcement" $ do
     it "round-trips every stable diagnostic code spelling" $ do
@@ -1343,7 +1302,7 @@ main = hspec $ do
             [ "check",
               "test/fixtures/language-legacy.keiro",
               "--min-language",
-              "4",
+              "6",
               "--report-out",
               reportPath
             ]
@@ -1355,12 +1314,12 @@ main = hspec $ do
         jsonField "schema" report `shouldBe` Just (Aeson.String "keiro-dsl/check-report/1")
         jsonField "kind" report `shouldBe` Just (Aeson.String "source")
         jsonField "ok" report `shouldBe` Just (Aeson.Bool False)
-        (jsonField "language" report >>= jsonField "stable") `shouldBe` Just (Aeson.Bool False)
+        jsonField "language" report `shouldBe` Just Aeson.Null
         (jsonField "summary" report >>= jsonField "errors") `shouldBe` Just (Aeson.Number 1)
         case jsonField "diagnostics" report of
           Just (Aeson.Array entries) -> case toList entries of
             entry : _ -> do
-              jsonField "code" entry `shouldBe` Just (Aeson.String "LanguageVersionBelowMinimum")
+              jsonField "code" entry `shouldBe` Just (Aeson.String "MissingLanguageDeclaration")
               jsonField "severity" entry `shouldBe` Just (Aeson.String "error")
               jsonField "line" entry `shouldBe` Just (Aeson.Number 1)
             [] -> expectationFailure "check report had no diagnostics"
@@ -1412,30 +1371,25 @@ main = hspec $ do
           other -> expectationFailure ("expected members array, got " <> show other)
 
         let v1Member = T.unlines ["language keiro-dsl 1", "context report-floor"]
-        withInlineWorkspace
-          "keiro-dsl-check-report-workspace-floor"
-          ( "report-floor",
-            [ ("domain/a.keiro", v1Member),
-              ("domain/b.keiro", v1Member)
-            ]
-          )
-          $ \root _ _ -> do
-            let manifest = root </> "service.keiro-workspace"
-                floorReportPath = out </> "workspace-floor.json"
-            (floorCode, _, _) <-
-              runKeiroDsl ["check", manifest, "--min-language", "4", "--report-out", floorReportPath]
-            floorCode `shouldBe` ExitFailure 1
-            floorReport <- decodeJsonValue floorReportPath
-            case jsonField "diagnostics" floorReport of
-              Just (Aeson.Array entries) -> case toList entries of
-                entry : _ -> do
-                  jsonField "file" entry `shouldBe` Just (Aeson.String (T.pack manifest))
-                  jsonField "code" entry `shouldBe` Just (Aeson.String "LanguageVersionBelowMinimum")
-                  case jsonField "related" entry of
-                    Just (Aeson.Array related) -> length related `shouldBe` 2
-                    other -> expectationFailure ("expected related-location array, got " <> show other)
-                [] -> expectationFailure "workspace-floor report had no diagnostics"
-              other -> expectationFailure ("expected diagnostics array, got " <> show other)
+            manifest = out </> "retired-workspace" </> "service.keiro-workspace"
+            floorReportPath = out </> "workspace-floor.json"
+        writeFileWithParents manifest "service report-floor\nspec domain/a.keiro\nspec domain/b.keiro\n"
+        forM_ ["a.keiro", "b.keiro"] $ \path ->
+          writeFileWithParents (takeDirectory manifest </> "domain" </> path) v1Member
+        (floorCode, _, _) <-
+          runKeiroDsl ["check", manifest, "--min-language", "6", "--report-out", floorReportPath]
+        floorCode `shouldBe` ExitFailure 1
+        floorReport <- decodeJsonValue floorReportPath
+        case jsonField "diagnostics" floorReport of
+          Just (Aeson.Array entries) -> do
+            length entries `shouldBe` 2
+            forM_ entries $ \entry -> do
+              jsonField "file" entry `shouldBe` Just (Aeson.String (T.pack manifest))
+              jsonField "code" entry `shouldBe` Just (Aeson.String "WorkspaceMemberParseFailed")
+              jsonField "message" entry `shouldSatisfy` \case
+                Just (Aeson.String message) -> "RetiredLanguageVersion" `T.isInfixOf` message
+                _ -> False
+          other -> expectationFailure ("expected diagnostics array, got " <> show other)
 
         TIO.writeFile unregisteredPath "language keiro-dsl 999999\nthis is intentionally not valid body syntax\n"
         (parseCode, _, _) <-
@@ -1456,7 +1410,7 @@ main = hspec $ do
     it "pins complete fold surfaces and fingerprints across representative aggregates" $ do
       scalar <- checkedServiceOf "test/fixtures/aggregate-scalar-expressions-v2.keiro"
       nominal <- checkedServiceOf "test/fixtures/nominal-scalars.keiro"
-      idDomain <- checkedServiceOf "test/fixtures/id-domain-migration-v3.keiro"
+      idDomain <- checkedServiceOf "test/fixtures/current-id-domain.keiro"
       behavior <- checkedServiceOf "test/fixtures/behavior-complete.keiro"
       workspace <- shouldComposeWorkspace "test/fixtures/workspace-nominals/service.keiro-workspace"
       let actual =
@@ -1464,14 +1418,14 @@ main = hspec $ do
               "\n\n"
               [ renderFoldBaseline "aggregate-scalar-expressions-v2" scalar,
                 renderFoldBaseline "nominal-scalars" nominal,
-                renderFoldBaseline "id-domain-migration-v3" idDomain,
+                renderFoldBaseline "current-id-domain" idDomain,
                 renderFoldBaseline "behavior-complete" behavior,
                 renderFoldBaseline "workspace-nominals" (checkedWorkspace workspace)
               ]
       assertMatchesGolden "test/fixtures/fold-identity-baseline.golden" actual
 
-    it "pins all four runtime gates and fingerprint segment projections" $ do
-      nominalSpec <- specOf "test/fixtures/id-domain-migration-v3.keiro"
+    it "pins current admission, equality, validation, and fold capabilities" $ do
+      nominalSpec <- specOf "test/fixtures/current-id-domain.keiro"
       nominalRegistry <- case resolveNominalTypes nominalSpec of
         Left errors -> expectationFailure (show errors) >> fail "unreachable"
         Right value -> pure value
@@ -1490,41 +1444,26 @@ main = hspec $ do
                 "  states Open"
               ]
           )
-      rows <- forM [1 .. 4 :: Int] $ \number -> do
-        contract <- case languageVersion (fromIntegral number) >>= effectiveLanguageContractForVersion of
-          Nothing -> expectationFailure ("missing released language contract " <> show number) >> fail "unreachable"
-          Just value -> pure value
-        let hasAggregateIdDomain = maybe False (const True) (idDomainContractFor contract "ord")
-            hasContractIdDomain = maybe False (const True) (contractIdDomainContractFor contract "ord")
-            nominalContract = (.contractVersion) <$> nominalEqualityContractForService contract nominal
-            strictService = checkedServiceForContract contract strictSpec
-            hasStrictValidation = any ((== AggregateDuplicateRegister) . (.code)) (validateService strictService)
-        pure
-          ( number,
-            effectiveRuntimeSemantics contract,
-            runtimeSemanticsFingerprintSegments contract,
-            hasAggregateIdDomain,
-            hasContractIdDomain,
-            nominalContract,
-            hasStrictValidation
-          )
-      rows
-        `shouldBe` [ (1, "keiro-dsl/runtime-semantics/1", [], False, False, Just "keiro-dsl/nominal-equality/1", False),
-                     (2, "keiro-dsl/runtime-semantics/1", [], False, False, Just "keiro-dsl/nominal-equality/1", False),
-                     (3, "keiro-dsl/runtime-semantics/2", ["semantic-contract:keiro-dsl/runtime-semantics/2"], True, False, Just "keiro-dsl/nominal-equality/2", False),
-                     (4, "keiro-dsl/runtime-semantics/3", ["semantic-contract:keiro-dsl/runtime-semantics/2"], True, True, Just "keiro-dsl/nominal-equality/2", True)
-                   ]
+      let contract = effectiveLanguageContract currentTestLanguage
+      runtimeSemanticsFingerprintSegments contract
+        `shouldBe` ["semantic-contract:keiro-dsl/projection-catalog/1", "semantic-contract:keiro-dsl/runtime-semantics/2"]
+      idDomainContractFor contract "ord" `shouldBe` Just (typeIdV7Domain "ord")
+      contractIdDomainContractFor contract "ord" `shouldBe` Just (typeIdV7Domain "ord")
+      fmap (.contractVersion) (nominalEqualityContractForService contract nominal)
+        `shouldBe` Just "keiro-dsl/nominal-equality/2"
+      map (.code) (validateService (checkedServiceForContract contract strictSpec))
+        `shouldContain` [AggregateDuplicateRegister]
 
     it "explains a serialized runtime-profile mismatch" $ do
-      case (Aeson.eitherDecode "{\"languageVersion\":4,\"runtimeSemantics\":\"keiro-dsl/runtime-semantics/2\"}" :: Either String EffectiveLanguageContract) of
+      case (Aeson.eitherDecode "{\"languageVersion\":6,\"runtimeSemantics\":\"keiro-dsl/runtime-semantics/2\"}" :: Either String EffectiveLanguageContract) of
         Left message -> do
-          message `shouldContain` "runtimeSemantics does not match language version 4"
-          message `shouldContain` "keiro-dsl/runtime-semantics/3"
+          message `shouldContain` "runtimeSemantics does not match language version 6"
+          message `shouldContain` "keiro-dsl/runtime-semantics/5"
           message `shouldContain` "keiro-dsl/runtime-semantics/2"
         Right _ -> expectationFailure "expected a runtime-profile mismatch"
 
     it "reports every formerly silent fold-resolution failure and propagates it" $ do
-      baseService <- checkedServiceOf "test/fixtures/id-domain-migration-v3.keiro"
+      baseService <- checkedServiceOf "test/fixtures/current-id-domain.keiro"
       recursiveMapped <- specOf "test/fixtures/mapped-recursive.keiro"
       brokenNominal <- specOf "test/fixtures/nominal-missing-facts.keiro"
       missingInitial <- specOf "test/fixtures/mapped-missing-initial.keiro"
@@ -1595,9 +1534,7 @@ main = hspec $ do
       behaviorKey `shouldBe` "behavior-v1-0128e858fee6f2b3"
 
   describe "source language version" $ do
-    let legacy = "context hospital-capacity\n"
-        declared = "# leading comment\n\nlanguage keiro-dsl 1\ncontext hospital-capacity\n"
-        code source = case parseSource "source.keiro" source of
+    let code source = case parseSource "source.keiro" source of
           Left (SourceLanguageFailure diagnostic) -> Just ((.errorCode) diagnostic)
           _ -> Nothing
         parseRight name source = case parseSource name source of
@@ -1610,8 +1547,6 @@ main = hspec $ do
               unLoc diagnostic.loc `shouldBe` expectedLine
               renderParseFailure failure `shouldSatisfy` T.isInfixOf ("located.keiro:" <> T.pack (show expectedLine) <> ":1:")
             other -> expectationFailure ("expected located source-language failure, got " <> show other)
-        declaredVersionOf DeclaredLanguage {declaredLanguageVersion = version} = Just version
-        declaredVersionOf LegacyUnversioned = Nothing
         orderedSubstrings needles haystack = go (map T.pack needles) (T.pack haystack)
           where
             go [] _ = True
@@ -1619,45 +1554,7 @@ main = hspec $ do
               let (_, suffix) = T.breakOn needle remaining
                in not (T.null suffix) && go rest (T.drop (T.length needle) suffix)
 
-    it "selects declared v1 after comments while preserving semantic equality" $ do
-      legacySource <- parseRight "legacy.keiro" legacy
-      declaredSource <- parseRight "declared.keiro" declared
-      (.spec) legacySource `shouldBe` (.spec) declaredSource
-      (.sourceLanguage) legacySource `shouldBe` LegacyUnversioned
-      declaredVersionOf ((.sourceLanguage) declaredSource) `shouldBe` languageVersion 1
-      effectiveLanguageVersion ((.sourceLanguage) legacySource)
-        `shouldBe` effectiveLanguageVersion ((.sourceLanguage) declaredSource)
-
-    it "threads paired released versions through one checked semantic boundary" $ do
-      let body = T.unlines ["context semantic-pair", "aggregate Counter", "  regs", "  states Open"]
-          v1Text = "language keiro-dsl 1\n" <> body
-          v2Text = "language keiro-dsl 2\n" <> body
-      v1Source <- parseRight "reservation-v1.keiro" v1Text
-      v2Source <- parseRight "reservation-v2.keiro" v2Text
-      let v1Service = checkedSource v1Source
-          v2Service = checkedSource v2Source
-          v1Spec = checkedSpec v1Service
-          v2Spec = checkedSpec v2Service
-          ctx = defaultContext (v1Spec.context)
-          aggregates spec = [aggregate | NAggregate aggregate <- (.nodes) spec]
-      v1Spec `shouldBe` v2Spec
-      Just ((.contractLanguageVersion) (checkedLanguageContract v1Service)) `shouldBe` languageVersion 1
-      Just ((.contractLanguageVersion) (checkedLanguageContract v2Service)) `shouldBe` languageVersion 2
-      effectiveRuntimeSemantics (checkedLanguageContract v1Service)
-        `shouldBe` effectiveRuntimeSemantics (checkedLanguageContract v2Service)
-      validateService v1Service `shouldBe` validateService v2Service
-      scaffoldServiceModules ctx v1Service `shouldBe` scaffoldServiceModules ctx v2Service
-      case (aggregates v1Spec, aggregates v2Spec) of
-        ([v1Aggregate], [v2Aggregate]) -> do
-          aggregateFoldSurfaceForService v1Service v1Aggregate
-            `shouldBe` aggregateFoldSurfaceForService v2Service v2Aggregate
-          aggregateFoldFingerprintForService v1Service v1Aggregate
-            `shouldBe` aggregateFoldFingerprintForService v2Service v2Aggregate
-        other -> expectationFailure ("expected one aggregate per paired source, got " <> show (fmap length other))
-      diffServices v1Service v2Service `shouldBe` []
-      resolvedFold (ReplayImpact.replayImpactServices v1Service v2Service) `shouldBe` ReplayNeutral
-
-    it "retains one effective contract for same-version workspaces and refuses mixed versions" $ do
+    it "composes current workspaces and identifies a retired member before composition" $ do
       let manifest = "service semantic-workspace\nspec domain/a.keiro\nspec domain/b.keiro\n"
           v1Body = "language keiro-dsl 1\ncontext semantic-workspace\n"
           currentBody = "language keiro-dsl 6\ncontext semantic-workspace\n"
@@ -1685,37 +1582,18 @@ main = hspec $ do
         Left failure -> expectationFailure (show failure)
       mixed <- loadWorkspace mixedSource "service.keiro-workspace"
       case mixed of
-        Left (WorkspaceRefused diagnostics) ->
-          map (.code) (NE.toList diagnostics) `shouldContain` [WorkspaceLanguageVersionMismatch]
-        other -> expectationFailure ("expected a mixed-version refusal, got " <> show other)
-
-    it "refuses a source/service contract mismatch before creating the output directory" $ do
-      v1Version <- maybe (expectationFailure "version 1 missing" >> fail "unreachable") pure (languageVersion 1)
-      parsed <- parseRight "semantic-v2.keiro" "language keiro-dsl 2\ncontext semantic-refusal\n"
-      let service = checkedSource parsed
-          ctx = defaultContext "semantic-refusal"
-      modules <- case planTestServiceScaffold ctx service of
-        Left refusals -> expectationFailure (show refusals) >> fail "unreachable"
-        Right planned -> pure planned
-      withTempDirectory "keiro-dsl-semantic-refusal" $ \root -> do
-        let out = root </> "not-created"
-        result <- executeServiceScaffold out False "semantic-v2.keiro" (DeclaredLanguage v1Version noLoc) ctx service modules
-        result `shouldBe` Left [SemanticContractMismatch "source provenance and checked service selected different effective language contracts"]
-        doesDirectoryExist out `shouldReturn` False
-
-    it "retains explicit declarations in source rendering and leaves legacy unversioned" $ do
-      legacySource <- parseRight "legacy.keiro" legacy
-      declaredSource <- parseRight "declared.keiro" declared
-      renderSource legacySource `shouldBe` "context hospital-capacity\n"
-      renderSource declaredSource `shouldBe` "language keiro-dsl 1\ncontext hospital-capacity\n"
-      parseSpec "declared.keiro" declared `shouldBe` Right ((.spec) declaredSource)
+        Left (WorkspaceRefused (diagnostic :| [])) -> do
+          diagnostic.code `shouldBe` WorkspaceMemberParseFailed
+          fmap (.errorCode) diagnostic.sourceLanguageCause `shouldBe` Just RetiredLanguageVersion
+          fmap (.source) diagnostic.sourceLanguageCause `shouldBe` Just "domain/a.keiro"
+        other -> expectationFailure ("expected a retired-member refusal, got " <> show other)
 
     it "classifies invalid, unsupported, duplicate, and misplaced preambles" $ do
       code "language keiro-dsl 0\ncontext hospital-capacity\n" `shouldBe` Just InvalidLanguageVersion
       code "language keiro-dsl nope\ncontext hospital-capacity\n" `shouldBe` Just InvalidLanguageVersion
       code "language keiro-dsl -1\ncontext hospital-capacity\n" `shouldBe` Just InvalidLanguageVersion
       code "language keiro-dsl 999999\ncontext hospital-capacity\n" `shouldBe` Just UnsupportedLanguageVersion
-      code "language keiro-dsl 1\nlanguage keiro-dsl 1\ncontext hospital-capacity\n" `shouldBe` Just DuplicateLanguagePreamble
+      code "language keiro-dsl 6\nlanguage keiro-dsl 6\ncontext hospital-capacity\n" `shouldBe` Just DuplicateLanguagePreamble
       code "context hospital-capacity\nlanguage keiro-dsl 1\n" `shouldBe` Just MisplacedLanguagePreamble
 
     it "preserves contextual identifiers and literal spellings in a checked workspace member" $ do
@@ -1728,15 +1606,21 @@ main = hspec $ do
       loaded <- loadWorkspace workspaceSource "service.keiro-workspace"
       loaded `shouldSatisfy` isRight
 
-    it "keeps duplicate and misplaced preamble diagnostics on their grammar lines" $ do
-      sourceFailureAt DuplicateLanguagePreamble 2 "language keiro-dsl 1\nlanguage keiro-dsl 1\ncontext located\n"
-      sourceFailureAt MisplacedLanguagePreamble 3 "context located\nid language prefix=lang\nlanguage keiro-dsl 1\n"
-
-    it "reports Language 6 duplicate and misplaced declarations at their preambles" $ do
+    it "reports retired, missing, duplicate, misplaced, malformed and zero preambles at their source lines" $ do
+      let cases =
+            [ ("language-v1.keiro", RetiredLanguageVersion, 1),
+              ("language-legacy.keiro", MissingLanguageDeclaration, 1),
+              ("language-duplicate.keiro", DuplicateLanguagePreamble, 2),
+              ("language-misplaced.keiro", MisplacedLanguagePreamble, 2),
+              ("language-malformed.keiro", InvalidLanguageVersion, 1),
+              ("language-zero.keiro", InvalidLanguageVersion, 1)
+            ]
+      forM_ cases $ \(fixture, diagnostic, lineNumber) ->
+        readTestText ("test/fixtures/" <> fixture) >>= sourceFailureAt diagnostic lineNumber
       let header = "language keiro-dsl 6"
           body = "context preamble-proof"
-      sourceFailureAt DuplicateLanguagePreamble 2 (T.unlines [header, header, body])
       sourceFailureAt MisplacedLanguagePreamble 3 (T.unlines [body, "id language prefix=lang", header])
+      sourceFailureAt MissingLanguageDeclaration 2 (T.unlines ["# language keiro-dsl 6", body, "id language prefix=lang"])
 
     it "distinguishes Language 6 grammar and semantic failures and attributes invalid workspace members" $ do
       let member = "domain/invalid.keiro"
@@ -1783,14 +1667,14 @@ main = hspec $ do
       case parseSource "unregistered.keiro" "language keiro-dsl 999999\nthis is not a v2 body\n" of
         Left failure@(SourceLanguageFailure diagnostic) -> do
           (.errorCode) diagnostic `shouldBe` UnsupportedLanguageVersion
-          renderParseFailure failure `shouldSatisfy` T.isInfixOf "supported versions: 1, 2, 3, 4, 5"
+          renderParseFailure failure `shouldSatisfy` T.isInfixOf "supported versions: 6"
           renderParseFailure failure `shouldNotSatisfy` T.isInfixOf "expecting `context`"
         other -> expectationFailure ("expected source-language failure, got " <> show other)
 
-    it "accepts and canonically round-trips nominal declarations only in v2" $ do
+    it "accepts and canonically round-trips nominal declarations in Language 6" $ do
       let nominalSource =
             T.unlines
-              [ "language keiro-dsl 2",
+              [ "language keiro-dsl 6",
                 "context orders",
                 "id OrderId prefix=ord using {",
                 "  haskell package=orders-domain module=Orders.Id type=OrderId",
@@ -1821,15 +1705,10 @@ main = hspec $ do
       length ((.nominalScalars) ((.spec) parsed)) `shouldBe` 1
       parseSource "nominal-round-trip.keiro" (renderSource parsed) `shouldBe` Right parsed
 
-    it "reports successor nominal syntax as one language-version diagnostic under v1 and legacy" $ do
-      let body = "context orders\nmapped nominal AccountNumber : Text {}\n"
-      code ("language keiro-dsl 1\n" <> body) `shouldBe` Just LanguageFeatureRequiresVersion
-      code body `shouldBe` Just LanguageFeatureRequiresVersion
-
-    it "parses and canonically round-trips field aliases only in language 4" $ do
-      let v4Source =
+    it "parses and canonically round-trips field aliases in Language 6" $ do
+      let source =
             T.unlines
-              [ "language keiro-dsl 4",
+              [ "language keiro-dsl 6",
                 "context aliases",
                 "aggregate Order",
                 "  regs",
@@ -1844,8 +1723,7 @@ main = hspec $ do
                 "  }",
                 "}"
               ]
-          v3Source = T.replace "language keiro-dsl 4" "language keiro-dsl 3" v4Source
-      parsed <- parseRight "field-aliases.keiro" v4Source
+      parsed <- parseRight "field-aliases.keiro" source
       parseSource "field-aliases-round-trip.keiro" (renderSource parsed) `shouldBe` Right parsed
       case (.nodes) ((.spec) parsed) of
         [NAggregate aggregate, NContract contract] -> do
@@ -1861,59 +1739,6 @@ main = hspec $ do
                 `shouldBe` ("region", Just "serviceRegion", Just "region_code", Loc 12)
             fields -> expectationFailure ("unexpected contract alias fields: " <> show fields)
         nodes -> expectationFailure ("unexpected alias nodes: " <> show nodes)
-      code v3Source `shouldBe` Just LanguageFeatureRequiresVersion
-
-    it "attributes every successor feature gate to its owning grammar production" $ do
-      let featureFailureAt expectedLine source =
-            case parseSource "feature.keiro" source of
-              Left (SourceLanguageFailure diagnostic) -> do
-                (.errorCode) diagnostic `shouldBe` LanguageFeatureRequiresVersion
-                unLoc ((.loc) diagnostic) `shouldBe` expectedLine
-              other -> expectationFailure ("expected a located feature gate, got " <> show other)
-          aggregateWith clause =
-            T.unlines
-              [ "language keiro-dsl 1",
-                "context feature-gates",
-                "aggregate Account",
-                "  regs",
-                "    balance Text = \"0\"",
-                "  states Open",
-                "  command Adjust { amount:Text }",
-                "  event Adjusted = fields(Adjust)",
-                "  Open -- Adjust --> " <> clause <> " ; emit Adjusted ; goto Open"
-              ]
-      featureFailureAt 3 (T.unlines ["language keiro-dsl 1", "context feature-gates", "id AccountId prefix=acct using {"])
-      featureFailureAt 3 (T.unlines ["language keiro-dsl 1", "context feature-gates", "mapped nominal AccountNumber : Text {}"])
-      featureFailureAt 5 (T.unlines ["language keiro-dsl 1", "context feature-gates", "aggregate Account", "  regs", "    balance Integer = 0", "  states Open"])
-      featureFailureAt 9 (aggregateWith "guard reg.balance == cmd.amount")
-      featureFailureAt 9 (aggregateWith "implementation hole")
-
-    it "reports a declaration-only rewrite without semantic, generated, fold, or replay impact" $ do
-      fixture <- readTestText "test/fixtures/language-v1.keiro"
-      let legacyFixture = T.unlines (drop 1 (T.lines fixture))
-      legacySource <- parseRight "legacy.keiro" legacyFixture
-      declaredSource <- parseRight "declared.keiro" fixture
-      let oldSpec = (.spec) legacySource
-          newSpec = (.spec) declaredSource
-          changes = diffSources legacySource declaredSource
-          vectors = [kind.vector | change <- changes, let kind = workspaceChangeKind change]
-      map changeCode changes `shouldBe` [SourceLanguageDeclarationChanged]
-      legacyDiffSpecs oldSpec newSpec `shouldBe` []
-      vectors `shouldSatisfy` all (\compatibility -> all ((== VCompatible) . (`verdictFor` compatibility)) [minBound .. maxBound])
-      case changes of
-        [change] ->
-          remediationFor ((workspaceChangeKind change).context) SourceLanguageDeclarationChanged
-            `shouldBe` (RemedyNoSemanticAction :| [])
-        _ -> expectationFailure "expected one source-language change"
-      let legacyGeneratedSurface spec =
-            [ ((.path) scaffoldModule, (.text) scaffoldModule, (.kind) scaffoldModule)
-            | scaffoldModule <- scaffoldModules (defaultContext (spec.context)) spec
-            ]
-          legacyFoldFingerprint spec aggregate = aggregateFoldFingerprintForService (legacyCheckedService spec) aggregate
-      legacyGeneratedSurface oldSpec `shouldBe` legacyGeneratedSurface newSpec
-      [legacyFoldFingerprint oldSpec aggregate | NAggregate aggregate <- (.nodes) oldSpec]
-        `shouldBe` [legacyFoldFingerprint newSpec aggregate | NAggregate aggregate <- (.nodes) newSpec]
-      legacyReplayImpactSpecs oldSpec newSpec `shouldBe` ReplayNeutral
 
     it "exposes stable Language 6 support in source and workspace JSON inspection" $ do
       (sourceCode, sourceOut, sourceErr) <- runKeiroDsl ["inspect", "test/fixtures/reservation.keiro", "--format=json"]
@@ -1936,18 +1761,11 @@ main = hspec $ do
       workspaceOut `shouldContain` "\"languageSupport\":\"stable\""
       workspaceOut `shouldSatisfy` orderedSubstrings ["domain/project-artifact.keiro", "domain/project.keiro", "domain/shared.keiro"]
 
-    it "checks v1 and inspects legacy explicitly" $ do
-      (v1Code, v1Out, v1Err) <- runKeiroDsl ["check", "test/fixtures/language-v1.keiro"]
-      v1Code `shouldBe` ExitSuccess
-      v1Out `shouldBe` "OK\n"
-      v1Err `shouldContain` "language contract: effective keiro-dsl 1 (declared, compatibility-only, runtime semantics keiro-dsl/runtime-semantics/1)"
-      (legacyCode, legacyOut, legacyErr) <- runKeiroDsl ["inspect", "test/fixtures/language-legacy.keiro", "--format=json"]
-      legacyCode `shouldBe` ExitSuccess
-      legacyErr `shouldContain` "warning[DeprecatedLanguageVersion]"
-      legacyOut `shouldContain` "\"sourceForm\":\"legacy-unversioned\""
-      legacyOut `shouldContain` "\"declaredLanguageVersion\":null"
-      legacyOut `shouldContain` "\"effectiveLanguageVersion\":1"
-      legacyOut `shouldContain` "\"languageSupport\":\"compatibility-only\""
+    it "inspects current sources and refuses an unversioned source" $ do
+      (status, stdoutText, stderrText) <- runKeiroDsl ["inspect", "test/fixtures/language-legacy.keiro", "--format=json"]
+      status `shouldBe` ExitFailure 1
+      stdoutText `shouldBe` ""
+      stderrText `shouldContain` "MissingLanguageDeclaration"
 
     it "checks and scaffolds contextual language identifiers through the CLI" $ do
       let sourcePath = "test/fixtures/language-identifier-language6.keiro"
@@ -1959,24 +1777,6 @@ main = hspec $ do
         (scaffoldCode, _, scaffoldErr) <- runKeiroDsl ["scaffold", sourcePath, "--out", out]
         scaffoldCode `shouldBe` ExitSuccess
         scaffoldErr `shouldContain` "firewall: OK"
-
-    it "notices only the working-tree contract during diff" $
-      withTempDirectory "keiro-dsl-language-diff" $ \repository -> do
-        source <- readTestText "test/fixtures/language-v1.keiro"
-        TIO.writeFile (repository </> "language.keiro") source
-        let git arguments = readProcessWithExitCode "git" ("-C" : repository : arguments) ""
-        forM_
-          [ ["init", "--quiet"],
-            ["add", "language.keiro"],
-            ["-c", "user.name=keiro-dsl-test", "-c", "user.email=keiro-dsl-test@example.invalid", "commit", "--quiet", "-m", "test: capture language contract baseline"]
-          ]
-          $ \arguments -> do
-            (gitCode, gitOut, gitErr) <- git arguments
-            unless (gitCode == ExitSuccess) (expectationFailure (gitOut <> gitErr))
-        (diffCode, _, diffErr) <- withCurrentDirectory repository (runKeiroDsl ["diff", "language.keiro", "--since", "HEAD"])
-        diffCode `shouldBe` ExitSuccess
-        T.count "language contract:" (T.pack diffErr) `shouldBe` 1
-        diffErr `shouldContain` "language contract: effective keiro-dsl 1 (declared, compatibility-only, runtime semantics keiro-dsl/runtime-semantics/1)"
 
     it "preserves a workspace member's source-selection code beneath outer attribution" $ do
       let manifest = "service demo\nspec domain/future.keiro\n"
@@ -1991,26 +1791,6 @@ main = hspec $ do
           renderWorkspaceDiagnostic "service.keiro-workspace" diagnostic
             `shouldSatisfy` T.isInfixOf "UnsupportedLanguageVersion"
         other -> expectationFailure ("expected one attributed source-language refusal, got " <> show other)
-
-    it "attributes a workspace provenance-only diff to the changed member" $ do
-      workspace <- shouldComposeWorkspace canonicalWorkspacePath
-      case (.members) workspace of
-        firstMember : remaining -> do
-          let changedMember =
-                WorkspaceMember
-                  { path = firstMember.path,
-                    spec = firstMember.spec,
-                    sourceLanguage = LegacyUnversioned,
-                    sourceIndex = firstMember.sourceIndex,
-                    lineBase = firstMember.lineBase,
-                    lineCount = firstMember.lineCount
-                  }
-              changedWorkspace = workspaceWithMembers (changedMember : remaining) workspace
-              changes = diffWorkspaces workspace changedWorkspace
-          map (changeCode . (.change)) changes `shouldBe` [SourceLanguageDeclarationChanged]
-          map (fmap (.file) . (.declarationSite)) changes `shouldBe` [Just ((.path) firstMember)]
-          map (.change) changes `shouldSatisfy` all (not . gatedBreaking (gateWith [minBound .. maxBound]))
-        _ -> expectationFailure "canonical workspace had no member"
 
   describe "typed-domain-outcomes" $ do
     it "parses, validates, and canonically round-trips the complete language-5 fixture" $ do
@@ -2159,7 +1939,7 @@ main = hspec $ do
         Left failure -> expectationFailure (T.unpack (renderParseFailure failure))
         Right parsed -> validateService (checkedSource parsed) `shouldBe` []
 
-  describe "language-5 projection catalogs" $ do
+  describe "projection catalogs" $ do
     it "rejects explicit physical coordinates on a catalog-bound read model" $ do
       errorCodesOf "test/fixtures/catalog-readmodel-physical-override.keiro"
         `shouldReturn` [CatalogReadModelPhysicalOverride]
@@ -2238,7 +2018,7 @@ main = hspec $ do
       map (.name) owners `shouldBe` ["order_summary_writer", "shipment_writer", "audit_writer"]
       map (.checkpointOnMissing) owners `shouldBe` [[], [], [CheckpointFromCurrentHead]]
 
-    it "validates and truthfully lowers every Language 5 delivery/freshness capability" $ do
+    it "validates and lowers current delivery and freshness policies" $ do
       entireSource <- readTestText "test/fixtures/mapped-readmodel.keiro"
       categorySource <- readTestText "test/fixtures/declarative-router/valid.keiro"
       immediateSource <- readTestText "test/fixtures/projection-catalog.keiro"
@@ -2293,20 +2073,7 @@ main = hspec $ do
       missingCursorCodes `shouldContain` [CatalogAsyncIdentityMissing]
       missingCursorCodes `shouldContain` [CatalogQueryWaitWithoutCompatibleCursor]
 
-      mappedSource <- mappedConsumerSurfaceSource
-      let implicitOwner =
-            T.replace
-              "  wire kind=ctorName fields=camelCase schemaVersion=1\n"
-              "  wire kind=ctorName fields=camelCase schemaVersion=1\n\n  projection ArtifactLookup key=currentArtifact\n    status-map { ArtifactObserved=>observed }\n"
-              ( T.replace
-                  "freshness = immediate"
-                  "freshness = wait-for-head category \"catalog\""
-                  mappedSource
-              )
-      implicitCodes <- codesFor "projection-freshness-implicit-owner.keiro" implicitOwner
-      implicitCodes `shouldContain` [CatalogQueryWaitWithoutCompatibleCursor]
-
-    it "rejects the earlier Language 5 spellings with migration guidance" $ do
+    it "rejects former projection policy clauses with migration guidance" $ do
       source <- readTestText "test/fixtures/projection-catalog.keiro"
       let failureText name candidate = case parseSource name candidate of
             Left failure -> pure (renderParseFailure failure)
@@ -2838,27 +2605,7 @@ main = hspec $ do
           Left failure -> expectationFailure (T.unpack (renderParseFailure failure)) >> fail "unreachable"
           Right value -> pure value
 
-    it "registers language 3 as the first enforced runtime contract" $ do
-      parsed <- case parseSource "id-domain-v3.keiro" "language keiro-dsl 3\ncontext id-domain\n" of
-        Left failure -> expectationFailure (T.unpack (renderParseFailure failure)) >> fail "unreachable"
-        Right value -> pure value
-      let contract = checkedLanguageContract (checkedSource parsed)
-      effectiveRuntimeSemantics contract `shouldBe` "keiro-dsl/runtime-semantics/2"
-      (.contractLanguageVersion) contract `shouldBe` maybe (error "missing v3") id (languageVersion 3)
-      idDomainContractFor contract "req" `shouldSatisfy` (/= Nothing)
-
-    it "registers language 4 as contract admission semantics without changing aggregate ID admission" $ do
-      v3 <- parseRight "id-domain-v3.keiro" "language keiro-dsl 3\ncontext id-domain\n"
-      v4 <- parseRight "id-domain-v4.keiro" "language keiro-dsl 4\ncontext id-domain\n"
-      let v3Contract = checkedLanguageContract (checkedSource v3)
-          v4Contract = checkedLanguageContract (checkedSource v4)
-      effectiveRuntimeSemantics v4Contract `shouldBe` "keiro-dsl/runtime-semantics/3"
-      (.contractLanguageVersion) v4Contract `shouldBe` maybe (error "missing v4") id (languageVersion 4)
-      idDomainContractFor v4Contract "req" `shouldBe` idDomainContractFor v3Contract "req"
-      contractIdDomainContractFor v3Contract "req" `shouldBe` Nothing
-      contractIdDomainContractFor v4Contract "req" `shouldBe` Just (typeIdV7Domain "req")
-
-    it "gates explicit admission syntax to language 6 and round-trips its checked choice" $ do
+    it "round-trips explicit admission and its checked choice" $ do
       let explicitSource versionNumber =
             T.unlines
               [ "language keiro-dsl " <> T.pack (show versionNumber),
@@ -2870,11 +2617,6 @@ main = hspec $ do
         [declaration] -> (.admission) declaration `shouldBe` TypeIdV5OrV7
         declarations -> expectationFailure ("expected one ID declaration, got " <> show (length declarations))
       parseSource "explicit-id-admission-round-trip.keiro" (renderSource parsed) `shouldBe` Right parsed
-      parseSource "explicit-id-admission-v5.keiro" (explicitSource (5 :: Int))
-        `shouldSatisfy` \case
-          Left (SourceLanguageFailure diagnostic) -> (.errorCode) diagnostic == LanguageFeatureRequiresVersion
-          Left _ -> False
-          Right _ -> False
 
     it "constructs typed KindIDs only after the frozen four-way admission policy" $ do
       let valid = "req_01h455vb4pex5vsknk084sn02q"
@@ -2916,7 +2658,7 @@ main = hspec $ do
         Left IdDomainVariantNotRfc4122 {} -> True
         _ -> False
 
-    it "validates contract TypeID prefixes only at the language-4 boundary" $ do
+    it "validates contract TypeID prefixes under the current language" $ do
       let source versionNumber =
             T.unlines
               [ "language keiro-dsl " <> T.pack (show versionNumber),
@@ -2930,30 +2672,14 @@ main = hspec $ do
                 "  }",
                 "}"
               ]
-      v3 <- parseRight "contract-prefix-v3.keiro" (source (3 :: Int))
-      v4 <- parseRight "contract-prefix-v4.keiro" (source (4 :: Int))
-      validateService (checkedSource v3) `shouldBe` []
-      case validateService (checkedSource v4) of
+      parsed <- parseRight "contract-prefix.keiro" (source (6 :: Int))
+      case validateService (checkedSource parsed) of
         [diagnostic] -> do
           (.code) diagnostic `shouldBe` ContractInvalidTypeIdPrefix
           (.line) diagnostic `shouldBe` 8
           (.message) diagnostic `shouldSatisfy` T.isInfixOf "contract 'emergency' event 'IncidentDeclared' field 'incidentId'"
           (.message) diagnostic `shouldSatisfy` T.isInfixOf "invalid TypeID prefix 'Bad'"
         diagnostics -> expectationFailure ("expected one invalid contract prefix diagnostic, got " <> show diagnostics)
-
-    it "keeps version-3 and version-4 aggregate fold and replay semantics equal" $ do
-      v3Text <- readTestText "test/fixtures/id-domain-migration-v3.keiro"
-      v3 <- parseRight "fold-v3.keiro" v3Text
-      v4 <- parseRight "fold-v4.keiro" (T.replace "language keiro-dsl 3" "language keiro-dsl 4" v3Text)
-      let v3Service = checkedSource v3
-          v4Service = checkedSource v4
-          fingerprints service =
-            [ aggregateFoldFingerprintForService service aggregate
-            | NAggregate aggregate <- (.nodes) (checkedSpec service)
-            ]
-      fingerprints v4Service `shouldBe` fingerprints v3Service
-      diffServices v3Service v4Service `shouldBe` []
-      resolvedFold (ReplayImpact.replayImpactServices v3Service v4Service) `shouldBe` ReplayNeutral
 
     it "keeps runtime validation and the exact Keiki text image in agreement" $ do
       let contract = typeIdV7Domain "req"
@@ -3110,9 +2836,8 @@ main = hspec $ do
       assertChanged nestedWide nestedV7 "retained UUIDv5 history may stop decoding"
 
     it "enforces the same contract before consumer binding conversion and explains its version" $ do
-      v2Source <- readTestText "test/fixtures/nominal-scalars.keiro"
-      let v3Text = T.replace "language keiro-dsl 2" "language keiro-dsl 3" v2Source
-      parsed <- case parseSource "nominal-scalars-v3.keiro" v3Text of
+      source <- readTestText "test/fixtures/nominal-scalars.keiro"
+      parsed <- case parseSource "nominal-scalars.keiro" source of
         Left failure -> expectationFailure (T.unpack (renderParseFailure failure)) >> fail "unreachable"
         Right value -> pure value
       let service = checkedSource parsed
@@ -3137,44 +2862,10 @@ main = hspec $ do
       renderBindingObligations (spec.context) obligations
         `shouldSatisfy` T.isInfixOf "id-domain-contract: \"keiro-dsl/id-domain/typeid-v7/1\""
 
-    it "reports adoption by boundary, invalidates snapshots, and preserves replay compatibility" $ do
-      v2Text <- readTestText "test/fixtures/id-domain-migration-v3.keiro"
-      let oldText = T.replace "language keiro-dsl 3" "language keiro-dsl 2" v2Text
-      oldSource <- case parseSource "id-domain-migration-v2.keiro" oldText of
-        Left failure -> expectationFailure (T.unpack (renderParseFailure failure)) >> fail "unreachable"
-        Right value -> pure value
-      newSource <- case parseSource "id-domain-migration-v3.keiro" v2Text of
-        Left failure -> expectationFailure (T.unpack (renderParseFailure failure)) >> fail "unreachable"
-        Right value -> pure value
-      let oldService = checkedSource oldSource
-          newService = checkedSource newSource
-          changes = diffSources oldSource newSource
-          findings = [kindOfChange change | change <- changes, changeCode change == IdDomainContractChanged]
-      length findings `shouldBe` 1
-      forM_ findings $ \finding -> do
-        verdictFor PrivateHistoryRead (finding.vector) `shouldBe` VCompatible
-        verdictFor OldBinaryReadNewEvents (finding.vector) `shouldBe` VCompatible
-        verdictFor SnapshotHydration (finding.vector) `shouldBe` VAdvisory
-        verdictFor PublicConsumer (finding.vector) `shouldBe` VBreaking
-        verdictFor PersistedIdentity (finding.vector) `shouldBe` VCompatible
-        verdictFor ConsumerBuild (finding.vector) `shouldBe` VAdvisory
-        (.detail) finding `shouldSatisfy` T.isInfixOf "historical event replay retains its legacy decoder"
-        remediationFor (finding.context) ((.code) finding)
-          `shouldBe` RemedyDeploymentOrder RolloutProducerLast :| [RemedyStateCodecBump, RemedyRecompileConsumers, RemedyRunConformance]
-      [(.detail) finding | change <- changes, changeCode change == SourceLanguageDeclarationChanged, let finding = kindOfChange change]
-        `shouldSatisfy` all (T.isInfixOf "effective runtime semantics changed")
-      idDomainIdentitiesForService oldService `shouldBe` []
-      idDomainIdentitiesForService newService
-        `shouldSatisfy` any (T.isInfixOf "contract=keiro-dsl/id-domain/typeid-v7/1")
-      resolvedFold (ReplayImpact.replayImpactServices oldService newService) `shouldSatisfy` \case
-        ReplayImpact.ReplayAffected impacts ->
-          maybe False (.includeSnapshotStreams) (Map.lookup "OrderBook" impacts)
-        ReplayImpact.ReplayNeutral -> False
-
     it "keeps the raw constructor outside the compiled public module surface" $
       withTempDirectory "keiro-dsl-id-domain-hidden-constructor" $ \out -> do
-        sourceText <- readTestText "test/fixtures/id-domain-migration-v3.keiro"
-        parsed <- case parseSource "id-domain-migration-v3.keiro" sourceText of
+        sourceText <- readTestText "test/fixtures/current-id-domain.keiro"
+        parsed <- case parseSource "current-id-domain.keiro" sourceText of
           Left failure -> expectationFailure (T.unpack (renderParseFailure failure)) >> fail "unreachable"
           Right value -> pure value
         let service = checkedSource parsed
@@ -3183,7 +2874,7 @@ main = hspec $ do
             modules = scaffoldServiceModules ctx service
             attempt = out </> "Attempt.hs"
             ghcOutput = out </> ".ghc"
-        result <- executeServiceScaffold out False "id-domain-migration-v3.keiro" ((.sourceLanguage) parsed) ctx service modules
+        result <- executeServiceScaffold out False "current-id-domain.keiro" ((.sourceLanguage) parsed) ctx service modules
         result `shouldSatisfy` isRight
         recordContents <- TIO.readFile (out </> recordFileName (spec.context))
         record <- case parseRecord recordContents of
@@ -3228,19 +2919,18 @@ main = hspec $ do
         exitCode `shouldSatisfy` (/= ExitSuccess)
         (standardOutput <> standardError) `shouldContain` "OrderId"
 
-    it "emits one enforced nominal owner for a version-3 workspace" $ do
+    it "emits one enforced nominal owner for the current workspace" $ do
       manifest <- readTestText "test/fixtures/workspace-nominals/service.keiro-workspace"
       shared <- readTestText "test/fixtures/workspace-nominals/domain/shared.keiro"
       project <- readTestText "test/fixtures/workspace-nominals/domain/project.keiro"
       artifact <- readTestText "test/fixtures/workspace-nominals/domain/project-artifact.keiro"
-      let v3 = T.replace "language keiro-dsl 2" "language keiro-dsl 3"
-          source =
+      let source =
             memoryContentSource
               ( Map.fromList
                   [ ("service.keiro-workspace", manifest),
-                    ("domain/shared.keiro", v3 shared),
-                    ("domain/project.keiro", v3 project),
-                    ("domain/project-artifact.keiro", v3 artifact)
+                    ("domain/shared.keiro", shared),
+                    ("domain/project.keiro", project),
+                    ("domain/project-artifact.keiro", artifact)
                   ]
               )
       loaded <- loadWorkspace source "service.keiro-workspace"
@@ -3255,7 +2945,7 @@ main = hspec $ do
       length (filter (== "Generated/WorkspaceNominalProof/Nominals/Internal.hs") paths) `shouldBe` 1
       forM_ [(.text) value | (value, _) <- (.modules) plan, "/Domain.hs" `T.isSuffixOf` T.pack ((.path) value)] $ \domainText ->
         domainText `shouldSatisfy` (not . T.isInfixOf "ProjectId (..)")
-      withTempDirectory "keiro-dsl-v3-workspace-record" $ \out -> do
+      withTempDirectory "keiro-dsl-current-workspace-record" $ \out -> do
         emitted <- executeWorkspaceScaffold out False plan
         emitted `shouldSatisfy` isRight
         recordContents <- TIO.readFile (out </> workspaceRecordFileName ((.service) workspace))
@@ -3267,9 +2957,8 @@ main = hspec $ do
           `shouldSatisfy` any (T.isInfixOf "keiro-dsl/id-domain/typeid-v7/1")
 
     it "emits an abstract public ID, an internal legacy seam, and exact equality" $ do
-      v2Source <- readTestText "test/fixtures/aggregate-scalar-expressions-v2.keiro"
-      let v3Source = T.replace "language keiro-dsl 2" "language keiro-dsl 3" v2Source
-      parsed <- case parseSource "aggregate-scalar-expressions-v3.keiro" v3Source of
+      source <- readTestText "test/fixtures/aggregate-scalar-expressions-v2.keiro"
+      parsed <- case parseSource "aggregate-scalar-expressions-v2.keiro" source of
         Left failure -> expectationFailure (T.unpack (renderParseFailure failure)) >> fail "unreachable"
         Right value -> pure value
       let service = checkedSource parsed
@@ -3387,7 +3076,7 @@ main = hspec $ do
     it "pins every readable operator, equal-precedence child position, and bare Boolean guard" $ do
       let source =
             T.unlines
-              [ "language keiro-dsl 2",
+              [ "language keiro-dsl 6",
                 "context readable-renderer",
                 "enum RenderStatus { Ready=ready Waiting=waiting }",
                 "aggregate Renderer",
@@ -3473,7 +3162,7 @@ main = hspec $ do
     it "suffixes normalized projection-alias collisions deterministically" $ do
       let source =
             T.unlines
-              [ "language keiro-dsl 2",
+              [ "language keiro-dsl 6",
                 "context projection-alias-collision",
                 "mapped structural record AliasCollision {",
                 "  haskell package=keiro-dsl module=Renderer.Domain type=AliasCollision",
@@ -3610,7 +3299,7 @@ main = hspec $ do
     it "rejects cross-command fields(Command) output before scaffolding" $ do
       let source =
             T.unlines
-              [ "language keiro-dsl 2",
+              [ "language keiro-dsl 6",
                 "context output-command-mismatch",
                 "aggregate Account",
                 "  regs",
@@ -3633,7 +3322,7 @@ main = hspec $ do
     it "rejects Int arithmetic and mixed numeric operands before scaffolding" $ do
       let source =
             T.unlines
-              [ "language keiro-dsl 2",
+              [ "language keiro-dsl 6",
                 "context scalar-errors",
                 "aggregate Counter",
                 "  regs",
@@ -3653,7 +3342,7 @@ main = hspec $ do
     it "rejects nominal type confusion and unqualified enum values at source checking" $ do
       let source =
             T.unlines
-              [ "language keiro-dsl 2",
+              [ "language keiro-dsl 6",
                 "context nominal-type-confusion",
                 "id OrderId prefix=ord",
                 "id UserId prefix=usr",
@@ -3684,7 +3373,7 @@ main = hspec $ do
     it "rejects machine-Int arithmetic at both platform bounds" $ do
       let source =
             T.unlines
-              [ "language keiro-dsl 2",
+              [ "language keiro-dsl 6",
                 "context scalar-int-bounds",
                 "aggregate Counter",
                 "  regs",
@@ -3705,7 +3394,7 @@ main = hspec $ do
     it "rejects predicate-valued Bool writes that Keiki cannot represent as scalar terms" $ do
       let source =
             T.unlines
-              [ "language keiro-dsl 2",
+              [ "language keiro-dsl 6",
                 "context scalar-bool-write",
                 "aggregate Flag",
                 "  regs",
@@ -3724,7 +3413,7 @@ main = hspec $ do
     it "requires explicit roots for a same-named register and command field" $ do
       let source =
             T.unlines
-              [ "language keiro-dsl 2",
+              [ "language keiro-dsl 6",
                 "context scalar-ambiguity",
                 "aggregate Counter",
                 "  regs",
@@ -3743,7 +3432,7 @@ main = hspec $ do
     it "enforces exclusive Hole ownership and preserves its canonical spelling" $ do
       let source =
             T.unlines
-              [ "language keiro-dsl 2",
+              [ "language keiro-dsl 6",
                 "context scalar-hole",
                 "aggregate Counter",
                 "  regs",
@@ -3766,7 +3455,7 @@ main = hspec $ do
     it "generates a stable per-transition Hole boundary and fold token" $ do
       let source =
             T.unlines
-              [ "language keiro-dsl 2",
+              [ "language keiro-dsl 6",
                 "context scalar-hole",
                 "aggregate Counter",
                 "  regs",
@@ -3927,7 +3616,7 @@ main = hspec $ do
         Right _ -> expectationFailure "compatibility line-only provenance fabricated exact behavior columns"
 
     it "omits the context source map when no behavior contract can import it" $ do
-      spec <- parseInlineSpec "<no-behavior>" "language keiro-dsl 4\ncontext no-behavior\n"
+      spec <- parseInlineSpec "<no-behavior>" "language keiro-dsl 6\ncontext no-behavior\n"
       modules <- either (\refusals -> expectationFailure (show refusals) >> fail "unreachable") pure (planTestScaffold (defaultContext "no-behavior") spec)
       map (.path) modules `shouldSatisfy` all (not . T.isSuffixOf "BehaviorSourceMap.hs" . T.pack)
       map (.path) modules `shouldSatisfy` all (not . T.isSuffixOf "BehaviorContract.hs" . T.pack)
@@ -3936,7 +3625,7 @@ main = hspec $ do
       spec <-
         parseInlineSpec "<transition-layout>" $
           T.unlines
-            [ "language keiro-dsl 4",
+            [ "language keiro-dsl 6",
               "context transition-layout",
               "aggregate Journey",
               "  regs",
@@ -4025,28 +3714,6 @@ main = hspec $ do
       [diagnostic | diagnostic <- validateSpec spec, (.code) diagnostic == GeneratedOccurrenceCollision]
         `shouldSatisfy` (not . null)
 
-    it "keeps legacy version-1 initial probes unchanged" $ do
-      spec <-
-        parseInlineSpec "<legacy-probes>" $
-          T.unlines
-            [ "language keiro-dsl 1",
-              "context legacy-probes",
-              "aggregate Journey",
-              "  regs",
-              "  states Empty Active",
-              "  command Start { current:Bool }",
-              "  event Started = fields(Start)",
-              "  Empty -- Start --> emit Started ; goto Active"
-            ]
-      aggregate <- case [value | NAggregate value <- (.nodes) spec] of
-        [value] -> pure value
-        _ -> expectationFailure "expected one legacy aggregate" >> fail "unreachable"
-      let harness = generatedTextEndingIn "Harness.hs" (harnessFor (defaultContext spec.context) spec aggregate)
-      harness `shouldSatisfy` T.isInfixOf "import LegacyProbes.Journey.Holes (journeyTransducer)"
-      harness `shouldSatisfy` T.isInfixOf "case step journeyTransducer (JourneyEmpty, initialJourneyRegs) (Start (StartData False)) of"
-      harness `shouldSatisfy` T.isInfixOf "forwardReplayStart"
-      harness `shouldSatisfy` (not . T.isInfixOf "behaviorObligationReport")
-
     it "keeps the history-dependent fixture byte-identical across repeat scaffolds" $ do
       withTempDirectory "keiro-dsl-history-dependent" $ \out -> do
         let arguments = ["scaffold", "test/fixtures/history-dependent-holes.keiro", "--out", out]
@@ -4063,7 +3730,7 @@ main = hspec $ do
       let journey secondBody =
             parseInlineSpec "<initial-helper-collision>" $
               T.unlines
-                [ "language keiro-dsl 4",
+                [ "language keiro-dsl 6",
                   "context helper-collision",
                   "aggregate Journey",
                   "  regs",
@@ -4086,7 +3753,7 @@ main = hspec $ do
         checkedServiceFromText
           "<sample-helper-collision>"
           ( T.unlines
-              [ "language keiro-dsl 4",
+              [ "language keiro-dsl 6",
                 "context helper-collision",
                 "id ObservedAt prefix=obs",
                 "aggregate Journey",
@@ -4202,7 +3869,7 @@ main = hspec $ do
       invalid <-
         parseInlineSpec "<eventless-change>" $
           T.unlines
-            [ "language keiro-dsl 2",
+            [ "language keiro-dsl 6",
               "context eventless-change",
               "aggregate Counter",
               "  regs",
@@ -4215,7 +3882,7 @@ main = hspec $ do
       valid <-
         parseInlineSpec "<eventless-noop>" $
           T.unlines
-            [ "language keiro-dsl 2",
+            [ "language keiro-dsl 6",
               "context eventless-noop",
               "aggregate Counter",
               "  regs",
@@ -4231,7 +3898,7 @@ main = hspec $ do
       duplicate <-
         parseInlineSpec "<duplicate-behavior>" $
           T.unlines
-            [ "language keiro-dsl 2",
+            [ "language keiro-dsl 6",
               "context duplicate-behavior",
               "aggregate Counter",
               "  regs",
@@ -4250,15 +3917,14 @@ main = hspec $ do
     it "round-trips additive single-file and workspace behavior rows with member ownership" $ do
       spec <- specOf "test/fixtures/behavior-complete.keiro"
       requirements <- either (\errors -> expectationFailure (show errors) >> pure []) pure (Behavior.deriveBehaviorRequirements spec)
-      version <- maybe (expectationFailure "language version 2 was not constructible" >> fail "unreachable") pure (languageVersion 2)
       let rows = Behavior.behaviorRecordRows requirements
           singleRecord =
             ScaffoldRecord
               { specPath = "behavior-complete.keiro",
                 moduleRoot = "",
                 layout = "prefixed",
-                sourceLanguage = DeclaredLanguage version noLoc,
-                languageContract = effectiveLanguageContract (DeclaredLanguage version noLoc),
+                sourceLanguage = currentTestLanguage,
+                languageContract = effectiveLanguageContract (currentTestLanguage),
                 namingEdition = IdiomaticNamingV1,
                 moduleRoles = [],
                 files = [],
@@ -4451,8 +4117,8 @@ main = hspec $ do
               { specPath = "nominal-scalars.keiro",
                 moduleRoot = "",
                 layout = "prefixed",
-                sourceLanguage = LegacyUnversioned,
-                languageContract = effectiveLanguageContract LegacyUnversioned,
+                sourceLanguage = currentTestLanguage,
+                languageContract = effectiveLanguageContract currentTestLanguage,
                 namingEdition = IdiomaticNamingV1,
                 moduleRoles = [],
                 files = [],
@@ -4744,11 +4410,11 @@ main = hspec $ do
         checkCoverage $
           forAll genSpec $ \s ->
             let families = map nodeTag ((.nodes) s)
-                roundTrip = parseSpec "<gen>" (renderSpec s) === Right s
+                roundTrip = parseInlineCurrentSpec "<gen>" (renderSpec s) === Right s
              in cover 5 (not (null ((.mapped) s))) "mapped" $
                   foldr (\family -> cover 1 (family `elem` families) family) roundTrip allNodeTags
       it "round-trips an aggregate with no states" $
-        parseSpec "<empty-states>" (renderSpec emptyStatesSpec) `shouldBe` Right emptyStatesSpec
+        parseInlineCurrentSpec "<empty-states>" (renderSpec emptyStatesSpec) `shouldBe` Right emptyStatesSpec
       it "separates transition emit clauses from following nodes" $ do
         spec <- parseInlineSpec "<cross-family-boundaries>" crossFamilyBoundarySpec
         case (.nodes) spec of
@@ -4799,7 +4465,7 @@ main = hspec $ do
       codec `shouldSatisfy` T.isInfixOf "import Data.Aeson.Types (Parser, explicitParseField, parseEither)"
       codec `shouldSatisfy` T.isInfixOf "parseOptionalField (parseMaybeTextMapped Null) parseMaybeTextMapped o \"actor\""
 
-    it "admits calendar days only in the candidate profile and freezes their wire policy" $ do
+    it "admits calendar days and freezes their wire policy" $ do
       source <- readTestText "test/fixtures/calendar-days.keiro"
       service <- checkedServiceFromText "test/fixtures/calendar-days.keiro" source
       let spec = checkedSpec service
@@ -4812,9 +4478,6 @@ main = hspec $ do
         `shouldBe` wireFingerprint graph "LocalDay"
       wireFingerprintForCalendarDayPolicy "keiro-core/calendar-day/2" graph "LocalDay"
         `shouldNotBe` wireFingerprint graph "LocalDay"
-      case parseSource "<calendar-days-language-5>" (T.replace "language keiro-dsl 6" "language keiro-dsl 5" source) of
-        Left (SourceLanguageFailure diagnostic) -> (.errorCode) diagnostic `shouldBe` LanguageFeatureRequiresVersion
-        result -> expectationFailure ("expected calendar-day language refusal, got " <> show result)
 
     it "classifies Text-to-Day and Time-to-Day mapped changes as replay-affected" $ do
       daySpec <- specOf "test/fixtures/calendar-days.keiro"
@@ -4840,7 +4503,7 @@ main = hspec $ do
       assertAffected (withPrimary TText)
       assertAffected (withPrimary TTime)
 
-    it "admits refined base16 bytes only in the candidate profile and freezes their distinct wire policy" $ do
+    it "admits refined base16 bytes and freezes their distinct wire policy" $ do
       source <- readTestText "test/fixtures/refined-base16.keiro"
       parsed <- parsedSourceOf "test/fixtures/refined-base16.keiro"
       let service = checkedSource parsed
@@ -4855,9 +4518,6 @@ main = hspec $ do
         `shouldBe` wireFingerprint graph "ContentHash"
       wireFingerprintForBase16BytesPolicy "keiro-core/base16-bytes/2" graph "ContentHash"
         `shouldNotBe` wireFingerprint graph "ContentHash"
-      case parseSource "<refined-base16-language-5>" (T.replace "language keiro-dsl 6" "language keiro-dsl 5" source) of
-        Left (SourceLanguageFailure diagnostic) -> (.errorCode) diagnostic `shouldBe` LanguageFeatureRequiresVersion
-        result -> expectationFailure ("expected refined base16 language refusal, got " <> show result)
 
     it "plans refined base16 ByteString codecs across nested aggregate, queue, query, and manifest surfaces" $ do
       service <- checkedServiceOf "test/fixtures/refined-base16.keiro"
@@ -4944,7 +4604,7 @@ main = hspec $ do
           )
       map (.code) (validateSpec (checkedSpec publicContract)) `shouldContain` [ContractIdUnknown]
 
-    it "admits structural text sets only in the candidate profile and freezes their distinct wire policy" $ do
+    it "admits structural text sets and freezes their distinct wire policy" $ do
       source <- readTestText "test/fixtures/structural-text-sets.keiro"
       service <- checkedServiceFromText "test/fixtures/structural-text-sets.keiro" source
       let spec = checkedSpec service
@@ -4970,9 +4630,6 @@ main = hspec $ do
               spec
       listGraph <- shouldResolveTypeGraph listSpec
       wireFingerprint graph "TextLabels" `shouldNotBe` wireFingerprint listGraph "TextLabels"
-      case parseSource "<structural-text-sets-language-5>" (T.replace "language keiro-dsl 6" "language keiro-dsl 5" source) of
-        Left (SourceLanguageFailure diagnostic) -> (.errorCode) diagnostic `shouldBe` LanguageFeatureRequiresVersion
-        result -> expectationFailure ("expected structural text-set language refusal, got " <> show result)
 
     it "plans Set Text imports and generated codecs across aggregate, queue, query, and manifest surfaces" $ do
       service <- checkedServiceOf "test/fixtures/structural-text-sets.keiro"
@@ -5111,7 +4768,7 @@ main = hspec $ do
           )
       map (.code) (validateSpec nominal) `shouldContain` [NominalUnsupportedRepresentation]
 
-    it "round-trips candidate bare container mappings and gates their declaration kind" $ do
+    it "round-trips bare container mappings" $ do
       source <- readTestText "test/fixtures/bare-containers.keiro"
       parsed <- checkedServiceFromText "test/fixtures/bare-containers.keiro" source
       let spec = checkedSpec parsed
@@ -5125,9 +4782,6 @@ main = hspec $ do
       case parseSource "<bare-containers-round-trip>" ("language keiro-dsl 6\n" <> renderSpec spec) of
         Left failure -> expectationFailure (T.unpack (renderParseFailure failure))
         Right reparsed -> reparsed.spec `shouldBe` spec
-      case parseSource "<bare-containers-language-5>" (T.replace "language keiro-dsl 6" "language keiro-dsl 5" source) of
-        Left (SourceLanguageFailure diagnostic) -> (.errorCode) diagnostic `shouldBe` LanguageFeatureRequiresVersion
-        result -> expectationFailure ("expected bare-mapping language refusal, got " <> show result)
     it "derives nullability and on-missing defaults through bare aliases" $ do
       let maybeText = completeStructural "MaybeText" (ShapeBare (TOptional TText))
           listText = completeStructural "TextList" (ShapeBare (TList TText))
@@ -5415,7 +5069,7 @@ main = hspec $ do
     it "never sends a clean scalar aggregate to a type scaffold refusal" $
       property $
         forAll (elements scalarRegisterCases) $ \(typeName, initialValue) ->
-          case parseSpec "<clean-scalar>" (cleanScalarAggregateSpec typeName initialValue) of
+          case parseInlineCurrentSpec "<clean-scalar>" (cleanScalarAggregateSpec typeName initialValue) of
             Left parseError -> counterexample (T.unpack parseError) False
             Right spec ->
               let diagnostics = [diagnostic | diagnostic <- validateSpec spec, (.severity) diagnostic == Error]
@@ -5613,8 +5267,8 @@ main = hspec $ do
               { specPath = "semantic-impact.keiro",
                 moduleRoot = "",
                 layout = "prefixed",
-                sourceLanguage = LegacyUnversioned,
-                languageContract = effectiveLanguageContract LegacyUnversioned,
+                sourceLanguage = currentTestLanguage,
+                languageContract = effectiveLanguageContract currentTestLanguage,
                 namingEdition = IdiomaticNamingV1,
                 moduleRoles = [],
                 files = [],
@@ -5682,7 +5336,7 @@ main = hspec $ do
                 "  idempotencyKey derive hole",
                 "}"
               ]
-      case parseSpec "<escaped-map>" src of
+      case parseInlineCurrentSpec "<escaped-map>" src of
         Left err -> expectationFailure (T.unpack err)
         Right spec -> case [row | NEmit e <- (.nodes) spec, row <- e.map] of
           [row] -> do
@@ -5691,16 +5345,16 @@ main = hspec $ do
           rows -> expectationFailure ("expected one emit-map row, got " <> show (length rows))
     it "rejects a raw newline inside a quoted string" $ do
       let src = "language keiro-dsl 6\ncontext svc\n\ncontract c {\n  schemaVersion 1\n  discriminator kind\n  topic events \"first\nsecond\"\n}\n"
-      parseSpec "<raw-newline>" src `shouldSatisfy` leftContains "unescaped newline"
+      parseInlineCurrentSpec "<raw-newline>" src `shouldSatisfy` leftContains "unescaped newline"
     it "rejects an unknown escape sequence" $ do
       let src = "language keiro-dsl 6\ncontext svc\n\ncontract c {\n  schemaVersion 1\n  discriminator kind\n  topic events \"bad\\q\"\n}\n"
-      parseSpec "<unknown-escape>" src `shouldSatisfy` leftContains "unknown escape"
+      parseInlineCurrentSpec "<unknown-escape>" src `shouldSatisfy` leftContains "unknown escape"
     it "round-trips adversarial text through topics, emit maps, and quoted bindings" $
       property $
         forAll genAdversarialText $ \t ->
           let spec = escapedSpec t
               rendered = "language keiro-dsl 6\n" <> renderSpec spec
-           in counterexample (T.unpack rendered) (parseSpec "<escaped-round-trip>" rendered === Right spec)
+           in counterexample (T.unpack rendered) (parseInlineCurrentSpec "<escaped-round-trip>" rendered === Right spec)
 
   describe "partial status maps" $ do
     it "suppresses totality only when the partial marker is present" $ do
@@ -5708,7 +5362,7 @@ main = hspec $ do
       totalSpec <- parseInlineSpec "<total-status-map>" (statusMapSpec "")
       map (.code) (validateSpec partial) `shouldNotContain` [StatusMapNotTotal]
       map (.code) (validateSpec totalSpec) `shouldContain` [StatusMapNotTotal]
-      parseSpec "<partial-round-trip>" (renderSpec partial) `shouldBe` Right partial
+      parseInlineCurrentSpec "<partial-round-trip>" (renderSpec partial) `shouldBe` Right partial
 
   describe "positioned parser diagnostics" $ do
     it "rejects a duplicate goto at the second clause" $ do
@@ -5726,15 +5380,6 @@ main = hspec $ do
       err <- parseErrorOf "<missing-goto>" missingGotoSpec
       err `shouldSatisfy` T.isInfixOf "missing a goto clause"
       err `shouldSatisfy` T.isInfixOf "<missing-goto>:9:"
-    it "stops before a misplaced dispatch-id and expects schedule at its start" $ do
-      let src = misplacedDispatchIdSpec
-          expectedPosition =
-            "<misplaced-dispatch-id>:"
-              <> T.pack (show (lineNumberContaining "dispatch-id" src))
-              <> ":5:"
-      err <- parseErrorOf "<misplaced-dispatch-id>" src
-      err `shouldSatisfy` T.isInfixOf "schedule"
-      err `shouldSatisfy` T.isInfixOf expectedPosition
     it "keeps a malformed register declaration's equals error" $ do
       err <- parseErrorOf "<malformed-register>" malformedRegisterSpec
       err `shouldSatisfy` T.isInfixOf "expecting '='"
@@ -5759,21 +5404,21 @@ main = hspec $ do
     it "normalizes lowercase logical type names and reports generated Haskell keywords at their owning declarations" $ do
       spec <- parseInlineSpec "<identifier-hygiene>" identifierHygieneSpec
       [((.code) diagnostic, (.line) diagnostic) | diagnostic <- validateSpec spec, (.code) diagnostic `elem` [IdentUnsafeNormalization, GeneratedOccurrenceReserved]]
-        `shouldBe` [(GeneratedOccurrenceReserved, 7)]
+        `shouldBe` [(GeneratedOccurrenceReserved, 8)]
     it "rejects generated vertex constructors that collide with event constructors" $ do
       spec <- parseInlineSpec "<vertex-collision>" vertexCollisionSpec
       [((.code) diagnostic, (.line) diagnostic) | diagnostic <- validateSpec spec, (.code) diagnostic == VertexCtorCollision]
-        `shouldBe` [(VertexCtorCollision, 3)]
+        `shouldBe` [(VertexCtorCollision, 4)]
     it "rejects underscore-leading names whose normalization would erase a word boundary" $ do
       spec <- parseInlineSpec "<underscore-node>" underscoreNodeSpec
       [((.code) diagnostic, (.line) diagnostic) | diagnostic <- validateSpec spec, (.code) diagnostic == IdentUnsafeNormalization]
-        `shouldBe` [(IdentUnsafeNormalization, 3)]
+        `shouldBe` [(IdentUnsafeNormalization, 4)]
     it "rejects normalized module collisions with both source locations" $ do
       spec <- parseInlineSpec "<normalized-collision>" normalizedCollisionSpec
       case [diagnostic | diagnostic <- validateSpec spec, (.code) diagnostic == GeneratedOccurrenceCollision] of
         [diagnostic] -> do
-          (.line) diagnostic `shouldBe` 8
-          (.relatedLocations) diagnostic `shouldBe` [(3, "'fooBar' also normalizes here")]
+          (.line) diagnostic `shouldBe` 9
+          (.relatedLocations) diagnostic `shouldBe` [(4, "'fooBar' also normalizes here")]
           renderDiagnostic "<normalized-collision>" diagnostic `shouldSatisfy` T.isInfixOf "fooBar"
         diagnostics -> expectationFailure ("expected one normalized collision, got " <> show diagnostics)
     it "validates explicit selectors and detects selector collisions in aggregate and contract records" $ do
@@ -5781,7 +5426,7 @@ main = hspec $ do
         checkedServiceFromText
           "<field-selector-validation>"
           ( T.unlines
-              [ "language keiro-dsl 4",
+              [ "language keiro-dsl 6",
                 "context aliases",
                 "aggregate Order",
                 "  regs",
@@ -5817,7 +5462,7 @@ main = hspec $ do
         checkedServiceFromText
           "<field-wire-validation>"
           ( T.unlines
-              [ "language keiro-dsl 4",
+              [ "language keiro-dsl 6",
                 "context aliases",
                 "aggregate Order",
                 "  regs",
@@ -5856,7 +5501,7 @@ main = hspec $ do
         let fixture = "test/fixtures/contract-reserved-family.keiro"
         source <- readTestText fixture
         let current = out </> "contract.keiro"
-        TIO.writeFile current (T.replace "language keiro-dsl 4" "language keiro-dsl 6" source)
+        TIO.writeFile current (T.replace "language keiro-dsl 6" "language keiro-dsl 6" source)
         (checkCode, checkOut, checkErr) <- runKeiroDsl ["check", current, "--min-language", "6", "--deny-warnings"]
         unless (checkCode == ExitSuccess) (expectationFailure (checkOut <> checkErr))
         checkOut `shouldBe` "OK\n"
@@ -5881,7 +5526,7 @@ main = hspec $ do
     it "refuses structurally unusable wire-key aliases without opinionating on style" $ do
       let aliasSpec alias =
             T.unlines
-              [ "language keiro-dsl 4",
+              [ "language keiro-dsl 6",
                 "context aliases",
                 "aggregate Order",
                 "  regs",
@@ -5913,7 +5558,7 @@ main = hspec $ do
     it "plans field collisions against the emitted selector, not a camelized rendering" $ do
       let recordSpec fields =
             T.unlines
-              [ "language keiro-dsl 4",
+              [ "language keiro-dsl 6",
                 "context aliases",
                 "aggregate Order",
                 "  regs",
@@ -5939,7 +5584,7 @@ main = hspec $ do
         checkedServiceFromText
           "<copied-selector-collision>"
           ( T.unlines
-              [ "language keiro-dsl 4",
+              [ "language keiro-dsl 6",
                 "context aliases",
                 "aggregate Order",
                 "  regs",
@@ -5955,7 +5600,7 @@ main = hspec $ do
         checkedServiceFromText
           "domain/member.keiro"
           ( T.unlines
-              [ "language keiro-dsl 4",
+              [ "language keiro-dsl 6",
                 "context aliases",
                 "contract publicOrder {",
                 "  schemaVersion 1",
@@ -5983,12 +5628,12 @@ main = hspec $ do
                      (WorkspaceMemberFile "member.keiro", 8)
                    ]
     it "rejects non-ASCII identifier characters in the parser" $
-      parseSpec "<unicode-identifier>" unicodeIdentifierSpec `shouldSatisfy` leftContains "unexpected"
+      parseInlineCurrentSpec "<unicode-identifier>" unicodeIdentifierSpec `shouldSatisfy` leftContains "unexpected"
 
   describe "Haskell.name-audit" $ do
     it "inventories every declaration in a fresh compound-name scaffold" $ do
       spec <- specOf "test/fixtures/incident-paging/incident-paging.keiro"
-      let service = legacyCheckedService spec
+      let service = checkedCurrentSpec spec
           ctx = defaultContext (spec.context)
           modules = scaffoldServiceModules ctx service
       concatMap auditGeneratedHaskell modules `shouldBe` []
@@ -6079,11 +5724,11 @@ main = hspec $ do
 
     it "imports the read-model value actually exported by its definition" $ do
       spec <- specOf fixturePath
-      assertHarnessImport (modulesFor (legacyCheckedService spec))
+      assertHarnessImport (modulesFor (checkedCurrentSpec spec))
 
     it "emits whole-name spellings for read models and workqueues" $ do
       spec <- specOf fixturePath
-      let modules = modulesFor (legacyCheckedService spec)
+      let modules = modulesFor (checkedCurrentSpec spec)
           output = T.concat (map (.text) modules)
       forM_ ["Customtype", "customtype", "Jobtype", "jobtype"] $ \bad ->
         output `shouldSatisfy` (not . T.isInfixOf bad)
@@ -6168,7 +5813,7 @@ main = hspec $ do
       violations namedDefinition missing
         `shouldBe` ["Generated/KeywordSegments/Importing.hs:2: imports 'fooReadmodel' from " <> definitionName <> ", which exports no such name"]
       spec <- specOf "test/fixtures/keyword-segments.keiro"
-      let service = legacyCheckedService spec
+      let service = checkedCurrentSpec spec
           ctx = defaultContext (spec.context)
       pureRefusalsForService ctx service [namedDefinition, importer missing]
         `shouldSatisfy` any (\case GeneratedNameInvariantViolation messages -> any (T.isInfixOf "fooReadmodel") messages; _ -> False)
@@ -6211,7 +5856,7 @@ main = hspec $ do
     it "accepts current Language 6 and existing generated module sets" $ do
       forM_ ["test/fixtures/keyword-segments.keiro", "test/fixtures/incident-paging/incident-paging.keiro"] $ \fixture -> do
         spec <- specOf fixture
-        generatedImportResolutionViolations (scaffoldServiceModules (defaultContext (spec.context)) (legacyCheckedService spec))
+        generatedImportResolutionViolations (scaffoldServiceModules (defaultContext (spec.context)) (checkedCurrentSpec spec))
           `shouldBe` []
 
   describe "Haskell.name-migration" $ do
@@ -6261,12 +5906,12 @@ main = hspec $ do
     it "requires both flags when a legacy ledger needs only sidecar renames" $ do
       withTempDirectory "keiro-dsl-sidecar-only-name-migration" $ \out -> do
         spec <- specOf "test/fixtures/incident-paging/incident-paging.keiro"
-        let service = legacyCheckedService spec
+        let service = checkedService currentTestLanguage spec
             ctx = defaultContext (spec.context)
         modules <- case planTestServiceScaffold ctx service of
           Left refusals -> expectationFailure (show refusals) >> fail "unreachable"
           Right planned -> pure planned
-        initial <- executeServiceScaffoldWithRuntimePackageAndMigrations Nothing False False out False "incident-paging.keiro" LegacyUnversioned ctx service modules
+        initial <- executeServiceScaffoldWithRuntimePackageAndMigrations Nothing False False out False "incident-paging.keiro" currentTestLanguage ctx service modules
         case initial of
           Left refusals -> expectationFailure (show refusals)
           Right _ -> pure ()
@@ -6278,7 +5923,7 @@ main = hspec $ do
         TIO.writeFile recordPath (renderRecord (scaffoldRecordWithEdition LegacyNamingV1 currentRecord))
         renameFile recordPath (out </> legacyContextRecordFileName (spec.context))
         renameFile fragmentPath (out </> legacyContextManifestFileName (spec.context))
-        nameOnly <- executeServiceScaffoldWithRuntimePackageAndMigrations Nothing True False out False "incident-paging.keiro" LegacyUnversioned ctx service modules
+        nameOnly <- executeServiceScaffoldWithRuntimePackageAndMigrations Nothing True False out False "incident-paging.keiro" currentTestLanguage ctx service modules
         nameOnly `shouldSatisfy` \case
           Left [NameMigrationRequired [], GeneratedHaskellEditionRequired impact, SidecarMovesAlreadyApplied sidecars] ->
             (.fromEdition) impact == LegacyNamingV1 && length sidecars == 2
@@ -6308,7 +5953,7 @@ main = hspec $ do
     it "refuses without mutation, then applies recoverable generated and hole moves" $
       withTempDirectory "keiro-dsl-name-migration" $ \out -> do
         spec <- specOf "test/fixtures/incident-paging/incident-paging.keiro"
-        let service = legacyCheckedService spec
+        let service = checkedService currentTestLanguage spec
             ctx = defaultContext (spec.context)
         modules <- case planTestServiceScaffold ctx service of
           Left refusals -> expectationFailure (show refusals) >> fail "unreachable"
@@ -6342,8 +5987,8 @@ main = hspec $ do
                 { specPath = "incident-paging.keiro",
                   moduleRoot = "",
                   layout = "prefixed",
-                  sourceLanguage = LegacyUnversioned,
-                  languageContract = effectiveLanguageContract LegacyUnversioned,
+                  sourceLanguage = currentTestLanguage,
+                  languageContract = effectiveLanguageContract currentTestLanguage,
                   namingEdition = LegacyNamingV1,
                   moduleRoles = [],
                   files = [((.kind) scaffoldModule, legacyPath ((.path) scaffoldModule)) | scaffoldModule <- selected],
@@ -6369,7 +6014,7 @@ main = hspec $ do
         renameFile recordPath legacyRecordPath
         renameFile currentFragment legacyFragmentPath
         beforeMigration <- treeSnapshot out
-        refused <- executeServiceScaffoldWithRuntimePackageAndNameMigrations Nothing False out False "incident-paging.keiro" LegacyUnversioned ctx service modules
+        refused <- executeServiceScaffoldWithRuntimePackageAndNameMigrations Nothing False out False "incident-paging.keiro" currentTestLanguage ctx service modules
         refused `shouldSatisfy` \case
           Left [SidecarMigrationRequired sidecars, GeneratedHaskellEditionRequired impact] ->
             length sidecars == 2 && (.fromEdition) impact == LegacyNamingV1
@@ -6378,7 +6023,7 @@ main = hspec $ do
           `shouldSatisfy` any (T.isInfixOf "needs both --apply-name-migrations and --apply-generated-haskell-edition")
         treeSnapshot out `shouldReturn` beforeMigration
 
-        nameOnly <- executeServiceScaffoldWithRuntimePackageAndMigrations Nothing True False out False "incident-paging.keiro" LegacyUnversioned ctx service modules
+        nameOnly <- executeServiceScaffoldWithRuntimePackageAndMigrations Nothing True False out False "incident-paging.keiro" currentTestLanguage ctx service modules
         nameOnly `shouldSatisfy` \case
           Left [NameMigrationRequired moves, GeneratedHaskellEditionRequired impact, SidecarMovesAlreadyApplied sidecars] ->
             length moves == 2
@@ -6387,7 +6032,7 @@ main = hspec $ do
               && (.fromEdition) impact == LegacyNamingV1
               && length sidecars == 2
           _ -> False
-        applied <- executeServiceScaffoldWithRuntimePackageAndMigrations Nothing True True out False "incident-paging.keiro" LegacyUnversioned ctx service modules
+        applied <- executeServiceScaffoldWithRuntimePackageAndMigrations Nothing True True out False "incident-paging.keiro" currentTestLanguage ctx service modules
         report <- case applied of
           Left refusals -> expectationFailure (show refusals) >> fail "unreachable"
           Right value -> pure value
@@ -6409,7 +6054,7 @@ main = hspec $ do
         migratedHole `shouldSatisfy` T.isInfixOf "-- Generated.IncidentPaging.Service_oncall.ReadModel remains in this comment"
         migratedHole `shouldSatisfy` T.isInfixOf "migrationLiteral = \"Generated.IncidentPaging.Service_oncall.ReadModel\""
         backupBefore <- TIO.readFile backupHole
-        rerun <- executeServiceScaffoldWithRuntimePackageAndMigrations Nothing True True out False "incident-paging.keiro" LegacyUnversioned ctx service modules
+        rerun <- executeServiceScaffoldWithRuntimePackageAndMigrations Nothing True True out False "incident-paging.keiro" currentTestLanguage ctx service modules
         case rerun of
           Left refusals -> expectationFailure (show refusals)
           Right rerunReport -> (.nameMoves) rerunReport `shouldBe` []
@@ -6430,10 +6075,10 @@ main = hspec $ do
         case preparedSnapshots of
           (firstPrepared, firstBytes) : _ -> TIO.writeFile firstPrepared (firstBytes <> "\ncorrupt")
           [] -> expectationFailure "expected prepared migration sources"
-        conflicted <- executeServiceScaffoldWithRuntimePackageAndMigrations Nothing True True out False "incident-paging.keiro" LegacyUnversioned ctx service modules
+        conflicted <- executeServiceScaffoldWithRuntimePackageAndMigrations Nothing True True out False "incident-paging.keiro" currentTestLanguage ctx service modules
         conflicted `shouldSatisfy` \case Left [NameMigrationRefusal messages] -> any (T.isInfixOf "prepared source digest") messages; _ -> False
         forM_ preparedSnapshots (uncurry TIO.writeFile)
-        resumed <- executeServiceScaffoldWithRuntimePackageAndMigrations Nothing True True out False "incident-paging.keiro" LegacyUnversioned ctx service modules
+        resumed <- executeServiceScaffoldWithRuntimePackageAndMigrations Nothing True True out False "incident-paging.keiro" currentTestLanguage ctx service modules
         case resumed of
           Left refusals -> expectationFailure (show refusals)
           Right resumedReport -> length ((.nameMoves) resumedReport) `shouldBe` 2
@@ -6892,7 +6537,7 @@ main = hspec $ do
   describe "canonical reservation.keiro" $
     it "parses into the expected aggregate shape" $ do
       input <- readTestText "test/fixtures/reservation.keiro"
-      case parseSpec "test/fixtures/reservation.keiro" input of
+      case parseInlineCurrentSpec "test/fixtures/reservation.keiro" input of
         Left err -> expectationFailure (T.unpack err)
         Right spec -> do
           spec.context `shouldBe` "hospital-capacity"
@@ -6929,7 +6574,7 @@ main = hspec $ do
               planningCodes = [GeneratedPathCollision, GeneratedImportCycle, BehaviorDerivationInvalid, ConformanceFactKeyCollision, GeneratedPlanningInvariantViolation]
               expectedMessage =
                 "aggregate 'Reservation' declares no commands, no events, and no transitions; scaffold cannot lower an empty aggregate -- declare at least one command, one event, and one transition"
-          forM_ [legacyCheckedService emptySpec, stableCheckedService emptySpec] $ \service -> do
+          forM_ [checkedCurrentSpec emptySpec, stableCheckedService emptySpec] $ \service -> do
             let diagnostics = checkTestServiceDiagnostics Nothing (defaultContext (emptySpec.context)) service
             [ ((.severity) diagnostic, (.line) diagnostic, (.message) diagnostic)
               | diagnostic <- diagnostics,
@@ -6949,7 +6594,7 @@ main = hspec $ do
               planningCodes = [GeneratedPathCollision, GeneratedImportCycle, BehaviorDerivationInvalid, ConformanceFactKeyCollision, GeneratedPlanningInvariantViolation]
               expectedMessage =
                 "contract 'emergency' declares no events; scaffold cannot lower an empty contract -- declare at least one event"
-          forM_ [legacyCheckedService emptySpec, stableCheckedService emptySpec] $ \service -> do
+          forM_ [checkedCurrentSpec emptySpec, stableCheckedService emptySpec] $ \service -> do
             let diagnostics = checkTestServiceDiagnostics Nothing (defaultContext (emptySpec.context)) service
             [ ((.severity) diagnostic, (.line) diagnostic, (.message) diagnostic)
               | diagnostic <- diagnostics,
@@ -7009,8 +6654,7 @@ main = hspec $ do
               (zeroReadModel, ReadModelVersionBelowMinimum)
             ]
       forM_ floors $ \(candidate, expected) -> do
-        serviceErrorCodes 3 candidate `shouldNotContain` [expected]
-        serviceErrorCodes 4 candidate `shouldContain` [expected]
+        serviceErrorCodes 6 candidate `shouldContain` [expected]
     it "rejects duplicate declarations whose generated behavior cannot work" $ do
       reservation <- specOf "test/fixtures/reservation.keiro"
       integration <- specOf "test/fixtures/emit.keiro"
@@ -7040,7 +6684,7 @@ main = hspec $ do
               (duplicateTopicAlias, ContractDuplicateTopicAlias)
             ]
       forM_ cases $ \(candidate, expected) -> errorCodes candidate `shouldContain` [expected]
-    it "gates ambiguous and silently shadowed duplicate surfaces on language 4" $ do
+    it "gates ambiguous and silently shadowed duplicate surfaces under the current language" $ do
       reservation <- specOf "test/fixtures/reservation.keiro"
       integration <- specOf "test/fixtures/emit.keiro"
       let duplicateRegister = modifyAggregate "Reservation" (\aggregate -> aggregateWithRegs (duplicateFirst aggregate.regs) aggregate) reservation
@@ -7074,9 +6718,8 @@ main = hspec $ do
               (guardedSibling, TransitionUnguardedSibling)
             ]
       forM_ cases $ \(candidate, expected) -> do
-        serviceErrorCodes 3 candidate `shouldNotContain` [expected]
-        serviceErrorCodes 4 candidate `shouldContain` [expected]
-    it "gates stable identities and external names on language 4" $ do
+        serviceErrorCodes 6 candidate `shouldContain` [expected]
+    it "gates stable identities and external names under the current language" $ do
       workflowSpec <- specOf "test/fixtures/workflow.keiro"
       processSpec <- specOf "test/fixtures/surge-service.keiro"
       routerSpec <- specOf "test/fixtures/transfer-routing.keiro"
@@ -7100,11 +6743,9 @@ main = hspec $ do
               (duplicateColumn, ReadModelDuplicateColumn)
             ]
       forM_ gatedCases $ \(candidate, expected) -> do
-        serviceErrorCodes 3 candidate `shouldNotContain` [expected]
-        serviceErrorCodes 4 candidate `shouldContain` [expected]
-      serviceErrorCodes 3 emptyTopic `shouldContain` [ContractTopicNameInvalid]
-      serviceErrorCodes 4 emptyTopic `shouldContain` [ContractTopicNameInvalid]
-    it "gates declared integration and wire couplings on language 4" $ do
+        serviceErrorCodes 6 candidate `shouldContain` [expected]
+      serviceErrorCodes 6 emptyTopic `shouldContain` [ContractTopicNameInvalid]
+    it "gates declared integration and wire couplings under the current language" $ do
       intakeSpec <- specOf "test/fixtures/intake.keiro"
       reservation <- specOf "test/fixtures/reservation.keiro"
       let unresolvedBind =
@@ -7136,10 +6777,9 @@ main = hspec $ do
               (unsupportedWire, WireClauseUnsupported)
             ]
       forM_ cases $ \(candidate, expected) -> do
-        serviceErrorCodes 3 candidate `shouldNotContain` [expected]
-        serviceErrorCodes 4 candidate `shouldContain` [expected]
-      serviceErrorCodes 4 acceptedEventBind `shouldNotContain` [IntakeBindUnresolved]
-    it "gates closed workqueue vocabularies and bounded windows on language 4" $ do
+        serviceErrorCodes 6 candidate `shouldContain` [expected]
+      serviceErrorCodes 6 acceptedEventBind `shouldNotContain` [IntakeBindUnresolved]
+    it "gates closed workqueue vocabularies and bounded windows under the current language" $ do
       queueSpec <- specOf "test/fixtures/reservation-work.keiro"
       intakeSpec <- specOf "test/fixtures/intake.keiro"
       emitSpec <- specOf "test/fixtures/emit.keiro"
@@ -7165,8 +6805,7 @@ main = hspec $ do
               (publisherMaximum, WindowOutOfRange)
             ]
       forM_ cases $ \(candidate, expected) -> do
-        serviceErrorCodes 3 candidate `shouldBe` []
-        serviceErrorCodes 4 candidate `shouldContain` [expected]
+        serviceErrorCodes 6 candidate `shouldContain` [expected]
     -- ExecPlan 199: spellings the grammar accepted that no runtime implements.
     -- Each pair asserts both halves of the contract — the divergent spelling
     -- warns at 3 and errors at 4, and the spelling that matches the runtime
@@ -7194,9 +6833,7 @@ main = hspec $ do
               (routerRetryOnAppended, DispatchOnAppendedUnsupported)
             ]
       forM_ cases $ \(candidate, expected) -> do
-        serviceErrorCodes 3 candidate `shouldNotContain` [expected]
-        serviceWarningCodes 3 candidate `shouldContain` [expected]
-        serviceErrorCodes 4 candidate `shouldContain` [expected]
+        serviceErrorCodes 6 candidate `shouldContain` [expected]
 
       -- The unmutated fixtures spell every one of these the way the runtime
       -- behaves, so language 4 has nothing to say about them.
@@ -7206,8 +6843,8 @@ main = hspec $ do
               DispatchOnAppendedUnsupported
             ]
       forM_ [intakeSpec, routerSpec] $ \accepted -> do
-        serviceErrorCodes 4 accepted `shouldNotContain` closedCodes
-        serviceWarningCodes 4 accepted `shouldNotContain` closedCodes
+        serviceErrorCodes 6 accepted `shouldNotContain` closedCodes
+        serviceWarningCodes 6 accepted `shouldNotContain` closedCodes
 
     -- ExecPlan 197 parked these three as "explicitly descriptive-only"; ExecPlan
     -- 199 re-adjudicated each against the path it purports to describe and found
@@ -7223,11 +6860,9 @@ main = hspec $ do
               (uppercaseFanout, PgmqFanoutFunctionInvalid)
             ]
       forM_ cases $ \(candidate, expected) -> do
-        serviceErrorCodes 3 candidate `shouldNotContain` [expected]
-        serviceWarningCodes 3 candidate `shouldContain` [expected]
-        serviceErrorCodes 4 candidate `shouldContain` [expected]
+        serviceErrorCodes 6 candidate `shouldContain` [expected]
 
-      serviceErrorCodes 4 dispatchSpec `shouldNotContain` [PgmqFanoutFunctionInvalid]
+      serviceErrorCodes 6 dispatchSpec `shouldNotContain` [PgmqFanoutFunctionInvalid]
 
     it "holds a process dispatch-id line to the same strictness as a router's" $ do
       processSource <- readTestText "test/fixtures/hospital-surge.keiro"
@@ -7240,12 +6875,12 @@ main = hspec $ do
               "dispatch-id strategy=uuidv5 from=(name, key, sourceEventId, targetStreamName, occurrence)"
             ]
       processSource `shouldSatisfy` T.isInfixOf processLine
-      parseSpec "accepted" processSource `shouldSatisfy` isRight
+      parseInlineCurrentSpec "accepted" processSource `shouldSatisfy` isRight
       forM_ rejected $ \badLine ->
-        parseSpec "mutated" (T.replace processLine badLine processSource)
+        parseInlineCurrentSpec "mutated" (T.replace processLine badLine processSource)
           `shouldSatisfy` isLeft
 
-    it "gates the remaining locally resolvable identity and field surfaces on language 4" $ do
+    it "gates the remaining locally resolvable identity and field surfaces under the current language" $ do
       reservation <- specOf "test/fixtures/reservation.keiro"
       emitSpec <- specOf "test/fixtures/emit.keiro"
       dispatchSpec <- specOf "test/fixtures/reservation-work.keiro"
@@ -7258,8 +6893,7 @@ main = hspec $ do
               (sourceKey, DispatchReadModelFieldUnknown)
             ]
       forM_ cases $ \(candidate, expected) -> do
-        serviceErrorCodes 3 candidate `shouldBe` []
-        serviceErrorCodes 4 candidate `shouldContain` [expected]
+        serviceErrorCodes 6 candidate `shouldContain` [expected]
     it "uses a router-specific code for a confirmed duplicate inversion" $ do
       spec <- specOf "test/fixtures/incident-paging/incident-paging.keiro"
       let changed =
@@ -7412,22 +7046,22 @@ main = hspec $ do
                 "    Initial",
                 "    Unreachable"
               ]
-      case parseSpec "<unreachable-row>" src of
+      case parseInlineCurrentSpec "<unreachable-row>" src of
         Left err -> expectationFailure (T.unpack err)
         Right spec ->
           [(.line) d | d <- validateSpec spec, (.code) d == UnreachableState]
-            `shouldBe` [7]
+            `shouldBe` [8]
     it "accepts a replay-only twin with a live sibling (plan 143)" $ do
       codes <- errorCodesOf "test/fixtures/reservation-guard-tightened-twin.keiro"
       codes `shouldBe` []
     it "rejects a replay-only transition that emits nothing" $ do
-      case parseSpec "<replay-only-no-emit>" (replayOnlySpecWith ["    write reservationState := Held", "    goto  Held"]) of
+      case parseInlineCurrentSpec "<replay-only-no-emit>" (replayOnlySpecWith ["    write reservationState := Held", "    goto  Held"]) of
         Left err -> expectationFailure (T.unpack err)
         Right spec ->
           [(.code) d | d <- validateSpec spec, (.severity) d == Error]
             `shouldContain` [ReplayOnlyEmitsNothing]
     it "warns when a replay-only transition has no live sibling" $ do
-      case parseSpec "<replay-only-orphan>" (replayOnlySpecWith ["    emit  TransferReservationCreated", "    goto  Held"]) of
+      case parseInlineCurrentSpec "<replay-only-orphan>" (replayOnlySpecWith ["    emit  TransferReservationCreated", "    goto  Held"]) of
         Left err -> expectationFailure (T.unpack err)
         Right spec -> do
           [(.code) d | d <- validateSpec spec, (.severity) d == Warning]
@@ -7460,7 +7094,7 @@ main = hspec $ do
                     "    emit  TransferReservationCreated",
                     "    goto  Held"
                   ]
-           in case parseSpec "<complement>" twin of
+           in case parseInlineCurrentSpec "<complement>" twin of
                 Left err -> counterexample (T.unpack err) False
                 Right spec ->
                   [(.guard) t | NAggregate a <- (.nodes) spec, t <- (.transitions) a]
@@ -7469,7 +7103,7 @@ main = hspec $ do
   describe "evolution parsing" $ do
     it "parses event version and upcaster from reservation-v2.keiro" $ do
       input <- readTestText "test/fixtures/reservation-v2.keiro"
-      case parseSpec "test/fixtures/reservation-v2.keiro" input of
+      case parseInlineCurrentSpec "test/fixtures/reservation-v2.keiro" input of
         Left err -> expectationFailure (T.unpack err)
         Right spec -> case [e | NAggregate a <- (.nodes) spec, e <- (.events) a, (.name) e == "TransferReservationCreated"] of
           (e : _) -> do
@@ -7484,7 +7118,7 @@ main = hspec $ do
     it "rejects an event marked both retiring and deprecated" $ do
       source <- readTestText "test/fixtures/reservation-retiring.keiro"
       let conflicting = T.replace "retiring event TransferReservationConfirmed" "retiring deprecated event TransferReservationConfirmed" source
-      parseSpec "<conflicting-retirement-markers>" conflicting `shouldSatisfy` isLeft
+      parseInlineCurrentSpec "<conflicting-retirement-markers>" conflicting `shouldSatisfy` isLeft
 
   describe "aggregate snapshots (EP-109)" $ do
     it "parses, validates, and round-trips a snapshot policy with codec fixture" $ do
@@ -7608,7 +7242,6 @@ main = hspec $ do
               map ((.onReject) . (.disposition) . (.fire)) reaction.timers `shouldBe` [OFired]
               map ((.onAmbiguous) . (.disposition) . (.fire)) reaction.timers `shouldBe` [ORetry]
               fmap (.maxAttempts) reaction.timerPolicy `shouldBe` Just 5
-            LegacyProcessBody {} -> expectationFailure "expected reactions"
         processes -> expectationFailure ("expected one process, got " <> show (length processes))
     it "round-trips the hospital-surge spec through parse . pretty" $ do
       spec <- specOf "test/fixtures/hospital-surge.keiro"
@@ -7633,7 +7266,6 @@ main = hspec $ do
             length (NE.toList ((.inputs) reaction)) `shouldBe` 4
             length (NE.toList ((.reactions) reaction)) `shouldBe` 4
             length ((.timers) reaction) `shouldBe` 1
-          LegacyProcessBody {} -> expectationFailure "Language 6 reaction parsed as legacy process"
         processes -> expectationFailure ("expected one reaction process, got " <> show (length processes))
     it "rejects every process-reaction validation fixture with its stable diagnostic code" $ do
       let cases =
@@ -7664,7 +7296,7 @@ main = hspec $ do
       codes `shouldBe` []
     it "does not give bare process stream names a grammar clause" $ do
       source <- readTestText "test/fixtures/hospital-surge.keiro"
-      parseSpec "<process-saga>" (T.replace "saga Surge category \"hospitalSurge\"" "saga Surge stream=\"hospital-surge-\" <> correlationId" source)
+      parseInlineCurrentSpec "<process-saga>" (T.replace "saga Surge category \"hospitalSurge\"" "saga Surge stream=\"hospital-surge-\" <> correlationId" source)
         `shouldSatisfy` isLeft
     it "requires a declared Time input for a process timer schedule" $ do
       errorCodesOf "test/fixtures/hospital-surge-clock.keiro" `shouldReturn` [ProcessStateAccessUnsupported]
@@ -7792,15 +7424,6 @@ main = hspec $ do
       LazyText.toStrict (LazyTextEncoding.decodeUtf8 (Aeson.encode (diffReport defaultGate [])))
         `shouldNotSatisfy` T.isInfixOf "coordinationImpact"
 
-    it "RouterSelection gates declarative selection at the version-5 marker" $ do
-      source <- readTestText "test/fixtures/declarative-router/valid.keiro"
-      let version4 = "language keiro-dsl 4\ncontext transfer-routing\n\n" <> snd (T.breakOn "router HospitalTransferRouter" source)
-      case parseSurfaceSource "declarative-router-v4.keiro" version4 of
-        Left FrontendFailure {code = SourceLanguageError LanguageFeatureRequiresVersion, span = SourceSpan {start = SourcePoint {offset = startOffset}, end = SourcePoint {offset = endOffset}}} ->
-          T.take (endOffset - startOffset) (T.drop startOffset version4) `shouldBe` "declarative"
-        Left failure -> expectationFailure (show failure)
-        Right _ -> expectationFailure "language 4 unexpectedly accepted declarative selection"
-
     it "RouterSelection rejects unbounded selection at its declaration" $ do
       diagnostics <- diagnosticsOf "test/fixtures/declarative-router/unbounded.keiro"
       [((.line) diagnostic, (.code) diagnostic) | diagnostic <- diagnostics, (.severity) diagnostic == Error]
@@ -7840,7 +7463,7 @@ main = hspec $ do
 
     it "parses the incident-paging router shape" $ do
       input <- readTestText "test/fixtures/incident-paging/incident-paging.keiro"
-      case parseSpec "test/fixtures/incident-paging/incident-paging.keiro" input of
+      case parseInlineCurrentSpec "test/fixtures/incident-paging/incident-paging.keiro" input of
         Left err -> expectationFailure (T.unpack err)
         Right spec -> case [router | NRouter router <- (.nodes) spec] of
           [router] -> do
@@ -7855,7 +7478,7 @@ main = hspec $ do
           routers -> expectationFailure ("expected one router, got " <> show (length routers))
     it "round-trips the incident-paging spec through parse . pretty" $ do
       input <- readTestText "test/fixtures/incident-paging/incident-paging.keiro"
-      case parseSpec "in" input of
+      case parseInlineCurrentSpec "in" input of
         Left err -> expectationFailure (T.unpack err)
         Right spec -> parseStableRenderedSpec "in" spec `shouldBe` Right spec
     it "accepts the incident-paging router with warnings only" $ do
@@ -7890,20 +7513,19 @@ main = hspec $ do
         )
         spec
         `shouldContain` [PolicyContradiction]
-    it "gates resolve-row column verification on language 4" $ do
+    it "gates resolve-row column verification under the current language" $ do
       spec <- specOf "test/fixtures/incident-paging/incident-paging.keiro"
       let unresolved =
             modifyRouter
               "PagingRouter"
               (\router -> routerWithResolve (resolveDeclWithRow ["ghostColumn"] router.resolve) router)
               spec
-      serviceErrorCodes 3 unresolved `shouldNotContain` [RouterReadModelUnverified]
-      serviceErrorCodes 4 unresolved `shouldContain` [RouterReadModelUnverified]
-      serviceErrorCodes 4 spec `shouldNotContain` [RouterReadModelUnverified]
+      serviceErrorCodes 6 unresolved `shouldContain` [RouterReadModelUnverified]
+      serviceErrorCodes 6 spec `shouldNotContain` [RouterReadModelUnverified]
     it "requires explicit policy and ambiguity clauses in the grammar" $ do
       source <- readTestText "test/fixtures/hospital-surge.keiro"
-      parseSpec "<missing-poison>" (T.replace "  poison => halt\n" "" source) `shouldSatisfy` isLeft
-      parseSpec "<missing-ambiguous>" (T.replace " ; on-ambiguous Retry" "" source) `shouldSatisfy` isLeft
+      parseInlineCurrentSpec "<missing-poison>" (T.replace "  poison => halt\n" "" source) `shouldSatisfy` isLeft
+      parseInlineCurrentSpec "<missing-ambiguous>" (T.replace " ; on-ambiguous Retry" "" source) `shouldSatisfy` isLeft
     it "scaffolds firewall-clean router wiring, policies, and typed-hole guidance" $ do
       spec <- specOf "test/fixtures/incident-paging/incident-paging.keiro"
       case [router | NRouter router <- (.nodes) spec] of
@@ -7986,7 +7608,7 @@ main = hspec $ do
   describe "contract (EP-4)" $ do
     it "parses the emergency contract (topics + events-on-topic + typed fields)" $ do
       input <- readTestText "test/fixtures/contract.keiro"
-      case parseSpec "test/fixtures/contract.keiro" input of
+      case parseInlineCurrentSpec "test/fixtures/contract.keiro" input of
         Left err -> expectationFailure (T.unpack err)
         Right spec -> case [c | NContract c <- (.nodes) spec] of
           (c : _) -> do
@@ -8042,7 +7664,7 @@ main = hspec $ do
         [diagnostic] -> (.message) diagnostic `shouldSatisfy` T.isInfixOf "is an enum; contract declared-ID fields must name a declared id"
         diagnostics -> expectationFailure ("expected one ContractIdUnknown diagnostic, got " <> show diagnostics)
 
-    it "branches contract scaffolding, manifests, and durable identities only for language 4" $ do
+    it "scaffolds typed contract fields, manifests, and durable identities" $ do
       sourceText <- readTestText "test/fixtures/contract-v4.keiro"
       parsed <- case parseSource "contract-v4.keiro" sourceText of
         Left failure -> expectationFailure (T.unpack (renderParseFailure failure)) >> fail "unreachable"
@@ -8053,9 +7675,6 @@ main = hspec $ do
       contract <- case [value | NContract value <- (.nodes) spec] of
         [value] -> pure value
         values -> expectationFailure ("expected one contract, got " <> show (length values)) >> fail "unreachable"
-      legacyModule <- case scaffoldContract ctx contract of
-        [value] -> pure value
-        values -> expectationFailure ("expected one legacy module, got " <> show (length values)) >> fail "unreachable"
       typedModule <- case scaffoldContractForService ctx service contract of
         [value] -> pure value
         values -> expectationFailure ("expected one typed module, got " <> show (length values)) >> fail "unreachable"
@@ -8063,8 +7682,6 @@ main = hspec $ do
           identities = idDomainIdentitiesForService service
           manifestText = renderManifestForService "contract-v4.keiro" [typedModule] service
       assertGeneratedHaskellContract "contract-v4.keiro" manifestText
-      (.text) legacyModule `shouldSatisfy` T.isInfixOf "incidentId :: !Text"
-      (.text) legacyModule `shouldSatisfy` (not . T.isInfixOf "KindID")
       (.text) typedModule `shouldSatisfy` T.isInfixOf "incidentId :: !(KindID \"inc\")"
       (.text) typedModule `shouldSatisfy` T.isInfixOf "KindID.toText payload.incidentId"
       (.text) typedModule `shouldSatisfy` T.isInfixOf "explicitParseField (parseKindIdV7Value @\"inc\") o \"incidentId\""
@@ -8072,7 +7689,6 @@ main = hspec $ do
       (.text) typedModule `shouldSatisfy` T.isInfixOf "  , hospitalEventsTopic"
       (.text) typedModule `shouldSatisfy` (not . T.isInfixOf "Wno-unused-top-binds")
       dependencies `shouldBe` ["aeson", "base", "keiro-core", "mmzk-typeid", "text"]
-      manifestDependencies spec `shouldBe` ["aeson", "base", "text"]
       forM_ dependencies $ \dependency -> manifestText `shouldSatisfy` T.isInfixOf ("    , " <> dependency)
       identities
         `shouldBe` [ "id-domain|name=contract:emergency.IncidentTransferNeedDeclared.incidentId|contract=keiro-dsl/id-domain/typeid-v7/1|prefix=inc|separator=_|json=canonical-json-text",
@@ -8126,13 +7742,13 @@ main = hspec $ do
         Right source -> parseSource "in" (renderSource source) `shouldBe` Right source
     it "round-trips the intake (inbox) spec through parse . pretty" $ do
       input <- readTestText "test/fixtures/intake.keiro"
-      case parseSpec "in" input of
+      case parseInlineCurrentSpec "in" input of
         Left err -> expectationFailure (T.unpack err)
-        Right spec -> parseSpec "in" (renderSpec spec) `shouldBe` Right spec
+        Right spec -> parseInlineCurrentSpec "in" (renderSpec spec) `shouldBe` Right spec
     it "accepts the intake spec (complete disposition, no inversions)" $ do
       codes <- errorCodesOf "test/fixtures/intake.keiro"
       codes `shouldBe` []
-    it "gates delegated intake to Language 6 and round-trips the explicit mode" $ do
+    it "round-trips explicit delegated intake" $ do
       input <- readTestText "test/fixtures/intake-delegated.keiro"
       parsed <- case parseSource "intake-delegated.keiro" input of
         Left failure -> expectationFailure (T.unpack (renderParseFailure failure)) >> fail "unreachable"
@@ -8140,29 +7756,21 @@ main = hspec $ do
       let rendered = renderSource parsed
       rendered `shouldSatisfy` T.isInfixOf "idempotence delegated"
       parseSource "intake-delegated-roundtrip.keiro" rendered `shouldBe` Right parsed
-      case parseSource "intake-delegated-v5.keiro" (T.replace "language keiro-dsl 6" "language keiro-dsl 5" input) of
-        Left (SourceLanguageFailure diagnostic) -> (.errorCode) diagnostic `shouldBe` LanguageFeatureRequiresVersion
-        other -> expectationFailure ("expected a Language 5 feature refusal, got " <> show other)
-    it "generates a delegated runner while preserving published table bytes" $ do
+    it "generates both delegated and table-backed runners" $ do
       delegated <- specOf "test/fixtures/intake-delegated.keiro"
-      publishedInput <- readTestText "test/fixtures/intake.keiro"
-      candidateTable <- case parseSpec "intake-table-v6.keiro" (T.replace "language keiro-dsl 4" "language keiro-dsl 6" publishedInput) of
-        Left failure -> expectationFailure (T.unpack failure) >> fail "unreachable"
-        Right value -> pure value
+      table <- specOf "test/fixtures/intake.keiro"
       let incidentInbox spec = case [intake | NIntake intake <- spec.nodes, intake.name == "incidentInbox"] of
             [intake] -> intake
             values -> error ("expected one incidentInbox, got " <> show (length values))
           delegatedIntake = incidentInbox delegated
           delegatedModule = generatedTextEndingIn "Inbox.hs" (scaffoldIntake (defaultContext (delegated.context)) delegatedIntake)
-          publishedSpec = either (error . T.unpack) id (parseSpec "intake-v4.keiro" publishedInput)
-          publishedModule = generatedTextEndingIn "Inbox.hs" (scaffoldIntake (defaultContext (publishedSpec.context)) (incidentInbox publishedSpec))
-          candidateModule = generatedTextEndingIn "Inbox.hs" (scaffoldIntake (defaultContext (candidateTable.context)) (incidentInbox candidateTable))
+          tableModule = generatedTextEndingIn "Inbox.hs" (scaffoldIntake (defaultContext table.context) (incidentInbox table))
       (.idempotence) delegatedIntake `shouldBe` IdemDelegated
       delegatedModule `shouldSatisfy` T.isInfixOf "runInboxIntake metrics event delivery ="
       delegatedModule `shouldSatisfy` T.isInfixOf "runInboxDelegated metrics inboxDedupePolicy event delivery"
       delegatedModule `shouldSatisfy` T.isInfixOf "inboxIdempotence = IdempotenceDelegated"
       delegatedModule `shouldNotSatisfy` T.isInfixOf "inboxPersistence"
-      candidateModule `shouldBe` publishedModule
+      tableModule `shouldSatisfy` T.isInfixOf "inboxPersistence"
     it "rejects dedupe-only persistence in delegated mode and reports mode flips as breaking" $ do
       tableSpec <- specOf "test/fixtures/intake.keiro"
       let delegated = mapIntake (intakeWithIdempotence IdemDelegated) tableSpec
@@ -8208,9 +7816,9 @@ main = hspec $ do
       codes `shouldContain` [TopicAffinityMismatch]
     it "round-trips the emit/publisher spec through parse . pretty" $ do
       input <- readTestText "test/fixtures/emit.keiro"
-      case parseSpec "in" input of
+      case parseInlineCurrentSpec "in" input of
         Left err -> expectationFailure (T.unpack err)
-        Right spec -> parseSpec "in" (renderSpec spec) `shouldBe` Right spec
+        Right spec -> parseInlineCurrentSpec "in" (renderSpec spec) `shouldBe` Right spec
     it "accepts the emit/publisher spec (skip present, coupling resolves)" $ do
       codes <- errorCodesOf "test/fixtures/emit.keiro"
       codes `shouldBe` []
@@ -8860,7 +8468,7 @@ main = hspec $ do
   describe "pgmq workqueue/dispatch (EP-5)" $ do
     it "round-trips the reservation-work spec through parse . pretty" $ do
       input <- readTestText "test/fixtures/reservation-work.keiro"
-      case parseSpec "in" input of
+      case parseInlineCurrentSpec "in" input of
         Left err -> expectationFailure (T.unpack err)
         Right spec -> parseStableRenderedSpec "in" spec `shouldBe` Right spec
     it "round-trips fifo-heads and lowers it to the grouped-head runtime strategy" $ do
@@ -8876,17 +8484,6 @@ main = hspec $ do
               policy `shouldSatisfy` T.isInfixOf "jobOrdering = FifoHeads"
               policy `shouldSatisfy` T.isInfixOf "withFifoIndexProvision (standardProvision)"
             queues -> expectationFailure ("unexpected fifo-heads workqueues: " <> show queues)
-    it "gates ordering fifo-heads at the token before Language 6" $ do
-      source <- readTestText "test/fixtures/workqueue-fifo-heads.keiro"
-      forM_ [4 :: Int, 5] $ \predecessor -> do
-        let downgraded = T.replace "language keiro-dsl 6" ("language keiro-dsl " <> T.pack (show predecessor)) source
-        case parseSurfaceSource "workqueue-fifo-heads-predecessor.keiro" downgraded of
-          Left failure@FrontendFailure {code = SourceLanguageError LanguageFeatureRequiresVersion, span = SourceSpan {start = SourcePoint {offset = startOffset}, end = SourcePoint {offset = endOffset}}} -> do
-            T.take (endOffset - startOffset) (T.drop startOffset downgraded) `shouldBe` "fifo-heads"
-            renderFrontendFailure failure `shouldSatisfy` T.isInfixOf "LanguageFeatureRequiresVersion"
-            renderFrontendFailure failure `shouldSatisfy` T.isInfixOf "requires keiro-dsl language version 6"
-          Left failure -> expectationFailure (show failure)
-          Right _ -> expectationFailure ("Language " <> show predecessor <> " unexpectedly accepted ordering fifo-heads")
     it "accepts the reservation-work spec (physical matches, no inversions)" $ do
       codes <- errorCodesOf "test/fixtures/reservation-work.keiro"
       codes `shouldBe` []
@@ -8947,7 +8544,7 @@ main = hspec $ do
       let bare = "    note -> \"note\" text"
           markedSource = T.replace bare (bare <> " required") unmarkedSource
       unmarkedSource `shouldSatisfy` T.isInfixOf bare
-      parseSpec "unmarked" unmarkedSource `shouldBe` parseSpec "marked" markedSource
+      parseInlineCurrentSpec "unmarked" unmarkedSource `shouldBe` parseInlineCurrentSpec "marked" markedSource
       errorCodesOf "test/fixtures/reservation-work-optfield.keiro" >>= (`shouldBe` [])
     it "lowers ordering, provisioning, and raw group-key projection" $ do
       spec <- specOf "test/fixtures/reservation-work.keiro"
@@ -9052,7 +8649,7 @@ main = hspec $ do
   describe "workflow/operation (EP-6)" $ do
     it "round-trips the workflow spec through parse . pretty" $ do
       input <- readTestText "test/fixtures/workflow.keiro"
-      case parseSpec "in" input of
+      case parseInlineCurrentSpec "in" input of
         Left err -> expectationFailure (T.unpack err)
         Right spec -> parseStableRenderedSpec "in" spec `shouldBe` Right spec
     it "accepts the workflow spec (await<->signal matches, run resolves)" $ do
@@ -9082,10 +8679,10 @@ main = hspec $ do
       codes `shouldContain` [AwaitSignalValueMismatch]
     it "round-trips guarded patches and terminal continueAsNew" $ do
       input <- readTestText "test/fixtures/workflow-evolution.keiro"
-      case parseSpec "workflow-evolution" input of
+      case parseInlineCurrentSpec "workflow-evolution" input of
         Left err -> expectationFailure (T.unpack err)
         Right spec -> do
-          parseSpec "workflow-evolution" (renderSpec spec) `shouldBe` Right spec
+          parseInlineCurrentSpec "workflow-evolution" (renderSpec spec) `shouldBe` Right spec
           errorCodes spec `shouldBe` []
     it "rejects duplicate patch ids anywhere in the workflow body" $ do
       codes <- errorCodesOf "test/fixtures/workflow-patch-dup.keiro"
@@ -9123,7 +8720,7 @@ main = hspec $ do
       spec <-
         parseInlineSpec "<workflow-await-binding-collision>" $
           T.unlines
-            [ "language keiro-dsl 4",
+            [ "language keiro-dsl 6",
               "context await-binding-collision",
               "workflow CollisionWorkflow",
               "  name \"collision-workflow\"",
@@ -9272,8 +8869,9 @@ main = hspec $ do
       [changeCode change | change <- diffSpecs oldSpec outcomeOnly, changeCode change `elem` [AggGuardTightened, AggGuardRelationUnknown]]
         `shouldBe` []
 
-    it "keeps printed twins pasteable under every released language" $ do
-      forM_ [1 :: Int .. 4] $ \selectedVersion -> do
+    it "keeps printed twins pasteable under Language 6" $ do
+      let selectedVersion = 6 :: Int
+      do
         let version = T.pack (show selectedVersion)
             fixtureSource guardExpression =
               T.unlines
@@ -10172,7 +9770,7 @@ main = hspec $ do
     it "classifies selector aliases as build-only and wire aliases as replay-affecting" $ do
       let sourceFor field =
             T.unlines
-              [ "language keiro-dsl 4",
+              [ "language keiro-dsl 6",
                 "context field-alias-diff",
                 "aggregate AliasDiff",
                 "  regs",
@@ -10207,7 +9805,7 @@ main = hspec $ do
     it "retains event selector advisories across a legal version bump" $ do
       let sourceFor eventDeclaration =
             T.unlines
-              [ "language keiro-dsl 4",
+              [ "language keiro-dsl 6",
                 "context field-alias-version-diff",
                 "aggregate AliasVersionDiff",
                 "  regs",
@@ -10228,7 +9826,7 @@ main = hspec $ do
     it "classifies contract selector aliases separately from public wire changes" $ do
       let sourceFor field =
             T.unlines
-              [ "language keiro-dsl 4",
+              [ "language keiro-dsl 6",
                 "context contract-field-alias-diff",
                 "contract emergency {",
                 "  schemaVersion 1",
@@ -10259,7 +9857,7 @@ main = hspec $ do
     it "keeps an alias-free field rename on the existing add/remove path" $ do
       let sourceFor field =
             T.unlines
-              [ "language keiro-dsl 4",
+              [ "language keiro-dsl 6",
                 "context field-rename-diff",
                 "aggregate RenameDiff",
                 "  regs",
@@ -10359,7 +9957,7 @@ main = hspec $ do
       tightened <- readTestText "test/fixtures/reservation-guard-tightened.keiro"
       let twinText = snd (T.breakOnEnd "\n\n" advisoryDetail)
           pasted = tightened <> "\n" <> twinText <> "\n"
-      case parseSpec "<pasted-twin>" pasted of
+      case parseInlineCurrentSpec "<pasted-twin>" pasted of
         Left err -> expectationFailure (T.unpack err)
         Right pastedSpec -> do
           [(.code) d | d <- validateSpec pastedSpec, (.severity) d == Error] `shouldBe` []
@@ -10398,50 +9996,6 @@ main = hspec $ do
           verdictFor PublicConsumer (finding.vector) `shouldBe` VNotApplicable
           verdictFor ConsumerBuild (finding.vector) `shouldBe` VAdvisory
         findings -> expectationFailure ("expected one build-only literal migration finding, got " <> show findings)
-    it "freezes the contract TypeID diff report byte contract and rollout" $ do
-      let source versionNumber prefix =
-            T.unlines
-              [ "language keiro-dsl " <> T.pack (show versionNumber),
-                "context hospital-capacity",
-                "contract emergency {",
-                "  schemaVersion 1",
-                "  discriminator messageType",
-                "  topic incidentEvents \"emergency.incident.events\"",
-                "  event IncidentTransferNeedDeclared on incidentEvents {",
-                "    incidentId: typeid \"" <> prefix <> "\"",
-                "  }",
-                "}"
-              ]
-          checked name input = case parseSource name input of
-            Left failure -> expectationFailure (T.unpack (renderParseFailure failure)) >> fail "unreachable"
-            Right parsed -> pure (checkedSource parsed)
-      v1 <- checked "contract-typeid-v1.keiro" (source (1 :: Int) "inc")
-      v3 <- checked "contract-typeid-v3.keiro" (source (3 :: Int) "inc")
-      v4 <- checked "contract-typeid-v4.keiro" (source (4 :: Int) "inc")
-      v4Edited <- checked "contract-typeid-v4-edited.keiro" (source (4 :: Int) "rsv")
-      let changes = diffServices v3 v4
-          textGolden = T.intercalate "\n" (map renderFinding changes)
-          jsonGolden = LazyText.toStrict (LazyTextEncoding.decodeUtf8 (Aeson.encode (diffReport defaultGate changes)))
-          findings = [kind | Breaking kind <- changes, (.code) kind == ContractTypeIdDomainChanged]
-      assertMatchesGolden "test/fixtures/contract-typeid-domain.diff.golden" textGolden
-      assertMatchesByteGolden "test/fixtures/contract-typeid-domain.diff.json.golden" (TextEncoding.encodeUtf8 jsonGolden)
-      case findings of
-        [finding] -> do
-          verdictFor PublicConsumer (finding.vector) `shouldBe` VBreaking
-          verdictFor ConsumerBuild (finding.vector) `shouldBe` VBreaking
-          [verdictFor surface (finding.vector) | surface <- [PrivateHistoryRead, OldBinaryReadNewEvents, SnapshotHydration, PersistedIdentity]]
-            `shouldBe` replicate 4 VNotApplicable
-          (.rollout) (finding.vector) `shouldBe` Set.fromList [RolloutDrainRequired, RolloutProducerFirst]
-          deriveLabel (Set.singleton PublicConsumer) (finding.vector) `shouldBe` LabelBreaking
-          deriveLabel (Set.singleton ConsumerBuild) (finding.vector) `shouldBe` LabelBreaking
-          remediationFor (finding.context) ((.code) finding)
-            `shouldBe` RemedyEmitContractTypeIdDomain :| [RemedyDrainLegacyInvalidContractMessages, RemedyRescaffoldContractConsumers, RemedyRunContractConformance]
-        values -> expectationFailure ("expected one contract TypeID-domain finding, got " <> show (length values))
-      [kind | change <- diffServices v1 v3, let { kind = kindOfChange change }, (.code) kind == ContractTypeIdDomainChanged] `shouldBe` []
-      [kind | change <- diffServices v4 v4, let { kind = kindOfChange change }, (.code) kind == ContractTypeIdDomainChanged] `shouldBe` []
-      let edited = diffServices v3 v4Edited
-      map ((.code) . kindOfChange) edited `shouldContain` [ContractFieldChanged]
-      [kind | change <- edited, let { kind = kindOfChange change }, (.code) kind == ContractTypeIdDomainChanged] `shouldBe` []
     it "reports a field addition with a contract version bump as an advisory" $ do
       cs <- diffFixtures "test/fixtures/contract.keiro" "test/fixtures/contract-bump-fieldadd.keiro"
       any isBreaking cs `shouldBe` False
@@ -10793,15 +10347,15 @@ main = hspec $ do
       holePrefixFor ctx "Reservation" `shouldBe` "Acme.HospitalCapacity.Reservation"
     it "parses and preserves the module/layout clauses through parse . pretty" $ do
       let src = "context hospital-capacity\nmodule Acme.Services\nlayout collocated\n\naggregate Reservation\n  regs\n  states Open\n"
-      case parseSpec "<m1>" src of
+      case parseInlineCurrentSpec "<m1>" src of
         Left err -> expectationFailure (T.unpack err)
         Right spec -> do
           (.moduleRoot) spec `shouldBe` Just "Acme.Services"
           (.layout) spec `shouldBe` Just CollocatedLeaf
-          parseSpec "<m1>" (renderSpec spec) `shouldBe` Right spec
+          parseInlineCurrentSpec "<m1>" (renderSpec spec) `shouldBe` Right spec
     it "a spec without the clauses leaves placement at the default" $ do
       input <- readTestText "test/fixtures/reservation.keiro"
-      case parseSpec "test/fixtures/reservation.keiro" input of
+      case parseInlineCurrentSpec "test/fixtures/reservation.keiro" input of
         Left err -> expectationFailure (T.unpack err)
         Right spec -> do
           (.moduleRoot) spec `shouldBe` Nothing
@@ -11490,7 +11044,7 @@ main = hspec $ do
       disjoint <-
         parseInlineSpec "<disjoint-contract>" $
           T.unlines
-            [ "language keiro-dsl 4",
+            [ "language keiro-dsl 6",
               "context language-contract",
               "contract disjoint {",
               "  schemaVersion 1",
@@ -11503,7 +11057,7 @@ main = hspec $ do
       emptyPayload <-
         parseInlineSpec "<empty-contract>" $
           T.unlines
-            [ "language keiro-dsl 4",
+            [ "language keiro-dsl 6",
               "context language-contract",
               "contract empty {",
               "  schemaVersion 1",
@@ -12160,7 +11714,7 @@ main = hspec $ do
               let specPath = out </> T.unpack kind <> ".keiro"
               TIO.writeFile specPath source
               (exitCode, stdoutText, stderrText) <-
-                runKeiroDsl ["check", specPath, "--min-language", "4", "--deny-warnings"]
+                runKeiroDsl ["check", specPath, "--min-language", "6", "--deny-warnings"]
               unless (exitCode == ExitSuccess) $
                 expectationFailure (T.unpack kind <> " skeleton failed the gate:\n" <> stdoutText <> stderrText)
               stderrText `shouldNotContain` "escalated to failure"
@@ -12230,7 +11784,7 @@ main = hspec $ do
         filter isGeneratedBannerLine (T.lines ((.text) moduleValue))
           `shouldBe` [generatedBannerFor (checkedLanguageContract (checkedWorkspace workspace)) ((.origin) moduleValue)]
     it "recognizes only the historical banner and the stamped format" $ do
-      let contract = effectiveLanguageContract LegacyUnversioned
+      let contract = effectiveLanguageContract currentTestLanguage
       isGeneratedBannerLine generatedBanner `shouldBe` True
       isGeneratedBannerLine (generatedBannerFor contract "aggregate Counter (line 2)") `shouldBe` True
       isGeneratedBannerLine "-- @generated by another tool" `shouldBe` False
@@ -12245,14 +11799,14 @@ main = hspec $ do
         case [moduleValue | moduleValue <- modules, (.kind) moduleValue == Generated] of
           target : _ -> do
             let path = out </> target.path
-                stamped = generatedBannerFor (effectiveLanguageContract LegacyUnversioned) ((.origin) target)
+                stamped = generatedBannerFor (effectiveLanguageContract currentTestLanguage) ((.origin) target)
                 legacyText = T.replace stamped generatedBanner ((.text) target)
             createDirectoryIfMissing True (takeDirectory path)
             TIO.writeFile path legacyText
-            first <- executeScaffold out False "counter.keiro" ctx spec modules
+            first <- executeCurrentScaffold out False "counter.keiro" ctx spec modules
             first `shouldSatisfy` isSuccessfulScaffold
             firstTree <- treeSnapshot out
-            second <- executeScaffold out False "counter.keiro" ctx spec modules
+            second <- executeCurrentScaffold out False "counter.keiro" ctx spec modules
             second `shouldSatisfy` isSuccessfulScaffold
             treeSnapshot out `shouldReturn` firstTree
             TIO.readFile path `shouldReturn` (.text) target
@@ -12284,7 +11838,7 @@ main = hspec $ do
                 checkTestServiceDiagnostics
                   Nothing
                   (defaultContext (caseVariant.context))
-                  (legacyCheckedService caseVariant)
+                  (checkedCurrentSpec caseVariant)
           map (.code) diagnostics `shouldContain` [GeneratedPathCollision]
           case [ diagnostic
                | diagnostic <- diagnostics,
@@ -12298,8 +11852,7 @@ main = hspec $ do
             found -> expectationFailure ("expected one generated-path diagnostic, got " <> show found)
           withTempDirectory "keiro-dsl-check-path-collision" $ \root -> do
             let sourcePath = root </> "collision.keiro"
-            version <- maybe (expectationFailure "language version 4 missing" >> fail "unreachable") pure (languageVersion 4)
-            TIO.writeFile sourcePath (renderSource (ParsedSource (DeclaredLanguage version noLoc) caseVariant))
+            TIO.writeFile sourcePath (renderSource (ParsedSource (DeclaredLanguage noLoc) caseVariant))
             (exitCode, out, err) <- runKeiroDsl ["check", sourcePath]
             exitCode `shouldBe` ExitFailure 1
             out `shouldBe` ""
@@ -12353,10 +11906,10 @@ main = hspec $ do
               let target = out </> (.path) generated
               createDirectoryIfMissing True (takeDirectory target)
               TIO.writeFile target "hand owned\n"
-              result <- executeScaffold out False "test/fixtures/reservation.keiro" ctx spec modules
+              result <- executeCurrentScaffold out False "test/fixtures/reservation.keiro" ctx spec modules
               result `shouldSatisfy` isMissingBannerRefusal
               TIO.readFile target `shouldReturn` "hand owned\n"
-              forced <- executeScaffold out True "test/fixtures/reservation.keiro" ctx spec modules
+              forced <- executeCurrentScaffold out True "test/fixtures/reservation.keiro" ctx spec modules
               forced `shouldSatisfy` isSuccessfulScaffold
               TIO.readFile target `shouldReturn` (.text) generated
             [] -> expectationFailure "reservation scaffold has no Generated module"
@@ -12453,8 +12006,8 @@ main = hspec $ do
                 { specPath = "counter.keiro",
                   moduleRoot = "",
                   layout = "prefixed",
-                  sourceLanguage = LegacyUnversioned,
-                  languageContract = effectiveLanguageContract LegacyUnversioned,
+                  sourceLanguage = currentTestLanguage,
+                  languageContract = effectiveLanguageContract currentTestLanguage,
                   namingEdition = IdiomaticNamingV2,
                   moduleRoles = [ScaffoldModuleRoleRow (moduleRole m) ((.kind) m) ((.path) m) | (m, _) <- (.dispositions) report],
                   files = [((.kind) m, (.path) m) | (m, _) <- (.dispositions) report],
@@ -12489,31 +12042,10 @@ main = hspec $ do
           [semanticRow] -> do
             parseRecord (T.replace semanticRow (semanticRow <> "\n" <> semanticRow) contents) `shouldBe` Nothing
             parseRecord (T.replace semanticRow "semantic-contract {malformed}" contents) `shouldBe` Nothing
-            parseRecord (T.replace "\"languageVersion\":1" "\"languageVersion\":2" contents) `shouldBe` Nothing
+            parseRecord (T.replace "\"languageVersion\":6" "\"languageVersion\":5" contents) `shouldBe` Nothing
           _ -> expectationFailure "expected exactly one semantic-contract row"
         parseRecord (T.replace "spec: " "future-field: retained\nspec: " contents) `shouldBe` parseRecord contents
         parseRecord (T.replace "record v1" "record v2" contents) `shouldBe` Nothing
-    it "records declared provenance and reports a header-only scaffold drift" $
-      withTempDirectory "keiro-dsl-language-drift" $ \out -> do
-        spec <- parseInlineSpec "<language-drift>" loweringAggregateSpec
-        let ctx = defaultContext (spec.context)
-        modules <- case planTestScaffold ctx spec of
-          Left refusals -> expectationFailure (show refusals) >> fail "unreachable"
-          Right planned -> pure planned
-        _ <- executePlannedScaffold out "counter.keiro" ctx spec
-        case languageVersion 1 of
-          Nothing -> expectationFailure "version 1 was not constructible"
-          Just version -> do
-            let declared = DeclaredLanguage version noLoc
-            result <- executeScaffoldWithLanguage out False "counter.keiro" declared ctx spec modules
-            case result of
-              Left refusals -> expectationFailure (show refusals)
-              Right report -> do
-                (.sourceLanguageDrift) report
-                  `shouldBe` Just (SourceLanguageDrift LegacyUnversioned declared)
-                contents <- TIO.readFile ((.recordPath) report)
-                (.sourceLanguage) <$> parseRecord contents `shouldBe` Just declared
-
   describe "faithful scaffold lowering" $ do
     it "escapes a trailing-backslash payload literal exactly once" $ do
       source <- readTestText "test/fixtures/hospital-surge.keiro"
@@ -12543,7 +12075,7 @@ main = hspec $ do
         publisher : _ -> do
           let generated = generatedTextEndingIn "Publisher.hs" (scaffoldPublisher (defaultContext (exponential.context)) publisher)
           generated `shouldSatisfy` T.isInfixOf "ExponentialBackoff ExponentialBackoffOptions { initial = 2, maxDelay = 60, multiplier = 2.0 }"
-          parseSpec "<exponential-round-trip>" (renderSpec exponential) `shouldBe` Right exponential
+          parseInlineCurrentSpec "<exponential-round-trip>" (renderSpec exponential) `shouldBe` Right exponential
         [] -> expectationFailure "emit fixture has no publisher"
       constant <- parseInlineSpec "<constant-backoff>" (T.replace "backoff constant 2s" "backoff constant 2m" emitSource)
       case [publisher | NPublisher publisher <- (.nodes) constant] of
@@ -12553,7 +12085,7 @@ main = hspec $ do
       emitSource <- readTestText "test/fixtures/emit.keiro"
       incomplete <- parseInlineSpec "<incomplete-backoff>" (T.replace "backoff constant 2s" "backoff exponential 2s" emitSource)
       scaffoldRefusals incomplete `shouldSatisfy` any (T.isInfixOf "BackoffExponentialIncomplete")
-      parseSpec "<bad-window>" (T.replace "backoff constant 2s" "backoff constant 2x" emitSource)
+      parseInlineCurrentSpec "<bad-window>" (T.replace "backoff constant 2s" "backoff constant 2x" emitSource)
         `shouldSatisfy` leftContains "time unit: s, m, or h"
     it "lowers workqueue retry windows in minutes to seconds" $ do
       queueSource <- readTestText "test/fixtures/reservation-work.keiro"
@@ -12618,7 +12150,7 @@ main = hspec $ do
     it "keeps aggregate fold identity neutral across field aliases" $ do
       let sourceFor field =
             T.unlines
-              [ "language keiro-dsl 4",
+              [ "language keiro-dsl 6",
                 "context field-alias-neutrality",
                 "aggregate AliasNeutrality",
                 "  regs",
@@ -13014,7 +12546,8 @@ main = hspec $ do
           let manifestText = T.unlines ["service provenance", "spec a.keiro", "spec b.keiro"]
               aSource =
                 T.unlines
-                  [ "context provenance",
+                  [ "language keiro-dsl 6",
+                    "context provenance",
                     "aggregate Alpha",
                     "  regs",
                     "  states Empty",
@@ -13024,7 +12557,8 @@ main = hspec $ do
                   ]
               bSource =
                 T.unlines
-                  [ "context provenance",
+                  [ "language keiro-dsl 6",
+                    "context provenance",
                     "aggregate Beta",
                     "  regs",
                     "  states Empty",
@@ -13056,7 +12590,7 @@ main = hspec $ do
           betaBase shiftedWorkspace `shouldBe` ((+ 1) <$> betaBase originalWorkspace)
           case betaLocation originalWorkspace of
             Just (ExactSourcePosition, SourceSpan {source, start = SourcePoint {line, column}}) ->
-              (source, line, column) `shouldBe` ("b.keiro", 7, 3)
+              (source, line, column) `shouldBe` ("b.keiro", 8, 3)
             other -> expectationFailure ("expected exact Beta transition location, got " <> show other)
 
           document <- case parseSourceDocument "b.keiro" bSource of
@@ -14209,7 +13743,7 @@ cleanScalarAggregateSpec typeName initialValue =
       "  states Empty Done!",
       "  command Set { value:" <> typeName <> " }",
       "  event SetDone { value:" <> typeName <> " }",
-      "  Empty -- Set --> write value := value ; emit SetDone ; goto Done"
+      "  Empty -- Set --> write value := cmd.value ; emit SetDone ; goto Done"
     ]
 
 exactStatusSpec :: T.Text
@@ -14226,7 +13760,7 @@ exactStatusSpec =
       "  event ReservationUnHeld { count:Int }",
       "  event CountBumped { count:Int }",
       "  Open -- Bump --> emit CountBumped ; goto Closed",
-      "  projection reservation_status consistency=Eventual key=count",
+      "  projection reservation_status key=count",
       "    status-map { ReservationHeld=>held ReservationUnHeld=>available CountBumped=>bumped }"
     ]
 
@@ -14274,7 +13808,7 @@ planTestServiceScaffoldWithRuntimePackage runtimePackage ctx service =
   planIndexedServiceScaffoldWithRuntimePackage runtimePackage (syntheticExactSourceIndex (checkedSpec service)) ctx service
 
 planTestScaffold :: Context -> Spec -> Either [Refusal] [ScaffoldModule]
-planTestScaffold ctx spec = planTestServiceScaffold ctx (legacyCheckedService spec)
+planTestScaffold ctx spec = planTestServiceScaffold ctx (checkedCurrentSpec spec)
 
 checkTestServiceDiagnostics :: Maybe RuntimePackageName -> Context -> CheckedService -> [Diagnostic]
 checkTestServiceDiagnostics runtimePackage ctx service =
@@ -14284,7 +13818,7 @@ executePlannedScaffold :: FilePath -> FilePath -> Context -> Spec -> IO Scaffold
 executePlannedScaffold out specPath ctx spec = case planTestScaffold ctx spec of
   Left refusals -> expectationFailure ("unexpected scaffold refusal: " <> show refusals) >> error "unreachable"
   Right modules -> do
-    result <- executeScaffold out False specPath ctx spec modules
+    result <- executeCurrentScaffold out False specPath ctx spec modules
     case result of
       Left refusals -> expectationFailure ("unexpected execution refusal: " <> show refusals) >> error "unreachable"
       Right report -> pure report
@@ -14607,7 +14141,7 @@ changeReadModelShape readModel =
 assertSkeletonValid :: T.Text -> IO ()
 assertSkeletonValid kind = case skeletonFor kind of
   Left err -> expectationFailure (T.unpack ("skeleton for " <> kind <> ": " <> err))
-  Right src -> case parseSpec ("new:" <> T.unpack kind) src of
+  Right src -> case parseInlineCurrentSpec ("new:" <> T.unpack kind) src of
     Left perr -> expectationFailure (T.unpack ("skeleton for " <> kind <> " failed to parse: " <> perr))
     Right spec ->
       [(.code) d | d <- validateSpec spec, (.severity) d == Error]
@@ -14630,7 +14164,7 @@ assertSkeletonUsesStableLanguage kind = case skeletonFor kind of
 assertSkeletonScaffoldable :: T.Text -> IO ()
 assertSkeletonScaffoldable kind = case skeletonFor kind of
   Left err -> expectationFailure (T.unpack ("skeleton for " <> kind <> ": " <> err))
-  Right src -> case parseSpec ("new:" <> T.unpack kind) src of
+  Right src -> case parseInlineCurrentSpec ("new:" <> T.unpack kind) src of
     Left perr -> expectationFailure (T.unpack perr)
     Right spec -> planTestScaffold (defaultContext (spec.context)) spec `shouldSatisfy` isSuccessfulScaffold
 
@@ -15670,7 +15204,7 @@ mappedConsumerSurfaceSource :: IO T.Text
 mappedConsumerSurfaceSource = do
   base <- readTestText "test/fixtures/consumer-types.keiro"
   pure $
-    T.replace "language keiro-dsl 6" "language keiro-dsl 5" base
+    base
       <> T.unlines
         [ "",
           "workqueue ArtifactJobs {",
@@ -15690,15 +15224,35 @@ mappedConsumerSurfaceSource = do
           "  }",
           "}",
           "",
-          "readmodel ArtifactLookup {",
-          "  table = \"artifact_lookup\"",
+          "target artifact_lookup_table {",
           "  schema = \"public\"",
+          "  table = \"artifact_lookup\"",
+          "  reset = clear",
+          "}",
+          "",
+          "rebuild-group artifact_lookup_group {",
+          "  targets = [ artifact_lookup_table ]",
+          "  order = [ artifact_lookup_table ]",
+          "}",
+          "",
+          "projection-owner artifact_lookup_owner {",
+          "  source = aggregate Catalog",
+          "  delivery = inline",
+          "  group = artifact_lookup_group",
+          "  targets = [ artifact_lookup_table ]",
+          "  order = 1",
+          "  replay = explicit",
+          "}",
+          "",
+          "readmodel ArtifactLookup {",
           "  columns {}",
           "  query input = ArtifactInfo",
           "  query result = Optional ArtifactLocation",
           "  version = 1",
-          "  shape = \"fixture\"",
+          "  shape = \"fnv1a:3c07a19c552c3547\"",
           "  freshness = immediate",
+          "  group = artifact_lookup_group",
+          "  targets = [ artifact_lookup_table ]",
           "}"
         ]
 
@@ -15742,13 +15296,33 @@ projectionEventWithoutGeometry candidate =
     explicitArtifactEvent _ event = event
     stripGeometryWrite transition = transition {writes = filter ((/= "currentGeometry") . fst) ((.writes) transition)}
 
+scaffoldModules :: Context -> Spec -> [ScaffoldModule]
+scaffoldModules ctx spec = scaffoldServiceModules ctx (checkedService currentTestLanguage spec)
+
+currentTestLanguage :: SourceLanguage
+currentTestLanguage = DeclaredLanguage noLoc
+
+executeCurrentScaffold :: FilePath -> Bool -> FilePath -> Context -> Spec -> [ScaffoldModule] -> IO (Either [Refusal] ScaffoldReport)
+executeCurrentScaffold out overwrite path =
+  executeScaffoldWithLanguage out overwrite path currentTestLanguage
+
+parseInlineCurrentSpec :: FilePath -> T.Text -> Either T.Text Spec
+parseInlineCurrentSpec sourceName source = parseSpec sourceName (withLanguage6Preamble source)
+
+withLanguage6Preamble :: T.Text -> T.Text
+withLanguage6Preamble source
+  | any ("language keiro-dsl " `T.isPrefixOf`) (take 1 significantLines) = source
+  | otherwise = "language keiro-dsl 6\n" <> source
+  where
+    significantLines = filter (\line -> not (T.null line || "#" `T.isPrefixOf` line)) (map T.strip (T.lines source))
+
 parseInlineSpec :: FilePath -> T.Text -> IO Spec
-parseInlineSpec sourceName src = case parseSpec sourceName src of
+parseInlineSpec sourceName src = case parseInlineCurrentSpec sourceName src of
   Left err -> expectationFailure (T.unpack err) >> error "unreachable"
   Right spec -> pure spec
 
 checkedServiceFromText :: FilePath -> T.Text -> IO CheckedService
-checkedServiceFromText sourceName src = case parseSource sourceName src of
+checkedServiceFromText sourceName src = case parseSource sourceName (withLanguage6Preamble src) of
   Left failure -> expectationFailure (T.unpack (renderParseFailure failure)) >> error "unreachable"
   Right parsed -> pure (checkedSource parsed)
 
@@ -16135,12 +15709,12 @@ statusMapSpec marker =
       "  event Created { }",
       "  event Changed { }",
       "",
-      "  projection things consistency=Eventual key=thingId",
+      "  projection things key=thingId",
       "    status-map" <> marker <> " { Created=>held }"
     ]
 
 parseErrorOf :: FilePath -> T.Text -> IO T.Text
-parseErrorOf sourceName src = case parseSpec sourceName src of
+parseErrorOf sourceName src = case parseInlineCurrentSpec sourceName src of
   Left err -> pure err
   Right _ -> expectationFailure ("expected parse failure for " <> sourceName) >> error "unreachable"
 
@@ -16228,13 +15802,6 @@ malformedRegisterSpec =
       "  states Open"
     ]
 
-misplacedDispatchIdSpec :: T.Text
-misplacedDispatchIdSpec =
-  T.replace
-    "    schedule timer\n\n  dispatch-id strategy=uuidv5 from=(name, correlationId, sourceEventId, emitIndex)\n"
-    "    dispatch-id strategy=uuidv5 from=(name, correlationId, sourceEventId, emitIndex)\n    schedule timer\n"
-    (renderSpec (Spec "svc" Nothing Nothing [] [] [] [] [] [NProcess (processWithLiteral "literal")]))
-
 lineNumberContaining :: T.Text -> T.Text -> Int
 lineNumberContaining needle = go 1 . T.lines
   where
@@ -16254,8 +15821,7 @@ decimalOverflowSpecs =
     ("contract-schema", contractDecimalSpec decimalOverflow),
     ("decode-schema", decodeDecimalSpec decimalOverflow),
     ("publisher-attempts", publisherDecimalSpec decimalOverflow),
-    ("workqueue-retries", workqueueDecimalSpec decimalOverflow),
-    ("timer-attempts", timerDecimalSpec decimalOverflow)
+    ("workqueue-retries", workqueueDecimalSpec decimalOverflow)
   ]
 
 eventVersionDecimalSpec :: T.Text -> T.Text
@@ -16343,13 +15909,6 @@ workqueueDecimalSpec value =
       "  disposition { }",
       "}"
     ]
-
-timerDecimalSpec :: T.Text -> T.Text
-timerDecimalSpec value =
-  T.replace
-    "max-attempts 5"
-    ("max-attempts " <> value)
-    (renderSpec (Spec "svc" Nothing Nothing [] [] [] [] [] [NProcess (processWithLiteral "literal")]))
 
 identifierHygieneSpec :: T.Text
 identifierHygieneSpec =
@@ -16538,39 +16097,21 @@ processWithLiteral value =
       target = "Target",
       projections = [],
       body =
-        LegacyProcessBody
-          (InputDecl "Input" [] Nothing Nothing noLoc)
-          ( HandleNode
-              { on = "Input",
-                advance = AdvanceNode "Advance" [FieldBinding "literal" (Just ("\"" <> value <> "\""))],
-                dispatch = [],
-                schedule = "timer"
-              }
-          )
-          ( TimerNode
-              { name = "timer",
-                id = IdExpr UuidV5Id "timer:" "correlationId",
-                fireAt = FireAtExpr "observedAt" "5m",
-                payload = [],
-                fire =
-                  FireNode
-                    { target = "Target",
-                      key = "correlationId",
-                      command = "Fire",
-                      fields = [],
-                      firedEventId = IdExpr UuidV5Id "fired:" "correlationId",
-                      disposition = FireDisposition OFired OFired ORetry ORetry ORetry
-                    },
-                decodeUnknown = "Cancelled",
-                maxAttempts = 5,
-                deadLetter = "exhausted",
-                loc = noLoc
-              }
-          ),
+        ReactionProcessBody
+          ReactionBody
+            { version = 1,
+              versionLoc = noLoc,
+              inputs = InputDecl "Input" [] Nothing Nothing noLoc :| [],
+              reactions = ReactionNode "Input" (ReactionArm UnconditionalArm actions noLoc :| []) noLoc :| [],
+              timerPolicy = Nothing,
+              timers = []
+            },
       rejected = PolHalt,
       poison = PolHalt,
       loc = noLoc
     }
+  where
+    actions = ArmActions (Just (AdvanceReaction "Advance" [FieldBinding "literal" (Just ("\"" <> value <> "\""))] Nothing False noLoc)) []
 
 genName :: Gen Name
 genName =
@@ -16606,7 +16147,7 @@ genCmp :: Gen CmpOp
 genCmp = elements [OpEq, OpNeq, OpLt, OpLe, OpGt, OpGe]
 
 genAtom :: Gen Expr
-genAtom = EAtom <$> oneof [AName <$> genName, ABool <$> arbitrary]
+genAtom = oneof [EPath noLoc UnqualifiedRoot . (: []) <$> genName, ELiteral noLoc . LiteralBool <$> arbitrary]
 
 genExpr :: Gen Expr
 genExpr = go (3 :: Int)
@@ -16663,7 +16204,7 @@ genTransition =
   Transition
     <$> genName
     <*> genName
-    <*> pure LegacyHoleImplementation
+    <*> elements [GeneratedImplementation, HoleImplementation]
     <*> genMaybe genExpr
     <*> smallList ((,) <$> genName <*> genExpr)
     <*> smallList genName
@@ -16680,7 +16221,7 @@ genProjection :: Gen ProjectionSpec
 genProjection =
   ProjectionSpec
     <$> genName
-    <*> genMaybe (elements [Strong, Eventual])
+    <*> pure Nothing
     <*> genName
     <*> genMaybe (Mapping <$> smallList ((,) <$> genName <*> genWire) <*> arbitrary)
     <*> pure noLoc
@@ -16722,51 +16263,6 @@ genDispatchDisposition = DispatchDisposition <$> genDisp <*> genDisp <*> genDisp
   where
     genDisp = oneof [pure DAckOk, pure DRetry, DDeadLetter <$> genAdversarialText]
 
-genDispatchNode :: Gen DispatchNode
-genDispatchNode =
-  DispatchNode
-    <$> genName
-    <*> genDottedRef
-    <*> genName
-    <*> smallList genFieldBinding
-    <*> genDispatchDisposition
-    <*> pure noLoc
-
-genFireDisposition :: Gen FireDisposition
-genFireDisposition =
-  FireDisposition
-    <$> elements [OFired, ORetry]
-    <*> elements [OFired, ORetry]
-    <*> elements [OFired, ORetry]
-    <*> elements [OFired, ORetry]
-    <*> elements [OFired, ORetry]
-
-genIdExpr :: Gen IdExpr
-genIdExpr = IdExpr UuidV5Id <$> genAdversarialText <*> pure "correlationId"
-
-genFireNode :: Gen FireNode
-genFireNode =
-  FireNode
-    <$> genName
-    <*> genDottedRef
-    <*> genName
-    <*> smallList genFieldBinding
-    <*> genIdExpr
-    <*> genFireDisposition
-
-genTimerNode :: Gen TimerNode
-genTimerNode =
-  TimerNode
-    <$> genName
-    <*> genIdExpr
-    <*> (FireAtExpr <$> genName <*> genWindow)
-    <*> smallList genFieldBinding
-    <*> genFireNode
-    <*> genName
-    <*> choose (0, 5)
-    <*> genAdversarialText
-    <*> pure noLoc
-
 genProcess :: Gen ProcessNode
 genProcess =
   ProcessNode
@@ -16776,14 +16272,22 @@ genProcess =
     <*> (SagaRef <$> genName <*> genAdversarialText)
     <*> genName
     <*> smallList genName
-    <*> ( LegacyProcessBody
-            <$> (InputDecl <$> genName <*> smallList genField <*> pure Nothing <*> pure Nothing <*> pure noLoc)
-            <*> (HandleNode <$> genName <*> (AdvanceNode <$> genName <*> smallList genFieldBinding) <*> smallList genDispatchNode <*> genName)
-            <*> genTimerNode
-        )
+    <*> (ReactionProcessBody <$> genReactionBody)
     <*> elements [PolHalt, PolDeadLetter, PolSkip]
     <*> elements [PolHalt, PolDeadLetter, PolSkip]
     <*> pure noLoc
+  where
+    genReactionBody = do
+      inputName <- genName
+      fields <- smallList genField
+      let input = InputDecl inputName fields Nothing Nothing noLoc
+      action <-
+        oneof
+          [ pure NoAction,
+            (`ArmActions` []) . Just <$> (AdvanceReaction <$> genName <*> smallList genFieldBinding <*> pure Nothing <*> pure False <*> pure noLoc)
+          ]
+      let reaction = ReactionNode inputName (ReactionArm UnconditionalArm action noLoc :| []) noLoc
+      pure (ReactionBody 1 noLoc (input :| []) (reaction :| []) Nothing [])
 
 genResolveSource :: Gen ResolveSource
 genResolveSource = oneof [ResolveReadModel <$> genName, pure ResolveHole]
@@ -16894,7 +16398,6 @@ genWorkqueue =
     <*> genAdversarialText
     <*> genAdversarialText
     <*> genAdversarialText
-    -- The round-trip property renders no language preamble and therefore parses as Language 1.
     <*> elements [WqUnordered, WqFifoThroughput, WqFifoRoundRobin]
     <*> genMaybe (WqGroupKey <$> genName <*> genName <*> genMaybe genAdversarialText)
     <*> oneof [pure WqStandard, pure WqUnlogged, WqPartitioned <$> genAdversarialText <*> genAdversarialText]
@@ -16907,11 +16410,7 @@ genWorkqueue =
     <*> pure noLoc
 
 genReadModel :: Gen ReadModelNode
-genReadModel = do
-  consistency <- elements [Strong, Eventual]
-  scope <- genMaybe (oneof [pure RmEntireLog, RmCategory <$> genAdversarialText])
-  feed <- elements [RmInline, RmSubscription]
-  subscription <- genMaybe genAdversarialText
+genReadModel =
   ReadModelNode
     <$> genName
     <*> nonEmptyText
@@ -16919,11 +16418,11 @@ genReadModel = do
     <*> smallList (RmColumn <$> genWireWord <*> genName <*> arbitrary)
     <*> choose (0, 5)
     <*> genAdversarialText
-    <*> pure (case consistency of Eventual -> FreshnessImmediate; Strong -> FreshnessWaitForHead (maybe RmEntireLog id scope))
-    <*> pure (LegacyReadModelSupply consistency scope feed subscription)
-    <*> pure Nothing
-    <*> pure []
-    <*> pure Nothing
+    <*> oneof [pure FreshnessImmediate, FreshnessWaitForHead <$> oneof [pure RmEntireLog, RmCategory <$> genAdversarialText]]
+    <*> pure OwnerDerivedSupply
+    <*> (Just <$> genName)
+    <*> smallList genName
+    <*> genMaybe genName
     <*> pure Nothing
     <*> pure noLoc
   where
@@ -17602,16 +17101,6 @@ readModelQueryTypesWithResult :: TypeExpr -> ReadModelQueryTypes -> ReadModelQue
 readModelQueryTypesWithResult result (ReadModelQueryTypes input _ inputLoc resultLoc) =
   ReadModelQueryTypes input result inputLoc resultLoc
 
-processWithTimer :: TimerNode -> ProcessNode -> ProcessNode
-processWithTimer timer process = case (.body) process of
-  LegacyProcessBody input handle _ -> process {body = LegacyProcessBody input handle timer}
-  ReactionProcessBody {} -> process
-
-processWithHandle :: HandleNode -> ProcessNode -> ProcessNode
-processWithHandle handle process = case (.body) process of
-  LegacyProcessBody input _ timer -> process {body = LegacyProcessBody input handle timer}
-  ReactionProcessBody {} -> process
-
 processWithSaga :: SagaRef -> ProcessNode -> ProcessNode
 processWithSaga saga process = process {saga = saga}
 
@@ -17626,35 +17115,6 @@ correlateDeclWithField field (CorrelateDecl _ via) = CorrelateDecl field via
 
 correlateDeclWithVia :: Name -> CorrelateDecl -> CorrelateDecl
 correlateDeclWithVia via (CorrelateDecl field _) = CorrelateDecl field via
-
-handleWithDispatch :: [DispatchNode] -> HandleNode -> HandleNode
-handleWithDispatch dispatch (HandleNode on advance _ schedule) = HandleNode on advance dispatch schedule
-
-handleWithAdvance :: AdvanceNode -> HandleNode -> HandleNode
-handleWithAdvance advance (HandleNode on _ dispatch schedule) = HandleNode on advance dispatch schedule
-
-advanceNodeWithFields :: [FieldBinding] -> AdvanceNode -> AdvanceNode
-advanceNodeWithFields fields (AdvanceNode command _) = AdvanceNode command fields
-
-timerWithFireAt :: FireAtExpr -> TimerNode -> TimerNode
-timerWithFireAt fireAt (TimerNode name timerId _ payload fire decodeUnknown maxAttempts deadLetter loc) =
-  TimerNode name timerId fireAt payload fire decodeUnknown maxAttempts deadLetter loc
-
-timerWithFire :: FireNode -> TimerNode -> TimerNode
-timerWithFire fire (TimerNode name timerId fireAt payload _ decodeUnknown maxAttempts deadLetter loc) =
-  TimerNode name timerId fireAt payload fire decodeUnknown maxAttempts deadLetter loc
-
-timerWithIdAndFire :: IdExpr -> FireNode -> TimerNode -> TimerNode
-timerWithIdAndFire timerId fire (TimerNode name _ fireAt payload _ decodeUnknown maxAttempts deadLetter loc) =
-  TimerNode name timerId fireAt payload fire decodeUnknown maxAttempts deadLetter loc
-
-timerWithDecodeUnknown :: Name -> TimerNode -> TimerNode
-timerWithDecodeUnknown decodeUnknown (TimerNode name timerId fireAt payload fire _ maxAttempts deadLetter loc) =
-  TimerNode name timerId fireAt payload fire decodeUnknown maxAttempts deadLetter loc
-
-timerWithDeadLetter :: T.Text -> TimerNode -> TimerNode
-timerWithDeadLetter deadLetter (TimerNode name timerId fireAt payload fire decodeUnknown maxAttempts _ loc) =
-  TimerNode name timerId fireAt payload fire decodeUnknown maxAttempts deadLetter loc
 
 idExprWithField :: Name -> IdExpr -> IdExpr
 idExprWithField field (IdExpr strategy prefix _) = IdExpr strategy prefix field

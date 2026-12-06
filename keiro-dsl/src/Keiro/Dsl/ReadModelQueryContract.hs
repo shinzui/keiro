@@ -23,7 +23,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.PrettyPrint (renderTypeExpr)
-import Keiro.Dsl.SemanticContract (CheckedService, checkedSpec, checkedTypeGraph, legacyCheckedService)
+import Keiro.Dsl.SemanticContract (CheckedService, checkedCurrentSpec, checkedSpec, checkedTypeGraph)
 import Keiro.Dsl.TypeGraph
 
 data QueryContractPosition
@@ -91,7 +91,7 @@ queryContractDrift current previous =
     newByKey = Map.fromList [(queryContractIdentityKey identity, identity) | identity <- current]
 
 queryContractIdentities :: Spec -> Either (NonEmpty TypeGraphError) [QueryContractIdentity]
-queryContractIdentities = queryContractIdentitiesForService . legacyCheckedService
+queryContractIdentities = queryContractIdentitiesForService . checkedCurrentSpec
 
 queryContractIdentitiesForService :: CheckedService -> Either (NonEmpty TypeGraphError) [QueryContractIdentity]
 queryContractIdentitiesForService service = do

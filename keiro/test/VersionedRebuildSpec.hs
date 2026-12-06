@@ -54,7 +54,7 @@ import Keiro.Projection (CatalogAsyncApplyOutcome (..), applyAsyncProjectionFrom
 import Keiro.Projection.Catalog
 import Keiro.Projection.Catalog qualified as Catalog
 import Keiro.Projection.Catalog.Operations qualified as CatalogOperations
-import Keiro.ReadModel (ReadModel (..))
+import Keiro.ReadModel (ReadModelBlueprint (..), immediateReadModel, readModelBlueprint)
 import Keiro.ReadModel.External (reconcileExternalReadContracts)
 import Keiro.ReadModel.Rebuild
 import Keiro.Test.Postgres (Fixture, withFreshDatabase, withFreshStore)
@@ -1692,11 +1692,13 @@ counterV2Binding =
   counterBinding
     { queryModelId = identity mkQueryModelId "catalog-counter-query-v2",
       readModel =
-        (counterBinding ^. #readModel)
-          { name = "catalog-counter-query-v2",
-            version = 2,
-            shapeHash = "catalog-counter-query-v2"
-          }
+        immediateReadModel
+          ( (readModelBlueprint (counterBinding ^. #readModel))
+              { name = "catalog-counter-query-v2",
+                version = 2,
+                shapeHash = "catalog-counter-query-v2"
+              }
+          )
     }
 
 counterV1BreakingContract :: ExternalReadContract

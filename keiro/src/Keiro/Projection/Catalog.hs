@@ -199,6 +199,9 @@ import Keiro.ReadModel
     QueryFreshness (..),
     ReadModel,
     readModelDefaultFreshness,
+    readModelName,
+    readModelShapeHash,
+    readModelVersion,
   )
 import Kiroku.Store.Subscription.Types (MissingCheckpointPolicy (..))
 import Kiroku.Store.Types (CategoryName (..), EventId, RecordedEvent, StreamName)
@@ -2949,9 +2952,9 @@ collectQueryFacts :: [SomeQueryModelBinding] -> [QueryFacts]
 collectQueryFacts bindings =
   [ QueryFacts
       { factQueryModelId = binding ^. #queryModelId,
-        factRegistryName = model ^. #name,
-        factVersion = model ^. #version,
-        factShapeHash = model ^. #shapeHash,
+        factRegistryName = readModelName model,
+        factVersion = readModelVersion model,
+        factShapeHash = readModelShapeHash model,
         factQueryGroup = binding ^. #rebuildGroup,
         factObservedTargets = binding ^. #observedTargets,
         factQueryFreshness = readModelDefaultFreshness model,

@@ -497,24 +497,6 @@ machineTests = do
                    ("InTransit", 0, "Done", MachineLive, "CloseOrder", ["OrderClosed"])
                  ]
 
-  it "marks a frozen Language 1 aggregate's hand-written machine as legacy-hole" $ do
-    let legacy =
-          T.unlines
-            [ "context topology-legacy",
-              "",
-              "aggregate Counter",
-              "  regs",
-              "  states Idle Counting",
-              "  command Start { note:Text }",
-              "  event Started = fields(Start)",
-              "  Idle -- Start --> emit Started ; goto Counting"
-            ]
-    case parseSourceDocument "legacy.keiro" legacy of
-      Left failure -> expectationFailure (T.unpack (renderParseFailure failure))
-      Right document -> case [aggregate | NAggregate aggregate <- document.parsedSource.spec.nodes] of
-        [aggregate] -> (aggregateMachine aggregate).ownership `shouldBe` MachineLegacyHole
-        other -> expectationFailure ("expected one aggregate, got " <> show (length other))
-
   it "carries the machine inside each aggregate node's details" $ do
     document <- readGolden "test/fixtures/topology/hospital-capacity.topology.golden.json"
     let aggregates = [node | node <- listField "nodes" document, textField "kind" node == "aggregate"]

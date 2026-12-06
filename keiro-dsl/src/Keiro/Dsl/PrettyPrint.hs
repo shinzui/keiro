@@ -11,7 +11,6 @@ module Keiro.Dsl.PrettyPrint
     renderTransition,
     renderExpr,
     renderTypeExpr,
-    renderHandleSurface,
     renderReactionArmBodySurface,
     renderReactionArmGuardSurface,
     renderReactionArmSurface,
@@ -19,7 +18,6 @@ module Keiro.Dsl.PrettyPrint
     renderReactionTimerPayloadSurface,
     renderResolveSurface,
     renderRouterDispatchSurface,
-    renderTimerPayloadSurface,
   )
 where
 
@@ -35,16 +33,10 @@ import Prettyprinter.Render.Text (renderStrict)
 renderSpec :: Spec -> Text
 renderSpec = renderDoc . docSpec
 
--- | Render a source while preserving whether it explicitly declared a version.
+-- | Render a complete, current source document.
 renderSource :: ParsedSource -> Text
-renderSource ParsedSource {sourceLanguage = sourceLanguage, spec = spec} =
-  case sourceLanguage of
-    LegacyUnversioned -> renderSpec spec
-    DeclaredLanguage {declaredLanguageVersion = version} ->
-      "language keiro-dsl " <> languageVersionText version <> "\n" <> renderSpec spec
-
-renderHandleSurface :: HandleNode -> Text
-renderHandleSurface = renderDoc . docHandle
+renderSource ParsedSource {sourceLanguage, spec} =
+  "language keiro-dsl " <> languageVersionText (effectiveLanguageVersion sourceLanguage) <> "\n" <> renderSpec spec
 
 renderReactionSurface :: ReactionBody -> Text
 renderReactionSurface = renderDoc . docReactionBody
@@ -70,10 +62,6 @@ renderResolveSurface = renderDoc . docResolve
 
 renderRouterDispatchSurface :: RouterDispatchNode -> Text
 renderRouterDispatchSurface = renderDoc . docRouterDispatch
-
-renderTimerPayloadSurface :: TimerNode -> Text
-renderTimerPayloadSurface timer =
-  renderDoc ("payload" <+> braced (map docFieldBinding ((.payload) timer)))
 
 renderTypeExpr :: TypeExpr -> Text
 renderTypeExpr = renderDoc . docTypeExpr
@@ -725,24 +713,6 @@ docContract c =
 
 docProcess :: ProcessNode -> Doc ann
 docProcess p = case (.body) p of
-  LegacyProcessBody input handle timer ->
-    vsep
-      [ "process" <+> pretty ((.id) p),
-        indent 2 ("name" <+> dquoted ((.name) p)),
-        indent 2 (docInput input),
-        indent 2 (docCorrelate ((.correlate) p)),
-        indent 2 (docSaga ((.saga) p)),
-        indent 2 ("target" <+> pretty ((.target) p)),
-        indent 2 ("projections" <+> bracketed (map pretty ((.projections) p))),
-        mempty,
-        indent 2 (docHandle handle),
-        mempty,
-        indent 2 "dispatch-id strategy=uuidv5 from=(name, correlationId, sourceEventId, emitIndex)",
-        indent 2 ("rejected =>" <+> docPolicyChoice ((.rejected) p)),
-        indent 2 ("poison =>" <+> docPolicyChoice ((.poison) p)),
-        mempty,
-        indent 2 (docTimer timer)
-      ]
   ReactionProcessBody reaction ->
     vsep
       ( [ "process" <+> pretty ((.id) p),
@@ -924,17 +894,6 @@ docCorrelate c = "correlate" <+> ("input." <> pretty ((.field) c)) <+> "via" <+>
 docSaga :: SagaRef -> Doc ann
 docSaga s = "saga" <+> pretty ((.agg) s) <+> "category" <+> dquoted ((.category) s)
 
-docHandle :: HandleNode -> Doc ann
-docHandle h =
-  vsep $
-    ["on" <+> pretty ((.on) h)]
-      ++ [indent 2 (docAdvance ((.advance) h))]
-      ++ map (indent 2 . docDispatch) ((.dispatch) h)
-      ++ [indent 2 ("schedule" <+> pretty ((.schedule) h))]
-
-docAdvance :: AdvanceNode -> Doc ann
-docAdvance a = "advance" <+> pretty ((.advCommand) a) <+> braced (map docFieldBinding ((.advFields) a))
-
 docDispatch :: DispatchNode -> Doc ann
 docDispatch d =
   vsep
@@ -950,18 +909,6 @@ docDisp :: Disp -> Doc ann
 docDisp DAckOk = "AckOk"
 docDisp DRetry = "Retry"
 docDisp (DDeadLetter r) = "DeadLetter" <+> dquoted r
-
-docTimer :: TimerNode -> Doc ann
-docTimer t =
-  vsep
-    [ "timer" <+> pretty ((.name) t),
-      indent 2 ("id" <+> docIdExpr ((.id) t)),
-      indent 2 ("fireAt" <+> docFireAt ((.fireAt) t)),
-      indent 2 ("payload" <+> braced (map docFieldBinding ((.payload) t))),
-      indent 2 (docFire ((.fire) t)),
-      indent 2 ("decode unknown-status =>" <+> pretty ((.decodeUnknown) t)),
-      indent 2 ("max-attempts" <+> pretty ((.maxAttempts) t) <+> "dead-letter" <+> dquoted ((.deadLetter) t))
-    ]
 
 docIdExpr :: IdExpr -> Doc ann
 docIdExpr e = "uuidv5" <+> dquoted ((.prefix) e) <+> "<>" <+> pretty ((.field) e)

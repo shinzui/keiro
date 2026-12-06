@@ -30,7 +30,8 @@ import Data.Text qualified as Text
 import Keiro.Prelude
 import Keiro.Projection (AsyncProjection (..), InlineProjection (..))
 import Keiro.Projection.Catalog
-import Keiro.ReadModel (ConsistencyMode (..), HeadScope (..), ReadModel (..), StrongScope (..))
+import Keiro.ReadModel (HeadScope (..), QueryCursorAuthority (..), ReadModel, ReadModelBlueprint (..), headWaitingReadModel, immediateReadModel, readModelBlueprint)
+import Keiro.ReadModel qualified as ReadModel
 import Kiroku.Store.Subscription.Types (MissingCheckpointPolicy (..))
 import Kiroku.Store.Types (CategoryName (..))
 import Test.Hspec
@@ -114,23 +115,23 @@ spec = describe "Keiro.Projection.Catalog" $ do
                    Nothing
                  ]
 
-    waiting <- expectValid (setQueryWait auditQueryId Strong (CategoryHead "counter") validCatalog)
+    waiting <- expectValid (setQueryWait auditQueryId (CategoryVisibleHead "counter") validCatalog)
     map (^. #freshness) (catalogInventory waiting ^. #inventoryQueryModels)
       `shouldBe` [InventoryWaitForHead (CategoryVisibleHead "counter"), InventoryImmediate]
     map (^. #resolvedQueryCursor) (resolvedQuerySupplies waiting)
       `shouldBe` [Just (InventoryQueryCursor asyncSubscriptionId "catalog-async-subscription"), Nothing]
 
-    diagnosticsFor (setQueryWait counterQueryId Strong EntireLog validCatalog)
+    diagnosticsFor (setQueryWait counterQueryId EntireVisibleLog validCatalog)
       `shouldSatisfy` hasDiagnostic
         QueryWaitWithoutCompatibleCursor
         (queryModelIdText counterQueryId)
-    diagnosticsFor (setQueryWait auditQueryId Strong (CategoryHead "counter") catalogWithMissingSubscription)
+    diagnosticsFor (setQueryWait auditQueryId (CategoryVisibleHead "counter") catalogWithMissingSubscription)
       `shouldSatisfy` hasDiagnostic
         QueryWaitWithAmbiguousCursor
         (queryModelIdText auditQueryId)
 
     let wrongCategory =
-          setQueryWait auditQueryId Strong (CategoryHead "orders") $
+          setQueryWait auditQueryId (CategoryVisibleHead "orders") $
             validCatalog
               { sources = [headSource & #sourceScope .~ CategorySource (CategoryName "payments")]
               }
@@ -141,7 +142,7 @@ spec = describe "Keiro.Projection.Catalog" $ do
 
   it "fingerprints freshness and cursor policy only in the owning group slice" $ do
     immediate <- expectValid additiveCatalog
-    waiting <- expectValid (setQueryWait auditQueryId Strong (CategoryHead "counter") additiveCatalog)
+    waiting <- expectValid (setQueryWait auditQueryId (CategoryVisibleHead "counter") additiveCatalog)
     catalogFingerprint waiting `shouldNotBe` catalogFingerprint immediate
     groupSliceFingerprint waiting mainGroupId
       `shouldNotBe` groupSliceFingerprint immediate mainGroupId
@@ -282,7 +283,7 @@ spec = describe "Keiro.Projection.Catalog" $ do
               queryModels =
                 [ SomeQueryModelBinding counterBinding,
                   SomeQueryModelBinding
-                    (auditBinding & #readModel . #name .~ (counterReadModel ^. #name))
+                    (auditBinding & #readModel %~ (immediateReadModel . (& #name .~ ReadModel.readModelName counterReadModel) . readModelBlueprint))
                 ]
             }
         codes = map (^. #diagnosticCode) (diagnosticsFor duplicateNames)
@@ -686,7 +687,7 @@ spec = describe "Keiro.Projection.Catalog" $ do
       `shouldBe` ["catalog-inline"]
     getUnmanagedAsyncProjection (unmanagedAsyncProjection catalogAsyncProjection) ^. #name
       `shouldBe` "catalog-async"
-    getUnmanagedReadModel (unmanagedReadModel counterReadModel) ^. #name
+    ReadModel.readModelName (getUnmanagedReadModel (unmanagedReadModel counterReadModel))
       `shouldBe` "catalog-counter-query"
 
 expectValid :: ProjectionCatalog -> IO ValidatedProjectionCatalog
@@ -1123,23 +1124,15 @@ reverseCatalog catalog =
       projectionSets = reverse (catalog ^. #projectionSets)
     }
 
-setQueryWait :: QueryModelId -> ConsistencyMode -> StrongScope -> ProjectionCatalog -> ProjectionCatalog
-setQueryWait wanted consistency scope catalog =
-  catalog
-    { queryModels = map updateBinding (catalog ^. #queryModels)
-    }
+setQueryWait :: QueryModelId -> HeadScope -> ProjectionCatalog -> ProjectionCatalog
+setQueryWait wanted scope catalog =
+  catalog {queryModels = map updateBinding (catalog ^. #queryModels)}
   where
     updateBinding (SomeQueryModelBinding binding)
       | binding ^. #queryModelId == wanted =
-          SomeQueryModelBinding
-            ( binding
-                & #readModel
-                . #defaultConsistency
-                .~ consistency
-                & #readModel
-                . #strongScope
-                .~ scope
-            )
+          let blueprint = readModelBlueprint (binding ^. #readModel)
+              waiting = either (error . show) id (headWaitingReadModel scope blueprint)
+           in SomeQueryModelBinding (binding {readModel = waiting})
       | otherwise = SomeQueryModelBinding binding
 
 headSource :: SourceDeclaration
@@ -1289,17 +1282,16 @@ auditReadModel = readModelDefinition "catalog-audit-query" "counter_audit"
 
 readModelDefinition :: Text -> Text -> ReadModel Text ()
 readModelDefinition registryName tableName =
-  ReadModel
-    { name = registryName,
-      tableName = tableName,
-      schema = "app",
-      subscriptionName = "catalog-async-subscription",
-      version = 1,
-      shapeHash = registryName <> "-v1",
-      defaultConsistency = Eventual,
-      strongScope = EntireLog,
-      query = \_ -> pure ()
-    }
+  immediateReadModel
+    ReadModelBlueprint
+      { name = registryName,
+        tableName = tableName,
+        schema = "app",
+        cursorAuthority = DurableQueryCursor "catalog-async-subscription",
+        version = 1,
+        shapeHash = registryName <> "-v1",
+        query = \_ -> pure ()
+      }
 
 inlineProjectionId, asyncProjectionId, additiveProjectionId, sharedProjectionId :: ProjectionId
 inlineProjectionId = projection "counter-owner"

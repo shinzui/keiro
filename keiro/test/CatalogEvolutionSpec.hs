@@ -19,7 +19,7 @@ import Keiro.Prelude
 import Keiro.Projection.Catalog
 import Keiro.Projection.Catalog qualified as CatalogApi
 import Keiro.Projection.Catalog.Operations qualified as Operations
-import Keiro.ReadModel (ReadModel (..), ReadModelStatus (Abandoned), lookupReadModel)
+import Keiro.ReadModel (ReadModelBlueprint (..), ReadModelStatus (Abandoned), immediateReadModel, lookupReadModel, readModelBlueprint, readModelName)
 import Keiro.ReadModel.Rebuild
 import Keiro.Test.Postgres (Fixture, withFreshStore)
 import Kiroku.Store qualified as Store
@@ -275,14 +275,16 @@ renamedCatalog =
 
 renameCounterQuery :: SomeQueryModelBinding -> SomeQueryModelBinding
 renameCounterQuery (SomeQueryModelBinding binding)
-  | binding ^. #readModel . #name == "catalog-counter-query" =
+  | readModelName (binding ^. #readModel) == "catalog-counter-query" =
       SomeQueryModelBinding
         binding
           { readModel =
-              (binding ^. #readModel)
-                { name = "catalog-counter-query-renamed",
-                  shapeHash = "catalog-counter-query-renamed-v1"
-                }
+              immediateReadModel
+                ( (readModelBlueprint (binding ^. #readModel))
+                    { name = "catalog-counter-query-renamed",
+                      shapeHash = "catalog-counter-query-renamed-v1"
+                    }
+                )
           }
   | otherwise = SomeQueryModelBinding binding
 
@@ -300,10 +302,12 @@ addedQueryBinding =
   Catalog.counterBinding
     { queryModelId = queryModelIdentity "added-query",
       readModel =
-        (Catalog.counterBinding ^. #readModel)
-          { name = "catalog-added-query",
-            shapeHash = "catalog-added-query-v1"
-          },
+        immediateReadModel
+          ( (readModelBlueprint (Catalog.counterBinding ^. #readModel))
+              { name = "catalog-added-query",
+                shapeHash = "catalog-added-query-v1"
+              }
+          ),
       rebuildGroup = Catalog.mainGroupId,
       observedTargets = [Catalog.counterTargetId],
       claimSite = claimSiteIdentity "catalog:added-query"
@@ -330,15 +334,9 @@ changeCatalog catalog =
 
 bumpQueryModel :: SomeQueryModelBinding -> SomeQueryModelBinding
 bumpQueryModel (SomeQueryModelBinding binding) =
-  SomeQueryModelBinding
-    ( binding
-        & #readModel
-        . #version
-        %~ (+ 1)
-        & #readModel
-        . #shapeHash
-        %~ (<> "-adopted")
-    )
+  let blueprint = readModelBlueprint (binding ^. #readModel)
+      changed = blueprint & #version %~ (+ 1) & #shapeHash %~ (<> "-adopted")
+   in SomeQueryModelBinding (binding {readModel = immediateReadModel changed})
 
 sliceText :: ValidatedProjectionCatalog -> RebuildGroupId -> Text
 sliceText catalog groupId =

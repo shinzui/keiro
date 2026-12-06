@@ -57,21 +57,13 @@ mappedRegisterConstructionSpec = describe "mapped register construction" $ do
     skeletons `shouldSatisfy` T.isInfixOf "atTime :: UTCTime -> MaybeTime"
     skeletons `shouldSatisfy` T.isInfixOf "NonEmpty (Text, UTCTime, MaybeTime)"
     skeletons `shouldSatisfy` (not . T.isInfixOf "NominalBinding")
-  it "refuses mapped syntax in Language 5 at its marker" $ do
-    source <- fixture
-    let old = T.replace "language keiro-dsl 6" "language keiro-dsl 5" source
-    case parseSource "language5.keiro" old of
-      Left failure -> renderParseFailure failure `shouldSatisfy` T.isInfixOf "LanguageFeatureRequiresVersion"
-      Right _ -> expectationFailure "Language 5 accepted candidate syntax"
-  it "keeps Language 5 initial roots and Language 6 qualified roots unambiguous" $ do
-    let source version rhs = T.unlines ["language keiro-dsl " <> version, "context roots", "aggregate Roots", "  regs initial Int = 0", "  states Empty Done!", "  command Set {}", "  event SetEvent = fields(Set)", "  Empty -- Set -->", "    write initial := " <> rhs, "    emit SetEvent", "    goto Done", "  wire kind=ctorName fields=camelCase schemaVersion=1"]
-    old <- parseChecked (source "5" "initial")
-    errors old `shouldBe` []
-    new <- parseChecked (source "6" "initial")
+  it "accepts qualified initial roots and diagnoses bare shadowing" $ do
+    let source rhs = T.unlines ["language keiro-dsl 6", "context roots", "aggregate Roots", "  regs initial Int = 0", "  states Empty Done!", "  command Set {}", "  event SetEvent = fields(Set)", "  Empty -- Set -->", "    write initial := " <> rhs, "    emit SetEvent", "    goto Done", "  wire kind=ctorName fields=camelCase schemaVersion=1"]
+    new <- parseChecked (source "initial")
     codes new `shouldContain` [AggregateExpressionWriteInitialShadowed]
-    qualified <- parseChecked (source "6" "reg.initial")
+    qualified <- parseChecked (source "reg.initial")
     errors qualified `shouldBe` []
-    arithmetic <- parseChecked (T.replace "Int" "Integer" (source "6" "initial + 1"))
+    arithmetic <- parseChecked (T.replace "Int" "Integer" (source "initial + 1"))
     errors arithmetic `shouldBe` []
   it "diagnoses command initial shadowing and preserves continued initial paths" $ do
     let source rhs = T.unlines ["language keiro-dsl 6", "context roots", "aggregate Roots", "  regs value Int = 0", "  states Empty Done!", "  command Set { initial:Int }", "  event SetEvent = fields(Set)", "  Empty -- Set -->", "    write value := " <> rhs, "    emit SetEvent", "    goto Done", "  wire kind=ctorName fields=camelCase schemaVersion=1"]
@@ -84,12 +76,10 @@ mappedRegisterConstructionSpec = describe "mapped register construction" $ do
     codes continued `shouldContain` [AggregateExpressionPathInvalid]
     codes continued `shouldSatisfy` (not . elem AggregateExpressionWriteInitialShadowed)
   it "keeps initial-named ID literal syntax outside the contextual construction marker" $ do
-    let source version = T.unlines ["language keiro-dsl " <> version, "context roots", "aggregate Roots", "  regs value Int = 0", "  states Empty Done!", "  command Set { value:Int }", "  event SetEvent = fields(Set)", "  Empty -- Set -->", "    write value := initial(\"example\")", "    emit SetEvent", "    goto Done", "  wire kind=ctorName fields=camelCase schemaVersion=1"]
-    old <- parseChecked (source "5")
-    new <- parseChecked (source "6")
+    let source = T.unlines ["language keiro-dsl 6", "context roots", "aggregate Roots", "  regs value Int = 0", "  states Empty Done!", "  command Set { value:Int }", "  event SetEvent = fields(Set)", "  Empty -- Set -->", "    write value := initial(\"example\")", "    emit SetEvent", "    goto Done", "  wire kind=ctorName fields=camelCase schemaVersion=1"]
+    service <- parseChecked source
     let expressions service = map (canonicalExpr . snd) (concatMap (.writes) (aggregate service).transitions)
-    expressions old `shouldBe` ["initial(\"example\")"]
-    expressions new `shouldBe` expressions old
+    expressions service `shouldBe` ["initial(\"example\")"]
   it "rejects absent lifts, incomplete blocks, and duplicate declarations at their boundary" $ do
     source <- fixture
     let withoutLift = T.unlines (takeWhile (not . T.isInfixOf "write-lift from") (T.lines source)) <> "}\n" <> snd (T.breakOn "aggregate Lifecycle" source)
@@ -233,7 +223,7 @@ mappedRegisterConstructionSpec = describe "mapped register construction" $ do
         map (.facet) findings `shouldBe` ["mapped-build"]
   it "keeps event, queue, query, and projection-only lifts build-only and replay-neutral" $ do
     source <- TIO.readFile "test/fixtures/projection-catalog.keiro"
-    old <- parseChecked (T.replace "language keiro-dsl 5" "language keiro-dsl 6" source)
+    old <- parseChecked source
     let spec = checkedSpec old
         lift = MappedWriteLiftDecl TTime (Just "Example.Lift.construct") (Just "1") (Just "Example.Lift.cases") noLoc
         add declaration@MappedStructural {} = declaration {msWriteLift = Just lift}
@@ -313,7 +303,7 @@ mappedRegisterConstructionSpec = describe "mapped register construction" $ do
     source <- fixture
     service <- parseChecked source
     let context = defaultContext "mapped-register-construction"
-        run candidate = executeServiceScaffold out False "construction.keiro" (DeclaredLanguage currentAuthoringLanguageVersion (Loc 1)) context candidate (scaffoldServiceModules context candidate)
+        run candidate = executeServiceScaffold out False "construction.keiro" (DeclaredLanguage (Loc 1)) context candidate (scaffoldServiceModules context candidate)
         target = out </> "Conformance/MappedRegisterConstruction/Lift.hs"
     initialReport <- run service
     initialReport `shouldSatisfy` either (const False) (const True)

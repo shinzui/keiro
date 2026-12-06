@@ -1,7 +1,6 @@
 module Keiro.Dsl.FrontendProfiles (frontendProfilesSpec) where
 
 import Control.Monad (forM_)
-import Data.List (tails)
 import Data.List.NonEmpty qualified as NE
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -18,91 +17,24 @@ import Prelude hiding (span)
 frontendProfilesSpec :: SpecWith ()
 frontendProfilesSpec = do
   describe "FrontendProfiles: released language profiles" $ do
-    it "pins each released syntax profile, predecessor, and runtime contract explicitly" $ do
-      map definitionRow (NE.toList languageRegistry)
-        `shouldBe` [ (1, Nothing, "keiro-dsl/syntax-profile/1", "keiro-dsl/runtime-semantics/1"),
-                     (2, Just 1, "keiro-dsl/syntax-profile/2", "keiro-dsl/runtime-semantics/1"),
-                     (3, Just 2, "keiro-dsl/syntax-profile/2", "keiro-dsl/runtime-semantics/2"),
-                     (4, Just 3, "keiro-dsl/syntax-profile/3", "keiro-dsl/runtime-semantics/3"),
-                     (5, Just 4, "keiro-dsl/syntax-profile/4", "keiro-dsl/runtime-semantics/4"),
-                     (6, Just 5, "keiro-dsl/syntax-profile/5", "keiro-dsl/runtime-semantics/5")
-                   ]
-      map definitionCapabilities (NE.toList languageRegistry)
-        `shouldBe` [ [],
-                     [],
-                     [GeneratedIdDomainTypeIdV7, NominalEqualityV2],
-                     [GeneratedIdDomainTypeIdV7, NominalEqualityV2, ContractIdDomainTypeIdV7, StrictSpecSurfaceValidation],
-                     [GeneratedIdDomainTypeIdV7, NominalEqualityV2, ContractIdDomainTypeIdV7, StrictSpecSurfaceValidation, ProjectionCatalogRuntime, TypedDomainCommandOutcomes, SeparatedProjectionQueryPolicy],
-                     [GeneratedIdDomainTypeIdV7, NominalEqualityV2, ContractIdDomainTypeIdV7, StrictSpecSurfaceValidation, ProjectionCatalogRuntime, TypedDomainCommandOutcomes, SeparatedProjectionQueryPolicy, DelegatedInboxRuntime, StructuralNominalLeaves, BareStructuralMappings, CalendarDayMappings, TextSetMappings, RefinedBase16Mappings, ExplicitIdAdmissionDomains, StructuralEnumEqualityGuards]
-                   ]
-      map (runtimeProfileFoldSegments . (.runtimeSemanticsProfile)) (NE.toList languageRegistry)
-        `shouldBe` [ [],
-                     [],
-                     ["semantic-contract:keiro-dsl/runtime-semantics/2"],
-                     ["semantic-contract:keiro-dsl/runtime-semantics/2"],
-                     ["semantic-contract:keiro-dsl/projection-catalog/1", "semantic-contract:keiro-dsl/runtime-semantics/2"],
-                     ["semantic-contract:keiro-dsl/projection-catalog/1", "semantic-contract:keiro-dsl/runtime-semantics/2"]
-                   ]
-      map (.support) (NE.toList languageRegistry)
-        `shouldBe` [CompatibilityOnly, CompatibilityOnly, CompatibilityOnly, CompatibilityOnly, CompatibilityOnly, Stable]
-      map (.maturity) (NE.toList languageRegistry)
-        `shouldBe` [PublishedLanguage, PublishedLanguage, PublishedLanguage, PublishedLanguage, PublishedLanguage, PublishedLanguage]
-      map (.lifecycle) (NE.toList languageRegistry)
-        `shouldBe` [DeprecatedLanguage, DeprecatedLanguage, DeprecatedLanguage, DeprecatedLanguage, DeprecatedLanguage, CurrentLanguage]
+    it "pins the current syntax, predecessor number, and runtime contract" $ do
+      let [definition] = NE.toList languageRegistry
+      definitionRow definition `shouldBe` (6, Just 5, "keiro-dsl/syntax-profile/5", "keiro-dsl/runtime-semantics/5")
+      definitionCapabilities definition `shouldBe` allRuntimeCapabilities
+      runtimeProfileFoldSegments definition.runtimeSemanticsProfile
+        `shouldBe` ["semantic-contract:keiro-dsl/projection-catalog/1", "semantic-contract:keiro-dsl/runtime-semantics/2"]
+      definition.support `shouldBe` Stable
+      definition.maturity `shouldBe` PublishedLanguage
+      definition.lifecycle `shouldBe` CurrentLanguage
       currentStableLanguageVersion `shouldBe` version 6
       currentAuthoringLanguageVersion `shouldBe` version 6
-      languageSupportForVersion (version 1) `shouldBe` Just CompatibilityOnly
-      languageSupportForVersion (version 2) `shouldBe` Just CompatibilityOnly
-      languageSupportForVersion (version 3) `shouldBe` Just CompatibilityOnly
-      languageSupportForVersion (version 4) `shouldBe` Just CompatibilityOnly
-      languageSupportForVersion (version 5) `shouldBe` Just CompatibilityOnly
-      languageSupportForVersion (version 6) `shouldBe` Just Stable
-      languageSupportForVersion (version 999999) `shouldBe` Nothing
-      [definition.version | definition <- NE.toList languageRegistry, (.support) definition == Stable]
-        `shouldBe` [currentStableLanguageVersion]
-      [definition.version | definition <- NE.toList languageRegistry, (.support) definition == Candidate]
-        `shouldBe` []
-      (NE.last languageRegistry).version `shouldBe` currentAuthoringLanguageVersion
-      (.predecessor) (NE.last languageRegistry) `shouldBe` Just (version 5)
-      forM_ (adjacent (NE.toList languageRegistry)) $ \(predecessor, successor) ->
-        forM_ allRuntimeCapabilities $ \capability ->
-          runtimeProfileHasCapability ((.runtimeSemanticsProfile) predecessor) capability
-            `shouldSatisfy` \wasSupported ->
-              not wasSupported
-                || runtimeProfileHasCapability ((.runtimeSemanticsProfile) successor) capability
       forM_ allFeatures $ \feature -> do
-        let minimumVersion = case feature of
-              ProjectionCatalogSyntax -> version 5
-              ExternalReadContractSyntax -> version 5
-              MappedConsumerSurfaceSyntax -> version 5
-              DomainCommandOutcomeSyntax -> version 5
-              DeclarativeRouterSelectionSyntax -> version 5
-              SeparatedProjectionQueryPolicySyntax -> version 5
-              MappedRegisterConstructionSyntax -> version 6
-              DelegatedInboxSyntax -> version 6
-              ProcessReactionSyntax -> version 6
-              InputSourceSyntax -> version 6
-              WorkflowFragmentSyntax -> version 6
-              WorkqueueFifoHeadsSyntax -> version 6
-              ContractDeclaredIdSyntax -> version 6
-              ContractListFieldSyntax -> version 6
-              ContractOptionalFieldSyntax -> version 6
-              ContractEnvelopeDiscriminatorSyntax -> version 6
-              GroupedReadModelSyntax -> version 6
-              KeyedMapSyntax -> version 6
-              BareStructuralMappingSyntax -> version 6
-              CalendarDaySyntax -> version 6
-              TextSetSyntax -> version 6
-              RefinedBase16Syntax -> version 6
-              ExplicitIdAdmissionDomainSyntax -> version 6
-              FieldAliasSyntax -> version 4
-              _ -> version 2
-        languageFeatureMinimumVersion feature `shouldBe` minimumVersion
-        forM_ [1, 2, 3, 4, 5, 6] $ \versionNumber ->
-          languageSupportsFeature (version versionNumber) feature
-            `shouldBe` (version versionNumber >= minimumVersion)
+        languageFeatureMinimumVersion feature `shouldBe` version 6
+        languageVersionsSupportingFeature feature `shouldBe` [version 6]
+      forM_ [1, 2, 3, 4, 5] $ \number ->
+        lookupLanguageDefinition (version number) `shouldBe` Nothing
 
-    it "requires reactions and a projection group only in Language 6" $ do
+    it "requires reactions and a projection group in current sources" $ do
       let cases =
             [ ("language-6-process-reactions-required.keiro", ProcessReactionsRequired),
               ("language-6-readmodel-group-required.keiro", ReadModelGroupRequired)
@@ -115,8 +47,6 @@ frontendProfilesSpec = do
             failure.phase `shouldBe` BodyParsingPhase
             startLine failure.span `shouldBe` 4
           Right _ -> expectationFailure ("expected refusal for " <> fixture)
-        parseSource fixture (T.replace "language keiro-dsl 6" "language keiro-dsl 5" source)
-          `shouldSatisfy` either (const False) (const True)
 
     it "does not infer a profile or runtime contract for an unregistered sentinel" $ do
       lookupLanguageDefinition (version 999999) `shouldBe` Nothing
@@ -144,22 +74,6 @@ frontendProfilesSpec = do
           Left failure -> expectationFailure (T.unpack (marker <> ": " <> renderFrontendFailure failure))
           Right _ -> pure ()
 
-    it "checks every real feature marker against the predecessor profiles" $ do
-      forM_ featureCases $ \FeatureCase {feature, marker, body} ->
-        forM_ [1, 2, 3, 4, 5] $ \versionNumber -> do
-          let sourceName = "profile-" <> show versionNumber <> ".keiro"
-              source = preamble versionNumber <> body
-          case (languageSupportsFeature (version versionNumber) feature, parseSurfaceSource sourceName source) of
-            (False, Left FrontendFailure {phase, code, span, supportedVersions}) -> do
-              phase `shouldBe` BodyParsingPhase
-              code `shouldBe` SourceLanguageError LanguageFeatureRequiresVersion
-              spanText source span `shouldBe` marker
-              supportedVersions `shouldBe` languageVersionsSupportingFeature feature
-              languageSupportsFeature (version versionNumber) feature `shouldBe` False
-            (False, result) -> expectationFailure ("expected feature refusal, got " <> show result)
-            (True, Right _) -> languageSupportsFeature (version versionNumber) feature `shouldBe` True
-            (True, Left failure) -> expectationFailure (T.unpack (renderFrontendFailure failure))
-
     it "keeps feature spellings inert in comments, strings, wire keys, and identifiers" $ do
       source <- readRepoText "keiro-dsl/test/fixtures/language-identifier-language6.keiro"
       parseSurfaceSource "language-identifier-language6.keiro" source `shouldSatisfy` isRight
@@ -168,6 +82,14 @@ frontendProfilesSpec = do
     it "classifies malformed and unsupported preambles at source selection with exact spans" $ do
       assertSourceSelection InvalidLanguageVersion "language keiro-dsl nope\ncontext malformed\n" "language keiro-dsl nope"
       assertSourceSelection UnsupportedLanguageVersion "language keiro-dsl 999999\ncontext unregistered\n" "language keiro-dsl 999999"
+
+    it "refuses retired and missing sources before parsing their bodies" $ do
+      supportedLanguageVersions `shouldBe` (version 6 NE.:| [])
+      forM_ [1 .. 5] $ \number -> do
+        let source = preamble number <> "this body is invalid"
+        assertSourceSelection RetiredLanguageVersion source (T.strip (preamble number))
+      assertSourceSelection MissingLanguageDeclaration "# comment\ncontext language\nid language prefix=lang\n" ""
+      assertSourceSelection MisplacedLanguagePreamble "context language\nid language prefix=lang\nlanguage keiro-dsl 6\n" "language keiro-dsl 6"
 
     it "reports ordinary body syntax with expected items and a point span" $ do
       let source = "language keiro-dsl 6\ncontext body\nlayout\n"
@@ -595,9 +517,6 @@ definitionCapabilities definition =
   | capability <- allRuntimeCapabilities,
     runtimeProfileHasCapability ((.runtimeSemanticsProfile) definition) capability
   ]
-
-adjacent :: [a] -> [(a, a)]
-adjacent values = [(left, right) | left : right : _ <- tails values]
 
 preamble :: Int -> Text
 preamble versionNumber = "language keiro-dsl " <> T.pack (show versionNumber) <> "\n"

@@ -6,13 +6,13 @@ import Data.Text qualified as T
 import Data.List.NonEmpty qualified as NE
 import Generated.CatalogDemo.ProjectionCatalog qualified as ProjectionCatalog
 import Keiro.Projection.Catalog qualified as Catalog
-import Keiro.ReadModel (ReadModel (..), readModelCursorAuthority, readModelDefaultFreshness)
+import Keiro.ReadModel (readModelCursorAuthority, readModelDefaultFreshness, readModelName, readModelShapeHash)
 
 -- | (fact, expected from notation, actual generated runtime value).
 readModelFacts :: [(String, String, String)]
 readModelFacts =
-  [ ("registryName", "catalog-demo-order-totals-lookup", T.unpack orderTotalsLookupReadModel.name)
-  , ("shapeHash", "fnv1a:768a23d719dcb4d4", T.unpack orderTotalsLookupReadModel.shapeHash)
+  [ ("registryName", "catalog-demo-order-totals-lookup", T.unpack (readModelName orderTotalsLookupReadModel))
+  , ("shapeHash", "fnv1a:768a23d719dcb4d4", T.unpack (readModelShapeHash orderTotalsLookupReadModel))
   , ("freshness", "Immediate", show (readModelDefaultFreshness orderTotalsLookupReadModel))
   , ("cursorAuthority", "NoQueryCursor", show (readModelCursorAuthority orderTotalsLookupReadModel))
   ]

@@ -375,7 +375,6 @@ registerProjectionCatalogTx catalog = do
               case externalReads of
                 Left err -> Tx.condemn $> Left (RegisteredExternalReadContract err)
                 Right () -> do
-                  Tx.statement () deleteOrphanLegacyGroupsStmt
                   pure (Right (List.sortOn (rebuildGroupIdText . (^. #rebuildGroupId)) groups))
   where
     groupIds = (^. #rebuildGroupId) <$> (catalogInventory catalog ^. #inventoryGroups)
@@ -448,11 +447,8 @@ registerProjectionCatalogTx catalog = do
           pure (Left (queryDrift registration row "shape hash differs"))
       | rowGroupId row == rebuildGroupIdText (registration ^. #rebuildGroupId) =
           pure (Right ())
-      | rowStatus row == "live" && "$legacy-read-model:" `Text.isPrefixOf` rowGroupId row = do
-          Tx.statement
-            (registration ^. #registryName, rebuildGroupIdText (registration ^. #rebuildGroupId))
-            adoptLegacyQueryRegistrationStmt
-          pure (Right ())
+      | "$legacy-read-model:" `Text.isPrefixOf` rowGroupId row =
+          pure (Left (queryDrift registration row "retired unmanaged registration. Migrate or rebuild it under the catalog before serving queries"))
       | rowStatus row /= "live" =
           pure (Left (RegisteredQueryModelNotLive (registration ^. #registryName)))
       | otherwise = pure (Left (queryDrift registration row "rebuild group differs"))
@@ -492,7 +488,6 @@ previewCatalogAdoption catalog =
             rebuildGroupIdText
             [ metadata ^. #rebuildGroupId
             | metadata <- registered,
-              metadata ^. #sliceFingerprint /= "$legacy-unmanaged",
               (metadata ^. #rebuildGroupId) `Set.notMember` catalogGroupSet
             ]
         catalogRegistrationRows = List.sortOn (^. #registryName) (catalogRegistrations catalog)
@@ -1522,21 +1517,6 @@ lookupQueryRegistrationStmt =
         )
     )
 
-adoptLegacyQueryRegistrationStmt :: Statement (Text, Text) ()
-adoptLegacyQueryRegistrationStmt =
-  preparable
-    """
-    UPDATE keiro.keiro_read_models
-    SET rebuild_group_id = $2,
-        updated_at = now()
-    WHERE name = $1
-    """
-    ( contrazip2
-        (E.param (E.nonNullable E.text))
-        (E.param (E.nonNullable E.text))
-    )
-    D.noResult
-
 adoptGroupSliceStmt :: Statement (Text, Text) ()
 adoptGroupSliceStmt =
   preparable
@@ -1603,22 +1583,6 @@ deleteQueryRegistrationsStmt =
     WHERE name = ANY($1)
     """
     (E.param (E.nonNullable (E.foldableArray (E.nonNullable E.text))))
-    D.noResult
-
-deleteOrphanLegacyGroupsStmt :: Statement () ()
-deleteOrphanLegacyGroupsStmt =
-  preparable
-    """
-    DELETE FROM keiro.keiro_projection_rebuild_groups AS groups
-    WHERE groups.slice_fingerprint = '$legacy-unmanaged'
-      AND groups.status = 'live'
-      AND NOT EXISTS (
-        SELECT 1
-        FROM keiro.keiro_read_models AS models
-        WHERE models.rebuild_group_id = groups.group_id
-      )
-    """
-    E.noParams
     D.noResult
 
 markGroupQueriesRebuildingStmt :: Statement Text ()

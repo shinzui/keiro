@@ -82,15 +82,13 @@ import Keiro.Dsl.LanguageVersion (ParsedSource (..), SourceLanguage (..), declar
 import Keiro.Dsl.MappedDiff (MappedFinding (..), diffMapped, renderMappedSubject)
 import Keiro.Dsl.Parser (parseSource)
 import Keiro.Dsl.PrettyPrint
-  ( renderHandleSurface,
-    renderReactionArmBodySurface,
+  ( renderReactionArmBodySurface,
     renderReactionArmGuardSurface,
     renderReactionArmSurface,
     renderReactionTimerPayloadSurface,
     renderResolveSurface,
     renderRouterDispatchSurface,
     renderSource,
-    renderTimerPayloadSurface,
     renderTransition,
     renderTypeExpr,
   )
@@ -98,7 +96,7 @@ import Keiro.Dsl.ProcessReaction (processReactionFingerprintFrom)
 import Keiro.Dsl.ProjectionMappedImpact qualified as ProjectionImpact
 import Keiro.Dsl.ProjectionSupply
 import Keiro.Dsl.ReadModelShape (registryNameFor, subscriptionNameFor)
-import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..), checkedLanguageContract, checkedServiceWithSpec, checkedSource, checkedSpec, effectiveLanguageContract, effectiveRuntimeSemantics, legacyCheckedService)
+import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..), checkedCurrentSpec, checkedLanguageContract, checkedServiceWithSpec, checkedSource, checkedSpec, effectiveLanguageContract, effectiveRuntimeSemantics)
 import Keiro.Dsl.SemanticImpact (MappedConsequence (..), MappedConsumer (..), MappedImpactDelta (..), MappedQueryPosition (..), diffSemanticImpact, mappedConsumerIdentity, mappedImpactForDeclarations, semanticImpact, semanticImpactForService, semanticImpactSnapshot)
 import Keiro.Dsl.TransitionFamily (ReplayBodyDelta (..), ReplayBodyKey, ReplayBodyStatus (..), TransitionFamilyKey (..), guardAlternatives, guardImplies, guardUnion, replayBodyDeltas, replayBodyKey)
 import Keiro.Dsl.TypeGraph (DerivedMappedConsumer (..), MappedKey (..), PathSeg (..), RootRef (..), UsePath (..), nominalUsePaths, renderUsePath, resolveTypeGraph)
@@ -904,8 +902,8 @@ diffServices oldService newService = do
     semanticContractFoldChange (name, oldAggregate) = case lookup name newAggregates of
       Nothing -> pure []
       Just newAggregate -> do
-        oldLegacySurface <- aggregateFoldSurfaceForService (legacyCheckedService oldSpec) oldAggregate
-        newLegacySurface <- aggregateFoldSurfaceForService (legacyCheckedService newSpec) newAggregate
+        oldLegacySurface <- aggregateFoldSurfaceForService (checkedCurrentSpec oldSpec) oldAggregate
+        newLegacySurface <- aggregateFoldSurfaceForService (checkedCurrentSpec newSpec) newAggregate
         oldSurface <- aggregateFoldSurfaceForService oldService oldAggregate
         newSurface <- aggregateFoldSurfaceForService newService newAggregate
         pure
@@ -1075,7 +1073,7 @@ inheritedProjectionFindingChanges env finding = case (projectionImpactFor ((.old
     declarationKey = MappedKey ((.declaration) finding)
     projectionImpactFor spec = case resolveTypeGraph spec of
       Left _ -> Nothing
-      Right graph -> Just (ProjectionImpact.projectionMappedImpact (legacyCheckedService spec) (semanticImpact graph))
+      Right graph -> Just (ProjectionImpact.projectionMappedImpact (checkedCurrentSpec spec) (semanticImpact graph))
     operationFor key derived impact =
       find
         (\(ProjectionImpact.ProjectionOperationalImpact candidate _ _ _ _ _) -> candidate == derived)
@@ -1126,7 +1124,7 @@ inheritedProjectionFindingChanges env finding = case (projectionImpactFor ((.old
 -- a finding. The compatibility findings remain unchanged; this projection adds
 -- the checked before/after aggregate consumer sets and service-conformance role.
 mappedSemanticImpact :: Spec -> Spec -> [MappedImpactDelta]
-mappedSemanticImpact oldSpec newSpec = mappedSemanticImpactForServices (legacyCheckedService oldSpec) (legacyCheckedService newSpec)
+mappedSemanticImpact oldSpec newSpec = mappedSemanticImpactForServices (checkedCurrentSpec oldSpec) (checkedCurrentSpec newSpec)
 
 -- | Service-aware mapped impact adds checked declarative selection consumers;
 -- the legacy Spec-only entry point retains its historical language contract.
@@ -1821,7 +1819,7 @@ domainOutcomeDiff oldAggregate newAggregate = declarationChange ++ transitionCha
 -- fingerprint and invalidates old snapshots, so this remains advisory.
 transitionSurfaceDiff :: Spec -> Spec -> Aggregate -> Aggregate -> [Change]
 transitionSurfaceDiff oldSpec newSpec oldAgg newAgg
-  | aggregateFoldSurfaceForService (legacyCheckedService oldSpec) oldAgg == aggregateFoldSurfaceForService (legacyCheckedService newSpec) newAgg = []
+  | aggregateFoldSurfaceForService (checkedCurrentSpec oldSpec) oldAgg == aggregateFoldSurfaceForService (checkedCurrentSpec newSpec) newAgg = []
   | otherwise =
       [ advisory
           ((.name) newAgg)
@@ -2044,10 +2042,7 @@ validateGuardRoundTrip env aggregateName twins = do
       syntheticSource =
         ParsedSource
           { sourceLanguage =
-              DeclaredLanguage
-                { declaredLanguageVersion = contract.contractLanguageVersion,
-                  languageVersionLoc = noLoc
-                },
+              DeclaredLanguage noLoc,
             spec = roundTripSpec
           }
   if null fullErrors
@@ -3192,16 +3187,7 @@ processDiff env =
 
 processPairDiff :: ProcessNode -> ProcessNode -> [Change]
 processPairDiff oldProcess newProcess = case ((.body) oldProcess, (.body) newProcess) of
-  (LegacyProcessBody {}, LegacyProcessBody {}) -> legacyProcessPairDiff oldProcess newProcess
   (ReactionProcessBody oldReaction, ReactionProcessBody newReaction) -> reactionProcessPairDiff oldProcess oldReaction newProcess newReaction
-  _ ->
-    [ breaking
-        ((.id) newProcess)
-        "dispatch-identity-model"
-        ((.id) newProcess)
-        ProcessDispatchIdentityModelChanged
-        "process changed between legacy positional dispatch identity and reaction target-keyed identity; drain or pause the process subscription before deploying and follow docs/user/deploy-ordering.md"
-    ]
 
 reactionProcessPairDiff :: ProcessNode -> ReactionBody -> ProcessNode -> ReactionBody -> [Change]
 reactionProcessPairDiff oldProcess oldReaction newProcess newReaction =
@@ -3298,23 +3284,6 @@ reactionTimerDiff processName oldTimer newTimer =
     timerName = (.name) newTimer
     timerPrefixes timer = ((.prefix) ((.id) timer), (.prefix) ((.firedEventId) ((.fire) timer)))
 
-legacyProcessPairDiff :: ProcessNode -> ProcessNode -> [Change]
-legacyProcessPairDiff oldProcess newProcess =
-  concatMap pairedFieldDiff ((.matched) fields)
-    ++ map (fieldChange "field added; source events at the old shape cannot populate it") ((.added) fields)
-    ++ map (fieldChange "field removed; the generated process input decoder changed") ((.removed) fields)
-    ++ processIdentityDiff oldProcess newProcess
-    ++ processTimerWindowDiff oldProcess newProcess
-    ++ processDecideSurfaceDiff oldProcess newProcess
-    ++ processTimerPayloadDiff oldProcess newProcess
-  where
-    -- inName is a generated Haskell type name; the wire shape is inFields.
-    fields = pairDeclarations (.name) ((.fields) (legacyProcessInput oldProcess)) ((.fields) (legacyProcessInput newProcess))
-    pairedFieldDiff (oldField, newField)
-      | (.valueType) oldField /= (.valueType) newField = [fieldChange ("type changed " <> renderFieldType ((.valueType) oldField) <> " -> " <> renderFieldType ((.valueType) newField)) newField]
-      | otherwise = []
-    fieldChange detail field = breaking ((.id) newProcess) "input-field" ((.name) field) ProcessInputChanged (detail <> "; version the source event before changing process input")
-
 addedProcessDiff :: ProcessNode -> [Change]
 addedProcessDiff process =
   [additive ((.id) process) "input-field" ((.name) field) DeclarationAdded "field belongs to a new process input" | input <- processInputs process, field <- (.fields) input]
@@ -3324,91 +3293,9 @@ removedProcessDiff process =
   [breaking ((.id) process) "input-field" ((.name) field) ProcessInputChanged "process removed while persisted source events may still require this input decoder" | input <- processInputs process, field <- (.fields) input]
     ++ [breaking ((.id) process) "derived-identity" ((.id) process) DerivedIdentityChanged "process removed while persisted saga, dispatch, and timer identities may still exist"]
 
-processIdentityDiff :: ProcessNode -> ProcessNode -> [Change]
-processIdentityDiff oldProcess newProcess =
-  [ breaking
-      ((.id) newProcess)
-      "derived-identity"
-      ((.id) newProcess)
-      DerivedIdentityChanged
-      "process name, correlation derivation, saga stream category, timer id expression, or fired-event-id expression changed; replays and retries no longer derive the persisted identity"
-  | processIdentity oldProcess /= processIdentity newProcess
-  ]
-
-processIdentity :: ProcessNode -> (Text, Name, Name, Text, Text, Name, Text, Name)
-processIdentity process =
-  ( (.name) process,
-    (.field) ((.correlate) process),
-    (.via) ((.correlate) process),
-    (.category) ((.saga) process),
-    (.prefix) ((.id) (legacyProcessTimer process)),
-    (.field) ((.id) (legacyProcessTimer process)),
-    (.prefix) ((.firedEventId) ((.fire) (legacyProcessTimer process))),
-    (.field) ((.firedEventId) ((.fire) (legacyProcessTimer process)))
-  )
-
-processTimerWindowDiff :: ProcessNode -> ProcessNode -> [Change]
-processTimerWindowDiff oldProcess newProcess =
-  [ advisory
-      ((.id) newProcess)
-      "timer"
-      ((.name) (legacyProcessTimer newProcess))
-      TimerWindowChanged
-      ( "fireAt source/window changed "
-          <> renderFireAt ((.fireAt) (legacyProcessTimer oldProcess))
-          <> " -> "
-          <> renderFireAt ((.fireAt) (legacyProcessTimer newProcess))
-          <> "; already-scheduled timers keep their persisted deadline"
-      )
-  | (.fireAt) (legacyProcessTimer oldProcess) /= (.fireAt) (legacyProcessTimer newProcess)
-  ]
-
-processDecideSurfaceDiff :: ProcessNode -> ProcessNode -> [Change]
-processDecideSurfaceDiff oldProcess newProcess =
-  [ advisory
-      ((.id) newProcess)
-      "process-decide"
-      ((.id) newProcess)
-      ProcessDecideSurfaceChanged
-      "process dispatch surface changed: a source event redelivered across the deploy dispatches under the same deterministic ids, so half-old/half-new fan-out merges silently. Drain or pause the process subscription and replay or discard dead letters before deploying; see docs/user/deploy-ordering.md. Hole-only decide changes are not visible to diff; the same drain rule applies to those too."
-  | renderHandleSurface (legacyProcessHandle oldProcess)
-      /= renderHandleSurface (legacyProcessHandle newProcess)
-  ]
-
-processTimerPayloadDiff :: ProcessNode -> ProcessNode -> [Change]
-processTimerPayloadDiff oldProcess newProcess =
-  [ advisory
-      ((.id) newProcess)
-      "timer-payload"
-      ((.name) (legacyProcessTimer newProcess))
-      ProcessTimerPayloadChanged
-      "timer payload shape changed: rows scheduled before the deploy carry the old shape, unversioned, and fire under new code — the fire decoder must accept every historically scheduled shape or the timer dead-letters after maxAttempts. Hole-only timer-decoder changes are not visible to diff; the same drain rule applies to those too."
-  | renderTimerPayloadSurface (legacyProcessTimer oldProcess)
-      /= renderTimerPayloadSurface (legacyProcessTimer newProcess)
-  ]
-
 processInputs :: ProcessNode -> [InputDecl]
 processInputs process = case (.body) process of
-  LegacyProcessBody input _ _ -> [input]
   ReactionProcessBody reaction -> NE.toList ((.inputs) reaction)
-
-legacyProcessInput :: ProcessNode -> InputDecl
-legacyProcessInput process = case (.body) process of
-  LegacyProcessBody input _ _ -> input
-  ReactionProcessBody {} -> error "keiro-dsl internal invariant: reaction process used as legacy input"
-
-legacyProcessHandle :: ProcessNode -> HandleNode
-legacyProcessHandle process = case (.body) process of
-  LegacyProcessBody _ handle _ -> handle
-  ReactionProcessBody {} -> error "keiro-dsl internal invariant: reaction process used as legacy handle"
-
-legacyProcessTimer :: ProcessNode -> TimerNode
-legacyProcessTimer process = case (.body) process of
-  LegacyProcessBody _ _ timer -> timer
-  ReactionProcessBody {} -> error "keiro-dsl internal invariant: reaction process used as legacy timer"
-
-renderFireAt :: FireAtExpr -> Text
-renderFireAt expression = "input." <> (.field) expression <> " + " <> (.window) expression
 
 workflowDiff :: DiffEnv -> [Change]
 workflowDiff env =

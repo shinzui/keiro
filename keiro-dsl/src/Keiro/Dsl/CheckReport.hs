@@ -23,6 +23,7 @@ module Keiro.Dsl.CheckReport
     CheckReport,
     effectiveDenyCodes,
     checkReport,
+    sourceRefusalReport,
     workspaceCheckReport,
     workspaceRefusalReport,
   )
@@ -33,8 +34,8 @@ import Data.List.NonEmpty qualified as NE
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
-import Keiro.Dsl.Grammar (Node (..), ProcessBody (..), ProcessNode (..), Spec (..))
-import Keiro.Dsl.LanguageVersion (LanguageSupport (..), LanguageVersion, SourceLanguage, declaredLanguageVersionMaybe, languageSupportText, sourceFormText)
+import Keiro.Dsl.Grammar (Loc (..), Node (..), ProcessBody (..), ProcessNode (..), Spec (..))
+import Keiro.Dsl.LanguageVersion (LanguageSupport (..), LanguageVersion, SourceLanguage, SourceLanguageDiagnostic (..), declaredLanguageVersionMaybe, languageSupportText, sourceFormText, sourceLanguageDiagnosticMessage, sourceLanguageErrorCodeText)
 import Keiro.Dsl.ProcessReaction (CheckedProcessReaction (..), checkProcessReaction)
 import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..), checkedLanguageContract, checkedSpec, checkedTypeGraph, effectiveLanguageSupport, effectiveRuntimeSemantics)
 import Keiro.Dsl.Validate (Diagnostic (..), DiagnosticCode, Severity (..), diagnosticCodeText)
@@ -66,7 +67,7 @@ data CheckReportRelated = CheckReportRelated
   deriving stock (Eq, Show)
 
 data CheckReportEntry = CheckReportEntry
-  { code :: !DiagnosticCode,
+  { code :: !Text,
     severity :: !Severity,
     file :: !FilePath,
     line :: !Int,
@@ -105,9 +106,8 @@ data CheckReportKind = SourceReport | WorkspaceReport
 data CheckReport = CheckReport
   { kind :: !CheckReportKind,
     subject :: !FilePath,
-    -- | 'Nothing' only for a workspace that was refused during composition:
-    -- there is no composed service, so no effective language contract exists to
-    -- describe. Such a report serializes @"language": null@.
+    -- | Refusals during source selection or workspace composition have
+    -- no checked language contract and serialize as @"language": null@.
     language :: !(Maybe CheckReportLanguage),
     enforcement :: !CheckReportEnforcement,
     diagnostics :: ![CheckReportEntry],
@@ -144,6 +144,22 @@ checkReport subject sourceLanguage service enforcement diagnostics deniedCodes =
     (reactionRows service)
   where
     contract = checkedLanguageContract service
+
+sourceRefusalReport :: FilePath -> CheckReportEnforcement -> SourceLanguageDiagnostic -> CheckReport
+sourceRefusalReport subject enforcement diagnostic =
+  buildReport SourceReport subject Nothing enforcement [entry] [] []
+  where
+    Loc line = (.loc) diagnostic
+    entry =
+      CheckReportEntry
+        { code = sourceLanguageErrorCodeText ((.errorCode) diagnostic),
+          severity = Error,
+          file = subject,
+          line = line,
+          message = sourceLanguageDiagnosticMessage diagnostic,
+          denied = False,
+          related = []
+        }
 
 workspaceCheckReport ::
   FilePath ->
@@ -266,7 +282,7 @@ memberValue member =
 sourceEntry :: FilePath -> Set DiagnosticCode -> Diagnostic -> CheckReportEntry
 sourceEntry subject deniedCodes diagnostic =
   CheckReportEntry
-    { code = (.code) diagnostic,
+    { code = diagnosticCodeText ((.code) diagnostic),
       severity = (.severity) diagnostic,
       file = subject,
       line = (.line) diagnostic,
@@ -281,7 +297,7 @@ sourceEntry subject deniedCodes diagnostic =
 workspaceEntry :: FilePath -> Set DiagnosticCode -> WorkspaceDiagnostic -> CheckReportEntry
 workspaceEntry subject deniedCodes diagnostic =
   CheckReportEntry
-    { code = (.code) diagnostic,
+    { code = diagnosticCodeText ((.code) diagnostic),
       severity = (.severity) diagnostic,
       file = workspaceDisplayPath subject ((.file) primary),
       line = (.line) primary,
@@ -344,7 +360,7 @@ enforcementJson enforcement =
 entryJson :: CheckReportEntry -> Value
 entryJson entry =
   object
-    [ "code" .= diagnosticCodeText ((.code) entry),
+    [ "code" .= (.code) entry,
       "severity" .= severityText ((.severity) entry),
       "file" .= (.file) entry,
       "line" .= (.line) entry,

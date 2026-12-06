@@ -77,16 +77,13 @@ module Keiro.Dsl.Grammar
     SagaRef (..),
     Disp (..),
     DispatchDisposition (..),
-    AdvanceNode (..),
     DispatchNode (..),
-    HandleNode (..),
     IdExpr (..),
     IdStrategy (..),
     FireAtExpr (..),
     FireOutcome (..),
     FireDisposition (..),
     FireNode (..),
-    TimerNode (..),
     ProcessBody (..),
     ReactionBody (..),
     ReactionNode (..),
@@ -814,13 +811,6 @@ data DispatchDisposition = DispatchDisposition
   }
   deriving stock (Eq, Show, Generic)
 
--- | @advance NoteSurgeThreshold { … }@ — the self-command that advances the saga.
-data AdvanceNode = AdvanceNode
-  { advCommand :: !Name,
-    advFields :: ![FieldBinding]
-  }
-  deriving stock (Eq, Show, Generic)
-
 -- | @dispatch Hospital\@input.hospitalId ActivateSurge { … } on-appended … on-duplicate … on-failed …@.
 data DispatchNode = DispatchNode
   { target :: !Name,
@@ -829,16 +819,6 @@ data DispatchNode = DispatchNode
     fields :: ![FieldBinding],
     disposition :: !DispatchDisposition,
     loc :: !Loc
-  }
-  deriving stock (Eq, Show, Generic)
-
--- | The @on <Input>@ reaction: a self-advance, zero or more dispatches, and a
--- @schedule@ of the timer.
-data HandleNode = HandleNode
-  { on :: !Name,
-    advance :: !AdvanceNode,
-    dispatch :: ![DispatchNode],
-    schedule :: !Name
   }
   deriving stock (Eq, Show, Generic)
 
@@ -887,26 +867,8 @@ data FireNode = FireNode
   }
   deriving stock (Eq, Show, Generic)
 
--- | A nested @timer@ sub-node of a process.
-data TimerNode = TimerNode
-  { name :: !Name,
-    id :: !IdExpr,
-    fireAt :: !FireAtExpr,
-    payload :: ![FieldBinding],
-    fire :: !FireNode,
-    decodeUnknown :: !Name,
-    maxAttempts :: !Int,
-    deadLetter :: !Text,
-    loc :: !Loc
-  }
-  deriving stock (Eq, Show, Generic)
-
--- | The frozen Languages 1-5 process form or the declarative Language 6
--- reaction form. Keeping the constructors distinct makes every consumer choose
--- deliberately between positional legacy dispatch and target-keyed reactions.
-data ProcessBody
-  = LegacyProcessBody !InputDecl !HandleNode !TimerNode
-  | ReactionProcessBody !ReactionBody
+-- | The declarative body of a process with target-keyed reactions.
+newtype ProcessBody = ReactionProcessBody ReactionBody
   deriving stock (Eq, Show, Generic)
 
 data ReactionBody = ReactionBody

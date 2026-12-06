@@ -331,29 +331,19 @@ processReactionRowsForService service =
   traverse rowFor [process | NProcess process <- (.nodes) spec]
   where
     spec = checkedSpec service
-    rowFor process = case (.body) process of
-      LegacyProcessBody {} ->
-        Right
-          ProcessReactionRecordRow
-            { processName = (.name) process,
-              verification = "custom-unverified",
-              version = Nothing,
-              fingerprint = Nothing,
-              holeObligations = []
-            }
-      ReactionProcessBody {} -> case checkedTypeGraph service of
-        Left failures -> Left (T.pack ("checked service type graph did not resolve for process ledger: " <> show failures) NE.:| [])
-        Right graph -> case checkProcessReaction (checkedLanguageContract service) graph spec process of
-          Left failures -> Left (T.pack ("validated process reaction did not check for process ledger: " <> show failures) NE.:| [])
-          Right checked ->
-            Right
-              ProcessReactionRecordRow
-                { processName = (.name) process,
-                  verification = (.verification) checked,
-                  version = Just ((.version) checked),
-                  fingerprint = Just ((.fingerprint) checked),
-                  holeObligations = decoderObligation process : (.holeObligations) checked
-                }
+    rowFor process = case checkedTypeGraph service of
+      Left failures -> Left (T.pack ("checked service type graph did not resolve for process ledger: " <> show failures) NE.:| [])
+      Right graph -> case checkProcessReaction (checkedLanguageContract service) graph spec process of
+        Left failures -> Left (T.pack ("validated process reaction did not check for process ledger: " <> show failures) NE.:| [])
+        Right checked ->
+          Right
+            ProcessReactionRecordRow
+              { processName = (.name) process,
+                verification = (.verification) checked,
+                version = Just ((.version) checked),
+                fingerprint = Just ((.fingerprint) checked),
+                holeObligations = decoderObligation process : (.holeObligations) checked
+              }
     decoderObligation process =
       "decode"
         <> (.id) process

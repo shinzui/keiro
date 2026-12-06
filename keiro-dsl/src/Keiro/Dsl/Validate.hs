@@ -60,7 +60,7 @@ import Keiro.Dsl.ProjectionSupply
 import Keiro.Dsl.ReadModelShape (deriveShapeHash)
 import Keiro.Dsl.RouterSelection qualified as RouterSelection
 import Keiro.Dsl.RuntimePackage (isCabalPackageName)
-import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..), checkedLanguageContract, checkedProjectionSupplies, checkedSpec, checkedTypeGraph, languageDeprecationNotice, legacyCheckedService)
+import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..), checkedCurrentSpec, checkedLanguageContract, checkedProjectionSupplies, checkedSpec, checkedTypeGraph, languageDeprecationNotice)
 import Keiro.Dsl.TypeGraph
 import Keiro.Integration.Event qualified as Event
 import Numeric (showHex)
@@ -880,7 +880,6 @@ deprecatedLanguageDiagnostics sourceLanguage =
   ]
 
 sourceLanguageLine :: SourceLanguage -> Int
-sourceLanguageLine LegacyUnversioned = 1
 sourceLanguageLine DeclaredLanguage {languageVersionLoc = Loc lineNumber} = lineNumber
 
 -- | Reserved wall-clock atom names. Sampling any of these inside a guard or
@@ -904,7 +903,7 @@ validateService service =
 -- routes use 'validateService'.
 {-# DEPRECATED validateSpec "Use validateService with a checked service." #-}
 validateSpec :: Spec -> [Diagnostic]
-validateSpec = validateService . legacyCheckedService
+validateSpec = validateService . checkedCurrentSpec
 
 validateCheckedSpec :: EffectiveLanguageContract -> Either (NE.NonEmpty TypeGraphError) TypeGraph -> ProjectionSupplyAnalysis -> Spec -> [Diagnostic]
 validateCheckedSpec languageContract typeGraphResult supplyAnalysis spec =
@@ -1980,20 +1979,10 @@ validateNames languageContract typeGraphResult spec =
     processNames process =
       constructorName "process name" ((.id) process) ((.loc) process)
         ++ case (.body) process of
-          LegacyProcessBody input handle timer ->
-            constructorName "process input name" ((.name) input) ((.loc) process)
-              ++ concatMap (\field -> fieldNameRule "process input field" ((.name) field) ((.loc) process)) ((.fields) input)
-              ++ concatMap (bindingName "advance field binding" ((.loc) process)) ((.advFields) ((.advance) handle))
-              ++ concatMap dispatchBindings ((.dispatch) handle)
-              ++ concatMap (bindingName "timer payload field binding" ((.loc) timer)) ((.payload) timer)
-              ++ concatMap (bindingName "timer fire field binding" ((.loc) timer)) ((.fields) ((.fire) timer))
           ReactionProcessBody reaction ->
             concatMap
               (\input -> constructorName "process input name" ((.name) input) ((.loc) input) ++ concatMap (\field -> fieldNameRule "process input field" ((.name) field) ((.loc) input)) ((.fields) input))
               (NE.toList ((.inputs) reaction))
-      where
-        dispatchBindings dispatch = concatMap (bindingName "dispatch field binding" ((.loc) dispatch)) ((.fields) dispatch)
-
     routerNames router =
       constructorName "router name" ((.id) router) ((.loc) router)
         ++ constructorName "router input name" ((.name) input) ((.loc) router)
@@ -4279,7 +4268,6 @@ canonicalIntakeEnvelopeFields =
 -- | Every input a process body declares, in order.
 processBodyInputs :: ProcessBody -> [InputDecl]
 processBodyInputs = \case
-  LegacyProcessBody input _ _ -> [input]
   ReactionProcessBody reaction -> NE.toList ((.inputs) reaction)
 
 -- | A declared input source (candidate Language 6) must name an intake of the
@@ -4317,7 +4305,6 @@ validateInputSource spec owner input = case (.source) input of
 
 validateProcess :: EffectiveLanguageContract -> Either (NE.NonEmpty TypeGraphError) TypeGraph -> Spec -> ProcessNode -> [Diagnostic]
 validateProcess languageContract typeGraphResult spec p = case (.body) p of
-  LegacyProcessBody input handle timer -> validateLegacyProcess languageContract spec p input handle timer
   ReactionProcessBody _ -> case typeGraphResult of
     Left _ -> []
     Right graph -> case ProcessReaction.checkProcessReaction languageContract graph spec p of
@@ -4350,259 +4337,6 @@ processReactionDiagnosticCode = \case
   ProcessReaction.ProcessAcceptedArmUnverified -> ProcessAcceptedArmUnverified
   ProcessReaction.ProcessBindingTypeMismatch -> ProcessBindingTypeMismatch
   ProcessReaction.ProcessTimerAmbiguousMarkedBenign -> AmbiguousMarkedBenign
-
-validateLegacyProcess :: EffectiveLanguageContract -> Spec -> ProcessNode -> InputDecl -> HandleNode -> TimerNode -> [Diagnostic]
-validateLegacyProcess languageContract spec p input handle timer =
-  concat [sagaCategoryRule, noWallClock, runtimeOwnedDispatchId, crossNodeCoupling, strictSurfaceResolution, timerCeiling, policyRules, ambiguityRule, benignInversions, onAppendedArms, notMineArm, decodeUnknownStatus, deadLetterText]
-  where
-    -- Generated dispatch code appends and then acks; `Keiro.ProcessManager` has
-    -- no branch that retries or dead-letters a *successful* append. Only AckOk
-    -- describes what runs.
-    onAppendedArms =
-      [ mkSurfaceRefusal languageContract (locLine ((.loc) d)) DispatchOnAppendedUnsupported $
-          "dispatch to '"
-            <> (.target) d
-            <> "' maps on-appended => "
-            <> dispText ((.onAppended) ((.disposition) d))
-            <> ", but a successful append is always acked: no runtime path retries or dead-letters an event it just appended. Write 'on-appended AckOk'"
-      | d <- (.dispatch) handle,
-        (.onAppended) ((.disposition) d) /= DAckOk
-      ]
-
-    -- `decode unknown-status => X` names the status a row that fails to decode
-    -- is read as. X must be a status the timer table actually has.
-    decodeUnknownStatus =
-      [ mkSurfaceRefusal languageContract (locLine ((.loc) timer)) TimerDecodeStatusUnknown $
-          "timer '"
-            <> (.name) timer
-            <> "' maps decode unknown-status => '"
-            <> (.decodeUnknown) timer
-            <> "', which is not a timer status; a stored timer row is one of: "
-            <> T.intercalate ", " runtimeTimerStatuses
-      | (.decodeUnknown) timer `notElem` runtimeTimerStatuses
-      ]
-
-    -- The dead-letter reason is a hand-owned obligation: `runTimerWorkerWith`
-    -- composes its own message for the attempt ceiling, and the generated
-    -- comment surfaces this text so an operator-written worker can pass it to
-    -- `Keiro.Timer.deadLetterTimer`. Nothing can check what the prose says, but
-    -- an empty or blank reason names no obligation at all.
-    deadLetterText =
-      [ mkSurfaceRefusal languageContract (locLine ((.loc) timer)) TimerDeadLetterTextInvalid $
-          "timer '"
-            <> (.name) timer
-            <> "' declares a blank dead-letter reason; the reason is the hand-owned text an operator-written timer worker passes to Keiro.Timer.deadLetterTimer, so it must say something"
-      | T.null (T.strip ((.deadLetter) timer))
-      ]
-
-    -- The timer worker marks a timer Fired only when the fire action returns the
-    -- id of an event it appended (`Keiro.Timer.runTimerWorkerWith`). A not-mine
-    -- dispatch produces no such id, so the row is left Firing and requeued on a
-    -- later pass — which is exactly Retry. Fired is not reachable.
-    notMineArm =
-      [ mkSurfaceRefusal languageContract (locLine ((.loc) timer)) TimerNotMineUnsupported $
-          "timer '"
-            <> (.name) timer
-            <> "' maps not-mine => Fired, but the timer worker marks a timer Fired only when the fire action returns the id of the event it appended; a dispatch that is not this timer's has no such id, so the row is requeued instead. Write 'not-mine Retry'"
-      | (.notMine) ((.disposition) ((.fire) timer)) == OFired
-      ]
-    aggregates = [a | NAggregate a <- (.nodes) spec]
-    aggNames = map (.name) aggregates
-    projectionTables = [(.table) projection | aggregate <- aggregates, Just projection <- [(.projection) aggregate]]
-    inputFields = map (.name) ((.fields) input)
-    timeFields = [(.name) f | f <- (.fields) input, (.valueType) f == Just "Time"]
-    pl = locLine ((.loc) p)
-
-    sagaCategoryRule =
-      [ mkErr pl SagaCategoryIllegal $
-          "saga category " <> T.pack (show ((.category) ((.saga) p))) <> " " <> reason
-      | Just reason <- [sagaCategoryError ((.category) ((.saga) p))]
-      ]
-
-    -- TIME IS INJECTED, NOT SAMPLED: fireAt's field must be a declared :Time
-    -- input field. (FireAtExpr has no clock-sampling constructor, so this is a
-    -- field-resolution + typed-as-Time check.)
-    noWallClock =
-      let f = (.field) ((.fireAt) timer)
-       in if f `notElem` inputFields
-            then
-              [ mkErr (locLine ((.loc) timer)) ProcessFireAtNotInjected $
-                  "timer '" <> (.name) timer <> "' fireAt field '" <> f <> "' is not a field of input '" <> (.name) input <> "'"
-              ]
-            else
-              [ mkErr (locLine ((.loc) timer)) ProcessFireAtNotInjected $
-                  "timer '" <> (.name) timer <> "' fireAt references '" <> f <> "', which is not a declared :Time field of input '" <> (.name) input <> "'"
-              | f `notElem` timeFields
-              ]
-
-    -- Dispatched (and fired) command ids are runtime-owned; no field binding may
-    -- supply a commandId/id.
-    runtimeOwnedDispatchId =
-      [ mkErr pl ProcessDispatchIdSupplied $
-          "advance command '" <> (.advCommand) advance <> "' supplies a runtime-owned id field '" <> (.name) binding <> "'; remove it"
-      | let advance = (.advance) handle,
-        binding <- (.advFields) advance,
-        (.name) binding `elem` (["commandId", "id"] :: [Name])
-      ]
-        ++ [ mkErr (locLine ((.loc) d)) ProcessDispatchIdSupplied $
-               "dispatch to '" <> (.target) d <> "' supplies a runtime-owned id field '" <> (.name) b <> "'; remove it"
-           | d <- (.dispatch) handle,
-             b <- (.fields) d,
-             (.name) b `elem` (["commandId", "id"] :: [Name])
-           ]
-        ++ [ mkErr (locLine ((.loc) timer)) ProcessDispatchIdSupplied $
-               "timer fire supplies a runtime-owned id field '" <> (.name) b <> "'; remove it"
-           | b <- (.fields) ((.fire) timer),
-             (.name) b `elem` (["commandId", "id"] :: [Name])
-           ]
-
-    -- Aggregate, command, field, timer, and projection references must resolve.
-    crossNodeCoupling =
-      [ mkErr pl ProcessUnresolvedRef ("saga '" <> (.agg) ((.saga) p) <> "' does not resolve to a declared aggregate")
-      | (.agg) ((.saga) p) `notElem` aggNames
-      ]
-        ++ [ mkErr pl ProcessUnresolvedRef ("target '" <> (.target) p <> "' does not resolve to a declared aggregate")
-           | (.target) p `notElem` aggNames
-           ]
-        ++ [ mkErr (locLine ((.loc) timer)) ProcessUnresolvedRef ("timer fire target '" <> (.target) ((.fire) timer) <> "' must be the saga or the target aggregate")
-           | (.target) ((.fire) timer) `notElem` [(.agg) ((.saga) p), (.target) p]
-           ]
-        ++ resolveCommand pl "advance" ((.agg) ((.saga) p)) ((.advCommand) advance) ((.advFields) advance)
-        ++ concatMap resolveDispatch ((.dispatch) handle)
-        ++ resolveCommand (locLine ((.loc) timer)) "timer fire" ((.target) fire) ((.command) fire) ((.fields) fire)
-        ++ [ mkErr pl ProcessUnresolvedRef $
-               "process '" <> (.id) p <> "' schedules undeclared timer '" <> (.schedule) handle <> "'; declared timer is '" <> (.name) timer <> "'"
-           | (.schedule) handle /= (.name) timer
-           ]
-        ++ [ mkErr pl ProcessUnresolvedRef $
-               "process '" <> (.id) p <> "' references undeclared projection table '" <> projection <> "'"
-           | projection <- (.projections) p,
-             projection `notElem` projectionTables
-           ]
-      where
-        advance = (.advance) handle
-        fire = (.fire) timer
-        resolveDispatch dispatch =
-          resolveCommand
-            (locLine ((.loc) dispatch))
-            "dispatch"
-            ((.target) dispatch)
-            ((.command) dispatch)
-            ((.fields) dispatch)
-        resolveCommand diagnosticLine context target command bindings = case lookupAggregate target of
-          Nothing -> []
-          Just aggregate -> case [decl | decl <- (.commands) aggregate, (.name) decl == command] of
-            [] ->
-              [ mkErr diagnosticLine ProcessUnresolvedRef $
-                  context <> " command '" <> command <> "' is not declared by aggregate '" <> target <> "'"
-              ]
-            (declaration : _) ->
-              [ mkErr diagnosticLine ProcessFieldBindingUnresolved $
-                  context <> " command '" <> command <> "' binds undeclared target field '" <> (.name) binding <> "'"
-              | binding <- bindings,
-                (.name) binding `notElem` map (.name) ((.fields) declaration)
-              ]
-        lookupAggregate name = case [aggregate | aggregate <- aggregates, (.name) aggregate == name] of
-          (aggregate : _) -> Just aggregate
-          [] -> Nothing
-
-    strictSurfaceResolution
-      | not (enforcesSpecSurfaceClosures languageContract) = []
-      | otherwise = correlateFieldRule ++ dispatchKeyRules ++ bindingScopeRules ++ idFieldRules ++ fireWindowRule
-
-    correlateFieldRule =
-      [ mkErr pl ProcessKeyFieldUnknown $
-          "correlate references 'input." <> (.field) ((.correlate) p) <> "' but input '" <> (.name) input <> "' does not declare that field"
-      | (.field) ((.correlate) p) `notElem` inputFields
-      ]
-
-    dispatchKeyRules =
-      [ mkErr (locLine ((.loc) dispatch)) ProcessDispatchKeyUnresolved $
-          "dispatch to '" <> (.target) dispatch <> "' uses unresolved key '" <> (.key) dispatch <> "'; expected correlationId or input.<declared-field>"
-      | dispatch <- (.dispatch) handle,
-        not (processKeyInScope ((.key) dispatch))
-      ]
-        ++ [ mkErr (locLine ((.loc) timer)) ProcessDispatchKeyUnresolved $
-               "timer fire to '" <> (.target) ((.fire) timer) <> "' uses unresolved key '" <> (.key) ((.fire) timer) <> "'; expected correlationId or input.<declared-field>"
-           | not (processKeyInScope ((.key) ((.fire) timer)))
-           ]
-
-    processKeyInScope value =
-      value == "correlationId"
-        || case T.stripPrefix "input." value of
-          Just field -> field `elem` inputFields
-          Nothing -> False
-
-    bindingScopeRules =
-      bindingRules pl "advance" inputFields ((.advFields) ((.advance) handle))
-        ++ concatMap
-          (\dispatch -> bindingRules (locLine ((.loc) dispatch)) "dispatch" inputFields ((.fields) dispatch))
-          ((.dispatch) handle)
-        ++ bindingRules
-          (locLine ((.loc) timer))
-          "timer fire"
-          (inputFields <> map (.name) ((.payload) timer) <> ["timerId"])
-          ((.fields) ((.fire) timer))
-
-    bindingRules diagnosticLine context bareScope bindings =
-      [ mkErr diagnosticLine ProcessBindingUnscoped $
-          context <> " binding '" <> (.name) binding <> maybe "" ("=" <>) ((.value) binding) <> "' is outside the process input and timer scopes"
-      | binding <- bindings,
-        not (bindingInScope bareScope binding)
-      ]
-
-    bindingInScope bareScope binding = case (.value) binding of
-      Nothing -> (.name) binding `elem` bareScope
-      Just value
-        | isQuoted value -> True
-        | value == "timer.id" -> True
-        | Just field <- T.stripPrefix "input." value -> field `elem` inputFields
-        | otherwise -> value `elem` bareScope
-
-    isQuoted value = T.length value >= 2 && T.head value == '"' && T.last value == '"'
-
-    idFieldRules =
-      [ mkErr (locLine ((.loc) timer)) TimerIdFieldNotCorrelation $
-          "timer '" <> (.name) timer <> "' " <> context <> " derives from '" <> (.field) expression <> "'; only correlationId is implemented by generated runtime code"
-      | (context, expression) <- [("id", (.id) timer), ("fired-event-id", (.firedEventId) ((.fire) timer))],
-        (.field) expression /= "correlationId"
-      ]
-
-    fireWindowRule =
-      windowRangeRule languageContract (locLine ((.loc) timer)) ("timer '" <> (.name) timer <> "' fireAt") ((.window) ((.fireAt) timer))
-
-    timerCeiling =
-      [ mkErr (locLine ((.loc) timer)) ProcessTimerCeilingInvalid $
-          "timer '" <> (.name) timer <> "' max-attempts must be at least 1"
-      | (.maxAttempts) timer < 1
-      ]
-
-    policyRules =
-      policyConsistency
-        ((.id) p)
-        ((.loc) p)
-        ((.rejected) p)
-        [ ((.command) dispatch, (.loc) dispatch, (.disposition) dispatch)
-        | dispatch <- (.dispatch) handle
-        ]
-
-    ambiguityRule =
-      [ mkErr (locLine ((.loc) timer)) AmbiguousMarkedBenign $
-          "timer '" <> (.name) timer <> "' maps on-ambiguous => Fired; CommandAmbiguous means multiple aggregate edges matched and is never a benign success. Use on-ambiguous Retry so the attempts ceiling dead-letters the definition bug"
-      | (.onAmbiguous) ((.disposition) ((.fire) timer)) == OFired
-      ]
-
-    -- Surface the dangerous benign inversions the author confirmed (warnings).
-    benignInversions =
-      [ Diagnostic (locLine ((.loc) timer)) Warning ProcessBenignInversion [] $
-          "timer '" <> (.name) timer <> "' maps on-reject => Fired (a CommandRejected is treated as benign success)"
-      | (.onReject) ((.disposition) ((.fire) timer)) == OFired
-      ]
-        ++ [ Diagnostic (locLine ((.loc) d)) Warning ProcessBenignInversion [] $
-               "dispatch to '" <> (.target) d <> "' maps on-duplicate => AckOk (a duplicate is treated as benign success)"
-           | d <- (.dispatch) handle,
-             (.onDuplicate) ((.disposition) d) == DAckOk
-           ]
 
 -- | Explain why a process saga category is illegal.  The first four cases
 -- mirror 'Keiro.Stream.category' without introducing a runtime dependency into

@@ -212,7 +212,7 @@ import Keiro.ProcessManager
 import Keiro.ProcessManager.Inspect qualified as PMInspection
 import Keiro.ProcessManager.Reaction qualified as Reaction
 import Keiro.Projection
-import Keiro.ReadModel
+import Keiro.ReadModel hiding (readModelName)
 import Keiro.ReadModel.Rebuild qualified as Rebuild
 import Keiro.ReplayAudit qualified as ReplayAudit
 import Keiro.Snapshot.Policy (shouldSnapshot, shouldSnapshotSpan)
@@ -3647,13 +3647,13 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         Store.runStoreIO storeHandle Store.subscriptionCheckpointInventory
       authoritativePosition `shouldBe` capturedPosition
 
-    it "Strong returns immediately on an empty log" $ \storeHandle -> do
+    it "WaitForHead returns immediately on an empty log" $ \storeHandle -> do
       Right () <-
         Store.runStoreIO storeHandle $
           initializeRegisteredReadModel counterReadModel initializeCounterReadModelTable
       queryResult <-
         Store.runStoreIO storeHandle $
-          runQueryWith Nothing Strong counterReadModel "empty"
+          runQueryWithFreshness Nothing (WaitForHead EntireVisibleLog) counterReadModel "empty"
       queryResult `shouldBe` Right (Right 0)
       truthfulResult <-
         Store.runStoreIO storeHandle $
@@ -3710,7 +3710,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       exported <- readIORef metricsRef
       lookup "keiro.projection.wait.timeouts" (flattenScalarPoints exported) `shouldBe` Nothing
 
-    it "deprecated Strong and PositionWait overrides fail fast on a cursorless model" $ \storeHandle -> do
+    it "head and position waits fail fast on a cursorless model" $ \storeHandle -> do
       (exporter, metricsRef) <- inMemoryMetricExporter
       (provider, _env) <-
         createMeterProvider
@@ -3728,7 +3728,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       startedAt <- getCurrentTime
       strongResult <-
         Store.runStoreIO storeHandle $
-          runQueryWith (Just keiroMetrics) Strong counterImmediateReadModel "inline"
+          runQueryWithFreshness (Just keiroMetrics) (WaitForHead EntireVisibleLog) counterImmediateReadModel "inline"
       finishedAt <- getCurrentTime
       strongResult
         `shouldBe` Right
@@ -3740,9 +3740,9 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       truthfulResult `shouldBe` strongResult
       positionResult <-
         Store.runStoreIO storeHandle $
-          runQueryWith
+          runQueryWithFreshness
             (Just keiroMetrics)
-            (PositionWait (fastWaitOptions & #target .~ Just (GlobalPosition 5)))
+            (WaitForPosition (fastWaitOptions & #target .~ Just (GlobalPosition 5)))
             counterImmediateReadModel
             "inline"
       positionResult
@@ -3757,7 +3757,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       exported <- readIORef metricsRef
       lookup "keiro.projection.wait.timeouts" (flattenScalarPoints exported) `shouldBe` Nothing
 
-    it "Strong returns immediately when the subscription is already at the store head" $ \_ ->
+    it "WaitForHead returns immediately when the subscription is already at the store head" $ \_ ->
       withFreshResourceStore fixture $ \(storeHandle, StoreRunner runner) -> do
         Right () <-
           Store.runStoreIO storeHandle $
@@ -3780,10 +3780,10 @@ main = withMigratedSuite $ \fixture -> hspec $ do
               Tx.statement ("counter-read-model-sub", globalPositionToInt globalPosition) upsertSubscriptionCursorStmt
         queryResult <-
           Store.runStoreIO storeHandle $
-            runQueryWith Nothing Strong counterReadModel "inline"
+            runQueryWithFreshness Nothing (WaitForHead EntireVisibleLog) counterReadModel "inline"
         queryResult `shouldBe` Right (Right 5)
 
-    it "Strong blocks until the subscription reaches the store head captured at query start" $ \_ ->
+    it "WaitForHead blocks until the subscription reaches the store head captured at query start" $ \_ ->
       withFreshResourceStore fixture $ \(storeHandle, StoreRunner runner) -> do
         Right () <-
           Store.runStoreIO storeHandle $
@@ -3811,10 +3811,10 @@ main = withMigratedSuite $ \fixture -> hspec $ do
             Left err -> expectationFailure ("failed to advance subscription cursor: " <> show err)
         queryResult <-
           Store.runStoreIO storeHandle $
-            runQueryWith Nothing Strong counterReadModel "inline"
+            runQueryWithFreshness Nothing (WaitForHead EntireVisibleLog) counterReadModel "inline"
         queryResult `shouldBe` Right (Right 6)
 
-    it "Strong and WaitForHead return promptly after workflow GC hard-deletes the newest events" $ \_ ->
+    it "WaitForHead return promptly after workflow GC hard-deletes the newest events" $ \_ ->
       withFreshResourceStore fixture $ \(storeHandle, StoreRunner runner) -> do
         Right () <-
           Store.runStoreIO storeHandle $
@@ -3862,7 +3862,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         startedAt <- getCurrentTime
         queryResult <-
           Store.runStoreIO storeHandle $
-            runQueryWith Nothing Strong counterReadModel "inline"
+            runQueryWithFreshness Nothing (WaitForHead EntireVisibleLog) counterReadModel "inline"
         finishedAt <- getCurrentTime
         queryResult `shouldBe` Right (Right 5)
         diffUTCTime finishedAt startedAt `shouldSatisfy` (< 2)
@@ -3879,7 +3879,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         truthfulResult `shouldBe` queryResult
         diffUTCTime truthfulFinishedAt truthfulStartedAt `shouldSatisfy` (< 2)
 
-    it "Strong and WaitForHead still time out when visible events outrun the subscription" $ \_ ->
+    it "WaitForHead still time out when visible events outrun the subscription" $ \_ ->
       withFreshResourceStore fixture $ \(storeHandle, StoreRunner runner) -> do
         Right () <-
           Store.runStoreIO storeHandle $
@@ -3897,7 +3897,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
           Nothing -> expectationFailure "expected command global position" *> error "unreachable"
         queryResult <-
           Store.runStoreIO storeHandle $
-            runQueryWith Nothing Strong counterReadModel "inline"
+            runQueryWithFreshness Nothing (WaitForHead EntireVisibleLog) counterReadModel "inline"
         queryResult
           `shouldBe` Right
             ( Left
@@ -3916,7 +3916,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
               "inline"
         truthfulResult `shouldBe` queryResult
 
-    it "Strong and WaitForHead return when their category is caught up despite another active category" $ \_ ->
+    it "WaitForHead return when their category is caught up despite another active category" $ \_ ->
       withFreshResourceStore fixture $ \(storeHandle, StoreRunner runner) -> do
         Right () <-
           Store.runStoreIO storeHandle $
@@ -3945,7 +3945,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
             runCommand defaultRunCommandOptions counterEventStream otherTarget (Add 1)
         queryResult <-
           Store.runStoreIO storeHandle $
-            runQueryWith Nothing Strong counterCategoryReadModel "inline"
+            runQueryWithFreshness Nothing (WaitForHead (CategoryVisibleHead "counter")) counterCursorReadModel "inline"
         queryResult `shouldBe` Right (Right 8)
         truthfulResult <-
           Store.runStoreIO storeHandle $
@@ -3976,7 +3976,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         row `shouldSatisfy` \(amount, actor, srcId) ->
           amount == 5 && actor == Just "agent-7" && isJust srcId
 
-    it "waits for async projection cursor with PositionWait" $ \_ ->
+    it "waits for async projection cursor with WaitForPosition" $ \_ ->
       withFreshResourceStore fixture $ \(storeHandle, StoreRunner runner) -> do
         Right () <-
           Store.runStoreIO storeHandle $
@@ -3999,9 +3999,9 @@ main = withMigratedSuite $ \fixture -> hspec $ do
               Tx.statement ("counter-read-model-sub", globalPositionToInt globalPosition) upsertSubscriptionCursorStmt
         queryResult <-
           Store.runStoreIO storeHandle $
-            runQueryWith
+            runQueryWithFreshness
               Nothing
-              (PositionWait (fastWaitOptions & #target .~ Just globalPosition))
+              (WaitForPosition (fastWaitOptions & #target .~ Just globalPosition))
               counterReadModel
               "inline"
         queryResult `shouldBe` Right (Right 3)
@@ -4014,7 +4014,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
               "inline"
         truthfulResult `shouldBe` queryResult
 
-    it "times out when PositionWait target is not reached" $ \storeHandle -> do
+    it "times out when the position wait target is not reached" $ \storeHandle -> do
       Right () <-
         Store.runStoreIO storeHandle $
           initializeRegisteredReadModel counterReadModel initializeCounterReadModelTable
@@ -4024,9 +4024,9 @@ main = withMigratedSuite $ \fixture -> hspec $ do
             Tx.statement ("counter-read-model-sub", 1) upsertSubscriptionCursorStmt
       queryResult <-
         Store.runStoreIO storeHandle $
-          runQueryWith
+          runQueryWithFreshness
             Nothing
-            (PositionWait (fastWaitOptions & #target .~ Just (GlobalPosition 5)))
+            (WaitForPosition (fastWaitOptions & #target .~ Just (GlobalPosition 5)))
             counterReadModel
             "timeout"
       queryResult
@@ -4077,7 +4077,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
     it "rejects an unregistered model without creating a registry row" $ \storeHandle -> do
       let unregistered :: ReadModel Text Int
-          unregistered = counterReadModel & #name .~ ("never-registered" :: Text)
+          unregistered = immediateReadModel (readModelBlueprint counterReadModel & #name .~ ("never-registered" :: Text))
       queryResult <-
         Store.runStoreIO storeHandle $
           runQuery Nothing unregistered "missing"
@@ -4175,9 +4175,19 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       Right () <-
         Store.runStoreIO storeHandle $
           Store.runTransaction initializeProjectionDedupCounterTable
-      Right _ <-
+      Right () <-
         Store.runStoreIO storeHandle $
-          registerReadModel "projection-dedup-counter-model" 1 "projection-dedup-counter-v1"
+          registerCatalogReadModel
+            (QualifiedTable "kiroku" "projection_dedup_counter")
+            ( immediateReadModel
+                ( (counterReadModelBlueprint NoQueryCursor)
+                    { name = "projection-dedup-counter-model",
+                      tableName = "projection_dedup_counter",
+                      schema = "kiroku",
+                      shapeHash = "projection-dedup-counter-v1"
+                    }
+                )
+            )
       let target = stream "read-model-async-dedup-window" :: Stream CounterEventStream
       Right (Right _) <-
         Store.runStoreIO storeHandle $
@@ -4221,236 +4231,6 @@ main = withMigratedSuite $ \fixture -> hspec $ do
           Store.runTransaction $
             Tx.statement () selectProjectionDedupCounterStmt
       countAfterPrune `shouldBe` 2
-
-    it "rebuild repopulates the projection table through the supported workflow" $ \storeHandle -> do
-      Right () <-
-        Store.runStoreIO storeHandle $
-          initializeRegisteredReadModel counterReadModel initializeCounterReadModelTable
-      let target = stream "read-model-rebuild-runbook" :: Stream CounterEventStream
-      Right (Right _) <-
-        Store.runStoreIO storeHandle $
-          runCommand defaultRunCommandOptions counterEventStream target (Add 7)
-      Right recorded <-
-        Store.runStoreIO storeHandle $
-          Store.readStreamForward (StreamName "read-model-rebuild-runbook") (StreamVersion 0) 10
-      event <- case Vector.toList recorded of
-        [onlyEvent] -> pure onlyEvent
-        other -> expectationFailure ("expected one event, got " <> show other) *> error "unreachable"
-      Right AsyncApplied <-
-        Store.runStoreIO storeHandle $
-          Store.runTransaction $
-            applyAsyncProjection counterAsyncProjection event
-      Right () <-
-        Store.runStoreIO storeHandle $
-          Store.runTransaction $
-            Tx.statement
-              ( "counter-read-model-sub",
-                globalPositionToInt (event ^. #globalPosition)
-              )
-              upsertSubscriptionCursorStmt
-      beforeRebuild <-
-        Store.runStoreIO storeHandle $
-          runQuery Nothing counterReadModel "async-idempotent"
-      beforeRebuild `shouldBe` Right (Right 7)
-
-      Right rebuilding <-
-        Store.runStoreIO storeHandle $
-          Rebuild.startRebuild
-            counterReadModel
-            [counterAsyncProjection ^. #name]
-            (GlobalPosition 0)
-      rebuilding ^. #status `shouldBe` Rebuilding
-      checkpointAfterReset <-
-        Store.runStoreIO storeHandle $
-          readSubscriptionPosition "counter-read-model-sub"
-      checkpointAfterReset `shouldBe` Right (Just (GlobalPosition 0))
-      Right AsyncApplied <-
-        Store.runStoreIO storeHandle $
-          Store.runTransaction $
-            applyAsyncProjectionUnfenced counterAsyncProjection event
-      Right (Right live) <-
-        Store.runStoreIO storeHandle $
-          Rebuild.finishRebuild
-            counterReadModel
-            [counterAsyncProjection ^. #name]
-            (GlobalPosition 0)
-      live ^. #status `shouldBe` Live
-
-      afterRebuild <-
-        Store.runStoreIO storeHandle $
-          runQuery Nothing counterReadModel "async-idempotent"
-      afterRebuild `shouldBe` Right (Right 7)
-
-    it "startRebuild on a cursorless model skips the checkpoint reset and completes" $ \storeHandle -> do
-      Right () <-
-        Store.runStoreIO storeHandle $
-          initializeRegisteredReadModel
-            counterCursorlessRebuildReadModel
-            initializeCounterReadModelTable
-      Right () <-
-        Store.runStoreIO storeHandle $
-          Store.runTransaction $ do
-            Tx.sql "INSERT INTO counter_read_model (model_id, amount, last_seen) VALUES ('inline', 9, 1)"
-            Tx.statement ("counter-read-model-sub", 7) upsertSubscriptionCursorStmt
-      rebuildingResult <-
-        Store.runStoreIO storeHandle $
-          Rebuild.startRebuild counterCursorlessRebuildReadModel [] (GlobalPosition 0)
-      rebuilding <- case rebuildingResult of
-        Right metadata -> pure metadata
-        Left err -> expectationFailure ("cursorless startRebuild failed: " <> show err) *> error "unreachable"
-      rebuilding ^. #status `shouldBe` Rebuilding
-      untouched <-
-        Store.runStoreIO storeHandle $
-          readSubscriptionPosition "counter-read-model-sub"
-      untouched `shouldBe` Right (Just (GlobalPosition 7))
-      Right (Right live) <-
-        Store.runStoreIO storeHandle $
-          Rebuild.finishRebuild counterCursorlessRebuildReadModel [] (GlobalPosition 0)
-      live ^. #status `shouldBe` Live
-      afterRebuild <-
-        Store.runStoreIO storeHandle $
-          runQuery Nothing counterCursorlessRebuildReadModel "inline"
-      afterRebuild `shouldBe` Right (Right 0)
-
-    it "keeps a non-empty-log rebuild offline when replay applies nothing" $ \storeHandle -> do
-      Right () <-
-        Store.runStoreIO storeHandle $
-          initializeRegisteredReadModel counterReadModel initializeCounterReadModelTable
-      let target = stream "read-model-rebuild-empty-replay" :: Stream CounterEventStream
-      Right (Right _) <-
-        Store.runStoreIO storeHandle $
-          runCommand defaultRunCommandOptions counterEventStream target (Add 7)
-      Right _ <-
-        Store.runStoreIO storeHandle $
-          Rebuild.startRebuild
-            counterReadModel
-            [counterAsyncProjection ^. #name]
-            (GlobalPosition 0)
-      finishResult <-
-        Store.runStoreIO storeHandle $
-          Rebuild.finishRebuild
-            counterReadModel
-            [counterAsyncProjection ^. #name]
-            (GlobalPosition 0)
-      case finishResult of
-        Right (Left (Rebuild.RebuildProducedNoApplies modelName headPosition)) -> do
-          modelName `shouldBe` "counter-read-model"
-          headPosition `shouldSatisfy` (> GlobalPosition 0)
-        other -> expectationFailure ("expected zero-apply guard, got " <> show other)
-      queryResult <-
-        Store.runStoreIO storeHandle $
-          runQuery Nothing counterReadModel "async-idempotent"
-      queryResult
-        `shouldBe` Right
-          (Left (ReadModelNotLive "counter-read-model" Rebuilding))
-
-    it "fences live async application while a model is rebuilding" $ \storeHandle -> do
-      Right () <-
-        Store.runStoreIO storeHandle $
-          initializeRegisteredReadModel counterReadModel initializeCounterReadModelTable
-      let target = stream "read-model-fenced-apply" :: Stream CounterEventStream
-      Right (Right _) <-
-        Store.runStoreIO storeHandle $
-          runCommand defaultRunCommandOptions counterEventStream target (Add 7)
-      Right recorded <-
-        Store.runStoreIO storeHandle $
-          Store.readStreamForward (StreamName "read-model-fenced-apply") (StreamVersion 0) 10
-      event <- case Vector.toList recorded of
-        [onlyEvent] -> pure onlyEvent
-        other -> expectationFailure ("expected one event, got " <> show other) *> error "unreachable"
-      Right _ <-
-        Store.runStoreIO storeHandle $
-          Rebuild.startRebuild
-            counterReadModel
-            [counterAsyncProjection ^. #name]
-            (GlobalPosition 0)
-      outcome <-
-        Store.runStoreIO storeHandle $
-          Store.runTransaction $
-            applyAsyncProjection counterAsyncProjection event
-      outcome `shouldBe` Right AsyncFenced
-      Right dedupCount <-
-        Store.runStoreIO storeHandle $
-          Store.runTransaction $
-            Tx.statement (counterAsyncProjection ^. #name) projectionDedupCountStmt
-      dedupCount `shouldBe` 0
-      Right amount <-
-        Store.runStoreIO storeHandle $
-          Store.runTransaction $
-            Tx.statement "async-idempotent" selectCounterReadModelStmt
-      amount `shouldBe` 0
-
-    it "keeps a live applier out of the rebuild window and reopens it after promotion" $ \storeHandle -> do
-      Right () <-
-        Store.runStoreIO storeHandle $
-          initializeRegisteredReadModel counterReadModel initializeCounterReadModelTable
-      let target = stream "read-model-fence-race" :: Stream CounterEventStream
-      Right (Right _) <-
-        Store.runStoreIO storeHandle $
-          runCommand defaultRunCommandOptions counterEventStream target (Add 7)
-      Right recorded <-
-        Store.runStoreIO storeHandle $
-          Store.readStreamForward (StreamName "read-model-fence-race") (StreamVersion 0) 10
-      event <- case Vector.toList recorded of
-        [onlyEvent] -> pure onlyEvent
-        other -> expectationFailure ("expected one event, got " <> show other) *> error "unreachable"
-      enterRebuildWindow <- newEmptyMVar
-      liveApplyResult <- newEmptyMVar
-      _ <-
-        forkIO $ do
-          takeMVar enterRebuildWindow
-          Store.runStoreIO
-            storeHandle
-            (Store.runTransaction (applyAsyncProjection counterAsyncProjection event))
-            >>= putMVar liveApplyResult
-      Right _ <-
-        Store.runStoreIO storeHandle $
-          Rebuild.startRebuild
-            counterReadModel
-            [counterAsyncProjection ^. #name]
-            (GlobalPosition 0)
-      putMVar enterRebuildWindow ()
-      takeMVar liveApplyResult `shouldReturn` Right AsyncFenced
-
-      Right AsyncApplied <-
-        Store.runStoreIO storeHandle $
-          Store.runTransaction $
-            applyAsyncProjectionUnfenced counterAsyncProjection event
-      Right (Right _) <-
-        Store.runStoreIO storeHandle $
-          Rebuild.finishRebuild
-            counterReadModel
-            [counterAsyncProjection ^. #name]
-            (GlobalPosition 0)
-      cutoff <- addUTCTime 1 <$> getCurrentTime
-      pruned <- Store.runStoreIO storeHandle $ pruneAsyncProjectionDedupBefore cutoff
-      pruned `shouldBe` Right 1
-      reapplied <-
-        Store.runStoreIO storeHandle $
-          Store.runTransaction $
-            applyAsyncProjection counterAsyncProjection event
-      reapplied `shouldBe` Right AsyncApplied
-      queryResult <-
-        Store.runStoreIO storeHandle $
-          runQuery Nothing counterReadModel "async-idempotent"
-      queryResult `shouldBe` Right (Right 7)
-
-    it "tracks rebuild state transitions" $ \storeHandle -> do
-      Right () <-
-        Store.runStoreIO storeHandle $
-          registerReadModelDefinition counterReadModel
-      Right rebuilding <-
-        Store.runStoreIO storeHandle $
-          Rebuild.rebuild counterReadModel
-      rebuilding ^. #status `shouldBe` Rebuilding
-      Right live <-
-        Store.runStoreIO storeHandle $
-          Rebuild.promote counterReadModel
-      live ^. #status `shouldBe` Live
-      Right abandoned <-
-        Store.runStoreIO storeHandle $
-          Rebuild.abandonRebuild counterReadModel
-      abandoned ^. #status `shouldBe` Abandoned
 
     it "records the current global position distance gauge" $ \storeHandle -> do
       (exporter, metricsRef) <- inMemoryMetricExporter
@@ -4544,9 +4324,9 @@ main = withMigratedSuite $ \fixture -> hspec $ do
             Tx.statement ("counter-read-model-sub", 1) upsertSubscriptionCursorStmt
       queryResult <-
         Store.runStoreIO storeHandle $
-          runQueryWith
+          runQueryWithFreshness
             (Just keiroMetrics)
-            (PositionWait (fastWaitOptions & #target .~ Just (GlobalPosition 5)))
+            (WaitForPosition (fastWaitOptions & #target .~ Just (GlobalPosition 5)))
             counterReadModel
             "timeout"
       queryResult
@@ -18972,25 +18752,12 @@ corruptSnapshotShapeStmt =
 
 counterReadModel :: ReadModel Text Int
 counterReadModel =
-  ReadModel
-    { name = "counter-read-model",
-      tableName = "counter_read_model",
-      schema = "kiroku",
-      subscriptionName = "counter-read-model-sub",
-      version = 1,
-      shapeHash = "counter-read-model-v1",
-      defaultConsistency = Eventual,
-      strongScope = EntireLog,
-      query = \modelId -> Tx.statement modelId selectCounterReadModelStmt
-    }
+  immediateReadModel
+    (counterReadModelBlueprint (DurableQueryCursor "counter-read-model-sub") & #schema .~ "kiroku")
 
 counterImmediateReadModel :: ReadModel Text Int
 counterImmediateReadModel =
   immediateReadModel (counterReadModelBlueprint NoQueryCursor)
-
-counterCursorlessRebuildReadModel :: ReadModel Text Int
-counterCursorlessRebuildReadModel =
-  immediateReadModel ((counterReadModelBlueprint NoQueryCursor) & #schema .~ "kiroku")
 
 counterCursorReadModel :: ReadModel Text Int
 counterCursorReadModel =
@@ -19009,17 +18776,47 @@ counterReadModelBlueprint authority =
       query = \modelId -> Tx.statement modelId selectCounterReadModelStmt
     }
 
-counterCategoryReadModel :: ReadModel Text Int
-counterCategoryReadModel =
-  counterReadModel & #strongScope .~ CategoryHead "counter"
-
 registerReadModelDefinition :: (Store :> es) => ReadModel q r -> Eff es ()
 registerReadModelDefinition readModel =
-  void $
-    registerReadModel
-      (readModel ^. #name)
-      (readModel ^. #version)
-      (readModel ^. #shapeHash)
+  let blueprint = readModelBlueprint readModel
+      table = QualifiedTable (blueprint ^. #schema) (blueprint ^. #tableName)
+   in registerCatalogReadModel table readModel
+
+registerCatalogReadModel :: (Store :> es) => QualifiedTable -> ReadModel q r -> Eff es ()
+registerCatalogReadModel table readModel =
+  case validateProjectionCatalog catalog of
+    Failure failures -> error ("invalid test projection catalog: " <> show failures)
+    Success validated -> do
+      registered <- Rebuild.registerProjectionCatalog validated
+      case registered of
+        Left failure -> error ("test projection catalog registration failed: " <> show failure)
+        Right _ -> pure ()
+  where
+    source = catalogIdentity mkSourceId "counter-test-source"
+    group = catalogIdentity mkRebuildGroupId "counter-test-group"
+    target = catalogIdentity mkTargetId "counter-test-target"
+    claim = catalogClaimSite "test:read-model"
+    applyNothing _ _ = pure ()
+    projection =
+      ProjectionDefinition
+        { projectionId = catalogIdentity mkProjectionId "counter-test-owner",
+          rebuildGroup = group,
+          ownedTargets = target :| [],
+          replayPolicy = Replayable (replayAdapterFromCodec counterCodec applyNothing),
+          handlers = InlineHandler (InlineProjection "counter-test-inline" applyNothing) claim :| [],
+          claimSite = claim
+        }
+    catalog =
+      emptyProjectionCatalog
+        { sources = [SourceDeclaration source (CategorySource (CategoryName "counter")) "counter-v1" claim],
+          targets = [TargetDeclaration target table ClearBeforeReplay [] claim],
+          rebuildGroups = [RebuildGroupDeclaration group [target] [] claim],
+          queryModels =
+            [ SomeQueryModelBinding
+                (QueryModelBinding (catalogIdentity mkQueryModelId "counter-test-query") readModel group [target] claim)
+            ],
+          projectionSets = [SomeProjectionSet (ProjectionSet source (projection :| []) claim)]
+        }
 
 initializeRegisteredReadModel ::
   (Store :> es) =>
@@ -19099,17 +18896,16 @@ placedTable = qualifyTable "app_reads" "placed_counter"
 
 placedReadModel :: ReadModel Text Int
 placedReadModel =
-  ReadModel
-    { name = "placed-counter-read-model",
-      tableName = "placed_counter",
-      schema = "app_reads",
-      subscriptionName = "placed-counter-sub",
-      version = 1,
-      shapeHash = "placed-counter-v1",
-      defaultConsistency = Eventual,
-      strongScope = EntireLog,
-      query = \modelId -> Tx.statement modelId selectPlacedStmt
-    }
+  immediateReadModel
+    ReadModelBlueprint
+      { name = "placed-counter-read-model",
+        tableName = "placed_counter",
+        schema = "app_reads",
+        cursorAuthority = DurableQueryCursor "placed-counter-sub",
+        version = 1,
+        shapeHash = "placed-counter-v1",
+        query = \modelId -> Tx.statement modelId selectPlacedStmt
+      }
 
 placedInlineProjection :: InlineProjection CounterEvent
 placedInlineProjection =
@@ -19376,17 +19172,16 @@ testSelectionContract selectedEmptyPolicy selectedFailurePolicy limitValue = do
 -- for it. The query is genuinely effectful: 'demoRouter' calls it via 'runQuery'.
 routerTargetsReadModel :: ReadModel Text [Text]
 routerTargetsReadModel =
-  ReadModel
-    { name = "router-targets-read-model",
-      tableName = "router_targets",
-      schema = "kiroku",
-      subscriptionName = "router-targets-sub",
-      version = 1,
-      shapeHash = "router-targets-v1",
-      defaultConsistency = Eventual,
-      strongScope = EntireLog,
-      query = \groupId -> Tx.statement groupId selectRouterTargetsStmt
-    }
+  immediateReadModel
+    ReadModelBlueprint
+      { name = "router-targets-read-model",
+        tableName = "router_targets",
+        schema = "kiroku",
+        cursorAuthority = DurableQueryCursor "router-targets-sub",
+        version = 1,
+        shapeHash = "router-targets-v1",
+        query = \groupId -> Tx.statement groupId selectRouterTargetsStmt
+      }
 
 demoRouter ::
   (IOE :> es, Store :> es) =>

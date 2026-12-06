@@ -112,7 +112,6 @@ semanticSourceSubjects spec = concatMap aggregateSubjects aggregates <> concatMa
            ]
     processSubjects :: ProcessNode -> [SourceSubject]
     processSubjects process = case (.body) process of
-      LegacyProcessBody {} -> []
       ReactionProcessBody reaction ->
         [ ProcessReactionSubject ((.id) process) inputName ordinal
         | (inputName, ordinal, _) <- numberedReactionArms reaction
@@ -180,7 +179,6 @@ compatibilitySemanticSourceIndex source spec =
         point = SourcePoint {offset = 0, line = max 1 lineNumber, column = 1}
     processEntries :: ProcessNode -> [(SourceSubject, SourceSpan)]
     processEntries process = case (.body) process of
-      LegacyProcessBody {} -> []
       ReactionProcessBody reaction ->
         [ (ProcessReactionSubject ((.id) process) inputName ordinal, lineSpan ((.loc) arm))
         | (inputName, ordinal, arm) <- numberedReactionArms reaction

@@ -14,6 +14,7 @@ import Control.Monad (forM_, unless, void, when)
 import Data.Aeson (Value, object, toJSON, (.=))
 import Data.ByteString qualified as BS
 import Data.IORef (atomicModifyIORef', newIORef, readIORef)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.IO qualified as Text.IO
@@ -31,7 +32,9 @@ import Keiro.Integration.Event (IntegrationContentType (..), IntegrationEvent (.
 import Keiro.Outbox qualified as Outbox
 import Keiro.ProcessManager (defaultWorkerOptions, runProcessManagerWorkerWith)
 import Keiro.Projection (AsyncApplyOutcome (..), AsyncProjection (..), applyAsyncProjection)
-import Keiro.ReadModel.Schema (registerReadModel)
+import Keiro.Projection.Catalog qualified as Catalog
+import Keiro.ReadModel (QueryCursorAuthority (..), ReadModelBlueprint (..), immediateReadModel)
+import Keiro.ReadModel.Rebuild (registerProjectionCatalog)
 import Keiro.Router (runRouterWorkerWith)
 import Keiro.Snapshot.Schema (SnapshotRow (..), lookupSnapshotRow)
 import Keiro.Stream qualified as KeiroStream
@@ -42,7 +45,7 @@ import Keiro.Workflow qualified as Workflow
 import Kiroku.Store qualified as Store
 import Kiroku.Store.Subscription qualified as Subscription
 import Kiroku.Store.Subscription.Stream (AckItem (..), defaultStreamBufferSize, subscriptionAckStream)
-import Kiroku.Store.Subscription.Types (SubscriptionConfig, SubscriptionName (..), SubscriptionResult (..), SubscriptionTarget (..), defaultSubscriptionConfig)
+import Kiroku.Store.Subscription.Types (MissingCheckpointPolicy (FromBeginning), SubscriptionConfig, SubscriptionName (..), SubscriptionResult (..), SubscriptionTarget (..), defaultSubscriptionConfig)
 import Kiroku.Store.Transaction qualified as StoreTx
 import Kiroku.Store.Types (CategoryName (..), EventData (..), EventId (..), EventType (..), ExpectedVersion (..), RecordedEvent, StreamName (..), StreamVersion (..))
 import Numeric (showHex)
@@ -365,20 +368,15 @@ assertTargets (StoreRunner runStore) total accounts expectedFor =
 
 projectionApply :: GateConfig -> (Store.KirokuStore, StoreRunner) -> IO (Verdict, [HeapSample])
 projectionApply config (store, runner@(StoreRunner runStore)) = do
-  void (expectRight =<< runStore (registerReadModel "retention-activity" 1 "retention-activity-v1"))
+  validated <- case Catalog.validateProjectionCatalog retentionProjectionCatalog of
+    Catalog.Failure diagnostics -> fail (show diagnostics)
+    Catalog.Success value -> pure value
+  void (expectRight =<< expectRight =<< runStore (registerProjectionCatalog validated))
   appendSignals runner (operationCount config)
   measured <- measureLegWithSampler config "projection-apply" \sample -> do
     countRef <- newIORef 0
-    let projection =
-          AsyncProjection
-            { name = "retention-activity",
-              readModelName = "retention-activity",
-              subscriptionName = "retention-projection",
-              applyRecorded = \_ -> pure (),
-              idempotencyKey = (.eventId)
-            }
-        handler event = do
-          outcome <- expectRight =<< runStore (Store.runTransaction (applyAsyncProjection projection event))
+    let handler event = do
+          outcome <- expectRight =<< runStore (Store.runTransaction (applyAsyncProjection retentionActivityProjection event))
           unless (outcome == AsyncApplied) $ fail ("projection-apply: " <> show outcome)
           count <- atomicModifyIORef' countRef (\previous -> let next = previous + 1 in (next, next))
           when (count `mod` config.blockSize == 0) (sample count)
@@ -393,6 +391,50 @@ projectionApply config (store, runner@(StoreRunner runStore)) = do
     unless (count == operationCount config) $ fail ("projection-apply: processed " <> show count <> " events")
   postReturn "projection-apply" (operationCount config)
   pure measured
+
+retentionActivityProjection :: AsyncProjection
+retentionActivityProjection =
+  AsyncProjection
+    { name = "retention-activity",
+      readModelName = "retention-activity",
+      subscriptionName = "retention-projection",
+      applyRecorded = \_ -> pure (),
+      idempotencyKey = (.eventId)
+    }
+
+retentionProjectionCatalog :: Catalog.ProjectionCatalog
+retentionProjectionCatalog =
+  Catalog.emptyProjectionCatalog
+    { Catalog.sources = [Catalog.SourceDeclaration source Catalog.AllStreams "retention-signal-v1" claim],
+      Catalog.targets = [Catalog.TargetDeclaration target (Catalog.QualifiedTable "public" "retention_activity") Catalog.PreserveAndReconcile [] claim],
+      Catalog.rebuildGroups = [Catalog.RebuildGroupDeclaration group [target] [] claim],
+      Catalog.subscriptions = [Catalog.SubscriptionDeclaration subscription "retention-projection" source FromBeginning claim],
+      Catalog.dedupKeys = [Catalog.DedupKeyDeclaration dedup "retention-activity" claim],
+      Catalog.queryModels =
+        [Catalog.SomeQueryModelBinding (Catalog.QueryModelBinding (require (Catalog.mkQueryModelId "retention-activity")) queryModel group [target] claim)],
+      Catalog.projectionSets =
+        [Catalog.SomeProjectionSet (Catalog.ProjectionSet source (definition :| []) claim)]
+    }
+  where
+    require :: (Show err) => Either err value -> value
+    require = either (error . show) id
+    source = require (Catalog.mkSourceId "retention-source")
+    target = require (Catalog.mkTargetId "retention-activity")
+    group = require (Catalog.mkRebuildGroupId "retention-activity")
+    claim = require (Catalog.mkClaimSite "retention:projection-apply")
+    subscription = require (Catalog.mkSubscriptionId "retention-projection")
+    dedup = require (Catalog.mkDedupKeyId "retention-activity")
+    queryModel =
+      immediateReadModel
+        (ReadModelBlueprint "retention-activity" "retention_activity" "public" 1 "retention-activity-v1" (DurableQueryCursor "retention-projection") (\() -> pure ()))
+    definition =
+      Catalog.ProjectionDefinition
+        (require (Catalog.mkProjectionId "retention-activity"))
+        group
+        (target :| [])
+        (Catalog.Replayable (Catalog.ReplayAdapter (const Catalog.ReplayIrrelevant) (\() _ -> pure ())))
+        (Catalog.AsyncHandler retentionActivityProjection subscription dedup claim :| [])
+        claim
 
 postReturn :: Text -> Int -> IO ()
 postReturn name count = do

@@ -9,9 +9,9 @@ import Data.List (intersperse)
 import Data.List.NonEmpty qualified as NE
 import Data.Text (Text)
 import Data.Text qualified as T
-import Keiro.Dsl.Frontend.Internal (FrontendContext, frontendSupportsFeature)
+import Keiro.Dsl.Frontend.Internal (FrontendContext)
 import Keiro.Dsl.Grammar
-import Keiro.Dsl.LanguageVersion (LanguageFeature (DeclarativeRouterSelectionSyntax, InputSourceSyntax, ProcessReactionSyntax), SourceLanguageErrorCode (ProcessReactionsRequired))
+import Keiro.Dsl.LanguageVersion (LanguageFeature (DeclarativeRouterSelectionSyntax, InputSourceSyntax), SourceLanguageErrorCode (ProcessReactionsRequired))
 import Keiro.Dsl.Parser.Core
 import Keiro.Dsl.Parser.Expression (pExpr)
 import Keiro.Dsl.Parser.Mapped (pMappedTypeExpr)
@@ -30,14 +30,10 @@ pProcess context = do
   pid <- ident
   keyword "name"
   nm <- stringLit
-  (processBody, corr, saga, tgt, projs, rejected, poison, reactionSpans) <-
-    if frontendSupportsFeature context ProcessReactionSyntax
-      then do
-        marker <- optional (lookAhead (keyword "reactions"))
-        case marker of
-          Just () -> pReactionProcessBody context
-          Nothing -> contextualFailureAt (spanOf processKeyword) ProcessReactionsRequired
-      else try (pReactionProcessBody context) <|> pLegacyProcessBody context
+  marker <- optional (lookAhead (keyword "reactions"))
+  (processBody, corr, saga, tgt, projs, rejected, poison, reactionSpans) <- case marker of
+    Just () -> pReactionProcessBody context
+    Nothing -> contextualFailureAt (spanOf processKeyword) ProcessReactionsRequired
   let processNode =
         ProcessNode
           { id = pid,
@@ -57,25 +53,9 @@ pProcess context = do
         ]
   pure (processNode, elements)
 
-pLegacyProcessBody :: FrontendContext -> P (ProcessBody, CorrelateDecl, SagaRef, Name, [Name], PolicyChoice, PolicyChoice, [(Name, Int, SourceSpan)])
-pLegacyProcessBody context = do
-  inp <- pInputDecl context
-  corr <- pCorrelate
-  saga <- pSaga
-  keyword "target"
-  tgt <- ident
-  projs <- keyword "projections" *> brackets (many ident)
-  handle <- pHandle
-  _ <- optional pDispatchIdLine
-  rejected <- pPolicyLine "rejected"
-  poison <- pPolicyLine "poison"
-  timer <- pTimerNode
-  pure (LegacyProcessBody inp handle timer, corr, saga, tgt, projs, rejected, poison, [])
-
 pReactionProcessBody :: FrontendContext -> P (ProcessBody, CorrelateDecl, SagaRef, Name, [Name], PolicyChoice, PolicyChoice, [(Name, Int, SourceSpan)])
 pReactionProcessBody context = do
-  marker <- withOwnedSpan (keyword "reactions")
-  requireLanguageFeatureAt context ProcessReactionSyntax (spanOf marker)
+  keyword "reactions"
   versionLoc <- getLoc
   keyword "version"
   reactionVersion <- fromIntegral <$> boundedDecimal
@@ -471,23 +451,6 @@ pSaga = do
   categoryName <- stringLit
   pure SagaRef {agg = agg, category = categoryName}
 
-pHandle :: P HandleNode
-pHandle = do
-  keyword "on"
-  onName <- ident
-  adv <- pAdvance
-  disps <- many pDispatch
-  keyword "schedule"
-  sched <- ident
-  pure HandleNode {on = onName, advance = adv, dispatch = disps, schedule = sched}
-
-pAdvance :: P AdvanceNode
-pAdvance = do
-  keyword "advance"
-  cmd <- ident
-  fs <- braces (many pFieldBinding)
-  pure AdvanceNode {advCommand = cmd, advFields = fs}
-
 pDispatch :: P DispatchNode
 pDispatch = do
   loc <- getLoc
@@ -511,45 +474,6 @@ pDisp =
       DRetry <$ keyword "Retry",
       DDeadLetter <$> (keyword "DeadLetter" *> stringLit)
     ]
-
--- | A process manager's twin of 'pRouterDispatchIdLine'.
--- @Keiro.ProcessManager.deterministicCommandId@ keys on the manager name, the
--- correlation id, the source event, and the positional emit index — a different
--- fixed tuple from the router's, so the two lines are checked separately but
--- equally strictly. Before ExecPlan 199 a process accepted any strategy
--- identifier and any tuple, so `dispatch-id strategy=md5 from=(banana)` checked
--- clean here while the same line was a parse error on a router.
-pDispatchIdLine :: P ()
-pDispatchIdLine =
-  pFixedDispatchIdLine ["name", "correlationId", "sourceEventId", "emitIndex"]
-
-pTimerNode :: P TimerNode
-pTimerNode = do
-  loc <- getLoc
-  keyword "timer"
-  nm <- ident
-  tid <- keyword "id" *> pIdExpr
-  fat <- keyword "fireAt" *> pFireAt
-  pay <- keyword "payload" *> braces (many pFieldBinding)
-  fire <- pFire
-  _ <- keyword "decode" *> keyword "unknown-status" *> symbol "=>"
-  unk <- ident
-  keyword "max-attempts"
-  ma <- boundedDecimal
-  keyword "dead-letter"
-  dl <- stringLit
-  pure
-    TimerNode
-      { name = nm,
-        id = tid,
-        fireAt = fat,
-        payload = pay,
-        fire = fire,
-        decodeUnknown = unk,
-        maxAttempts = ma,
-        deadLetter = dl,
-        loc = loc
-      }
 
 pIdExpr :: P IdExpr
 pIdExpr = do

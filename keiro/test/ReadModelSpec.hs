@@ -39,7 +39,7 @@ spec = describe "truthful read-model construction" $ do
       Left err -> err `shouldBe` ReadModelDefinitionMissingPosition "truthful-model"
       Right _ -> expectationFailure "expected missing-position failure"
 
-  it "round-trips honest waiting defaults through the compatibility record" $ do
+  it "retains checked head and position waiting defaults" $ do
     case headWaitingReadModel
       (CategoryVisibleHead "orders")
       (blueprint (DurableQueryCursor "query-cursor")) of
@@ -54,13 +54,6 @@ spec = describe "truthful read-model construction" $ do
         readModelDefaultFreshness readModel
           `shouldBe` WaitForPosition concretePositionOptions
       Left err -> expectationFailure (show err)
-
-  it "normalizes the historical no-target position wait to immediate" $ do
-    let legacy =
-          (immediateReadModel (blueprint (DurableQueryCursor "query-cursor")))
-            { defaultConsistency = PositionWait defaultHeadWaitOptions
-            }
-    readModelDefaultFreshness legacy `shouldBe` Immediate
 
 blueprint :: QueryCursorAuthority -> ReadModelBlueprint () ()
 blueprint authority =

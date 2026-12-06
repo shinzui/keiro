@@ -6,13 +6,13 @@ import Data.Text qualified as T
 import Data.List.NonEmpty qualified as NE
 import Generated.TransferRouting.ProjectionCatalog qualified as ProjectionCatalog
 import Keiro.Projection.Catalog qualified as Catalog
-import Keiro.ReadModel (ReadModel (..), readModelCursorAuthority, readModelDefaultFreshness)
+import Keiro.ReadModel (readModelCursorAuthority, readModelDefaultFreshness, readModelName, readModelShapeHash)
 
 -- | (fact, expected from notation, actual generated runtime value).
 readModelFacts :: [(String, String, String)]
 readModelFacts =
-  [ ("registryName", "transfer-routing-hospital-load", T.unpack hospitalLoadReadModel.name)
-  , ("shapeHash", "fnv1a:aabb3f423ff862ae", T.unpack hospitalLoadReadModel.shapeHash)
+  [ ("registryName", "transfer-routing-hospital-load", T.unpack (readModelName hospitalLoadReadModel))
+  , ("shapeHash", "fnv1a:aabb3f423ff862ae", T.unpack (readModelShapeHash hospitalLoadReadModel))
   , ("freshness", "WaitForHead (CategoryVisibleHead \"hospitalLoad\")", show (readModelDefaultFreshness hospitalLoadReadModel))
   , ("cursorAuthority", "DurableQueryCursor \"declarative-router-hospital-load\"", show (readModelCursorAuthority hospitalLoadReadModel))
   ]

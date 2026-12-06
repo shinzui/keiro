@@ -217,7 +217,6 @@ processSources parsed =
   [ (process.id, input.name, summarize input)
   | NProcess process <- parsed.spec.nodes,
     input <- case process.body of
-      LegacyProcessBody input _ _ -> [input]
       ReactionProcessBody reaction -> NE.toList reaction.inputs
   ]
 
@@ -229,7 +228,6 @@ stripSources spec = spec {G.nodes = map stripNode spec.nodes}
       NProcess process -> NProcess process {body = stripBody process.body}
       other -> other
     stripBody = \case
-      LegacyProcessBody input handle timer -> LegacyProcessBody (clear input) handle timer
       ReactionProcessBody reaction -> ReactionProcessBody reaction {inputs = NE.map clear reaction.inputs}
     clear :: InputDecl -> InputDecl
     clear input = input {source = Nothing}

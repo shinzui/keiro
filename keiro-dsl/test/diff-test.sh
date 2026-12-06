@@ -116,22 +116,23 @@ else
   echo "FAIL: id prefix change used the wrong diagnostic code"; exit 1
 fi
 
-echo "== 8) timer window change must WARNING and exit 0 =="
-cp "$FIX/hospital-surge.keiro" "$DEMO/svc.keiro"
+echo "== 8) versioned timer action change must WARNING and exit 0 =="
+cp "$FIX/process-timers.keiro" "$DEMO/svc.keiro"
 git -C "$DEMO" add svc.keiro
 git -C "$DEMO" -c user.email=t@t -c user.name=t commit -qm "timer baseline"
-cp "$FIX/hospital-surge-window.keiro" "$DEMO/svc.keiro"
+sed -e 's/reactions version 1/reactions version 2/' -e 's/+ 5m/+ 10m/' \
+  "$FIX/process-timers.keiro" > "$DEMO/svc.keiro"
 if output="$("$EXE" diff --since HEAD "$DEMO/svc.keiro" 2>&1)"; then
-  if [[ "$output" == *"WARNING:"* && "$output" == *"[TimerWindowChanged]"* ]]; then
+  if [[ "$output" == *"WARNING:"* && "$output" == *"[ProcessReactionFanOutChanged]"* ]]; then
     echo "$output"
     echo "ok: timer policy change is visible without blocking the merge"
   else
     echo "$output"
-    echo "FAIL: timer window change did not print the expected WARNING"; exit 1
+    echo "FAIL: versioned timer action change did not print the expected WARNING"; exit 1
   fi
 else
   echo "$output"
-  echo "FAIL: timer window warning incorrectly blocked the merge"; exit 1
+  echo "FAIL: versioned timer action warning incorrectly blocked the merge"; exit 1
 fi
 
 echo "== 9) compatibility matrix must expose private, snapshot, and public surfaces =="

@@ -60,10 +60,11 @@ transition:live|Empty|RecordNominals|implementation=generated|guard=cmd.orderId 
 surface-end
 
 
-fixture=id-domain-migration-v3
+fixture=current-id-domain
 aggregate=OrderBook
-fingerprint=d169ad9824b76fafe43c6c86bb601ebd
+fingerprint=e11bcfe3f36273fbe64ded18d4d82628
 surface-begin
+semantic-contract:keiro-dsl/projection-catalog/1
 semantic-contract:keiro-dsl/runtime-semantics/2
 state:Empty|terminal=false
 state:Recorded|terminal=true

@@ -53,17 +53,17 @@ pDeclaredPreamble = do
   _ <- lexeme (some asciiDigit)
   pure ()
 
--- | The source-selection pass inspects only the first grammar clause after
--- leading whitespace and comments. Body lines are left entirely to
--- 'pSurfaceSpec'.
+-- | A first-line clause, with its original source span for diagnostics.
 data InitialLanguageClause = InitialLanguageClause
   { span :: !SourceSpan,
     text :: !Text
   }
 
-selectSourceLanguage :: FilePath -> Text -> Either FrontendFailure SourceLanguage
-selectSourceLanguage src input = do
-  initialClause <- case runParser pInitialLanguageClause src input of
+-- | Source selection precedes body parsing. The grammar supplies the
+-- misplaced-preamble search because only it knows where declarations stop.
+selectSourceLanguage :: (Text -> Maybe SourceSpan) -> FilePath -> Text -> Either FrontendFailure SourceLanguage
+selectSourceLanguage misplacedPreamble src input = do
+  (initialClause, startSpan) <- case runParser pInitialLanguageClause src input of
     Left bundle ->
       Left
         ( frontendFailureFromBody
@@ -75,22 +75,28 @@ selectSourceLanguage src input = do
         )
     Right value -> Right value
   case initialClause of
-    Nothing -> Right LegacyUnversioned
+    Nothing -> case misplacedPreamble input of
+      Just misplacedSpan -> Left (sourceFailure MisplacedLanguagePreamble misplacedSpan Nothing Nothing)
+      Nothing -> Left (sourceFailure MissingLanguageDeclaration startSpan Nothing Nothing)
     Just languageClause -> do
       version <- parsePreamble languageClause
-      case lookupLanguageDefinition version of
-        Nothing -> Left (sourceFailure UnsupportedLanguageVersion languageClause (Just (languageVersionText version)) (Just version))
-        Just _ -> Right (DeclaredLanguage version (Loc (startLine ((.span) languageClause))))
+      let clauseSpan = (.span) languageClause
+          versionToken = Just (languageVersionText version)
+      if version == currentStableLanguageVersion
+        then Right (DeclaredLanguage (Loc (startLine clauseSpan)))
+        else
+          let code = if version < currentStableLanguageVersion then RetiredLanguageVersion else UnsupportedLanguageVersion
+           in Left (sourceFailure code clauseSpan versionToken (Just version))
   where
-    sourceFailure code line tokenText declared =
+    sourceFailure code sourceSpan tokenText declared =
       frontendFailureFromSourceDiagnostic
         SourceSelectionPhase
-        ((.span) line)
+        sourceSpan
         Nothing
         SourceLanguageDiagnostic
           { errorCode = code,
             source = src,
-            loc = Loc (startLine ((.span) line)),
+            loc = Loc (startLine sourceSpan),
             token = tokenText,
             declaredVersion = declared,
             supportedVersions = supportedLanguageVersions
@@ -107,10 +113,14 @@ selectSourceLanguage src input = do
       wordsFound -> invalid line (T.unwords wordsFound)
 
     invalid line tokenText =
-      Left (sourceFailure InvalidLanguageVersion line (Just tokenText) Nothing)
+      Left (sourceFailure InvalidLanguageVersion ((.span) line) (Just tokenText) Nothing)
 
-pInitialLanguageClause :: P (Maybe InitialLanguageClause)
-pInitialLanguageClause = sc *> optional pLanguageClause
+pInitialLanguageClause :: P (Maybe InitialLanguageClause, SourceSpan)
+pInitialLanguageClause = do
+  sc
+  startSpan <- spanOf <$> withOwnedSpan (pure ())
+  clause <- optional pLanguageClause
+  pure (clause, startSpan)
   where
     pLanguageClause = do
       _ <- lookAhead (chunk "language" *> notFollowedBy (identChar <|> (char '-' *> identChar)))

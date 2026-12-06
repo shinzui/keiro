@@ -31,7 +31,7 @@ import Keiro.Dsl.HaskellName qualified as HaskellName
 import Keiro.Dsl.IdDomain (idDomainContractForDeclaration, idDomainVersion)
 import Keiro.Dsl.LanguageVersion (RuntimeCapability (StructuralEnumEqualityGuards), runtimeProfileHasCapability)
 import Keiro.Dsl.NominalType
-import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..), checkedLanguageContract, checkedSpec, checkedTypeGraph, legacyCheckedService)
+import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..), checkedCurrentSpec, checkedLanguageContract, checkedSpec, checkedTypeGraph)
 import Keiro.Dsl.TypeGraph
 
 data BindingResolutionError
@@ -156,7 +156,7 @@ structuralEnumEqualityIdentitiesForService service
   | otherwise = []
 
 bindingObligations :: Spec -> Either (NonEmpty BindingResolutionError) [BindingObligation]
-bindingObligations = bindingObligationsForService . legacyCheckedService
+bindingObligations = bindingObligationsForService . checkedCurrentSpec
 
 bindingObligationsForService :: CheckedService -> Either (NonEmpty BindingResolutionError) [BindingObligation]
 bindingObligationsForService service = do
@@ -178,7 +178,7 @@ bindingObligationsForService service = do
         _ -> obligation
 
 bindingHoles :: Spec -> Either (NonEmpty BindingResolutionError) [BindingHole]
-bindingHoles = bindingHolesForService . legacyCheckedService
+bindingHoles = bindingHolesForService . checkedCurrentSpec
 
 bindingHolesForService :: CheckedService -> Either (NonEmpty BindingResolutionError) [BindingHole]
 bindingHolesForService service = do

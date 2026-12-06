@@ -44,7 +44,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Keiro.Codec.IdDomain (enforcedIdDomainVersion, v5OrV7IdDomainVersion)
 import Keiro.Dsl.Grammar
-import Keiro.Dsl.SemanticContract (CheckedService, checkedSpec, checkedTypeGraph, legacyCheckedService)
+import Keiro.Dsl.SemanticContract (CheckedService, checkedCurrentSpec, checkedSpec, checkedTypeGraph)
 import Keiro.Dsl.SemanticImpact
 import Keiro.Dsl.TypeGraph
 import Keiro.Dsl.Validate (DiagnosticCode (..), Severity (..))
@@ -200,7 +200,7 @@ data CoverageReport = CoverageReport
   deriving stock (Eq, Show)
 
 coverageReport :: FilePath -> Spec -> Either (NonEmpty TypeGraphError) CoverageReport
-coverageReport specPath = coverageReportForService specPath . legacyCheckedService
+coverageReport specPath = coverageReportForService specPath . checkedCurrentSpec
 
 coverageReportForService :: FilePath -> CheckedService -> Either (NonEmpty TypeGraphError) CoverageReport
 coverageReportForService specPath service = do

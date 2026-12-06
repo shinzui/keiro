@@ -6,13 +6,13 @@ import Data.Text qualified as T
 import Data.List.NonEmpty qualified as NE
 import Generated.MappedNominalQueryOnly.ProjectionCatalog qualified as ProjectionCatalog
 import Keiro.Projection.Catalog qualified as Catalog
-import Keiro.ReadModel (ReadModel (..), readModelCursorAuthority, readModelDefaultFreshness)
+import Keiro.ReadModel (readModelCursorAuthority, readModelDefaultFreshness, readModelName, readModelShapeHash)
 
 -- | (fact, expected from notation, actual generated runtime value).
 readModelFacts :: [(String, String, String)]
 readModelFacts =
-  [ ("registryName", "mapped-nominal-query-only-template-lookup", T.unpack templateLookupReadModel.name)
-  , ("shapeHash", "fnv1a:3c07a19c552c3547", T.unpack templateLookupReadModel.shapeHash)
+  [ ("registryName", "mapped-nominal-query-only-template-lookup", T.unpack (readModelName templateLookupReadModel))
+  , ("shapeHash", "fnv1a:3c07a19c552c3547", T.unpack (readModelShapeHash templateLookupReadModel))
   , ("freshness", "WaitForHead EntireVisibleLog", show (readModelDefaultFreshness templateLookupReadModel))
   , ("cursorAuthority", "DurableQueryCursor \"template-writer\"", show (readModelCursorAuthority templateLookupReadModel))
   ]

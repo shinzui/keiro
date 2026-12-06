@@ -32,7 +32,7 @@ import Keiro.Dsl.ExplainBindings (bindingObligationsForService, renderBindingObl
 import Keiro.Dsl.FoldFingerprint (renderFoldSurfaceError)
 import Keiro.Dsl.Goldens (emitGoldenPayloads, loadGoldenPayloads)
 import Keiro.Dsl.Grammar (Loc (..), Placement (..), Spec (..))
-import Keiro.Dsl.LanguageVersion (LanguageVersion, ParsedSource (..), SourceLanguage (..), declaredLanguageVersionMaybe, effectiveLanguageVersion, languageVersion, languageVersionText, lookupLanguageDefinition, sourceFormText, supportedLanguageVersions)
+import Keiro.Dsl.LanguageVersion (LanguageVersion, ParseFailure (..), ParsedSource (..), SourceLanguage (..), SourceLanguageDiagnostic (errorCode), SourceLanguageErrorCode (MissingLanguageDeclaration, RetiredLanguageVersion), declaredLanguageVersionMaybe, effectiveLanguageVersion, languageVersion, languageVersionText, sourceFormText, supportedLanguageVersions)
 import Keiro.Dsl.Parser (parseSourceDocument, renderParseFailure)
 import Keiro.Dsl.PrettyPrint (renderSource, renderSpec)
 import Keiro.Dsl.ReplayImpact (renderReplayImpact, replayImpactServices)
@@ -219,7 +219,7 @@ parseMinimumLanguage :: String -> Either String LanguageVersion
 parseMinimumLanguage raw =
   case (readMaybe raw :: Maybe Natural) >>= languageVersion of
     Just version
-      | Just _ <- lookupLanguageDefinition version -> Right version
+      | version `elem` supportedLanguageVersions -> Right version
     _ ->
       Left
         ( "minimum keiro-dsl language version "
@@ -404,12 +404,7 @@ emitWorkspaceLanguageContractNotice subject workspace =
   emitLanguageContractNotice subject (workspaceSourceFormSummary workspace) (checkedWorkspace workspace)
 
 workspaceSourceFormSummary :: WorkspaceSpec -> T.Text
-workspaceSourceFormSummary workspace =
-  "workspace, "
-    <> T.pack (show legacyCount)
-    <> " legacy-unversioned member(s)"
-  where
-    legacyCount = length [() | member <- (.members) workspace, LegacyUnversioned <- [(.sourceLanguage) member]]
+workspaceSourceFormSummary _ = "workspace"
 
 minimumWorkspaceLanguageDiagnostics :: LanguageVersion -> WorkspaceSpec -> [WorkspaceDiagnostic]
 minimumWorkspaceLanguageDiagnostics floorVersion workspace
@@ -443,7 +438,6 @@ minimumWorkspaceLanguageDiagnostics floorVersion workspace
       ]
   where
     effectiveVersion = (.contractLanguageVersion) (checkedLanguageContract (checkedWorkspace workspace))
-    sourceLanguageLine LegacyUnversioned = 1
     sourceLanguageLine DeclaredLanguage {languageVersionLoc = Loc lineNumber} = lineNumber
 
 deniesWarningCode :: CheckOptions -> DiagnosticCode -> Bool
@@ -603,6 +597,11 @@ run (Check fp options) = do
   case parseSourceDocument fp input of
     Left failure -> do
       hPutStrLn stderr (T.unpack (renderParseFailure failure))
+      case failure of
+        SourceLanguageFailure diagnostic
+          | (.errorCode) diagnostic `elem` [MissingLanguageDeclaration, RetiredLanguageVersion] ->
+              writeCheckReportFile options (CheckReport.sourceRefusalReport fp (checkReportEnforcement options) diagnostic)
+        _ -> pure ()
       exitFailure
     Right ParsedSourceDocument {parsedSource = parsedSource, sourceIndex = sourceIndex} -> do
       validateCheckDenyCodes options

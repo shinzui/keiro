@@ -103,7 +103,7 @@ import Keiro.Dsl.ExplainBindings (BindingHole (..), BindingObligationKind (..), 
 import Keiro.Dsl.FoldFingerprint (FoldSurfaceError, aggregateFoldSurfaceForService, renderFoldSurfaceError)
 import Keiro.Dsl.GeneratedHaskellLanguage (idiomaticV2LabelMigrations)
 import Keiro.Dsl.Goldens (GoldenPayload)
-import Keiro.Dsl.Grammar (EmitNode (..), Loc (..), Node (..), OperationNode (..), PgmqDispatchNode (..), Spec (..))
+import Keiro.Dsl.Grammar (EmitNode (..), Loc (..), Node (..), OperationNode (..), PgmqDispatchNode (..), Spec (..), noLoc)
 import Keiro.Dsl.Harness (harnessForServiceWithGoldens, harnessFragment, harnessProcessForService, harnessReadModelForService, harnessRouterForService, harnessWorkflow)
 import Keiro.Dsl.HaskellName (currentGeneratedHaskellNamingEdition)
 import Keiro.Dsl.HaskellName qualified as HaskellName
@@ -118,7 +118,7 @@ import Keiro.Dsl.ReadModelQueryContract
 import Keiro.Dsl.RuntimePackage (RuntimePackageName)
 import Keiro.Dsl.Scaffold
 import Keiro.Dsl.ScaffoldRecord (ProcessReactionRecordRow (..), ScaffoldModuleRoleRow (..), ScaffoldRecord (..), parseRecord, processReactionRowsForService, projectionCatalogFactsForService, recordFileName, renderRecord)
-import Keiro.Dsl.SemanticContract (CheckedService, checkedLanguageContract, checkedService, checkedSpec, checkedTypeGraph, effectiveLanguageContract, legacyCheckedService)
+import Keiro.Dsl.SemanticContract (CheckedService, checkedCurrentSpec, checkedLanguageContract, checkedService, checkedSpec, checkedTypeGraph, effectiveLanguageContract)
 import Keiro.Dsl.SemanticImpact
   ( MappedImpactDelta (..),
     MappedRootEvidence (..),
@@ -375,7 +375,7 @@ scaffoldModules = scaffoldModulesWithGoldens []
 
 {-# DEPRECATED scaffoldModulesWithGoldens "Use scaffoldServiceModulesWithGoldens with a checked service." #-}
 scaffoldModulesWithGoldens :: [GoldenPayload] -> Context -> Spec -> [ScaffoldModule]
-scaffoldModulesWithGoldens goldens ctx = scaffoldServiceModulesWithGoldens goldens ctx . legacyCheckedService
+scaffoldModulesWithGoldens goldens ctx = scaffoldServiceModulesWithGoldens goldens ctx . checkedCurrentSpec
 
 -- | Run every pure refusal gate under the effective semantic contract. A
 -- successful result is the exact write set; a refusal has no write set and
@@ -1159,7 +1159,7 @@ holeUsesOnLine label target sourceLine
 -- output directory is created or any file is changed.
 executeScaffold :: FilePath -> Bool -> FilePath -> Context -> Spec -> [ScaffoldModule] -> IO (Either [Refusal] ScaffoldReport)
 executeScaffold out forceGeneratedOverwrite specPath ctx spec modules =
-  executeScaffoldWithLanguage out forceGeneratedOverwrite specPath LegacyUnversioned ctx spec modules
+  executeScaffoldWithLanguage out forceGeneratedOverwrite specPath (DeclaredLanguage noLoc) ctx spec modules
 
 -- | Source-aware execution used by the CLI; semantic planning still receives only 'Spec'.
 executeScaffoldWithLanguage :: FilePath -> Bool -> FilePath -> SourceLanguage -> Context -> Spec -> [ScaffoldModule] -> IO (Either [Refusal] ScaffoldReport)

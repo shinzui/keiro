@@ -50,14 +50,14 @@ import Keiro.Dsl.IdDomain (contractIdDomainContractFor)
 import Keiro.Dsl.MappedConsumer (ConsumerPlan (..), consumerPlanForService)
 import Keiro.Dsl.NominalType
 import Keiro.Dsl.Scaffold (ScaffoldModule (..))
-import Keiro.Dsl.SemanticContract (CheckedService, checkedLanguageContract, checkedSpec, checkedTypeGraph, legacyCheckedService)
+import Keiro.Dsl.SemanticContract (CheckedService, checkedCurrentSpec, checkedLanguageContract, checkedSpec, checkedTypeGraph)
 import Keiro.Dsl.TypeGraph
 
 -- | Render a Cabal-pasteable manifest from the modules a scaffold run produced
 -- plus the node kinds present (which imply the dependency set). The first argument
 -- names the source spec (for the header comment).
 renderManifest :: Text -> [ScaffoldModule] -> Spec -> Text
-renderManifest specName mods = renderManifestForService specName mods . legacyCheckedService
+renderManifest specName mods = renderManifestForService specName mods . checkedCurrentSpec
 
 -- | Service-aware manifest renderer. Semantic CLI and workspace routes use
 -- this entry point so language-4 typed contract imports are represented in the
@@ -119,7 +119,7 @@ moduleNameOf p = T.replace "/" "." (T.dropEnd 3 (T.pack p))
 -- | The sorted, deduplicated dependency set implied by the node kinds present
 -- in the spec. @base@ is always included.
 manifestDependencies :: Spec -> [Text]
-manifestDependencies = manifestDependenciesForService . legacyCheckedService
+manifestDependencies = manifestDependenciesForService . checkedCurrentSpec
 
 manifestDependenciesForService :: CheckedService -> [Text]
 manifestDependenciesForService service =
@@ -192,7 +192,6 @@ depsForNode service n = case n of
   NProcess process ->
     ["aeson", "keiki", "keiro", "shibuya-core", "text", "time", "uuid"]
       <> case (.body) process of
-        LegacyProcessBody {} -> []
         ReactionProcessBody reaction -> "kiroku-store" : ["bytestring" | not (null ((.timers) reaction))]
   NRouter {} -> ["effectful-core", "keiro", "shibuya-core", "text"]
   NContract contract -> ["aeson", "text"] <> [dependency | hasTypedContractId contract, dependency <- ["keiro-core", "mmzk-typeid"]]

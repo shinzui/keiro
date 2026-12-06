@@ -23,7 +23,7 @@ module Keiro.Dsl.SemanticContract
     checkedSource,
     checkedService,
     checkedServiceForContract,
-    legacyCheckedService,
+    checkedCurrentSpec,
   )
 where
 
@@ -32,7 +32,7 @@ import Data.List.NonEmpty (NonEmpty)
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Keiro.Dsl.Grammar (Spec)
+import Keiro.Dsl.Grammar (Spec, noLoc)
 import Keiro.Dsl.LanguageVersion
   ( LanguageDefinition (..),
     LanguageLifecycle (..),
@@ -248,6 +248,6 @@ checkedServiceForContract languageContract spec =
 
 -- | Compatibility bridge for callers that historically supplied only 'Spec'.
 -- Such a caller necessarily opts into the legacy/version-1 runtime semantics.
-{-# DEPRECATED legacyCheckedService "Use checkedSource with parsed source, or checkedService with explicit source provenance." #-}
-legacyCheckedService :: Spec -> CheckedService
-legacyCheckedService = checkedService LegacyUnversioned
+{-# DEPRECATED checkedCurrentSpec "Use checkedSource with parsed source, or checkedService with explicit source provenance." #-}
+checkedCurrentSpec :: Spec -> CheckedService
+checkedCurrentSpec = checkedService (DeclaredLanguage noLoc)

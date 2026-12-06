@@ -6,13 +6,13 @@ import Data.Text qualified as T
 import Data.List.NonEmpty qualified as NE
 import Proof.WorkspaceProof.Generated.ProjectionCatalog qualified as ProjectionCatalog
 import Keiro.Projection.Catalog qualified as Catalog
-import Keiro.ReadModel (ReadModel (..), readModelCursorAuthority, readModelDefaultFreshness)
+import Keiro.ReadModel (readModelCursorAuthority, readModelDefaultFreshness, readModelName, readModelShapeHash)
 
 -- | (fact, expected from notation, actual generated runtime value).
 readModelFacts :: [(String, String, String)]
 readModelFacts =
-  [ ("registryName", "workspace-proof-alpha-view", T.unpack alphaViewReadModel.name)
-  , ("shapeHash", "fnv1a:78bc75ce4f262037", T.unpack alphaViewReadModel.shapeHash)
+  [ ("registryName", "workspace-proof-alpha-view", T.unpack (readModelName alphaViewReadModel))
+  , ("shapeHash", "fnv1a:78bc75ce4f262037", T.unpack (readModelShapeHash alphaViewReadModel))
   , ("freshness", "Immediate", show (readModelDefaultFreshness alphaViewReadModel))
   , ("cursorAuthority", "DurableQueryCursor \"workspace-proof-alpha-view-sub\"", show (readModelCursorAuthority alphaViewReadModel))
   ]

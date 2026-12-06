@@ -56,7 +56,6 @@ module Keiro.Dsl.Scaffold
     aggregateHasBehaviorContract,
     obsoleteGeneratedOutputHooks,
     obsoleteGeneratedOutputHooksForService,
-    scaffoldProcess,
     scaffoldProcessForService,
     scaffoldRouter,
     scaffoldRouterForService,
@@ -66,7 +65,6 @@ module Keiro.Dsl.Scaffold
     scaffoldPublisher,
     scaffoldWorkqueue,
     scaffoldWorkqueueForService,
-    scaffoldReadModel,
     readModelStem,
     scaffoldReadModelForService,
     resolveCatalogReadModel,
@@ -142,16 +140,16 @@ import Keiro.Dsl.Grammar
 import Keiro.Dsl.HaskellImport
 import Keiro.Dsl.HaskellName qualified as HaskellName
 import Keiro.Dsl.IdDomain (IdDomainContract, contractIdDomainContractFor, idDomainAdmission, idDomainContractFor, idDomainContractForAdmission, idDomainPrefix, idDomainSampleText)
-import Keiro.Dsl.LanguageVersion (SourceLanguage (LegacyUnversioned), languageVersionText)
+import Keiro.Dsl.LanguageVersion (SourceLanguage (DeclaredLanguage), languageVersionText)
 import Keiro.Dsl.MappedCodecPlan
 import Keiro.Dsl.NominalType
 import Keiro.Dsl.PrettyPrint (renderExpr)
 import Keiro.Dsl.ProcessReaction (processReactionFingerprintFrom)
 import Keiro.Dsl.ProjectionMappedImpact (projectionAggregateSourceFingerprint, projectionAggregateSourceFingerprintForService)
 import Keiro.Dsl.ProjectionSupply
-import Keiro.Dsl.ReadModelShape (fnv1a64, registryNameFor, subscriptionNameFor)
+import Keiro.Dsl.ReadModelShape (fnv1a64, registryNameFor)
 import Keiro.Dsl.RouterSelection
-import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..), checkedLanguageContract, checkedProjectionSupplies, checkedSpec, checkedTypeGraph, effectiveLanguageContract, legacyCheckedService)
+import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..), checkedCurrentSpec, checkedLanguageContract, checkedProjectionSupplies, checkedSpec, checkedTypeGraph, effectiveLanguageContract)
 import Keiro.Dsl.SourceIndex qualified as SourceIndex
 import Keiro.Dsl.TypeGraph
 import Keiro.Dsl.Validate (sagaCategoryError)
@@ -565,7 +563,7 @@ defaultWire :: WireSpec
 defaultWire = WireSpec {kind = "ctorName", fields = "camelCase", schemaVersion = 1}
 
 resolveAgg :: Context -> Spec -> Aggregate -> Agg
-resolveAgg ctx spec = resolveAggForService ctx (legacyCheckedService spec)
+resolveAgg ctx spec = resolveAggForService ctx (checkedCurrentSpec spec)
 
 -- | Resolve one aggregate under the service's effective runtime semantics.
 resolveAggForService :: Context -> CheckedService -> Aggregate -> Agg
@@ -670,7 +668,7 @@ generatedNominalsInTypes resolvedTypes =
 -- and validation already reject malformed declarations; retaining the checked
 -- error here keeps this function total for direct library callers.
 planNominalGeneration :: Context -> Spec -> Either (NonEmpty NominalTypeError) [NominalGenerationOwner]
-planNominalGeneration ctx spec = planNominalGenerationForService ctx (legacyCheckedService spec)
+planNominalGeneration ctx spec = planNominalGenerationForService ctx (checkedCurrentSpec spec)
 
 planNominalGenerationForService :: Context -> CheckedService -> Either (NonEmpty NominalTypeError) [NominalGenerationOwner]
 planNominalGenerationForService ctx service = do
@@ -737,7 +735,7 @@ aggregateUseKinds nominal aggregate =
 -- only generated wire representations. The projection facade contains only
 -- schema-derived Keiki field witnesses; neither layer owns consumer behavior.
 scaffoldStructural :: Context -> Spec -> [ScaffoldModule]
-scaffoldStructural ctx spec = scaffoldStructuralForService ctx (legacyCheckedService spec)
+scaffoldStructural ctx spec = scaffoldStructuralForService ctx (checkedCurrentSpec spec)
 
 scaffoldStructuralForService :: Context -> CheckedService -> [ScaffoldModule]
 scaffoldStructuralForService ctx service = map fst (scaffoldStructuralOwnersForService ctx service)
@@ -753,7 +751,7 @@ scaffoldStructuralForService ctx service = map fst (scaffoldStructuralOwnersForS
 -- which member file — produced each structural module, without parsing the
 -- human-readable 'origin' string.
 scaffoldStructuralOwners :: Context -> Spec -> [(ScaffoldModule, [Name])]
-scaffoldStructuralOwners ctx spec = scaffoldStructuralOwnersForService ctx (legacyCheckedService spec)
+scaffoldStructuralOwners ctx spec = scaffoldStructuralOwnersForService ctx (checkedCurrentSpec spec)
 
 scaffoldStructuralOwnersForService :: Context -> CheckedService -> [(ScaffoldModule, [Name])]
 scaffoldStructuralOwnersForService ctx service = case checkedTypeGraph service of
@@ -3242,7 +3240,7 @@ lastSegment = snd . T.breakOnEnd "."
 -- | Emit all modules for one aggregate. The 'Spec' is needed for the shared
 -- id\/enum declarations.
 scaffoldAggregate :: Context -> Spec -> Aggregate -> [ScaffoldModule]
-scaffoldAggregate ctx spec = scaffoldAggregateForService ctx (legacyCheckedService spec)
+scaffoldAggregate ctx spec = scaffoldAggregateForService ctx (checkedCurrentSpec spec)
 
 -- | Emit all modules for one aggregate after selecting the effective semantic
 -- contract. This is the normal source/workspace generation entry point.
@@ -4094,7 +4092,7 @@ holeModule a body =
 -- compiles standalone — the cross-service schema both producer and consumer agree
 -- on. No keiki symbolic operator (firewall holds).
 scaffoldContract :: Context -> ContractNode -> [ScaffoldModule]
-scaffoldContract ctx = scaffoldContractWithLanguage ctx (effectiveLanguageContract LegacyUnversioned) Map.empty
+scaffoldContract ctx = scaffoldContractWithLanguage ctx (effectiveLanguageContract (DeclaredLanguage noLoc)) Map.empty
 
 -- | Emit a contract under the checked service's released semantic contract.
 -- Language versions 1 through 3 retain the legacy Text representation; only
@@ -5187,38 +5185,8 @@ emitQueuePolicy genPrefix w =
 -- First-class read models (EP-107)
 --------------------------------------------------------------------------------
 
--- | Emit an acyclic three-module read-model vertical. @ReadModelTable@ owns the
--- qualified-table constant shared by the hand-owned query and the generated
--- runtime record; @ReadModel@ re-exports it as part of the public surface.
-scaffoldReadModel :: Context -> ReadModelNode -> [ScaffoldModule]
-scaffoldReadModel ctx readModel =
-  [ generated "ReadModelTable" (emitReadModelTable tableModule stem readModel),
-    generated "ReadModel" (emitReadModelGen ctx readModelModule tableModule readModelHolePrefix stem readModel),
-    ScaffoldModule
-      { path = modulePathFor readModelHolePrefix "ReadModelHoles",
-        text = emitReadModelHoles tableModule readModelHolePrefix stem readModel,
-        kind = HoleStub,
-        origin = readModelOrigin
-      }
-  ]
-  where
-    nodeSegment = pascal ((.name) readModel)
-    stem = readModelStem readModel
-    readModelModule = genPrefixFor ctx nodeSegment
-    tableModule = readModelModule <> ".ReadModelTable"
-    readModelHolePrefix = holePrefixFor ctx nodeSegment
-    readModelOrigin = nodeOrigin "readmodel" ((.name) readModel) ((.loc) readModel)
-    generated leaf body =
-      ScaffoldModule
-        { path = modulePathFor readModelModule leaf,
-          text = body,
-          kind = Generated,
-          origin = readModelOrigin
-        }
-
--- | Service-aware read-model generation adds a generated query contract only
--- for the candidate typed query pair. Legacy read models stay on
--- 'scaffoldReadModel' so their generated and create-once bytes remain exact.
+-- | Emit the query model, shared qualified table reference, and query Hole.
+-- A declared query pair also supplies a generated query contract.
 scaffoldReadModelForService :: Context -> CheckedService -> ReadModelNode -> [ScaffoldModule]
 scaffoldReadModelForService ctx service readModel = case (.queryTypes) readModel of
   Nothing ->
@@ -6001,97 +5969,49 @@ emitReadModelQueryContract ctx queryContractModule graph stem readModel queryPai
           id
           (renderConsumerType (generatedNominalModule ctx) importPlan graph expression)
 
-emitReadModelGen :: Context -> Text -> Text -> Text -> Text -> ReadModelNode -> Text
-emitReadModelGen ctx readModelModule tableModule readModelHolePrefix stem readModel =
-  emitReadModelGenWithContract ctx readModelModule tableModule readModelHolePrefix Nothing Nothing stem readModel
-
 emitReadModelGenWithContract :: Context -> Text -> Text -> Text -> Maybe Text -> Maybe Text -> Text -> ReadModelNode -> Text
 emitReadModelGenWithContract ctx readModelModule tableModule readModelHolePrefix resolvedCursor queryContractModule stem readModel =
   nl $
-    renderGeneratedLanguagePragmas [ExtOverloadedRecordDot | emitsLegacyAsync]
-      <> [ generatedBanner,
-           "module " <> readModelModule <> ".ReadModel",
-           "  ( " <> T.intercalate "\n  , " exports,
-           "  ) where",
-           ""
+    [ generatedBanner,
+      "module " <> readModelModule <> ".ReadModel",
+      "  ( " <> T.intercalate "\n  , " [readModelName, qualifiedName],
+      "  ) where",
+      "",
+      "import " <> tableModule <> " (" <> qualifiedName <> ")"
+    ]
+      <> ["import " <> contractModule <> " (" <> queryInputType <> ", " <> queryResultType <> ")" | Just contractModule <- [queryContractModule]]
+      <> [ "import " <> readModelHolePrefix <> ".ReadModelHoles (" <> T.intercalate ", " holeImports <> ")",
+           "import Keiro.ReadModel (" <> readModelImports <> ")"
          ]
-      ++ (if not catalogManaged then ["import Data.Functor (void)", "import Effectful (Eff, (:>))"] else [])
-      ++ ["import " <> tableModule <> " (" <> qualifiedName <> ")"]
-      ++ ["import " <> contractModule <> " (" <> queryInputType <> ", " <> queryResultType <> ")" | Just contractModule <- [queryContractModule]]
-      ++ ["import " <> readModelHolePrefix <> ".ReadModelHoles (" <> T.intercalate ", " holeImports <> ")"]
-      ++ asyncImports
-      ++ [ "import Keiro.ReadModel (" <> readModelImports <> ")"
-         ]
-      ++ (if not catalogManaged then ["import Keiro.ReadModel.Rebuild qualified as Rebuild", "import Kiroku.Store.Effect (Store)", "import Kiroku.Store.Types (" <> kirokuTypes <> ")"] else [])
-      ++ readModelDefinition
-      ++ legacyLifecycleDefinitions
-      ++ asyncDefinition
+      <> readModelDefinition
   where
-    catalogManaged = (.group) readModel /= Nothing
-    ownerDerived = (.supply) readModel == OwnerDerivedSupply
-    emitsLegacyAsync = not ownerDerived && not catalogManaged && legacyReadModelFeed readModel == Just RmSubscription
     registryName = registryNameFor ((.name) ctx) readModel
-    subscriptionName = subscriptionNameFor ((.name) ctx) readModel
-    asyncName = registryName <> "-async"
     readModelName = stem <> "ReadModel"
     qualifiedName = stem <> "QualifiedTable"
-    registerName = "register" <> pascal stem
-    startName = "start" <> pascal stem <> "Rebuild"
-    finishName = "finish" <> pascal stem <> "Rebuild"
-    abandonName = "abandon" <> pascal stem <> "Rebuild"
-    asyncValueName = stem <> "AsyncProjection"
     queryInputType = pascal stem <> "QueryInput"
     queryResultType = pascal stem <> "QueryResult"
     queryName = stem <> "Query"
-    applyName = "apply" <> pascal stem
-    exports =
-      [ readModelName,
-        qualifiedName
-      ]
-        ++ (if not catalogManaged then [registerName, startName, finishName, abandonName] else [])
-        ++ [asyncValueName | emitsLegacyAsync]
-    holeImports = (if queryContractModule == Nothing then [queryInputType, queryResultType] else []) ++ [queryName] ++ [applyName | emitsLegacyAsync]
-    asyncImports = ["import Keiro.Projection (AsyncProjection (..))" | emitsLegacyAsync]
+    holeImports = [queryInputType | queryContractModule == Nothing] <> [queryResultType | queryContractModule == Nothing] <> [queryName]
     readModelImports =
-      if ownerDerived
-        then
-          T.intercalate
-            ", "
-            ( ["QueryCursorAuthority (..)", "ReadModel", "ReadModelBlueprint (..)"]
-                <> ( case (.freshness) readModel of
-                       FreshnessImmediate -> ["immediateReadModel"]
-                       FreshnessWaitForHead {} -> ["HeadScope (..)", "headWaitingReadModel"]
-                   )
-                <> if not catalogManaged then ["ReadModelMetadata", "registerReadModel"] else []
-            )
-        else
-          "ConsistencyMode (..), ReadModel (..)"
-            <> if catalogManaged
-              then ", StrongScope (..)"
-              else ", ReadModelMetadata, StrongScope (..), registerReadModel"
-    kirokuTypes = case legacyReadModelFeed readModel of
-      Just RmSubscription -> "GlobalPosition, RecordedEvent (..)"
-      _ -> "GlobalPosition"
-    projectionNames = case legacyReadModelFeed readModel of
-      Just RmSubscription -> "[" <> tshow asyncName <> "]"
-      _ -> "[]"
+      T.intercalate
+        ", "
+        ( ["QueryCursorAuthority (..)", "ReadModel", "ReadModelBlueprint (..)"] <> case (.freshness) readModel of
+            FreshnessImmediate -> ["immediateReadModel"]
+            FreshnessWaitForHead {} -> ["HeadScope (..)", "headWaitingReadModel"]
+        )
     readModelDefinition =
       [ "",
         readModelName <> " :: ReadModel " <> queryInputType <> " " <> queryResultType,
         readModelName <> " ="
       ]
-        <> if ownerDerived
-          then truthfulDefinition
-          else legacyDefinition
-    truthfulDefinition =
-      ( case (.freshness) readModel of
-          FreshnessImmediate -> ["  immediateReadModel " <> readModelBlueprintName]
-          FreshnessWaitForHead scope ->
-            [ "  case headWaitingReadModel " <> headScopeExpr scope <> " " <> readModelBlueprintName <> " of",
-              "    Left definitionError -> error (\"keiro-dsl generated an invalid waiting read model: \" <> show definitionError)",
-              "    Right model -> model"
-            ]
-      )
+        <> ( case (.freshness) readModel of
+               FreshnessImmediate -> ["  immediateReadModel " <> readModelBlueprintName]
+               FreshnessWaitForHead scope ->
+                 [ "  case headWaitingReadModel " <> headScopeExpr scope <> " " <> readModelBlueprintName <> " of",
+                   "    Left definitionError -> error (\"keiro-dsl generated an invalid waiting read model: \" <> show definitionError)",
+                   "    Right model -> model"
+                 ]
+           )
         <> [ "",
              readModelBlueprintName <> " :: ReadModelBlueprint " <> queryInputType <> " " <> queryResultType,
              readModelBlueprintName <> " =",
@@ -6105,63 +6025,9 @@ emitReadModelGenWithContract ctx readModelModule tableModule readModelHolePrefix
              "    , query = " <> queryName,
              "    }"
            ]
-    legacyDefinition =
-      [ "  ReadModel",
-        "    { name = " <> tshow registryName,
-        "    , tableName = " <> tshow ((.table) readModel),
-        "    , schema = " <> tshow ((.schema) readModel),
-        "    , subscriptionName = " <> tshow subscriptionName,
-        "    , version = " <> tshow' ((.version) readModel),
-        "    , shapeHash = " <> tshow ((.shape) readModel),
-        "    , defaultConsistency = " <> consistencyExpr legacyConsistency,
-        "    , strongScope = " <> scopeExpr legacyScope,
-        "    , query = " <> queryName,
-        "    }"
-      ]
     readModelBlueprintName = stem <> "ReadModelBlueprint"
-    legacyConsistency = fromMaybe Eventual (legacyReadModelConsistency readModel)
-    legacyScope = legacyReadModelScope readModel
     headScopeExpr RmEntireLog = "EntireVisibleLog"
     headScopeExpr (RmCategory categoryName) = "(CategoryVisibleHead " <> tshow categoryName <> ")"
-    legacyLifecycleDefinitions
-      | not catalogManaged =
-          [ "",
-            "-- Call once at projection startup before serving queries.",
-            registerName <> " :: (Store :> es) => Eff es ()",
-            registerName <> " =",
-            "  void (registerReadModel " <> tshow registryName <> " " <> tshow' ((.version) readModel) <> " " <> tshow ((.shape) readModel) <> ")",
-            "",
-            startName <> " :: (Store :> es) => GlobalPosition -> Eff es ReadModelMetadata",
-            startName <> " =",
-            "  Rebuild.startRebuild " <> readModelName <> " " <> projectionNames,
-            "",
-            finishName <> " :: (Store :> es) => GlobalPosition -> Eff es (Either Rebuild.RebuildError ReadModelMetadata)",
-            finishName <> " =",
-            "  Rebuild.finishRebuild " <> readModelName <> " " <> projectionNames,
-            "",
-            abandonName <> " :: (Store :> es) => Eff es ReadModelMetadata",
-            abandonName <> " = Rebuild.abandonRebuild " <> readModelName
-          ]
-      | otherwise = []
-    asyncDefinition
-      | emitsLegacyAsync =
-          [ "",
-            asyncValueName <> " :: AsyncProjection",
-            asyncValueName <> " =",
-            "  AsyncProjection",
-            "    { name = " <> tshow asyncName,
-            "    , readModelName = " <> tshow registryName,
-            "    , subscriptionName = " <> tshow subscriptionName,
-            "    , applyRecorded = " <> applyName,
-            "    , idempotencyKey = \\recorded -> recorded.eventId",
-            "    }"
-          ]
-      | otherwise = []
-    consistencyExpr Strong = "Strong"
-    consistencyExpr Eventual = "Eventual"
-    scopeExpr Nothing = "EntireLog"
-    scopeExpr (Just RmEntireLog) = "EntireLog"
-    scopeExpr (Just (RmCategory categoryName)) = "CategoryHead " <> tshow categoryName
 
 emitReadModelHoles :: Text -> Text -> Text -> ReadModelNode -> Text
 emitReadModelHoles tableModule readModelHolePrefix stem readModel =
@@ -6174,7 +6040,6 @@ emitReadModelHoles tableModule readModelHolePrefix stem readModel =
       "import " <> tableModule <> " (" <> qualifiedName <> ")",
       "import Hasql.Transaction qualified as Tx"
     ]
-      ++ ["import Kiroku.Store.Types (RecordedEvent(..))" | emitsLegacyAsync]
       ++ [ "",
            "-- HOLE: replace these aliases with the real query input and result types.",
            "type " <> queryInputType <> " = ()",
@@ -6187,23 +6052,12 @@ emitReadModelHoles tableModule readModelHolePrefix stem readModel =
       ++ [ queryName <> " :: " <> queryInputType <> " -> Tx.Transaction " <> queryResultType,
            queryName <> " _input = " <> qualifiedName <> " `seq` error " <> tshow ("HOLE: fill " <> (.name) readModel <> " query")
          ]
-      ++ applyStub
   where
     qualifiedName = stem <> "QualifiedTable"
     queryInputType = pascal stem <> "QueryInput"
     queryResultType = pascal stem <> "QueryResult"
     queryName = stem <> "Query"
-    applyName = "apply" <> pascal stem
-    emitsLegacyAsync = (.group) readModel == Nothing && legacyReadModelFeed readModel == Just RmSubscription
-    exports = [queryInputType, queryResultType, queryName] ++ [applyName | emitsLegacyAsync]
-    applyStub
-      | emitsLegacyAsync =
-          [ "",
-            "-- HOLE: apply one recorded event; runtime deduplication makes redelivery safe.",
-            applyName <> " :: RecordedEvent -> Tx.Transaction ()",
-            applyName <> " _recorded = error " <> tshow ("HOLE: fill " <> (.name) readModel <> " async apply")
-          ]
-      | otherwise = []
+    exports = [queryInputType, queryResultType, queryName]
 
 emitTypedReadModelHoles :: Text -> Text -> Text -> Text -> ReadModelNode -> Text
 emitTypedReadModelHoles tableModule queryContractModule readModelHolePrefix stem readModel =
@@ -6217,7 +6071,6 @@ emitTypedReadModelHoles tableModule queryContractModule readModelHolePrefix stem
       "import " <> queryContractModule <> " (" <> queryInputType <> ", " <> queryResultType <> ")",
       "import Hasql.Transaction qualified as Tx"
     ]
-      ++ ["import Kiroku.Store.Types (RecordedEvent(..))" | emitsLegacyAsync]
       ++ [ "",
            "-- HOLE: query " <> qualifiedTableLiteral readModel <> " via " <> qualifiedName <> "; never rely on search_path.",
            "-- The generated QueryContract owns query input/result type identity.",
@@ -6227,23 +6080,12 @@ emitTypedReadModelHoles tableModule queryContractModule readModelHolePrefix stem
       ++ [ queryName <> " :: " <> queryInputType <> " -> Tx.Transaction " <> queryResultType,
            queryName <> " _input = " <> qualifiedName <> " `seq` error " <> tshow ("HOLE: fill " <> (.name) readModel <> " query")
          ]
-      ++ applyStub
   where
     qualifiedName = stem <> "QualifiedTable"
     queryInputType = pascal stem <> "QueryInput"
     queryResultType = pascal stem <> "QueryResult"
     queryName = stem <> "Query"
-    applyName = "apply" <> pascal stem
-    emitsLegacyAsync = (.group) readModel == Nothing && legacyReadModelFeed readModel == Just RmSubscription
-    exports = [queryName] ++ [applyName | emitsLegacyAsync]
-    applyStub
-      | emitsLegacyAsync =
-          [ "",
-            "-- HOLE: apply one recorded event; runtime deduplication makes redelivery safe.",
-            applyName <> " :: RecordedEvent -> Tx.Transaction ()",
-            applyName <> " _recorded = error " <> tshow ("HOLE: fill " <> (.name) readModel <> " async apply")
-          ]
-      | otherwise = []
+    exports = [queryName]
 
 qualifiedTableLiteral :: ReadModelNode -> Text
 qualifiedTableLiteral readModel = quoteSqlIdentifier ((.schema) readModel) <> "." <> quoteSqlIdentifier ((.table) readModel)
@@ -6627,22 +6469,9 @@ workerOptionsLines valueName rejected poison =
 -- Process manager + durable timer (EP-3)
 --------------------------------------------------------------------------------
 
--- | Emit the symbol-free deterministic wiring for a process manager + its timer
--- into a @Generated@ module, plus a create-if-absent @ProcessHoles@ module for the
--- behaviour-bearing bodies (the @handle@ reaction, the deadline window, and the
--- fire command). The @Generated@ module contains no keiki symbolic operator (the
--- saga's transducer is the separate aggregate hole), so the firewall invariant
--- holds. The timer worker uses the spec's @max-attempts@ ceiling, never the
--- dangerous @defaultTimerWorkerOptions@ (@Nothing@) default.
-scaffoldProcess :: Context -> ProcessNode -> [ScaffoldModule]
-scaffoldProcess ctx p = case (.body) p of
-  ReactionProcessBody reaction -> scaffoldReactionProcess ctx Nothing p reaction
-  LegacyProcessBody {} -> scaffoldLegacyProcess ctx p
-
 scaffoldProcessForService :: Context -> CheckedService -> ProcessNode -> [ScaffoldModule]
 scaffoldProcessForService ctx service p = case (.body) p of
   ReactionProcessBody reaction -> scaffoldReactionProcess ctx (Just graph) p reaction
-  LegacyProcessBody {} -> scaffoldLegacyProcess ctx p
   where
     graph = case checkedTypeGraph service of
       Left errors -> error ("checked process type graph failed: " <> show errors)
@@ -7210,163 +7039,6 @@ renderGuardExpr = \case
 
 listText :: [Text] -> Text
 listText values = "[" <> T.intercalate ", " values <> "]"
-
-scaffoldLegacyProcess :: Context -> ProcessNode -> [ScaffoldModule]
-scaffoldLegacyProcess ctx p =
-  [ ScaffoldModule
-      { path = T.unpack (T.replace "." "/" genPrefix <> "/Process.hs"),
-        text = emitProcessGen sagaGenPrefix genPrefix holePrefix p,
-        kind = Generated,
-        origin = nodeOrigin "process" ((.id) p) ((.loc) p)
-      },
-    ScaffoldModule
-      { path = T.unpack (T.replace "." "/" holePrefix <> "/ProcessHoles.hs"),
-        text = emitProcessHoles genPrefix holePrefix p,
-        kind = HoleStub,
-        origin = nodeOrigin "process" ((.id) p) ((.loc) p)
-      }
-  ]
-  where
-    genPrefix = genPrefixFor ctx ((.id) p)
-    holePrefix = holePrefixFor ctx ((.id) p)
-    sagaGenPrefix = genPrefixFor ctx (pascal ((.agg) ((.saga) p)))
-
-emitProcessGen :: Text -> Text -> Text -> ProcessNode -> Text
-emitProcessGen sagaGenPrefix genPrefix _holePrefix p =
-  nl $
-    [ generatedBanner,
-      "module " <> genPrefix <> ".Process",
-      "  ( " <> lo <> "ProcessName",
-      "  , " <> lo <> "Category",
-      "  , " <> lo <> "ProcessWorkerOptions",
-      "  , " <> lo <> "TimerRequest",
-      "  , " <> lo <> "FireOutcome",
-      "  ) where",
-      "",
-      "import Data.Aeson (Value, object, (.=))",
-      "import Data.Text (Text)",
-      "import qualified Data.Text as T",
-      "import Data.Time (UTCTime)",
-      "import Data.UUID (UUID)",
-      "import qualified Data.UUID.V5 as UUID.V5",
-      "import " <> sagaGenPrefix <> ".EventStream (" <> sagaEventStreamType <> ")",
-      "import Keiro.Command (CommandError (..))",
-      "import Keiro.Stream qualified as Stream",
-      "import Keiro.Timer (TimerId (..), TimerRequest (..))"
-    ]
-      ++ workerPolicyImports ((.poison) p)
-      ++ [ "",
-           "-- The define-once ProcessManager name (hole-kind 5: referenced, never retyped).",
-           lo <> "ProcessName :: Text",
-           lo <> "ProcessName = " <> tshow ((.name) p),
-           "",
-           "-- The validated saga stream category (hole-kind 5: referenced, never retyped).",
-           "-- Saga streams are '<category>-<correlationId>' via Keiro.Stream.entityStream.",
-           "-- categoryUnsafe is safe here because keiro-dsl check proved the literal legal.",
-           lo <> "Category :: Stream.StreamCategory " <> sagaEventStreamType,
-           lo <> "Category = Stream.categoryUnsafe " <> tshow categoryName,
-           "",
-           "-- Node-level worker policy lowered from the spec. Pass this value to",
-           "-- Keiro.ProcessManager.runProcessManagerWorkerWith."
-         ]
-      ++ workerOptionsLines (lo <> "ProcessWorkerOptions") ((.rejected) p) ((.poison) p)
-      ++ [ "",
-           "-- The deterministic timer-request builder: id derived from the correlation",
-           "-- key (hole-kind 1), processManagerName referenced, payload from the spec.",
-           "-- (timer id derived as uuidv5 of " <> tshow ((.prefix) ((.id) timer)) <> " <> correlationId)",
-           lo <> "TimerRequest :: Text -> UTCTime -> TimerRequest",
-           lo <> "TimerRequest correlationId fireAtTime =",
-           "  TimerRequest",
-           "    { timerId = TimerId (namedUuid (" <> tshow ((.prefix) ((.id) timer)) <> " <> correlationId))",
-           "    , traceContext = Nothing",
-           "    , processManagerName = " <> lo <> "ProcessName",
-           "    , correlationId = correlationId",
-           "    , fireAt = fireAtTime",
-           "    , payload = " <> payloadExpr ((.payload) timer),
-           "    }",
-           "",
-           "-- The timer-fire disposition table (hole-kind 2), derived from the spec.",
-           "-- on-reject => " <> showOutcome ((.onReject) fd) <> " is the benign inversion.",
-           "-- A duplicate append reaches on-error unless it is confirmed against the",
-           "-- target stream. Use Keiro.ProcessManager.confirmBenignDuplicate:",
-           "--   StreamName -> EventId -> CommandError -> Eff es Bool",
-           "-- Fold True into the duplicate result and surface False as the failure.",
-           lo <> "FireOutcome :: Either CommandError a -> Maybe ()",
-           lo <> "FireOutcome result = case result of",
-           "  Right{} -> " <> outcomeToMaybe ((.onOk) fd),
-           "  Left CommandRejected -> " <> outcomeToMaybe ((.onReject) fd),
-           "  Left (CommandAmbiguous _) -> " <> outcomeToMaybe ((.onAmbiguous) fd) <> "  -- explicit definition-bug arm",
-           "  Left{} -> " <> outcomeToMaybe ((.onError) fd),
-           "",
-           "-- max-attempts = " <> tshow' ((.maxAttempts) timer) <> ", dead-letter = " <> tshow ((.deadLetter) timer),
-           "-- (the timer worker must pass Just " <> tshow' ((.maxAttempts) timer) <> " to runTimerWorkerWith, never the",
-           "--  defaultTimerWorkerOptions Nothing ceiling that retries forever).",
-           "",
-           "-- deterministic v5 UUID of a correlation-keyed string (hole-kind 1).",
-           "namedUuid :: Text -> UUID",
-           "namedUuid v = UUID.V5.generateNamed UUID.V5.namespaceURL (map (fromIntegral . fromEnum) (T.unpack v))"
-         ]
-  where
-    lo = lowerFirst ((.id) p)
-    sagaEventStreamType = pascal ((.agg) ((.saga) p)) <> "EventStreamDef"
-    categoryName = staticCategory ("process " <> (.id) p) ((.category) ((.saga) p))
-    timer = legacyProcessTimer p
-    fd = (.disposition) ((.fire) timer)
-
--- | The timer payload, restricted to the spec's literal (@name=\"value\"@)
--- bindings so it compiles in the deterministic builder. Bare fields and
--- ref-valued bindings are input-driven (the agent-written hole), not emitted.
-payloadExpr :: [FieldBinding] -> Text
-payloadExpr fs = case [b | b <- fs, isLiteral b] of
-  [] -> "object []"
-  lits -> "object [ " <> T.intercalate ", " (map kv lits) <> " ]"
-  where
-    isLiteral b = maybe False (const True) ((.value) b >>= stripWrappingQuotes)
-    kv b = tshow ((.name) b) <> " .= (" <> maybe "\"\"" tshow ((.value) b >>= stripWrappingQuotes) <> " :: Value)"
-    stripWrappingQuotes value = T.stripPrefix "\"" value >>= T.stripSuffix "\""
-
-showOutcome :: FireOutcome -> Text
-showOutcome OFired = "Fired"
-showOutcome ORetry = "Retry"
-
-outcomeToMaybe :: FireOutcome -> Text
-outcomeToMaybe OFired = "Just ()  -- Fired"
-outcomeToMaybe ORetry = "Nothing  -- Retry"
-
-emitProcessHoles :: Text -> Text -> ProcessNode -> Text
-emitProcessHoles _genPrefix holePrefix p =
-  nl
-    [ "-- HAND-OWNED hole module for the process manager's behaviour-bearing bodies.",
-      "-- keiro-dsl creates it once and never overwrites it.",
-      "module " <> holePrefix <> ".ProcessHoles () where",
-      "",
-      "-- HOLE handle: build the ProcessManagerAction (the self-advance",
-      "--   '" <> (.advCommand) ((.advance) (legacyProcessHandle p)) <> "', the dispatch(es), and the timer) from the input.",
-      "-- HOLE streams: build streamFor with entityStream " <> lowerFirst ((.id) p) <> "Category;",
-      "--   build target streams with entityStream " <> lowerFirst ((.target) p) <> "CommandCategory. Never concatenate raw stream names.",
-      "-- HOLE window: the deadline policy, e.g. surgeWindow :: NominalDiffTime;",
-      "--   surgeDeadline observedAt = addUTCTime surgeWindow observedAt  (TIME INJECTED).",
-      "-- HOLE fire command: construct " <> (.command) ((.fire) (legacyProcessTimer p)) <> " for the timer fire,",
-      "--   keyed by correlationId; the fired-event-id is the deterministic uuidv5 of",
-      "--   " <> tshow ((.prefix) ((.firedEventId) ((.fire) (legacyProcessTimer p)))) <> " <> correlationId.",
-      "-- NOTE on-duplicate AckOk is sound because the runtime confirms a duplicate",
-      "--   event id against the TARGET stream via confirmBenignDuplicate before",
-      "--   returning PMCommandDuplicate. Its effective signature is:",
-      "--     StreamName -> EventId -> CommandError -> Eff es Bool",
-      "--   Hand-rolled paths must call it with the target stream and attempted event id,",
-      "--   fold True into the duplicate result, and surface False as the original failure.",
-      "--   Never pattern-match DuplicateEvent as success: event ids are globally unique."
-    ]
-
-legacyProcessHandle :: ProcessNode -> HandleNode
-legacyProcessHandle process = case (.body) process of
-  LegacyProcessBody _ handle _ -> handle
-  ReactionProcessBody {} -> error "keiro-dsl internal invariant: reaction process used by legacy generator"
-
-legacyProcessTimer :: ProcessNode -> TimerNode
-legacyProcessTimer process = case (.body) process of
-  LegacyProcessBody _ _ timer -> timer
-  ReactionProcessBody {} -> error "keiro-dsl internal invariant: reaction process used by legacy generator"
 
 --------------------------------------------------------------------------------
 -- Domain module

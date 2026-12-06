@@ -6,13 +6,13 @@ import Data.Text qualified as T
 import Data.List.NonEmpty qualified as NE
 import Skel6Workqueue.Generated.MyService.ProjectionCatalog qualified as ProjectionCatalog
 import Keiro.Projection.Catalog qualified as Catalog
-import Keiro.ReadModel (ReadModel (..), readModelCursorAuthority, readModelDefaultFreshness)
+import Keiro.ReadModel (readModelCursorAuthority, readModelDefaultFreshness, readModelName, readModelShapeHash)
 
 -- | (fact, expected from notation, actual generated runtime value).
 readModelFacts :: [(String, String, String)]
 readModelFacts =
-  [ ("registryName", "my-service-acceptedTransferNeeds", T.unpack acceptedTransferNeedsReadModel.name)
-  , ("shapeHash", "fnv1a:5c91c3c0a3a2c01b", T.unpack acceptedTransferNeedsReadModel.shapeHash)
+  [ ("registryName", "my-service-acceptedTransferNeeds", T.unpack (readModelName acceptedTransferNeedsReadModel))
+  , ("shapeHash", "fnv1a:5c91c3c0a3a2c01b", T.unpack (readModelShapeHash acceptedTransferNeedsReadModel))
   , ("freshness", "Immediate", show (readModelDefaultFreshness acceptedTransferNeedsReadModel))
   , ("cursorAuthority", "DurableQueryCursor \"accepted-transfer-needs\"", show (readModelCursorAuthority acceptedTransferNeedsReadModel))
   ]

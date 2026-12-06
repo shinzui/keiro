@@ -30,7 +30,6 @@ module Keiro.Dsl.Harness
     harnessProcessForService,
     harnessRouter,
     harnessRouterForService,
-    harnessReadModel,
     harnessReadModelForService,
     harnessWorkflow,
     harnessFragment,
@@ -66,7 +65,7 @@ import Keiro.Dsl.ProjectionSupply
 import Keiro.Dsl.ReadModelShape (registryNameFor)
 import Keiro.Dsl.RouterSelection
 import Keiro.Dsl.Scaffold
-import Keiro.Dsl.SemanticContract (CheckedService, checkedLanguageContract, checkedProjectionSupplies, checkedSpec, checkedTypeGraph, legacyCheckedService)
+import Keiro.Dsl.SemanticContract (CheckedService, checkedCurrentSpec, checkedLanguageContract, checkedProjectionSupplies, checkedSpec, checkedTypeGraph)
 import Keiro.Dsl.SemanticImpact (aggregateMappedClosure, semanticImpact)
 import Keiro.Dsl.SourceIndex qualified as SourceIndex
 import Keiro.Dsl.TypeGraph
@@ -93,7 +92,7 @@ harnessFor = harnessForWithGoldens []
 {-# DEPRECATED harnessForWithGoldens "Use harnessForServiceWithGoldens with a checked service." #-}
 harnessForWithGoldens :: [GoldenPayload] -> Context -> Spec -> Aggregate -> [ScaffoldModule]
 harnessForWithGoldens goldens ctx spec =
-  harnessForServiceWithGoldens goldens ctx (legacyCheckedService spec)
+  harnessForServiceWithGoldens goldens ctx (checkedCurrentSpec spec)
 
 harnessForCheckedWithGoldens :: [GoldenPayload] -> Context -> CheckedService -> Aggregate -> [ScaffoldModule]
 harnessForCheckedWithGoldens goldens ctx service agg =
@@ -151,12 +150,10 @@ harnessProcessForService ctx service p =
 
 defaultProcessOwnership :: ProcessNode -> Text
 defaultProcessOwnership process = case (.body) process of
-  LegacyProcessBody {} -> "custom-unverified"
   ReactionProcessBody {} -> "generated-declarative"
 
 processOwnershipForService :: CheckedService -> ProcessNode -> Text
 processOwnershipForService service process = case (.body) process of
-  LegacyProcessBody {} -> "custom-unverified"
   ReactionProcessBody {} -> case checkedTypeGraph service of
     Left _ -> "custom-unverified"
     Right graph -> case checkProcessReaction (checkedLanguageContract service) graph (checkedSpec service) process of
@@ -270,10 +267,6 @@ routerHarnessFactValuesForService service router = case (.source) ((.resolve) ro
 -- expected directly from the notation next to the value produced by the shared
 -- derivation helpers. Committed conformance expectations pin the lowered values,
 -- while a shape-fixture drift makes the generated harness itself fail.
-{-# DEPRECATED harnessReadModel "Use harnessReadModelForService with a checked service." #-}
-harnessReadModel :: Context -> Spec -> ReadModelNode -> [ScaffoldModule]
-harnessReadModel ctx spec = harnessReadModelForService ctx (legacyCheckedService spec)
-
 harnessReadModelForService :: Context -> CheckedService -> ReadModelNode -> [ScaffoldModule]
 harnessReadModelForService ctx service readModel =
   [ ScaffoldModule
@@ -298,18 +291,15 @@ emitReadModelHarness genPrefix ctx spec supplyAnalysis readModel =
          ]
       <> catalogImports
       <> ["import Keiro.ReadModel (" <> runtimeImports <> ")"]
-      <> ["import Keiro.Projection (AsyncProjection (..))" | emitsLegacyAsync]
       <> [ "",
            "-- | (fact, expected from notation, actual generated runtime value).",
            "readModelFacts :: [(String, String, String)]",
            "readModelFacts ="
          ]
       <> baseFactRows
-      <> [asyncFactRow | not catalogManaged]
       <> policyFactRows
       <> ["  ]"]
-      <> ["    <> catalogFactsAgainst ProjectionCatalog.projectionCatalogRegistrations ProjectionCatalog.projectionCatalogAsyncRegistrations ProjectionCatalog.projectionCatalogQuerySupplies" | catalogManaged]
-      <> policyHelpers
+      <> ["    <> catalogFactsAgainst ProjectionCatalog.projectionCatalogRegistrations ProjectionCatalog.projectionCatalogAsyncRegistrations ProjectionCatalog.projectionCatalogQuerySupplies"]
       <> catalogHelpers
       <> [ "",
            "readModelFactResults :: [(String, Bool)]",
@@ -325,59 +315,23 @@ emitReadModelHarness genPrefix ctx spec supplyAnalysis readModel =
   where
     stem = readModelStem readModel
     readModelName = stem <> "ReadModel"
-    asyncProjectionName = stem <> "AsyncProjection"
-    readModelImports = readModelName : [asyncProjectionName | emitsLegacyAsync]
-    moduleExports = ["readModelFacts", "readModelFactResults", "runReadModelFacts"] <> ["catalogFactsAgainst" | catalogManaged]
+    readModelImports = [readModelName]
+    moduleExports = ["readModelFacts", "readModelFactResults", "runReadModelFacts", "catalogFactsAgainst"]
     expectedRegistry = registryNameFor ((.name) ctx) readModel
-    ownerDerived = (.supply) readModel == OwnerDerivedSupply
-    expectedSubscription = case legacyReadModelSubscription readModel of
-      Just name -> name
-      Nothing -> expectedRegistry <> "-sub"
-    expectedAsync = case legacyReadModelFeed readModel of
-      Just RmSubscription -> expectedRegistry <> "-async"
-      _ -> "none"
-    asyncFactRow = case legacyReadModelFeed readModel of
-      Just RmSubscription -> "  , (\"asyncProjectionName\", " <> tshow expectedAsync <> ", T.unpack " <> asyncProjectionName <> ".name)"
-      _ -> "  , (\"asyncProjectionName\", \"none\", \"none\") -- Definitionally inert: inline feeds have no AsyncProjection value."
-    catalogManaged = (.group) readModel /= Nothing
-    emitsLegacyAsync = not ownerDerived && not catalogManaged && legacyReadModelFeed readModel == Just RmSubscription
-    runtimeImports
-      | ownerDerived = "ReadModel (..), readModelCursorAuthority, readModelDefaultFreshness"
-      | otherwise = "ReadModel (..), StrongScope (..)"
-    baseFactRows
-      | ownerDerived =
-          [ "  [ (\"registryName\", " <> tshow expectedRegistry <> ", T.unpack " <> readModelName <> ".name)",
-            "  , (\"shapeHash\", " <> tshow ((.shape) readModel) <> ", T.unpack " <> readModelName <> ".shapeHash)"
-          ]
-      | otherwise =
-          [ "  [ (\"registryName\", " <> tshow expectedRegistry <> ", T.unpack " <> readModelName <> ".name)",
-            "  , (\"subscriptionName\", " <> tshow expectedSubscription <> ", T.unpack " <> readModelName <> ".subscriptionName)",
-            "  , (\"shapeHash\", " <> tshow ((.shape) readModel) <> ", T.unpack " <> readModelName <> ".shapeHash)"
-          ]
-    policyFactRows
-      | ownerDerived =
-          [ "  , (\"freshness\", " <> tshow expectedFreshness <> ", show (readModelDefaultFreshness " <> readModelName <> "))",
-            "  , (\"cursorAuthority\", " <> tshow expectedCursor <> ", show (readModelCursorAuthority " <> readModelName <> "))"
-          ]
-      | otherwise =
-          [ "  , (\"consistency\", " <> tshow consistency <> ", show " <> readModelName <> ".defaultConsistency)",
-            "  , (\"strongScope\", " <> tshow scope <> ", renderStrongScope " <> readModelName <> ".strongScope)"
-          ]
-    policyHelpers
-      | ownerDerived = []
-      | otherwise =
-          [ "",
-            "renderStrongScope :: StrongScope -> String",
-            "renderStrongScope EntireLog = \"EntireLog\"",
-            "renderStrongScope (CategoryHead categoryName) = \"CategoryHead \" <> T.unpack categoryName"
-          ]
-    catalogImports
-      | catalogManaged =
-          [ "import Data.List.NonEmpty qualified as NE",
-            "import " <> contextGeneratedPrefix ctx <> ".ProjectionCatalog qualified as ProjectionCatalog",
-            "import Keiro.Projection.Catalog qualified as Catalog"
-          ]
-      | otherwise = []
+    runtimeImports = "readModelCursorAuthority, readModelDefaultFreshness, readModelName, readModelShapeHash"
+    baseFactRows =
+      [ "  [ (\"registryName\", " <> tshow expectedRegistry <> ", T.unpack (readModelName " <> readModelName <> "))",
+        "  , (\"shapeHash\", " <> tshow ((.shape) readModel) <> ", T.unpack (readModelShapeHash " <> readModelName <> "))"
+      ]
+    policyFactRows =
+      [ "  , (\"freshness\", " <> tshow expectedFreshness <> ", show (readModelDefaultFreshness " <> readModelName <> "))",
+        "  , (\"cursorAuthority\", " <> tshow expectedCursor <> ", show (readModelCursorAuthority " <> readModelName <> "))"
+      ]
+    catalogImports =
+      [ "import Data.List.NonEmpty qualified as NE",
+        "import " <> contextGeneratedPrefix ctx <> ".ProjectionCatalog qualified as ProjectionCatalog",
+        "import Keiro.Projection.Catalog qualified as Catalog"
+      ]
     supply =
       find
         ((== (.name) readModel) . (.queryModel))
@@ -423,32 +377,30 @@ emitReadModelHarness genPrefix ctx spec supplyAnalysis readModel =
             (.rebuildGroup) resolved,
             T.intercalate "," (NE.toList ((.observedTargets) resolved))
           ]
-    catalogHelpers
-      | not catalogManaged = []
-      | otherwise =
-          [ "",
-            "catalogFactsAgainst :: [Catalog.CatalogRegistration] -> [Catalog.AsyncProjectionRegistration] -> [Catalog.ResolvedQuerySupply] -> [(String, String, String)]",
-            "catalogFactsAgainst registrations " <> asyncParameter <> " supplies ="
-          ]
-            <> catalogFactRows
-            <> [ "",
-                 "renderRegistration :: [Catalog.CatalogRegistration] -> String",
-                 "renderRegistration [entry] = T.unpack entry.registryName <> \"|\" <> show entry.version <> \"|\" <> T.unpack entry.shapeHash <> \"|\" <> T.unpack (Catalog.rebuildGroupIdText entry.rebuildGroupId)",
-                 "renderRegistration _ = \"missing\"",
-                 "",
-                 "renderSupply :: [Catalog.ResolvedQuerySupply] -> String",
-                 "renderSupply [entry] = T.unpack (Catalog.projectionIdText entry.resolvedProjectionId) <> \"|\" <> T.unpack (Catalog.rebuildGroupIdText entry.resolvedRebuildGroupId) <> \"|\" <> T.unpack (T.intercalate \",\" (map Catalog.targetIdText (NE.toList entry.resolvedObservedTargets)))",
-                 "renderSupply _ = \"missing\"",
-                 "",
-                 "renderDelivery :: [Catalog.ResolvedQuerySupply] -> String",
-                 "renderDelivery [entry] = T.unpack (T.intercalate \",\" (map renderCapability (NE.toList entry.resolvedHandlerCapabilities)))",
-                 "renderDelivery _ = \"missing\"",
-                 "",
-                 "renderCapability :: Catalog.ProjectionHandlerCapability -> T.Text",
-                 "renderCapability Catalog.InlineCapability {} = \"inline\"",
-                 "renderCapability Catalog.SubscriptionCapability {} = \"subscription\""
-               ]
-            <> asyncRenderHelper
+    catalogHelpers =
+      [ "",
+        "catalogFactsAgainst :: [Catalog.CatalogRegistration] -> [Catalog.AsyncProjectionRegistration] -> [Catalog.ResolvedQuerySupply] -> [(String, String, String)]",
+        "catalogFactsAgainst registrations " <> asyncParameter <> " supplies ="
+      ]
+        <> catalogFactRows
+        <> [ "",
+             "renderRegistration :: [Catalog.CatalogRegistration] -> String",
+             "renderRegistration [entry] = T.unpack entry.registryName <> \"|\" <> show entry.version <> \"|\" <> T.unpack entry.shapeHash <> \"|\" <> T.unpack (Catalog.rebuildGroupIdText entry.rebuildGroupId)",
+             "renderRegistration _ = \"missing\"",
+             "",
+             "renderSupply :: [Catalog.ResolvedQuerySupply] -> String",
+             "renderSupply [entry] = T.unpack (Catalog.projectionIdText entry.resolvedProjectionId) <> \"|\" <> T.unpack (Catalog.rebuildGroupIdText entry.resolvedRebuildGroupId) <> \"|\" <> T.unpack (T.intercalate \",\" (map Catalog.targetIdText (NE.toList entry.resolvedObservedTargets)))",
+             "renderSupply _ = \"missing\"",
+             "",
+             "renderDelivery :: [Catalog.ResolvedQuerySupply] -> String",
+             "renderDelivery [entry] = T.unpack (T.intercalate \",\" (map renderCapability (NE.toList entry.resolvedHandlerCapabilities)))",
+             "renderDelivery _ = \"missing\"",
+             "",
+             "renderCapability :: Catalog.ProjectionHandlerCapability -> T.Text",
+             "renderCapability Catalog.InlineCapability {} = \"inline\"",
+             "renderCapability Catalog.SubscriptionCapability {} = \"subscription\""
+           ]
+        <> asyncRenderHelper
     asyncRenderHelper
       | null feedingOwners = []
       | otherwise =
@@ -492,13 +444,6 @@ emitReadModelHarness genPrefix ctx spec supplyAnalysis readModel =
         DeliveryInline -> "inline"
         DeliverySubscription -> "subscription"
       Nothing -> "missing"
-    consistency = case legacyReadModelConsistency readModel of
-      Just Strong -> "Strong"
-      _ -> "Eventual"
-    scope = case legacyReadModelScope readModel of
-      Nothing -> "EntireLog"
-      Just RmEntireLog -> "EntireLog"
-      Just (RmCategory categoryName) -> "CategoryHead " <> categoryName
 
 emitProcessHarness :: Text -> Text -> ProcessNode -> Text
 emitProcessHarness genPrefix ownership p =
@@ -520,7 +465,6 @@ emitProcessHarness genPrefix ownership p =
 processHarnessFactValues :: Text -> ProcessNode -> [(Text, Text)]
 processHarnessFactValues ownership p = case (.body) p of
   ReactionProcessBody reaction -> reactionFacts reaction
-  LegacyProcessBody _ handle timer -> legacyFacts handle timer
   where
     reactionFacts reaction =
       [ ("reactionOwnership", ownership),
@@ -578,30 +522,6 @@ processHarnessFactValues ownership p = case (.body) p of
             ScheduleRearm -> "rearm"
             ScheduleOnce -> "once"
       FollowCancel timerName _ -> "cancel:" <> timerName
-    legacyFacts handle timer =
-      [ ("fireAtField", (.field) ((.fireAt) timer)),
-        ("timerIdPrefix", (.prefix) ((.id) timer)),
-        ("firedEventIdPrefix", (.prefix) ((.firedEventId) timer')),
-        ("dispatchIdUserField", "none"),
-        ("onReject", showFireOutcome ((.onReject) fd)),
-        ("onAmbiguous", showFireOutcome ((.onAmbiguous) fd)),
-        ("onFailed", showDisp ((.onFailed) (firstDispDisposition handle))),
-        ("rejectedPolicy", showPolicy ((.rejected) p)),
-        ("poisonPolicy", showPolicy ((.poison) p)),
-        ("maxAttempts", tInt ((.maxAttempts) timer))
-      ]
-      where
-        timer' = (.fire) timer
-        fd = (.disposition) timer'
-
-firstDispDisposition :: HandleNode -> DispatchDisposition
-firstDispDisposition handle = case (.dispatch) handle of
-  (d : _) -> (.disposition) d
-  [] -> DispatchDisposition DAckOk DAckOk DRetry
-
-showFireOutcome :: FireOutcome -> Text
-showFireOutcome OFired = "Fired"
-showFireOutcome ORetry = "Retry"
 
 showDisp :: Disp -> Text
 showDisp DAckOk = "AckOk"

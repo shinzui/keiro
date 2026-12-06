@@ -219,27 +219,18 @@ processReactionSnapshots service = sortOn (.process) <$> traverse snapshotFor pr
   where
     spec = checkedSpec service
     processes = [process | NProcess process <- (.nodes) spec]
-    snapshotFor process = case (.body) process of
-      LegacyProcessBody {} -> Right (customSnapshot process)
-      ReactionProcessBody {} -> case checkedTypeGraph service of
-        Left failures -> Left (T.pack ("checked service type graph did not resolve for process coordination: " <> show failures) NE.:| [])
-        Right graph -> case checkProcessReaction (checkedLanguageContract service) graph spec process of
-          Left failures -> Left (T.pack ("validated process reaction did not check for coordination: " <> show failures) NE.:| [])
-          Right checked ->
-            Right
-              ProcessReactionSnapshot
-                { process = (.name) process,
-                  verification = (.verification) checked,
-                  version = Just ((.version) checked),
-                  fingerprint = Just ((.fingerprint) checked)
-                }
-    customSnapshot process =
-      ProcessReactionSnapshot
-        { process = (.name) process,
-          verification = "custom-unverified",
-          version = Nothing,
-          fingerprint = Nothing
-        }
+    snapshotFor process = case checkedTypeGraph service of
+      Left failures -> Left (T.pack ("checked service type graph did not resolve for process coordination: " <> show failures) NE.:| [])
+      Right graph -> case checkProcessReaction (checkedLanguageContract service) graph spec process of
+        Left failures -> Left (T.pack ("validated process reaction did not check for coordination: " <> show failures) NE.:| [])
+        Right checked ->
+          Right
+            ProcessReactionSnapshot
+              { process = (.name) process,
+                verification = (.verification) checked,
+                version = Just ((.version) checked),
+                fingerprint = Just ((.fingerprint) checked)
+              }
 
 processReactionDrift :: [ProcessReactionSnapshot] -> [ProcessReactionSnapshot] -> [ProcessReactionDrift]
 processReactionDrift previous current =

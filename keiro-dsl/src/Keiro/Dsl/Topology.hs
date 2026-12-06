@@ -730,12 +730,10 @@ processInputs = map (.name) . processBodyInputs
 
 processBodyInputs :: ProcessBody -> [InputDecl]
 processBodyInputs = \case
-  LegacyProcessBody input _ _ -> [input]
   ReactionProcessBody body -> NE.toList body.inputs
 
 processTimers :: ProcessBody -> [Name]
 processTimers = \case
-  LegacyProcessBody _ _ timer -> [timer.name]
   ReactionProcessBody body -> map (.name) body.timers
 
 workflowSteps :: WfBodyItem -> [Value]
@@ -878,9 +876,6 @@ nodeEdges spec = \case
 -- | Every (target aggregate, command) a process body dispatches, in order.
 processDispatches :: ProcessBody -> [(Name, Name)]
 processDispatches = \case
-  LegacyProcessBody _ handle timer ->
-    [(dispatch.target, dispatch.command) | dispatch <- handle.dispatch]
-      <> [(timer.fire.target, timer.fire.command)]
   ReactionProcessBody body ->
     concatMap reactionDispatches (NE.toList body.reactions)
       <> [(timer.fire.target, timer.fire.command) | timer <- body.timers]

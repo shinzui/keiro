@@ -97,7 +97,6 @@ data ProcessReactionDiagnostic = ProcessReactionDiagnostic
 
 checkProcessReaction :: EffectiveLanguageContract -> TypeGraph -> Spec -> ProcessNode -> Either (NonEmpty ProcessReactionDiagnostic) CheckedProcessReaction
 checkProcessReaction _languageContract graph spec process = case (.body) process of
-  LegacyProcessBody {} -> failure ((.loc) process) ProcessReactionUnknownInput "legacy process has no checked reaction body"
   ReactionProcessBody reaction -> do
     let symbols = aggregateSymbolsFromGraph graph spec
         inputList = NE.toList ((.inputs) reaction)

@@ -203,7 +203,6 @@ test-suite keiro-test
     CatalogEvolutionSpec
     CatalogOperationsSpec
     CatalogSpec
-    Compatibility.ReadModel011
     ConsumerInspectionSpec
     CurrentEventReplaySpec
     DurableTracingSpec

@@ -33,7 +33,7 @@ import Keiro.Projection
   )
 import Keiro.Projection.Catalog
 import Keiro.Projection.Catalog qualified as CatalogApi
-import Keiro.ReadModel (ConsistencyMode (..), ReadModel (..), StrongScope (..))
+import Keiro.ReadModel (QueryCursorAuthority (..), ReadModel, ReadModelBlueprint (..), immediateReadModel)
 import Keiro.ReadModel.Rebuild
 import Keiro.Test.Postgres (Fixture, withFreshStore)
 import Kiroku.Store qualified as Store
@@ -862,17 +862,16 @@ auditEventValue recorded =
 
 auditReadModel :: Text -> ReadModel Text ()
 auditReadModel tableName =
-  ReadModel
-    { name = "audit-query",
-      tableName,
-      schema = "app",
-      subscriptionName = "audit-subscription",
-      version = 1,
-      shapeHash = "audit-query-v1",
-      defaultConsistency = Eventual,
-      strongScope = EntireLog,
-      query = \_ -> pure ()
-    }
+  immediateReadModel
+    ReadModelBlueprint
+      { name = "audit-query",
+        tableName,
+        schema = "app",
+        cursorAuthority = DurableQueryCursor "audit-subscription",
+        version = 1,
+        shapeHash = "audit-query-v1",
+        query = \_ -> pure ()
+      }
 
 appendAuditEvents :: Store.KirokuStore -> IO [RecordedEvent]
 appendAuditEvents store = do

@@ -90,22 +90,15 @@ languageVersionNumber (LanguageVersion value) = value
 languageVersionText :: LanguageVersion -> Text
 languageVersionText = T.pack . show . languageVersionNumber
 
--- | Whether a source declared a contract or entered through the legacy bridge.
-data SourceLanguage
-  = LegacyUnversioned
-  | DeclaredLanguage
-      { declaredLanguageVersion :: !LanguageVersion,
-        languageVersionLoc :: !Loc
-      }
+-- | The location of the supported language declaration in one source file.
+newtype SourceLanguage = DeclaredLanguage {languageVersionLoc :: Loc}
   deriving stock (Eq, Show)
 
 sourceFormText :: SourceLanguage -> Text
-sourceFormText LegacyUnversioned = "legacy-unversioned"
-sourceFormText DeclaredLanguage {} = "declared"
+sourceFormText _ = "declared"
 
 declaredLanguageVersionMaybe :: SourceLanguage -> Maybe LanguageVersion
-declaredLanguageVersionMaybe LegacyUnversioned = Nothing
-declaredLanguageVersionMaybe DeclaredLanguage {declaredLanguageVersion = version} = Just version
+declaredLanguageVersionMaybe = Just . effectiveLanguageVersion
 
 -- | An immutable, explicitly named set of source-language capabilities.
 -- Constructors stay private so a released profile can only be selected from
@@ -246,146 +239,78 @@ data LanguageDefinition = LanguageDefinition
 definitionRuntimeSemantics :: LanguageDefinition -> Text
 definitionRuntimeSemantics = runtimeProfileIdentifier . (.runtimeSemanticsProfile)
 
-version1 :: LanguageVersion
-version1 = LanguageVersion 1
-
-version2 :: LanguageVersion
-version2 = LanguageVersion 2
-
-version3 :: LanguageVersion
-version3 = LanguageVersion 3
-
-version4 :: LanguageVersion
-version4 = LanguageVersion 4
-
 version5 :: LanguageVersion
 version5 = LanguageVersion 5
 
 version6 :: LanguageVersion
 version6 = LanguageVersion 6
 
--- | The authoritative registry of recognized language contracts. Published
--- entries are append-only; any future pre-release candidate is amended in place.
+-- | Only the supported language has executable syntax and runtime profiles.
+-- The predecessor number records the published lineage.
 languageRegistry :: NonEmpty LanguageDefinition
 languageRegistry =
-  LanguageDefinition version1 Nothing profileV1 runtimeProfileV1 CompatibilityOnly PublishedLanguage DeprecatedLanguage
-    :| [ LanguageDefinition version2 (Just version1) profileV2 runtimeProfileV1 CompatibilityOnly PublishedLanguage DeprecatedLanguage,
-         LanguageDefinition version3 (Just version2) profileV2 runtimeProfileV2 CompatibilityOnly PublishedLanguage DeprecatedLanguage,
-         LanguageDefinition version4 (Just version3) profileV3 runtimeProfileV3 CompatibilityOnly PublishedLanguage DeprecatedLanguage,
-         LanguageDefinition version5 (Just version4) profileV4 runtimeProfileV4 CompatibilityOnly PublishedLanguage DeprecatedLanguage,
-         LanguageDefinition version6 (Just version5) profileV5 runtimeProfileV5 Stable PublishedLanguage CurrentLanguage
-       ]
+  LanguageDefinition version6 (Just version5) currentSyntaxProfile currentRuntimeProfile Stable PublishedLanguage CurrentLanguage :| []
 
-profileV1 :: SyntaxProfile
-profileV1 = SyntaxProfile "keiro-dsl/syntax-profile/1" Set.empty
-
-profileV2 :: SyntaxProfile
-profileV2 =
+currentSyntaxProfile :: SyntaxProfile
+currentSyntaxProfile =
   SyntaxProfile
-    "keiro-dsl/syntax-profile/2"
+    "keiro-dsl/syntax-profile/5"
     ( Set.fromList
         [ NominalBindingSyntax,
           IntegerScalarSyntax,
           TypedAggregateExpressionSyntax,
-          ExplicitTransitionImplementationSyntax
+          ExplicitTransitionImplementationSyntax,
+          FieldAliasSyntax,
+          ProjectionCatalogSyntax,
+          ExternalReadContractSyntax,
+          MappedConsumerSurfaceSyntax,
+          DomainCommandOutcomeSyntax,
+          DeclarativeRouterSelectionSyntax,
+          SeparatedProjectionQueryPolicySyntax,
+          GroupedReadModelSyntax,
+          WorkflowFragmentSyntax,
+          ContractEnvelopeDiscriminatorSyntax,
+          ContractOptionalFieldSyntax,
+          InputSourceSyntax,
+          MappedRegisterConstructionSyntax,
+          ContractListFieldSyntax,
+          ExplicitIdAdmissionDomainSyntax,
+          RefinedBase16Syntax,
+          TextSetSyntax,
+          CalendarDaySyntax,
+          BareStructuralMappingSyntax,
+          WorkqueueFifoHeadsSyntax,
+          KeyedMapSyntax,
+          ContractDeclaredIdSyntax,
+          ProcessReactionSyntax,
+          DelegatedInboxSyntax
         ]
     )
 
-profileV3 :: SyntaxProfile
-profileV3 =
-  SyntaxProfile
-    "keiro-dsl/syntax-profile/3"
-    ( Set.insert
-        FieldAliasSyntax
-        ((.features) profileV2)
-    )
-
-profileV4 :: SyntaxProfile
-profileV4 =
-  SyntaxProfile
-    "keiro-dsl/syntax-profile/4"
-    ( Set.insert
-        SeparatedProjectionQueryPolicySyntax
-        ( Set.insert
-            DeclarativeRouterSelectionSyntax
-            ( Set.insert
-                DomainCommandOutcomeSyntax
-                ( Set.insert
-                    MappedConsumerSurfaceSyntax
-                    (Set.insert ExternalReadContractSyntax (Set.insert ProjectionCatalogSyntax ((.features) profileV3)))
-                )
-            )
-        )
-    )
-
-profileV5 :: SyntaxProfile
-profileV5 =
-  SyntaxProfile
-    "keiro-dsl/syntax-profile/5"
-    ( Set.union
-        ( Set.fromList
-            [ GroupedReadModelSyntax,
-              WorkflowFragmentSyntax,
-              ContractEnvelopeDiscriminatorSyntax,
-              ContractOptionalFieldSyntax,
-              InputSourceSyntax,
-              MappedRegisterConstructionSyntax,
-              ContractListFieldSyntax,
-              ExplicitIdAdmissionDomainSyntax,
-              RefinedBase16Syntax,
-              TextSetSyntax,
-              CalendarDaySyntax,
-              BareStructuralMappingSyntax,
-              WorkqueueFifoHeadsSyntax,
-              KeyedMapSyntax,
-              ContractDeclaredIdSyntax,
-              ProcessReactionSyntax,
-              DelegatedInboxSyntax
-            ]
-        )
-        ((.features) profileV4)
-    )
-
-runtimeProfileV1 :: RuntimeSemanticsProfile
-runtimeProfileV1 =
+currentRuntimeProfile :: RuntimeSemanticsProfile
+currentRuntimeProfile =
   RuntimeSemanticsProfile
-    "keiro-dsl/runtime-semantics/1"
-    Set.empty
-
-runtimeProfileV2 :: RuntimeSemanticsProfile
-runtimeProfileV2 =
-  RuntimeSemanticsProfile
-    "keiro-dsl/runtime-semantics/2"
-    (Set.fromList [GeneratedIdDomainTypeIdV7, NominalEqualityV2])
-
-runtimeProfileV3 :: RuntimeSemanticsProfile
-runtimeProfileV3 =
-  RuntimeSemanticsProfile
-    "keiro-dsl/runtime-semantics/3"
+    "keiro-dsl/runtime-semantics/5"
     ( Set.fromList
         [ GeneratedIdDomainTypeIdV7,
           NominalEqualityV2,
           ContractIdDomainTypeIdV7,
-          StrictSpecSurfaceValidation
+          StrictSpecSurfaceValidation,
+          ProjectionCatalogRuntime,
+          TypedDomainCommandOutcomes,
+          SeparatedProjectionQueryPolicy,
+          DelegatedInboxRuntime,
+          StructuralNominalLeaves,
+          BareStructuralMappings,
+          CalendarDayMappings,
+          TextSetMappings,
+          RefinedBase16Mappings,
+          ExplicitIdAdmissionDomains,
+          StructuralEnumEqualityGuards
         ]
     )
 
-runtimeProfileV4 :: RuntimeSemanticsProfile
-runtimeProfileV4 =
-  RuntimeSemanticsProfile
-    "keiro-dsl/runtime-semantics/4"
-    ( Set.insert
-        SeparatedProjectionQueryPolicy
-        (Set.insert TypedDomainCommandOutcomes (Set.insert ProjectionCatalogRuntime ((.capabilities) runtimeProfileV3)))
-    )
-
-runtimeProfileV5 :: RuntimeSemanticsProfile
-runtimeProfileV5 =
-  RuntimeSemanticsProfile
-    "keiro-dsl/runtime-semantics/5"
-    (Set.insert StructuralEnumEqualityGuards (Set.insert ExplicitIdAdmissionDomains (Set.insert RefinedBase16Mappings (Set.insert TextSetMappings (Set.insert CalendarDayMappings (Set.insert BareStructuralMappings (Set.insert StructuralNominalLeaves (Set.insert DelegatedInboxRuntime ((.capabilities) runtimeProfileV4)))))))))
-
--- | Supported versions, derived from 'languageRegistry'.
+-- | Source versions accepted by the current frontend.
 supportedLanguageVersions :: NonEmpty LanguageVersion
 supportedLanguageVersions = (.version) <$> languageRegistry
 
@@ -466,8 +391,7 @@ languageSupportsFeature version feature =
   maybe False (\definition -> syntaxProfileSupportsFeature ((.syntaxProfile) definition) feature) (lookupLanguageDefinition version)
 
 effectiveLanguageVersion :: SourceLanguage -> LanguageVersion
-effectiveLanguageVersion LegacyUnversioned = version1
-effectiveLanguageVersion DeclaredLanguage {declaredLanguageVersion = version} = version
+effectiveLanguageVersion _ = currentStableLanguageVersion
 
 instance ToJSON SourceLanguage where
   toJSON sourceLanguage =
@@ -483,20 +407,24 @@ instance FromJSON SourceLanguage where
     declared <- fields .:? "declaredLanguageVersion"
     effective <- fields .: "effectiveLanguageVersion"
     case (sourceForm :: Text, declared) of
-      ("legacy-unversioned", Nothing)
-        | effective == effectiveLanguageVersion LegacyUnversioned -> pure LegacyUnversioned
-        | otherwise -> fail "legacy-unversioned source must select effective language version 1"
+      ("legacy-unversioned", _) -> fail retiredLedgerLanguage
       ("declared", Just version)
-        | effective == version -> pure (DeclaredLanguage version noLoc)
-        | otherwise -> fail "declared and effective language versions must match"
-      ("legacy-unversioned", Just _) -> fail "legacy-unversioned source cannot declare a language version"
+        | effective /= version -> fail "declared and effective language versions must match"
+        | version /= currentStableLanguageVersion -> fail retiredLedgerLanguage
+        | otherwise -> pure (DeclaredLanguage noLoc)
       ("declared", Nothing) -> fail "declared source must include declaredLanguageVersion"
       (other, _) -> fail ("unknown source form: " <> T.unpack other)
+
+retiredLedgerLanguage :: String
+retiredLedgerLanguage =
+  "unsupported source language in ledger; use keiro-dsl 0.27.0.0 to migrate the ledger before regenerating"
 
 -- | Stable codes for language selection and language-specific syntax failures.
 data SourceLanguageErrorCode
   = InvalidLanguageVersion
   | UnsupportedLanguageVersion
+  | RetiredLanguageVersion
+  | MissingLanguageDeclaration
   | DuplicateLanguagePreamble
   | MisplacedLanguagePreamble
   | LanguageFeatureRequiresVersion
@@ -547,6 +475,12 @@ sourceLanguageDiagnosticMessage diagnostic = detail
           <> maybe token languageVersionText ((.declaredVersion) diagnostic)
           <> " is unsupported; supported versions: "
           <> supported
+      RetiredLanguageVersion ->
+        "keiro-dsl language version "
+          <> token
+          <> " is retired. Use keiro-dsl 0.27.0.0 to compare and migrate the source to `language keiro-dsl 6` before retrying"
+      MissingLanguageDeclaration ->
+        "source must start with `language keiro-dsl 6`. Use keiro-dsl 0.27.0.0 to migrate an unversioned source before retrying"
       DuplicateLanguagePreamble ->
         "duplicate language preamble; exactly one may appear before `context`"
       MisplacedLanguagePreamble ->
@@ -561,12 +495,7 @@ sourceLanguageDiagnosticMessage diagnostic = detail
           <> "; selected version "
           <> maybe token languageVersionText ((.declaredVersion) diagnostic)
         where
-          -- Language 4 was the published compatibility target for earlier
-          -- grammar diagnostics. Keep that recommendation pinned through D.
-          featureVersions = (.supportedVersions) diagnostic
-          requiredVersion
-            | version4 `elem` featureVersions = version4
-            | otherwise = NE.head featureVersions
+          requiredVersion = NE.head ((.supportedVersions) diagnostic)
 
 -- | A parsed document with its source declaration preserved beside its graph.
 data ParsedSource = ParsedSource

@@ -1,40 +1,19 @@
--- | Querying the read side, with explicit freshness.
---
--- A 'ReadModel' is a named, versioned SQL projection table plus the query that
--- reads it. Querying it does more than run SQL: 'runQuery' first verifies the
--- table's registered schema is current and 'Live' (rejecting a stale or
--- mid-rebuild model), then honours its default 'QueryFreshness' before running
--- the query in a transaction.
---
--- The truthful modes describe the actual operation:
---
--- * 'Immediate' — execute without polling.
--- * 'WaitForHead' — capture one visible whole-store or category head and wait
---   for the model's durable cursor to reach it.
--- * 'WaitForPosition' — wait for a concrete caller-supplied 'GlobalPosition'.
---
--- Waiting modes require 'DurableQueryCursor'; a cursorless model fails with
--- 'ReadModelMissingCursor' before polling, including through 'waitFor' and the
--- deprecated 'runQueryWith' waiting overrides. Define new models through
--- 'ReadModelBlueprint' and the truthful builders. 'ConsistencyMode', direct
--- waiting fields, and 'runQueryWith' remain deprecated 0.12 compatibility and
--- remain until the frozen Language 4 read-model generator is retired.
---
--- Schema lifecycle (registration, status transitions) lives in
--- "Keiro.ReadModel.Schema", which is re-exported here.
---
--- Register each model once at projection startup with 'registerReadModel' before
--- serving queries. Queries fail with 'ReadModelUnregistered' when startup wiring
--- has not registered the model; they never create registry rows themselves.
+-- | Query definitions for catalog-managed projections. Immediate reads query
+-- the registered table directly. Waiting reads use the supplying projection's
+-- durable cursor and a captured head or caller-provided position.
 module Keiro.ReadModel
   ( -- * Definition
-    ReadModel (..),
+    ReadModel,
     ReadModelBlueprint (..),
     QueryCursorAuthority (..),
     ReadModelDefinitionError (..),
     immediateReadModel,
     headWaitingReadModel,
     positionWaitingReadModel,
+    readModelBlueprint,
+    readModelName,
+    readModelVersion,
+    readModelShapeHash,
     readModelCursorAuthority,
     readModelDefaultFreshness,
     qualifiedTableName,
@@ -43,17 +22,11 @@ module Keiro.ReadModel
     QueryFreshness (..),
     HeadScope (..),
     defaultHeadWaitOptions,
-
-    -- * Deprecated consistency compatibility
-    ConsistencyMode (..),
-    StrongScope (..),
     PositionWaitOptions (..),
-    defaultStrongWaitOptions,
 
     -- * Querying
     runQuery,
     runQueryWithFreshness,
-    runQueryWith,
     waitFor,
     subscriptionPositionFromInventory,
     readSubscriptionPosition,
@@ -69,6 +42,7 @@ module Keiro.ReadModel
 where
 
 import Control.Concurrent (threadDelay)
+import Data.Text qualified as Text
 import Data.Time.Clock (diffUTCTime)
 import Data.Vector qualified as Vector
 import Effectful (Eff, IOE, (:>))
@@ -92,38 +66,20 @@ import Kiroku.Store.Types (GlobalPosition (..))
 import "hasql-transaction" Hasql.Transaction qualified as Tx
 import Prelude qualified
 
--- | A queryable read-side projection over a query input @q@ and result @r@.
---
--- * 'name' — logical identity, also the key in the @keiro_read_models@
---   registry.
--- * 'tableName' — the underlying projection table.
--- * 'schema' — the PostgreSQL schema the read-model /data/ table lives in. The
---   application qualifies its 'query' SQL against this schema (typically via
---   'Keiro.Connection.qualifyTable' or 'qualifiedTableName'); Keiro does not
---   rewrite 'query'. This is the application's data schema and is entirely
---   separate from Keiro's own @keiro@ schema, where the @keiro_read_models@
---   registry lives. It is deliberately not persisted (see 'ensureReadModel').
--- * 'subscriptionName' — deprecated compatibility storage for the cursor that
---   tracks how far the projection worker has consumed the event log. New code
---   uses 'ReadModelBlueprint.cursorAuthority'.
--- * 'version' \/ 'shapeHash' — schema identity; a query fails with
---   'ReadModelStaleSchema' if the registered values diverge, forcing a rebuild.
--- * 'defaultConsistency' — deprecated compatibility representation of the
---   'QueryFreshness' used by 'runQuery'.
--- * 'strongScope' — deprecated compatibility representation of 'HeadScope'.
--- * 'query' — the SQL read, as a 'Hasql.Transaction.Transaction'.
-data ReadModel q r = ReadModel
-  { name :: !Text,
-    tableName :: !Text,
-    schema :: !Text,
-    subscriptionName :: !Text,
-    version :: !Int,
-    shapeHash :: !Text,
-    defaultConsistency :: !ConsistencyMode,
-    strongScope :: !StrongScope,
-    query :: !(q -> Tx.Transaction r)
-  }
-  deriving stock (Generic)
+-- | A queryable projection with an established default freshness.
+data ReadModel q r = ReadModel !(ReadModelBlueprint q r) !QueryFreshness
+
+readModelBlueprint :: ReadModel q r -> ReadModelBlueprint q r
+readModelBlueprint (ReadModel blueprint _) = blueprint
+
+readModelName :: ReadModel q r -> Text
+readModelName model = readModelBlueprint model ^. #name
+
+readModelVersion :: ReadModel q r -> Int
+readModelVersion model = readModelBlueprint model ^. #version
+
+readModelShapeHash :: ReadModel q r -> Text
+readModelShapeHash model = readModelBlueprint model ^. #shapeHash
 
 -- | The cursor capability available to a read model. Immediate queries need no
 -- cursor. Head and caller-position waits require exactly one durable cursor
@@ -172,7 +128,7 @@ data HeadScope
 -- | Build a read model whose default query executes immediately. The model may
 -- still retain a durable cursor for caller-selected position waits.
 immediateReadModel :: ReadModelBlueprint q r -> ReadModel q r
-immediateReadModel = blueprintReadModel Immediate
+immediateReadModel blueprint = ReadModel blueprint Immediate
 
 -- | Build a read model whose default query waits for a captured visible head.
 -- A durable cursor is required because an inline-only model has nothing that
@@ -195,43 +151,11 @@ positionWaitingReadModel options blueprint =
     Nothing -> Left (ReadModelDefinitionMissingPosition (blueprint ^. #name))
     Just _ -> requireCursor blueprint (WaitForPosition options)
 
--- | Recover the honest cursor capability from the compatibility representation.
--- Values built directly with the legacy record retain their named subscription.
 readModelCursorAuthority :: ReadModel q r -> QueryCursorAuthority
-readModelCursorAuthority readModel
-  | readModel ^. #subscriptionName == noQueryCursorSentinel = NoQueryCursor
-  | otherwise = DurableQueryCursor (readModel ^. #subscriptionName)
+readModelCursorAuthority model = readModelBlueprint model ^. #cursorAuthority
 
--- | Translate the legacy default into its exact operational freshness.
 readModelDefaultFreshness :: ReadModel q r -> QueryFreshness
-readModelDefaultFreshness readModel =
-  legacyOverrideFreshness (readModel ^. #defaultConsistency) readModel
-
--- | Translate a legacy consistency mode into the exact operational freshness.
--- The historical @PositionWait@ with no target is immediate. Strong resolves its
--- head scope from the model's compatibility 'strongScope' field.
-legacyOverrideFreshness :: ConsistencyMode -> ReadModel q r -> QueryFreshness
-legacyOverrideFreshness Strong readModel =
-  WaitForHead (legacyHeadScope (readModel ^. #strongScope))
-legacyOverrideFreshness Eventual _ = Immediate
-legacyOverrideFreshness (PositionWait options) _ =
-  case options ^. #target of
-    Nothing -> Immediate
-    Just _ -> WaitForPosition options
-
-blueprintReadModel :: QueryFreshness -> ReadModelBlueprint q r -> ReadModel q r
-blueprintReadModel freshness blueprint =
-  ReadModel
-    { name = blueprint ^. #name,
-      tableName = blueprint ^. #tableName,
-      schema = blueprint ^. #schema,
-      subscriptionName = cursorText (blueprint ^. #cursorAuthority),
-      version = blueprint ^. #version,
-      shapeHash = blueprint ^. #shapeHash,
-      defaultConsistency = legacyConsistency freshness,
-      strongScope = legacyStrongScope freshness,
-      query = blueprint ^. #query
-    }
+readModelDefaultFreshness (ReadModel _ freshness) = freshness
 
 requireCursor ::
   ReadModelBlueprint q r ->
@@ -241,72 +165,19 @@ requireCursor blueprint freshness =
   case blueprint ^. #cursorAuthority of
     NoQueryCursor ->
       Left (ReadModelDefinitionMissingCursor (blueprint ^. #name) freshness)
-    DurableQueryCursor _ -> Right (blueprintReadModel freshness blueprint)
-
-cursorText :: QueryCursorAuthority -> Text
-cursorText NoQueryCursor = noQueryCursorSentinel
-cursorText (DurableQueryCursor cursor) = cursor
-
-noQueryCursorSentinel :: Text
-noQueryCursorSentinel = "\NULkeiro:no-query-cursor"
-
-legacyConsistency :: QueryFreshness -> ConsistencyMode
-legacyConsistency Immediate = Eventual
-legacyConsistency WaitForHead {} = Strong
-legacyConsistency (WaitForPosition options) = PositionWait options
-
-legacyStrongScope :: QueryFreshness -> StrongScope
-legacyStrongScope (WaitForHead EntireVisibleLog) = EntireLog
-legacyStrongScope (WaitForHead (CategoryVisibleHead category)) = CategoryHead category
-legacyStrongScope _ = EntireLog
-
-legacyHeadScope :: StrongScope -> HeadScope
-legacyHeadScope EntireLog = EntireVisibleLog
-legacyHeadScope (CategoryHead category) = CategoryVisibleHead category
+    DurableQueryCursor _ -> Right (ReadModel blueprint freshness)
 
 -- | The read model's fully-qualified, double-quoted table reference
 -- @"schema"."table"@, for interpolation into the application's projection SQL.
--- Equal to @'Keiro.Connection.qualifyTable' ('schema' rm) ('tableName' rm)@.
 qualifiedTableName :: ReadModel q r -> Text
-qualifiedTableName readModel =
-  qualifyTable (readModel ^. #schema) (readModel ^. #tableName)
+qualifiedTableName model =
+  let blueprint = readModelBlueprint model
+   in qualifyTable (blueprint ^. #schema) (blueprint ^. #tableName)
 
--- | How fresh a read must be before the query runs.
+-- | Parameters for a 'WaitForPosition' query.
 --
--- 'Strong' waits for the model's subscription to reach the visible store head
--- captured at query start according to the model's 'strongScope'. It is intended for
--- asynchronous read models with a worker advancing that subscription cursor;
--- inline-only models should use 'Eventual' because they have no subscription
--- worker to advance while waiting.
--- 'PositionWait' blocks until the projection has caught up to a caller-supplied
--- target log position (or times out). 'Eventual' queries immediately.
-data ConsistencyMode
-  = Strong
-  | Eventual
-  | PositionWait !PositionWaitOptions
-  deriving stock (Generic, Eq, Show)
-
--- | Which log head a 'Strong' read must reach.
---
--- 'EntireLog' captures the newest visible whole-store event and is live only
--- when the model's subscription observes every event. A category subscription should use
--- 'CategoryHead' with its Kiroku category, so unrelated categories cannot hold
--- the read behind forever. A model fed by multiple categories should use
--- 'PositionWait' for an explicit write position or 'EntireLog' with a matching
--- all-stream subscription.
---
--- Kiroku currently does not advance category checkpoints on empty fetches. If it
--- does so in a future release, category-scoped targets may become unnecessary,
--- but the explicit model contract remains valid.
-data StrongScope
-  = EntireLog
-  | CategoryHead !Text
-  deriving stock (Generic, Eq, Show)
-
--- | Parameters for a 'PositionWait' query.
---
--- * 'target' — the 'GlobalPosition' the projection must reach; 'Nothing'
---   skips waiting entirely.
+-- * 'target' — the 'GlobalPosition' the projection must reach. Waiting queries
+--   require a concrete target.
 -- * 'timeoutMicros' — give up after this long with 'ReadModelWaitTimeout'.
 -- * 'pollMicros' — delay between subscription-position checks.
 data PositionWaitOptions = PositionWaitOptions
@@ -316,13 +187,7 @@ data PositionWaitOptions = PositionWaitOptions
   }
   deriving stock (Generic, Eq, Show)
 
--- | Default wait settings used by 'Strong': wait up to five seconds, polling
--- every 10ms, for the visible store head captured at query start.
-defaultStrongWaitOptions :: PositionWaitOptions
-defaultStrongWaitOptions = defaultHeadWaitOptions
-
--- | Default options for a captured-head wait: five seconds total, polling
--- every 10ms. 'WaitForHead' supplies the captured target at execution time.
+-- | Default bounds for a captured head wait.
 defaultHeadWaitOptions :: PositionWaitOptions
 defaultHeadWaitOptions =
   PositionWaitOptions
@@ -331,40 +196,18 @@ defaultHeadWaitOptions =
       pollMicros = 10000
     }
 
--- Published keiro-dsl Language 4 output still names this compatibility surface.
--- Keep it until that frozen read-model generator is retired.
-{-# DEPRECATED ConsistencyMode "Use QueryFreshness. It remains exported while keiro-dsl's Language 4 read-model generator emits it and is removed with that generator in a later major release." #-}
-
-{-# DEPRECATED Strong "Use WaitForHead. Strong is a bounded captured-head wait, not linearizability. It remains exported while keiro-dsl's Language 4 read-model generator emits it and is removed with that generator in a later major release." #-}
-
-{-# DEPRECATED Eventual "Use Immediate. Eventual means only that the query does not wait. It remains exported while keiro-dsl's Language 4 read-model generator emits it and is removed with that generator in a later major release." #-}
-
-{-# DEPRECATED PositionWait "Use WaitForPosition with a concrete target. It remains exported while keiro-dsl's Language 4 read-model generator emits it and is removed with that generator in a later major release." #-}
-
-{-# DEPRECATED StrongScope "Use HeadScope. It remains exported while keiro-dsl's Language 4 read-model generator emits it and is removed with that generator in a later major release." #-}
-
-{-# DEPRECATED EntireLog "Use EntireVisibleLog. It remains exported while keiro-dsl's Language 4 read-model generator emits it and is removed with that generator in a later major release." #-}
-
-{-# DEPRECATED CategoryHead "Use CategoryVisibleHead. It remains exported while keiro-dsl's Language 4 read-model generator emits it and is removed with that generator in a later major release." #-}
-
-{-# DEPRECATED defaultStrongWaitOptions "Use defaultHeadWaitOptions. It remains exported while keiro-dsl's Language 4 read-model generator emits it and is removed with that generator in a later major release." #-}
-
-{-# DEPRECATED subscriptionName "Use ReadModelBlueprint.cursorAuthority and readModelCursorAuthority. It remains exported while keiro-dsl's Language 4 read-model generator emits it and is removed with that generator in a later major release." #-}
-
-{-# DEPRECATED defaultConsistency "Use ReadModelBlueprint builders and readModelDefaultFreshness. It remains exported while keiro-dsl's Language 4 read-model generator emits it and is removed with that generator in a later major release." #-}
-
-{-# DEPRECATED strongScope "Use HeadScope through the ReadModelBlueprint builders. It remains exported while keiro-dsl's Language 4 read-model generator emits it and is removed with that generator in a later major release." #-}
-
 -- | Why a read-model query could not run.
 data ReadModelError
   = -- | No registry row exists for the model. Register it once at projection
-    --       startup with 'registerReadModel' before serving queries.
+    --       startup with Keiro.ReadModel.Rebuild.registerProjectionCatalog.
     ReadModelUnregistered !Text
+  | -- | A predecessor registered the model without a projection catalog.
+    ReadModelRetiredRegistration !Text
   | -- | The registered schema (version or shape hash) differs from the
     --       model's current definition: name, expected vs. found version, then
     --       expected vs. found shape hash. The model must be rebuilt.
     ReadModelStaleSchema !Text !Int !Int !Text !Text
-  | -- | A 'PositionWait' query timed out: model name, target position, and
+  | -- | A 'WaitForPosition' query timed out: model name, target position, and
     --       the last observed subscription position.
     ReadModelWaitTimeout !Text !GlobalPosition !GlobalPosition
   | -- | The model is registered but not 'Live' (e.g. rebuilding or
@@ -377,10 +220,7 @@ data ReadModelError
     ReadModelMissingPosition !Text
   deriving stock (Generic, Eq, Show)
 
--- | Query a read model using its default freshness. The compatibility record
--- representation is decoded by 'readModelDefaultFreshness'; validation and
--- execution preserve the exact legacy behavior for directly constructed 0.11
--- values.
+-- | Query a read model using its default freshness.
 runQuery ::
   (IOE :> es, Store :> es) =>
   Maybe KeiroMetrics ->
@@ -403,22 +243,6 @@ runQueryWithFreshness ::
 runQueryWithFreshness metrics freshness readModel input =
   runValidatedQuery readModel input (waitForFreshness metrics freshness readModel)
 
--- | Query a read model with an explicit 'ConsistencyMode', overriding its
--- default. The override is translated into its exact 'QueryFreshness' and run
--- through the truthful execution path. Waiting overrides on a cursorless model
--- fail fast with 'ReadModelMissingCursor'; models with durable cursors preserve
--- their exact 0.11 behavior.
-runQueryWith ::
-  (IOE :> es, Store :> es) =>
-  Maybe KeiroMetrics ->
-  ConsistencyMode ->
-  ReadModel q r ->
-  q ->
-  Eff es (Either ReadModelError r)
-runQueryWith metrics consistency readModel =
-  runQueryWithFreshness metrics (legacyOverrideFreshness consistency readModel) readModel
-{-# DEPRECATED runQueryWith "Use runQueryWithFreshness. It remains exported while keiro-dsl's Language 4 read-model generator emits the legacy consistency surface and is removed with that generator in a later major release." #-}
-
 runValidatedQuery ::
   (Store :> es) =>
   ReadModel q r ->
@@ -433,7 +257,7 @@ runValidatedQuery readModel input waitAction = do
       waitResult <- waitAction
       case waitResult of
         Left err -> pure (Left err)
-        Right () -> Right <$> runTransaction ((readModel ^. #query) input)
+        Right () -> Right <$> runTransaction ((readModelBlueprint readModel ^. #query) input)
 
 -- | Block until the model's durable cursor has advanced to @targetPosition@,
 -- polling at 'pollMicros' intervals. Returns @Right ()@ once caught up, or
@@ -481,7 +305,7 @@ waitForCursor metrics options readModel cursor targetPosition = do
               -- under a 'Nothing' handle) before surfacing the timeout.
               recordProjectionWaitTimeouts metrics 1
               pure
-                (Left (ReadModelWaitTimeout (readModel ^. #name) targetPosition observed'))
+                (Left (ReadModelWaitTimeout (readModelName readModel) targetPosition observed'))
             else do
               liftIO (threadDelay (options ^. #pollMicros))
               poll started observed'
@@ -495,29 +319,31 @@ ensureReadModel ::
   ReadModel q r ->
   Eff es (Either ReadModelError ())
 ensureReadModel readModel = do
-  found <- lookupReadModel (readModel ^. #name)
+  found <- lookupReadModel (readModelName readModel)
   pure $ case found of
     Just metadata -> validateMetadata readModel metadata
-    Nothing -> Left (ReadModelUnregistered (readModel ^. #name))
+    Nothing -> Left (ReadModelUnregistered (readModelName readModel))
 
 validateMetadata :: ReadModel q r -> ReadModelMetadata -> Either ReadModelError ()
 validateMetadata readModel metadata
-  | metadata ^. #version /= readModel ^. #version =
+  | "$legacy-read-model:" `Text.isPrefixOf` (metadata ^. #rebuildGroupId) =
+      Left (ReadModelRetiredRegistration (readModelName readModel))
+  | metadata ^. #version /= readModelVersion readModel =
       stale
-  | metadata ^. #shapeHash /= readModel ^. #shapeHash =
+  | metadata ^. #shapeHash /= readModelShapeHash readModel =
       stale
   | metadata ^. #status /= Live =
-      Left (ReadModelNotLive (readModel ^. #name) (metadata ^. #status))
+      Left (ReadModelNotLive (readModelName readModel) (metadata ^. #status))
   | otherwise =
       Right ()
   where
     stale =
       Left
         ( ReadModelStaleSchema
-            (readModel ^. #name)
-            (readModel ^. #version)
+            (readModelName readModel)
+            (readModelVersion readModel)
             (metadata ^. #version)
-            (readModel ^. #shapeHash)
+            (readModelShapeHash readModel)
             (metadata ^. #shapeHash)
         )
 
@@ -541,7 +367,7 @@ waitForFreshness metrics requested@(WaitForHead scope) readModel =
       target
 waitForFreshness metrics requested@(WaitForPosition options) readModel =
   case options ^. #target of
-    Nothing -> pure (Left (ReadModelMissingPosition (readModel ^. #name)))
+    Nothing -> pure (Left (ReadModelMissingPosition (readModelName readModel)))
     Just targetPosition ->
       withCursor requested readModel $ \cursor ->
         waitForCursor metrics options readModel cursor targetPosition
@@ -555,15 +381,15 @@ withCursor ::
 withCursor requested readModel action =
   case readModelCursorAuthority readModel of
     NoQueryCursor ->
-      pure (Left (ReadModelMissingCursor (readModel ^. #name) requested))
+      pure (Left (ReadModelMissingCursor (readModelName readModel) requested))
     DurableQueryCursor cursor -> action cursor
 
 readSubscriptionPosition ::
   (Store :> es) =>
   Text ->
   Eff es (Maybe GlobalPosition)
-readSubscriptionPosition subscriptionName =
-  subscriptionPositionFromInventory (SubscriptionName subscriptionName)
+readSubscriptionPosition name =
+  subscriptionPositionFromInventory (SubscriptionName name)
     <$> subscriptionCheckpointInventory
 
 -- | Derive one subscription's durable position from a captured inventory.
@@ -594,7 +420,7 @@ subscriptionPositionFromInventory wanted inventory =
 -- counter is unreachable until an unrelated append lands, while the visible
 -- head is reachable by any caught-up subscription. Kiroku observes this with
 -- one payload-free statement through its public Store effect;
--- @Keiro.ReadModel.Rebuild.finishRebuild@ guards transactionally on the same
+-- Catalog group promotion guards transactionally on the same
 -- visible-head basis.
 storeHeadPosition :: (Store :> es) => Eff es GlobalPosition
 storeHeadPosition = visibleGlobalHeadPosition

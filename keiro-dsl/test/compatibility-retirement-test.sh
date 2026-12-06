@@ -2,11 +2,11 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
-phase="${1:?choose deprecation or removal}"
-case "$phase" in
-  deprecation|removal) ;;
-  *) printf 'unknown retirement phase: %s\n' "$phase" >&2; exit 2 ;;
-esac
+phase="${1:-removal}"
+if [[ "$phase" != removal ]]; then
+  printf 'unsupported retirement proof phase: %s. Run the deprecation proof from Keiro 0.27.0.0.\n' "$phase" >&2
+  exit 2
+fi
 
 scratch_parent="${TMPDIR:-/tmp}"
 scratch="$(mktemp -d "${scratch_parent%/}/keiro-retirement-proof.XXXXXX")"
@@ -100,57 +100,32 @@ refuse ProcessReactionsRequired scaffold "$fixtures/language-6-process-reactions
 refuse ReadModelGroupRequired scaffold "$fixtures/language-6-readmodel-group-required.keiro" --out "$scratch/refused"
 test ! -e "$scratch/refused"
 
-if [[ "$phase" == deprecation ]]; then
-  for version in 1 2 3 4 5; do
-    printf 'language keiro-dsl %s\ncontext old-language\n' "$version" > "$scratch/old.keiro"
-    "$cli" check "$scratch/old.keiro" > "$scratch/stdout" 2> "$scratch/stderr"
-    rg -x 'OK' "$scratch/stdout"
-    rg -F 'warning[DeprecatedLanguageVersion]' "$scratch/stderr"
-  done
-  printf 'context old-language\n' > "$scratch/old.keiro"
-  printf 'service older\nspec old.keiro\n' > "$scratch/old.keiro-workspace"
-  refuse DeprecatedLanguageVersion check "$scratch/old.keiro-workspace" \
-    --deny DeprecatedLanguageVersion --report-out "$scratch/report.json"
-  python3 - "$scratch/report.json" <<'PY'
-import json
-import sys
-from pathlib import Path
-report = json.loads(Path(sys.argv[1]).read_text())
-assert not report["ok"]
-warnings = [item for item in report["diagnostics"] if item["code"] == "DeprecatedLanguageVersion"]
-assert len(warnings) == 1
-warning = warnings[0]
-assert warning["file"].endswith("/old.keiro") or warning["file"] == "old.keiro"
-assert warning["severity"] == "warning" and warning["denied"]
-PY
-else
-  for version in 1 2 3 4 5; do
-    printf 'language keiro-dsl %s\ncontext old-language\n' "$version" > "$scratch/old.keiro"
-    refuse RetiredLanguageVersion check "$scratch/old.keiro" --min-language 6
-  done
-  for command in parse pretty inspect behavior-obligations; do
-    refuse RetiredLanguageVersion "$command" "$scratch/old.keiro"
-  done
+for version in 1 2 3 4 5; do
+  printf 'language keiro-dsl %s\ncontext old-language\n' "$version" > "$scratch/old.keiro"
+  refuse RetiredLanguageVersion check "$scratch/old.keiro" --min-language 6
+done
+for command in parse pretty inspect behavior-obligations; do
+  refuse RetiredLanguageVersion "$command" "$scratch/old.keiro"
+done
 
-  sed '1s/ 6$/ 5/' "$scratch/workspace/domain/process.keiro" > "$scratch/workspace/domain/retired.keiro"
-  printf 'service process-reactions-minimal\nspec domain/process.keiro\nspec domain/retired.keiro\n' > "$scratch/workspace/mixed.keiro-workspace"
-  refuse RetiredLanguageVersion scaffold "$scratch/workspace/mixed.keiro-workspace" --out "$scratch/refused"
-  rg -F 'domain/retired.keiro' "$scratch/stderr"
-  test ! -e "$scratch/refused"
+sed '1s/ 6$/ 5/' "$scratch/workspace/domain/process.keiro" > "$scratch/workspace/domain/retired.keiro"
+printf 'service process-reactions-minimal\nspec domain/process.keiro\nspec domain/retired.keiro\n' > "$scratch/workspace/mixed.keiro-workspace"
+refuse RetiredLanguageVersion scaffold "$scratch/workspace/mixed.keiro-workspace" --out "$scratch/refused"
+rg -F 'domain/retired.keiro' "$scratch/stderr"
+test ! -e "$scratch/refused"
 
-  printf 'context old-language\n' > "$scratch/old.keiro"
-  refuse MissingLanguageDeclaration check "$scratch/old.keiro"
+printf 'context old-language\n' > "$scratch/old.keiro"
+refuse MissingLanguageDeclaration check "$scratch/old.keiro"
 
-  mkdir "$scratch/diff"
-  git -C "$scratch/diff" init -q
-  sed '1s/ 6$/ 5/' "$scratch/aggregate.keiro" > "$scratch/diff/service.keiro"
-  git -C "$scratch/diff" add service.keiro
-  git -C "$scratch/diff" -c user.name=Keiro -c user.email=keiro@example.invalid -c core.hooksPath=/dev/null \
-    -c commit.gpgsign=false commit -qm 'test: record a retired language declaration'
-  cp "$scratch/aggregate.keiro" "$scratch/diff/service.keiro"
-  refuse RetiredLanguageVersion diff "$scratch/diff/service.keiro" --since HEAD
-  rg -F '0.27.0.0' "$scratch/stderr"
-fi
+mkdir "$scratch/diff"
+git -C "$scratch/diff" init -q
+sed '1s/ 6$/ 5/' "$scratch/aggregate.keiro" > "$scratch/diff/service.keiro"
+git -C "$scratch/diff" add service.keiro
+git -C "$scratch/diff" -c user.name=Keiro -c user.email=keiro@example.invalid -c core.hooksPath=/dev/null \
+  -c commit.gpgsign=false commit -qm 'test: record a retired language declaration'
+cp "$scratch/aggregate.keiro" "$scratch/diff/service.keiro"
+refuse RetiredLanguageVersion diff "$scratch/diff/service.keiro" --since HEAD
+rg -F '0.27.0.0' "$scratch/stderr"
 
 refuse_missing_ledger_provenance() {
   local source_path="$1" output="$2" ledger_path="$3" tree_before

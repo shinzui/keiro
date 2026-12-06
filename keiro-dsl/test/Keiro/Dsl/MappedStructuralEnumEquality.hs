@@ -29,14 +29,6 @@ mappedStructuralEnumEqualitySpec = describe "mapped structural enum equality" $ 
     let definitions = NE.toList languageRegistry
     [definition.version | definition <- definitions, runtimeProfileHasCapability definition.runtimeSemanticsProfile StructuralEnumEqualityGuards] `shouldBe` [currentAuthoringLanguageVersion]
     capabilityFoldSegment StructuralEnumEqualityGuards `shouldBe` Nothing
-    source <- fixture
-    forM_ ["4", "5"] $ \version -> do
-      service <- parseChecked (T.replace "language keiro-dsl 6" ("language keiro-dsl " <> version) source)
-      codes service `shouldContain` [AggregateGuardCapabilityUnsupported]
-      wrapped <- parseChecked (T.replace "language keiro-dsl 6" ("language keiro-dsl " <> version) (replaceGuard "(cmd.requiredScope == reg.requiredScope) == true" source))
-      codes wrapped `shouldContain` [AggregateGuardCapabilityUnsupported]
-      literalWrite <- parseChecked (T.replace "language keiro-dsl 6" ("language keiro-dsl " <> version) (T.unlines (filter (not . T.isPrefixOf "    guard ") (T.lines source))))
-      codes literalWrite `shouldContain` [AggregateGuardCapabilityUnsupported]
   it "checks both operators with roots, qualified constructors on either side, and self comparisons" $ do
     source <- fixture
     forM_ [left <> " " <> operator <> " " <> right | operator <- ["==", "!="], (left, right) <- [("cmd.requiredScope", "reg.requiredScope"), ("cmd.requiredScope", "RequiredScope.PipelineScope"), ("RequiredScope.DiagnosticScope", "reg.requiredScope"), ("cmd.requiredScope", "cmd.requiredScope"), ("RequiredScope.PipelineScope", "RequiredScope.DiagnosticScope")]] $ \guardText -> do
@@ -151,10 +143,6 @@ mappedStructuralEnumEqualitySpec = describe "mapped structural enum equality" $ 
       Diff.diffServices service changed `shouldSatisfy` either (const False) (not . null)
     noEquality <- parseChecked (stripGuards source)
     surface noEquality `shouldSatisfy` (not . T.isInfixOf "structural-enum-equality-use:")
-    oldLanguage <- parseChecked (T.replace "language keiro-dsl 6" "language keiro-dsl 5" (stripGuards source))
-    errors oldLanguage `shouldBe` []
-    fingerprint noEquality `shouldBe` fingerprint oldLanguage
-    surface noEquality `shouldBe` surface oldLanguage
     noGuardDiff <- pure (Diff.diffServices noEquality service)
     noGuardDiff `shouldSatisfy` either (const False) (not . null)
     replayImpactServices noEquality service `shouldSatisfy` (/= Right ReplayNeutral)

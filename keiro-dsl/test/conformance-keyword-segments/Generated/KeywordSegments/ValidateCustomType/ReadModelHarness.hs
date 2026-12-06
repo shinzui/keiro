@@ -6,13 +6,13 @@ import Data.Text qualified as T
 import Data.List.NonEmpty qualified as NE
 import Generated.KeywordSegments.ProjectionCatalog qualified as ProjectionCatalog
 import Keiro.Projection.Catalog qualified as Catalog
-import Keiro.ReadModel (ReadModel (..), readModelCursorAuthority, readModelDefaultFreshness)
+import Keiro.ReadModel (readModelCursorAuthority, readModelDefaultFreshness, readModelName, readModelShapeHash)
 
 -- | (fact, expected from notation, actual generated runtime value).
 readModelFacts :: [(String, String, String)]
 readModelFacts =
-  [ ("registryName", "keyword-segments-validate-custom-type", T.unpack validateCustomTypeReadModel.name)
-  , ("shapeHash", "fnv1a:3c07a19c552c3547", T.unpack validateCustomTypeReadModel.shapeHash)
+  [ ("registryName", "keyword-segments-validate-custom-type", T.unpack (readModelName validateCustomTypeReadModel))
+  , ("shapeHash", "fnv1a:3c07a19c552c3547", T.unpack (readModelShapeHash validateCustomTypeReadModel))
   , ("freshness", "WaitForHead EntireVisibleLog", show (readModelDefaultFreshness validateCustomTypeReadModel))
   , ("cursorAuthority", "DurableQueryCursor \"validate-custom-type-writer\"", show (readModelCursorAuthority validateCustomTypeReadModel))
   ]

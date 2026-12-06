@@ -718,7 +718,7 @@ resolveWorkspaceLine workspace n
 -- @validateSpec spec@ attributed to @fp@. Downstream plans use this as the
 -- uniform input type for single-file inputs.
 oneMemberWorkspace :: FilePath -> Spec -> WorkspaceSpec
-oneMemberWorkspace path spec = oneMemberParsedWorkspace path (ParsedSource LegacyUnversioned spec)
+oneMemberWorkspace path spec = oneMemberParsedWorkspace path (ParsedSource (DeclaredLanguage noLoc) spec)
 
 -- | Preserve provenance when adapting one parsed source to workspace consumers.
 oneMemberParsedWorkspace :: FilePath -> ParsedSource -> WorkspaceSpec
@@ -968,7 +968,6 @@ composeWorkspace manifestPath manifest supplied
                     <> "); one semantic graph cannot combine different language contracts"
               }
           ]
-    sourceLanguageLine text LegacyUnversioned = clauseLine "context" text
     sourceLanguageLine _ DeclaredLanguage {languageVersionLoc = Loc lineNumber} = Just lineNumber
 
     declaredContexts = nub [(.context) spec | (_, _, _, spec, _) <- entries]
@@ -1265,7 +1264,7 @@ composeWorkspace manifestPath manifest supplied
 
     effectiveSourceLanguage = case entries of
       (_, _, sourceLanguage, _, _) : _ -> sourceLanguage
-      [] -> LegacyUnversioned
+      [] -> DeclaredLanguage noLoc
 
     manifestLocation loc role = WorkspaceLocation WorkspaceManifestFile (max 1 (unLoc loc)) role
     memberLocation ref found role =
@@ -1425,8 +1424,6 @@ loadWorkspace source manifestPath = do
 -- here until it is added, which is what makes 'relocateLocs' provably total.
 --------------------------------------------------------------------------------
 
-instance HasLocs AdvanceNode
-
 instance HasLocs Aggregate
 
 instance HasLocs AggregateField
@@ -1496,8 +1493,6 @@ instance HasLocs FireDisposition
 instance HasLocs FireNode
 
 instance HasLocs FireOutcome
-
-instance HasLocs HandleNode
 
 instance HasLocs HaskellSource
 
@@ -1655,8 +1650,6 @@ instance HasLocs ScalarLiteral
 instance HasLocs Spec
 
 instance HasLocs StateDecl
-
-instance HasLocs TimerNode
 
 instance HasLocs Transition
 
