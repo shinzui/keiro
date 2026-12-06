@@ -16,6 +16,13 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
   `freshIntegrationEvent` for a new envelope. Record projection distance with
   `recordProjectionGlobalPositionDistance` and update dashboards to
   `keiro.projection.global_position_distance`.
+- **keiro** retires pre-UTF-8 positional manager IDs, the router's positional
+  fallback IDs, and deterministic generation-zero awakeable adoption. Finish
+  or migrate affected in-flight work using 0.27.0.0 before upgrading.
+- **keiro-dsl** requires explicit language, semantic contract, and naming
+  provenance in scaffold ledgers. Use 0.27.0.0 to migrate incomplete ledgers,
+  historical context records before workspace adoption, and historical
+  conformance records before scaffolding.
 
 ## 0.27.0.0 — 2026-12-05
 

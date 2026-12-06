@@ -6,6 +6,19 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- Dispatch uses the current UTF-8 positional manager, target-keyed router,
+  and reaction IDs. Named awakeables allocate fresh IDs in every generation.
+  Finish or migrate work that relies on the retired dispatch IDs or
+  deterministic awakeable adoption using 0.27.0.0.
+- Workflow sleep payloads require an arming generation. Parent-journal child
+  results require a result envelope. Drain or migrate work written with older
+  payloads before upgrading.
+- Use `enqueueProducerEventTx` or `freshIntegrationEvent` in place of
+  `mintIntegrationEvent`. Use `recordProjectionGlobalPositionDistance` in place
+  of `recordProjectionLag`.
+
 ## 0.27.0.0 — 2026-12-05
 
 ### New Features

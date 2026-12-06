@@ -1047,6 +1047,27 @@
       "evidence": "Standalone and workspace readers refuse missing source-language, semantic-contract and naming-edition rows. Workspace adoption refuses a historical context record by name and reads current context history. Explicit predecessor contracts still depend on the old source-language registry."
     },
     {
+      "key": "legacy-conformance-record",
+      "symbols": [
+        "parseLegacyConformancePackageRecord",
+        "ConvertLegacyConformanceLedger"
+      ],
+      "files": [
+        "keiro-dsl/src/Keiro/Dsl/ConformancePackage.hs",
+        "keiro-dsl/src/Keiro/Dsl/SidecarMigration.hs"
+      ],
+      "replacement": "D-based conversion to the current extensible conformance ledger",
+      "disposition": "remove-at-R",
+      "knownDependents": [],
+      "retiredDataContracts": [
+        "pre-ledger conformance package record with whitespace-delimited file rows"
+      ],
+      "coverageMappings": [
+        "ledger"
+      ],
+      "evidence": "An orphaned record with no current ledger refuses before writes even with sidecar migration requested. Current conformance ledgers keep their service-key check and repeatable scaffold behavior."
+    },
+    {
       "key": "old-frontend-and-skeleton-corpora",
       "symbols": [],
       "files": [

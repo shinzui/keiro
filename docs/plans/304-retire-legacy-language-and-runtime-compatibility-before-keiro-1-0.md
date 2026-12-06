@@ -114,6 +114,8 @@ Shared fixture checkpoint (2026-12-06). Move 46 mapped-consumer, publisher, queu
 
 Verification checkpoint (2026-12-06). All 33 auxiliary DSL suites pass. The ordinary suite passes 1,022 examples after correcting the contextual-identifier test to expect the silent Language 6 check. The separate service-package witness test passed in the previous full run and was excluded from the rerun. The static release and deprecation-phase inventory checks pass, and the corpus regenerates both times with the same 48 entries. Final removal-phase verification and performance measurements remain open.
 
+Conformance ledger checkpoint (2026-12-06). The old CLI converted an orphaned package record with `--apply-name-migrations`. The current CLI refuses that record before writing and names 0.27.0.0 for conversion. The focused package tests pass for that refusal, current service-key mismatches, bannerless-file refusal, and repeated workspace package generation. Source archives for `keiro`, `keiro-dsl` and `keiro-test-support` contain the current fixtures and omit the removed runtime and comparison files.
+
 ## Surprises & Discoveries
 
 Discovery (2026-12-06). Language 6 also admits `hospital#transfer` as a workflow's stable name. A CLI check using the current workflow fixture accepted the hash and hyphen variants, and refused an empty name and a colon. `mkWorkflowName` rejects both the hash and the hyphen. The M5 construction change needs to account for both admitted spellings and their persisted lookup keys.

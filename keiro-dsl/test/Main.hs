@@ -12216,160 +12216,44 @@ main = hspec $ do
             (.kind) file == HoleStub
           ]
           `shouldBe` [ConformanceSkipped]
-    -- Migration used to be planned only when the run also planned a conformance
-    -- package, so a spec that stopped generating one left its legacy record
-    -- behind — and unreadable, since the current reader has no legacy parser.
-    -- See ExecPlan 199.
-    it "migrates an orphaned legacy conformance record even with no package planned" $
+    it "refuses an orphaned predecessor conformance record before writing" $
       withTempDirectory "keiro-dsl-orphan-conformance-ledger" $ \out -> do
-        parsed <- parsedSourceOf "test/fixtures/hospital-surge.keiro"
-        let service = checkedSource parsed
-            spec = checkedSpec service
-            ctx = defaultContext (spec.context)
+        let path = "test/fixtures/process-reactions-minimal.keiro"
             orphanDirectory = out </> "keiro-dsl-conformance.standalone.retired-service"
             orphanPath = orphanDirectory </> legacyConformanceRecordFileName
-            -- No --runtime-package, so this run plans no conformance package at
-            -- all: the record below belongs to a package that no longer exists.
-            run apply = do
-              modules <-
-                either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure $
-                  planTestServiceScaffoldWithRuntimePackage Nothing ctx service
-              executeServiceScaffoldWithRuntimePackageAndNameMigrations
-                Nothing
-                apply
-                out
-                False
-                "hospital-surge.keiro"
-                ((.sourceLanguage) parsed)
-                ctx
-                service
-                modules
-        -- Build the orphan from a record the current writer produced, so the
-        -- test exercises the discovery change and not a hand-typed format.
-        withTempDirectory "keiro-dsl-orphan-source" $ \source -> do
-          let sourceRuntime = RuntimePackageName "retired-runtime"
-              sourcePackageRoot = source </> conformancePackageDirectory (StandaloneConformanceService ((.name) ctx))
-          sourceModules <-
-            either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure $
-              planTestServiceScaffoldWithRuntimePackage (Just sourceRuntime) ctx service
-          _ <-
-            executeServiceScaffoldWithRuntimePackageAndNameMigrations
-              (Just sourceRuntime)
-              False
-              source
-              False
-              "hospital-surge.keiro"
-              ((.sourceLanguage) parsed)
-              ctx
-              service
-              sourceModules
-              >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
-          ledger <- TIO.readFile (sourcePackageRoot </> conformanceLedgerFileName)
-          record <-
-            maybe (expectationFailure "conformance ledger did not parse" >> fail "unreachable") pure $
-              parseConformancePackageRecord ledger
-          createDirectoryIfMissing True orphanDirectory
-          TIO.writeFile
-            orphanPath
-            ( T.unlines $
-                [line | line <- T.lines ledger, isGeneratedBannerLine line]
-                  <> [ "schema 1",
-                       "service-key standalone " <> (.name) ctx,
-                       "runtime-package " <> (.unRuntimePackageName) ((.runtimePackage) record),
-                       "facade-module " <> (.facadeModule) record
-                     ]
-                  <> [ "file "
-                         <> (case fileKind of Generated -> "generated"; HoleStub -> "create-once")
-                         <> " "
-                         <> T.pack path
-                     | (fileKind, path) <- (.files) record
-                     ]
-            )
-        refused <- run False
-        refused `shouldSatisfy` \case
-          Left [SidecarMigrationRequired [move]] ->
-            (.moveDisposition) move == ConvertLegacyConformanceLedger
-          _ -> False
-
-        applied <- run True >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
-        map (.moveDisposition) ((.sidecarMoves) applied) `shouldBe` [ConvertLegacyConformanceLedger]
-        doesFileExist orphanPath `shouldReturn` False
-        doesFileExist (orphanDirectory </> conformanceLedgerFileName) `shouldReturn` True
-
-    it "converts a legacy conformance record losslessly and keeps service-key mismatch refusal" $
-      withTempDirectory "keiro-dsl-conformance-ledger-migration" $ \out -> do
-        parsed <- parsedSourceOf "test/fixtures/hospital-surge.keiro"
-        let service = checkedSource parsed
-            spec = checkedSpec service
-            ctx = defaultContext (spec.context)
-            runtimePackage = RuntimePackageName "hospital-runtime"
-            packageRoot = out </> conformancePackageDirectory (StandaloneConformanceService ((.name) ctx))
-            currentPath = packageRoot </> conformanceLedgerFileName
-            legacyPath = packageRoot </> legacyConformanceRecordFileName
-            backupPath = out </> ".keiro-dsl-name-migrations/sidecar-v1" </> conformancePackageDirectory (StandaloneConformanceService ((.name) ctx)) </> legacyConformanceRecordFileName
-        modules <- either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure (planTestServiceScaffoldWithRuntimePackage (Just runtimePackage) ctx service)
-        let run apply =
-              executeServiceScaffoldWithRuntimePackageAndNameMigrations
-                (Just runtimePackage)
-                apply
-                out
-                False
-                "hospital-surge.keiro"
-                ((.sourceLanguage) parsed)
-                ctx
-                service
-                modules
-            renderLegacyKey (WorkspaceConformanceService value) = "workspace " <> value
-            renderLegacyKey (StandaloneConformanceService value) = "standalone " <> value
-            renderLegacyKind Generated = "generated"
-            renderLegacyKind HoleStub = "create-once"
-        _ <- run False >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
-        currentContents <- TIO.readFile currentPath
-        record <- maybe (expectationFailure "fresh conformance ledger did not parse" >> fail "unreachable") pure (parseConformancePackageRecord currentContents)
-        let legacyRecord =
-              conformanceRecordWithFiles
-                [ (fileKind, if path == conformanceLedgerFileName then legacyConformanceRecordFileName else path)
-                | (fileKind, path) <- record.files
-                ]
-                record
-            legacyContents =
-              T.unlines $
-                [line | line <- T.lines currentContents, isGeneratedBannerLine line]
-                  <> [ "schema 1",
-                       "service-key " <> renderLegacyKey ((.serviceKey) legacyRecord),
-                       "runtime-package " <> (.unRuntimePackageName) legacyRecord.runtimePackage,
-                       "facade-module " <> (.facadeModule) legacyRecord
-                     ]
-                  <> ["file " <> renderLegacyKind fileKind <> " " <> T.pack path | (fileKind, path) <- (.files) legacyRecord]
-        renameFile currentPath legacyPath
-        TIO.writeFile legacyPath legacyContents
-        migrationTreeBefore <- treeSnapshot out
-        refused <- run False
-        refused `shouldSatisfy` \case
-          Left [SidecarMigrationRequired [move]] -> (.moveDisposition) move == ConvertLegacyConformanceLedger
-          _ -> False
-        treeSnapshot out `shouldReturn` migrationTreeBefore
-        applied <- run True >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
-        map (.moveDisposition) ((.sidecarMoves) applied) `shouldBe` [ConvertLegacyConformanceLedger]
-        doesFileExist legacyPath `shouldReturn` False
-        TIO.readFile backupPath `shouldReturn` legacyContents
-        migrated <- TIO.readFile currentPath
-        (.serviceKey) <$> parseConformancePackageRecord migrated
-          `shouldBe` Just (StandaloneConformanceService ((.name) ctx))
-
-        TIO.writeFile
-          currentPath
-          ( T.replace
-              ("service-key standalone " <> (.name) ctx)
-              "service-key standalone another-service"
-              migrated
-          )
-        mismatchBefore <- treeSnapshot out
-        mismatch <- run False
-        mismatch `shouldSatisfy` \case
-          Left [ConformancePackageRefusal ConformancePackageRecordMismatch {}] -> True
-          _ -> False
-        treeSnapshot out `shouldReturn` mismatchBefore
+        writeFileWithParents orphanPath $
+          T.unlines
+            [ "schema 1",
+              "service-key standalone retired-service",
+              "runtime-package retired-runtime",
+              "facade-module Generated.Retired.Conformance",
+              "file generated Main.hs"
+            ]
+        before <- treeSnapshot out
+        forM_ [[], ["--apply-name-migrations"]] $ \flags -> do
+          (exitCode, _, standardError) <- runKeiroDsl (["scaffold", path, "--out", out] <> flags)
+          exitCode `shouldSatisfy` (/= ExitSuccess)
+          standardError `shouldContain` legacyConformanceRecordFileName
+          standardError `shouldContain` "use Keiro 0.27.0.0 to migrate it"
+          treeSnapshot out `shouldReturn` before
+    it "refuses a current conformance ledger with a different service key" $
+      withTempDirectory "keiro-dsl-conformance-ledger-service-key" $ \out -> do
+        let path = "test/fixtures/process-reactions-minimal.keiro"
+            args = ["scaffold", path, "--out", out, "--runtime-package", "process-runtime"]
+        (scaffoldCode, standardOut, standardError) <- runKeiroDsl args
+        unless (scaffoldCode == ExitSuccess) (expectationFailure (standardOut <> standardError))
+        spec <- specOf path
+        let key = (defaultContext spec.context).name
+            packageRoot = out </> conformancePackageDirectory (StandaloneConformanceService key)
+            ledgerPath = packageRoot </> conformanceLedgerFileName
+        contents <- TIO.readFile ledgerPath
+        contents `shouldSatisfy` T.isInfixOf ("service-key standalone " <> key)
+        TIO.writeFile ledgerPath (T.replace ("service-key standalone " <> key) "service-key standalone another-service" contents)
+        before <- treeSnapshot out
+        (refusedCode, _, refusedError) <- runKeiroDsl args
+        refusedCode `shouldSatisfy` (/= ExitSuccess)
+        refusedError `shouldContain` "conformance package record belongs to a different service"
+        treeSnapshot out `shouldReturn` before
     it "refuses a bannerless package file before changing any runtime byte" $ do
       withTempDirectory "keiro-dsl-conformance-atomic" $ \out -> do
         parsed <- parsedSourceOf "test/fixtures/hospital-surge.keiro"
@@ -18372,7 +18256,3 @@ wireArmWithTag tag (WireArm ctor _ payload loc) = WireArm ctor tag payload loc
 
 wireEnumWithTag :: T.Text -> WireEnum -> WireEnum
 wireEnumWithTag tag (WireEnum ctor _ loc) = WireEnum ctor tag loc
-
-conformanceRecordWithFiles :: [(ModuleKind, FilePath)] -> ConformancePackageRecord -> ConformancePackageRecord
-conformanceRecordWithFiles files (ConformancePackageRecord schema serviceKey runtimePackage facadeModule _) =
-  ConformancePackageRecord schema serviceKey runtimePackage facadeModule files

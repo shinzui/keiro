@@ -263,9 +263,9 @@ If any old-name sidecar remains, ordinary scaffolding refuses before reading
 history or writing output and lists every required move. Review the list and
 rerun with `--apply-name-migrations`. A lone old file is renamed losslessly; if
 both names exist, the new file stays authoritative and the old bytes move under
-`.keiro-dsl-name-migrations/sidecar-v1/`. A legacy conformance record is
-converted to the current ledger format while its original bytes are retained in
-that backup slot. A further run plans no sidecar moves. The `superseded-by:`
+`.keiro-dsl-name-migrations/sidecar-v1/`. Use Keiro 0.27.0.0 to convert a
+historical conformance record if the package has no current ledger. A further
+run plans no sidecar moves. The `superseded-by:`
 marker remains exclusive to workspace adoption and is never written by a
 sidecar rename.
 

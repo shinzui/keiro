@@ -6,6 +6,15 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- Scaffold ledgers require explicit source-language, semantic-contract, and
+  naming-edition rows. Migrate older ledgers with 0.27.0.0 before rerunning
+  scaffold. Use the same release to migrate a historical context record before
+  workspace adoption or to convert a historical conformance package record.
+- The `LanguageBodyParser` alias and `LanguageDefinition.bodyParser` field are
+  removed. Use the source parser to select the semantic contract and grammar.
+
 ## 0.27.0.0 — 2026-12-05
 
 ### New Features

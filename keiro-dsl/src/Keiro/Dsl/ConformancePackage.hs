@@ -18,7 +18,6 @@ module Keiro.Dsl.ConformancePackage
     conformanceRecordFileName,
     planConformancePackage,
     parseConformancePackageRecord,
-    parseLegacyConformancePackageRecord,
     renderConformancePackageRecord,
     preflightConformancePackage,
     executePreparedConformancePackage,
@@ -393,37 +392,6 @@ parseConformancePackageRecord input = case meaningfulLines input of
                 files = files
               }
         else Nothing
-
--- | Parser for the record format emitted before the ledger rename. It remains
--- exported only so the refuse-then-apply sidecar migration can convert an old
--- record without losing its stale-file history.
-parseLegacyConformancePackageRecord :: Text -> Maybe ConformancePackageRecord
-parseLegacyConformancePackageRecord input = do
-  schema <- exactlyOne [value | ["schema", raw] <- rows, Just value <- [readInt raw]]
-  serviceKey <- exactlyOne [value | "service-key" : rest <- rows, Just value <- [parseServiceKeyWords rest]]
-  runtimePackage <- exactlyOne [value | ["runtime-package", raw] <- rows, Right value <- [mkRuntimePackageName raw]]
-  facadeModule <- exactlyOne [value | ["facade-module", value] <- rows]
-  files <- traverse parseFile [row | row@(keyword : _) <- rows, keyword == "file"]
-  let knownRows = 4 + length files
-  if schema == 1 && knownRows == length rows && safeServiceKey serviceKey && safeConformanceFiles files
-    then
-      Just
-        ConformancePackageRecord
-          { schema = schema,
-            serviceKey = serviceKey,
-            runtimePackage = runtimePackage,
-            facadeModule = facadeModule,
-            files = files
-          }
-    else Nothing
-  where
-    rows = map T.words (meaningfulLines input)
-    parseFile ["file", "generated", path] = Just (Generated, T.unpack path)
-    parseFile ["file", "create-once", path] = Just (HoleStub, T.unpack path)
-    parseFile _ = Nothing
-    readInt raw = case reads (T.unpack raw) of
-      [(value, "")] -> Just value
-      _ -> Nothing
 
 conformanceLedgerHeader :: Text
 conformanceLedgerHeader = "keiro-dsl conformance ledger v1"

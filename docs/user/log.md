@@ -2,7 +2,7 @@
 
 ## 2026-12-06
 
-* **Update**: Document the ledger prerequisites for adopting standalone scaffold history into a workspace.
+* **Update**: Document the ledger prerequisites for workspace adoption and older conformance packages.
 
 * **Update**: Point the generated projection example to the Language 6 catalog proof.
 

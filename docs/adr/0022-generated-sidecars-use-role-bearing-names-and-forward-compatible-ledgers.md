@@ -68,9 +68,10 @@ conformance ledger begins with `keiro-dsl conformance ledger v1`, retains its
 service-key, runtime-package, and facade-module scalar rows, and represents files
 as typed rows with single-line JSON payloads. Unknown row kinds and unknown JSON
 keys are ignored. Known rows still reject corruption, unsafe relative paths,
-case-folded duplicate paths, and a service-key mismatch. A historical
-conformance record is parsed and converted only during the explicit migration;
-its original bytes are preserved in the retirement slot.
+case-folded duplicate paths, and a service-key mismatch. Use the 0.27.0.0
+migration to convert a historical conformance record before scaffolding again.
+If a current conformance ledger already exists, sidecar migration can move the
+duplicate record to the retirement slot without reading it.
 
 Scaffold ledgers must explicitly record source language, semantic contract and
 generated Haskell naming edition. Workspace ledgers contain a separate language
