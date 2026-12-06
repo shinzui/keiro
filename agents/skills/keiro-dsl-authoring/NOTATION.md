@@ -350,10 +350,12 @@ snapshot every 100
 non-empty captured hash. The scaffold derives internal JSON instances and lowers the
 clause to `Every n` or `OnTerminal` plus `defaultStateCodec version`. Runtime stream
 construction proves policy/codec coherence and initial-state encodability. The hash is
-module-qualified Haskell shape data and cannot be derived by `check`: scaffold with a
-placeholder, run `keiro-dsl-conformance-snapshot`, copy the printed live hash into the
-spec, regenerate, and rerun. Snapshot JSON is internal and gated by both codec version
-and shape hash; it is independent of the event wire format. Custom snapshot predicates
+computed from the compiled Haskell shape, so capture the generated stream's
+`StateCodec.shapeHash` and `StateCodec.stateShapeHash` in its conformance test.
+The Language 6 `keiro-dsl-conformance-mapped-register-construction` suite shows
+the captured discriminator and a complete register-file round trip. Runtime
+snapshot admission uses the codec version, register shape and state shape,
+independently of the event wire format. Custom snapshot predicates
 remain hand-owned behavior and are intentionally absent from the notation.
 
 ## process + timer (EP-3)

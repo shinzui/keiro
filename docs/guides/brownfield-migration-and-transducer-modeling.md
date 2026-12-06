@@ -7,7 +7,7 @@ tags: [keiro, brownfield, migration, transducers]
 generated:
   by: human:nadeem
   at: 2026-09-18T04:08:09Z
-timestamp: 2026-10-27T21:15:00Z
+timestamp: 2026-12-06T21:47:25Z
 ---
 
 # Brownfield Migration And Transducer Modeling
@@ -514,21 +514,19 @@ it can never upgrade an opaque declaration.
 The generated module exports `compareWithHistorical`. Compile it in a
 consumer-owned test/executable beside an explicit `HistoricalCodec a` value;
 do not recover historical behavior from today's global `ToJSON`/`FromJSON`
-instances. The repository's complete five-arm example can be run as:
+instances. The release tag `keiro-0.27.0.0` archives the complete five-arm historical
+example. For the current generated event codec and committed wire bytes, run
+the Language 6 aggregate conformance suite.
 
 ```bash
-cabal run keiro-dsl-codec-compare-artifact-info -- \
-  --historical-goldens keiro-dsl/test/conformance-codec-compare/fixtures/artifact-info \
-  --report /tmp/artifact-info-codec-comparison.json
+nix develop -c cabal test keiro-dsl:keiro-dsl-conformance-aggregates-language6
 ```
 
-That deliberate negative example exits 1: its historical codec omits a null
-key and spells one union tag differently. The report classifies both as
-`CodecCompareDifference`, names the first divergent JSON pointer, proves every
-declared optional/null/union branch was exercised, and carries historical-codec,
-binding, canonical-type, and wire-fingerprint provenance. Invalid alleged
-goldens and missing branches use `CodecCompareInvalidInput` and
-`CodecCompareCoverageGap`; neither can disappear into a parity result.
+A historical comparison report identifies the first divergent JSON pointer,
+whether the optional and union branches were exercised, and which codec and
+binding produced the observations. Use that detail to investigate
+`CodecCompareDifference`, `CodecCompareInvalidInput` and
+`CodecCompareCoverageGap` in an application-owned comparison.
 
 For a real migration, continue only when every observation is RFC
 8785-canonical JSON parity and the branch inventory is complete. Otherwise,

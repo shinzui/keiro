@@ -7,7 +7,7 @@ tags: [keiro, read-models, projections, reference]
 generated:
   by: process:codex-cli
   at: 2026-10-11T21:11:39Z
-timestamp: 2026-11-05T15:15:59Z
+timestamp: 2026-12-06T21:47:25Z
 ---
 
 # Read Models And Projections
@@ -795,8 +795,8 @@ The hand-written `jitsureiProjectionCatalog` is executable adoption evidence:
 one catalog drives managed inline application, async application, registration,
 preview, a mixed clear/preserve rebuild, verification failure, fencing, repair,
 resume, and promotion. Its application-owned replay adapter omits the
-live-only side effect. The stable-Language-5
-`keiro-dsl-conformance-projection-catalog` service supplies the generated path:
+live-only side effect. The Language 6
+`keiro-dsl-conformance-projections-language6` suite supplies the generated path:
 it imports only `Generated.CatalogDemo.ProjectionCatalog` and proves the same
 inventory dimensions—four targets, mixed policies, a target dependency, two
 atomic ordered groups, typed inline and async owners, a non-unit mapped query

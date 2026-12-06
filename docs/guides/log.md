@@ -2,6 +2,9 @@
 
 ## 2026-12-06
 
+* **Update**: Point the brownfield codec example to the current Language 6 corpus and its archived comparison in 0.27.0.0.
+
+
 * **Update**: Show the application-owned lookup queries used by the current Jitsurei routers.
 
 

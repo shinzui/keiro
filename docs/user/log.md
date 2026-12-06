@@ -1,6 +1,9 @@
 # Keiro User Documentation Log
 
 ## 2026-12-06
+
+* **Update**: Point the generated projection example to the Language 6 catalog proof.
+
 * **Update**: Record current projection distance and outbox envelope APIs after removing deprecated aliases
 
 ## 2026-12-05

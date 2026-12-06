@@ -9,6 +9,12 @@ Cabal on the same inputs. Every number below comes from a report written by
 reports and full logs stay under `dist-conformance/` (ignored by git) and the
 paths are given so that a later run can be compared with them.
 
+Plan 304 archived the standalone historical comparator and the published
+reservation component. The current pilot selects the Language 6 aggregate
+suite with its committed structural event fixture, and the mapped register
+construction suite. The measurements below used the original targets.
+[Plan 304](../plans/304-retire-legacy-language-and-runtime-compatibility-before-keiro-1-0.md)
+
 ## Summary
 
 - **Phase one (Cabal reuse) is complete.** The hydration probe and the
