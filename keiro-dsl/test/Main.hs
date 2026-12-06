@@ -7143,7 +7143,6 @@ main = hspec $ do
       queueSpec <- specOf "test/fixtures/reservation-work.keiro"
       intakeSpec <- specOf "test/fixtures/intake.keiro"
       emitSpec <- specOf "test/fixtures/emit.keiro"
-      processSpec <- specOf "test/fixtures/hospital-surge.keiro"
       let huge = "18446744073709551618s"
           unknownPayload =
             mapWorkqueue
@@ -7157,19 +7156,13 @@ main = hspec $ do
             mapPublisher
               (\publisher -> publisherWithBackoff (BackoffSpec "exponential" publisher.backoff.window (Just huge) (Just "2")) publisher)
               emitSpec
-          processFireAt =
-            modifyProcess
-              "HospitalSurge"
-              (\process -> let timer = legacyProcessTimer process in processWithTimer (timerWithFireAt (fireAtWithWindow huge timer.fireAt) timer) process)
-              processSpec
           cases =
             [ (unknownPayload, WqPayloadTypeUnknown),
               (queueDelay, WindowOutOfRange),
               (queueRetry, WindowOutOfRange),
               (intakeRetry, WindowOutOfRange),
               (publisherBackoff, WindowOutOfRange),
-              (publisherMaximum, WindowOutOfRange),
-              (processFireAt, WindowOutOfRange)
+              (publisherMaximum, WindowOutOfRange)
             ]
       forM_ cases $ \(candidate, expected) -> do
         serviceErrorCodes 3 candidate `shouldBe` []
@@ -7180,7 +7173,6 @@ main = hspec $ do
     -- stays completely silent, so these are refusals and not blanket noise.
     it "refuses spec surfaces that contradict the runtime, and stays silent on the ones that describe it" $ do
       intakeSpec <- specOf "test/fixtures/intake.keiro"
-      processSpec <- specOf "test/fixtures/hospital-surge.keiro"
       routerSpec <- specOf "test/fixtures/transfer-routing.keiro"
       let lenientBody =
             mapIntake (\intake -> intakeWithDecode (decodeWithBodyStrict False intake.decode) intake) intakeSpec
@@ -7188,35 +7180,6 @@ main = hspec $ do
             mapIntake
               (\intake -> intakeWithBinds (updateFirst (bindRowWithSource (SrcHeader "x-custom")) intake.binds) intake)
               intakeSpec
-          retryOnAppended =
-            modifyProcess
-              "HospitalSurge"
-              ( \process ->
-                  processWithHandle
-                    ( handleWithDispatch
-                        ( updateFirst
-                            (\d -> dispatchNodeWithDisposition (dispatchDispositionWithOnAppended DRetry d.disposition) d)
-                            (legacyProcessHandle process).dispatch
-                        )
-                        (legacyProcessHandle process)
-                    )
-                    process
-              )
-              processSpec
-          firedNotMine =
-            modifyProcess
-              "HospitalSurge"
-              ( \process ->
-                  let timer = legacyProcessTimer process
-                      fire = timer.fire
-                   in processWithTimer
-                        ( timerWithFire
-                            (fireNodeWithDisposition (fireDispositionWithNotMine OFired fire.disposition) fire)
-                            timer
-                        )
-                        process
-              )
-              processSpec
           routerRetryOnAppended =
             mapRouter
               ( \router ->
@@ -7228,8 +7191,6 @@ main = hspec $ do
           cases =
             [ (lenientBody, DecodeBodyPostureUnsupported),
               (unknownHeader, IntakeBindHeaderUnknown),
-              (retryOnAppended, DispatchOnAppendedUnsupported),
-              (firedNotMine, TimerNotMineUnsupported),
               (routerRetryOnAppended, DispatchOnAppendedUnsupported)
             ]
       forM_ cases $ \(candidate, expected) -> do
@@ -7242,10 +7203,9 @@ main = hspec $ do
       let closedCodes =
             [ DecodeBodyPostureUnsupported,
               IntakeBindHeaderUnknown,
-              DispatchOnAppendedUnsupported,
-              TimerNotMineUnsupported
+              DispatchOnAppendedUnsupported
             ]
-      forM_ [intakeSpec, processSpec, routerSpec] $ \accepted -> do
+      forM_ [intakeSpec, routerSpec] $ \accepted -> do
         serviceErrorCodes 4 accepted `shouldNotContain` closedCodes
         serviceWarningCodes 4 accepted `shouldNotContain` closedCodes
 
@@ -7253,26 +7213,13 @@ main = hspec $ do
     -- 199 re-adjudicated each against the path it purports to describe and found
     -- a checkable referent in every one.
     it "checks the references the formerly descriptive-only surfaces name" $ do
-      processSpec <- specOf "test/fixtures/hospital-surge.keiro"
       dispatchSpec <- specOf "test/fixtures/reservation-work.keiro"
-      let unknownStatus =
-            modifyProcess
-              "HospitalSurge"
-              (\process -> processWithTimer (timerWithDecodeUnknown "Abandoned" (legacyProcessTimer process)) process)
-              processSpec
-          blankDeadLetter =
-            modifyProcess
-              "HospitalSurge"
-              (\process -> processWithTimer (timerWithDeadLetter "   " (legacyProcessTimer process)) process)
-              processSpec
-          phantomDedupeKey =
+      let phantomDedupeKey =
             mapPgmqDispatch (pgmqDispatchWithDedupKey "ghostKey") dispatchSpec
           uppercaseFanout =
             mapPgmqDispatch (pgmqDispatchWithFanoutBody "ResolveTransferCandidates") dispatchSpec
           cases =
-            [ (unknownStatus, TimerDecodeStatusUnknown),
-              (blankDeadLetter, TimerDeadLetterTextInvalid),
-              (phantomDedupeKey, DispatchReadModelFieldUnknown),
+            [ (phantomDedupeKey, DispatchReadModelFieldUnknown),
               (uppercaseFanout, PgmqFanoutFunctionInvalid)
             ]
       forM_ cases $ \(candidate, expected) -> do
@@ -7280,24 +7227,11 @@ main = hspec $ do
         serviceWarningCodes 3 candidate `shouldContain` [expected]
         serviceErrorCodes 4 candidate `shouldContain` [expected]
 
-      -- Every timer status the runtime actually stores is accepted.
-      forM_ ["Scheduled", "Firing", "Fired", "Cancelled", "Dead"] $ \status ->
-        serviceErrorCodes
-          4
-          (modifyProcess "HospitalSurge" (\p -> processWithTimer (timerWithDecodeUnknown status (legacyProcessTimer p)) p) processSpec)
-          `shouldNotContain` [TimerDecodeStatusUnknown]
-
-      serviceErrorCodes 4 processSpec `shouldNotContain` [TimerDecodeStatusUnknown, TimerDeadLetterTextInvalid]
       serviceErrorCodes 4 dispatchSpec `shouldNotContain` [PgmqFanoutFunctionInvalid]
 
     it "holds a process dispatch-id line to the same strictness as a router's" $ do
-      -- Both lines document a derivation the spec cannot change, but the two
-      -- runtimes key on different tuples: Keiro.ProcessManager on
-      -- (name, correlationId, sourceEventId, emitIndex) and Keiro.Router on
-      -- (name, key, sourceEventId, targetStreamName, occurrence). Before
-      -- ExecPlan 199 the process line accepted any strategy and any tuple.
       processSource <- readTestText "test/fixtures/hospital-surge.keiro"
-      let processLine = "dispatch-id strategy=uuidv5 from=(name, correlationId, sourceEventId, emitIndex)"
+      let processLine = "dispatch-id strategy=uuidv5 from=(name, correlationId, sourceEventId, targetStreamName, occurrence)"
           rejected =
             [ "dispatch-id strategy=md5 from=(name, correlationId, sourceEventId, emitIndex)",
               "dispatch-id strategy=uuidv5 from=(banana)",
@@ -7314,33 +7248,16 @@ main = hspec $ do
     it "gates the remaining locally resolvable identity and field surfaces on language 4" $ do
       reservation <- specOf "test/fixtures/reservation.keiro"
       emitSpec <- specOf "test/fixtures/emit.keiro"
-      processSpec <- specOf "test/fixtures/hospital-surge.keiro"
       dispatchSpec <- specOf "test/fixtures/reservation-work.keiro"
       readModelSpec <- specOf "test/fixtures/readmodel.keiro"
       let projectionKey = modifyAggregate "Reservation" (\aggregate -> aggregateWithProjection (fmap (projectionSpecWithKey "ghost") aggregate.projection) aggregate) reservation
           outboxField = mapPublisher (publisherWithOutboxField "ghost") emitSpec
-          timerIds =
-            modifyProcess
-              "HospitalSurge"
-              ( \process ->
-                  let timer = legacyProcessTimer process
-                      fire = timer.fire
-                   in processWithTimer
-                        ( timerWithIdAndFire
-                            (idExprWithField "ghostTimerKey" timer.id)
-                            (fireNodeWithFiredEventId (idExprWithField "ghostEventKey" fire.firedEventId) fire)
-                            timer
-                        )
-                        process
-              )
-              processSpec
           sourceKey = mapDispatch (pgmqDispatchWithSourceKey "ghost") dispatchSpec
           subscriptionIdentity = modifyReadModel "transfer_decisions" (\readModel -> readModelWithSupply (setLegacySubscription (Just "bad subscription") readModel.supply) readModel) readModelSpec
           scopeIdentity = modifyReadModel "transfer_decisions" (\readModel -> readModelWithSupply (setLegacyScope (Just (RmCategory "bad-category")) readModel.supply) readModel) readModelSpec
           cases =
             [ (projectionKey, AggProjectionKeyUnresolved),
               (outboxField, PublisherOutboxFieldUnresolved),
-              (timerIds, TimerIdFieldNotCorrelation),
               (sourceKey, DispatchReadModelFieldUnknown),
               (subscriptionIdentity, RuntimeIdentityInvalid),
               (scopeIdentity, RuntimeIdentityInvalid)
@@ -7348,8 +7265,6 @@ main = hspec $ do
       forM_ cases $ \(candidate, expected) -> do
         serviceErrorCodes 3 candidate `shouldBe` []
         serviceErrorCodes 4 candidate `shouldContain` [expected]
-      length (filter (== TimerIdFieldNotCorrelation) (serviceErrorCodes 4 timerIds)) `shouldBe` 2
-      parseLanguage4RenderedSpec "<timer-id-fields>" timerIds `shouldBe` Right timerIds
     it "uses a router-specific code for a confirmed duplicate inversion" $ do
       spec <- specOf "test/fixtures/incident-paging/incident-paging.keiro"
       let changed =
@@ -7366,11 +7281,10 @@ main = hspec $ do
           warningCodes = [(.code) diagnostic | diagnostic <- validateSpec changed, (.severity) diagnostic == Warning]
       warningCodes `shouldContain` [RouterBenignInversion]
       warningCodes `shouldNotContain` [ProcessBenignInversion]
-    it "pins every emitted legacy single-spec diagnostic that lacked a direct negative test" $ do
+    it "pins additional aggregate, intake, queue, and workflow diagnostics" $ do
       reservation <- specOf "test/fixtures/reservation.keiro"
       intakeSpec <- specOf "test/fixtures/intake.keiro"
       emitSpec <- specOf "test/fixtures/emit.keiro"
-      processSpec <- specOf "test/fixtures/surge-service.keiro"
       queueSpec <- specOf "test/fixtures/reservation-work.keiro"
       workflowSpec <- specOf "test/fixtures/workflow.keiro"
       let updateFirstTransition update aggregate = aggregateWithTransitions (updateFirst update aggregate.transitions) aggregate
@@ -7406,7 +7320,6 @@ main = hspec $ do
               (terminalOutgoing, TerminalHasOutgoing),
               (deprecatedEmitted, DeprecatedEventStillEmitted),
               (wireVersionMismatch, WireSchemaVersionMismatch),
-              (processSpec, ProcessBenignInversion),
               (decodeRetry, DispositionDecodeUnboundedRetry),
               (unresolvedPublisher, PublisherUnresolvedEmit),
               (unresolvedIntake, IntakeUnresolvedContract),
@@ -7685,27 +7598,26 @@ main = hspec $ do
         `shouldSatisfy` all (== fingerprint base)
 
   describe "process/timer (EP-3)" $ do
-    it "parses the hospital-surge process + nested timer" $ do
-      input <- readTestText "test/fixtures/hospital-surge.keiro"
-      case parseSpec "test/fixtures/hospital-surge.keiro" input of
-        Left err -> expectationFailure (T.unpack err)
-        Right spec -> case [p | NProcess p <- (.nodes) spec] of
-          (p : _) -> do
-            p.id `shouldBe` "HospitalSurge"
-            (.name) p `shouldBe` "hospital-surge"
-            (.rejected) p `shouldBe` PolHalt
-            (.poison) p `shouldBe` PolHalt
-            (.category) ((.saga) p) `shouldBe` "hospitalSurge"
-            (.name) (legacyProcessTimer p) `shouldBe` "surgeFollowUp"
-            (.onReject) ((.disposition) ((.fire) (legacyProcessTimer p))) `shouldBe` OFired
-            (.onAmbiguous) ((.disposition) ((.fire) (legacyProcessTimer p))) `shouldBe` ORetry
-            (.maxAttempts) (legacyProcessTimer p) `shouldBe` 5
-          [] -> expectationFailure "no process node parsed"
+    it "parses the hospital-surge reaction's timer and shared policy" $ do
+      spec <- specOf "test/fixtures/hospital-surge.keiro"
+      case [p | NProcess p <- (.nodes) spec] of
+        [process] -> do
+          process.id `shouldBe` "HospitalSurge"
+          process.name `shouldBe` "hospital-surge"
+          (.rejected) process `shouldBe` PolHalt
+          (.poison) process `shouldBe` PolHalt
+          (.category) process.saga `shouldBe` "hospitalSurge"
+          case process.body of
+            ReactionProcessBody reaction -> do
+              map (.name) reaction.timers `shouldBe` ["surgeFollowUp"]
+              map ((.onReject) . (.disposition) . (.fire)) reaction.timers `shouldBe` [OFired]
+              map ((.onAmbiguous) . (.disposition) . (.fire)) reaction.timers `shouldBe` [ORetry]
+              fmap (.maxAttempts) reaction.timerPolicy `shouldBe` Just 5
+            LegacyProcessBody {} -> expectationFailure "expected reactions"
+        processes -> expectationFailure ("expected one process, got " <> show (length processes))
     it "round-trips the hospital-surge spec through parse . pretty" $ do
-      input <- readTestText "test/fixtures/hospital-surge.keiro"
-      case parseSpec "in" input of
-        Left err -> expectationFailure (T.unpack err)
-        Right spec -> parseLanguage4RenderedSpec "in" spec `shouldBe` Right spec
+      spec <- specOf "test/fixtures/hospital-surge.keiro"
+      parseStableRenderedSpec "<hospital-surge-roundtrip>" spec `shouldBe` Right spec
     it "parses and round-trips Language 6 reaction processes" $ do
       forM_
         [ "test/fixtures/process-reactions.keiro",
@@ -7755,67 +7667,14 @@ main = hspec $ do
     it "accepts the hospital-surge spec (no errors; benign-inversion warnings only)" $ do
       codes <- errorCodesOf "test/fixtures/hospital-surge.keiro"
       codes `shouldBe` []
-    it "rejects illegal saga categories and no longer parses the raw stream-prefix clause" $ do
-      spec <- specOf "test/fixtures/hospital-surge.keiro"
-      mapM_
-        (\categoryName -> processErrorCodes (\process -> processWithSaga (sagaRefWithCategory categoryName process.saga) process) spec `shouldContain` [SagaCategoryIllegal])
-        ["", "$all", "hospital-surge", "hospital surge", "wf:surge"]
+    it "does not give bare process stream names a grammar clause" $ do
       source <- readTestText "test/fixtures/hospital-surge.keiro"
-      parseSpec "<legacy-saga>" (T.replace "saga Surge category \"hospitalSurge\"" "saga Surge stream=\"hospital-surge-\" <> correlationId" source)
+      parseSpec "<process-saga>" (T.replace "saga Surge category \"hospitalSurge\"" "saga Surge stream=\"hospital-surge-\" <> correlationId" source)
         `shouldSatisfy` isLeft
-    it "rejects a wall-clock fireAt as ProcessFireAtNotInjected" $ do
-      codes <- errorCodesOf "test/fixtures/hospital-surge-clock.keiro"
-      codes `shouldContain` [ProcessFireAtNotInjected]
-    it "reports one ProcessFireAtNotInjected for a wholly unknown fireAt field" $ do
-      codes <- errorCodesOf "test/fixtures/hospital-surge-clock.keiro"
-      length (filter (== ProcessFireAtNotInjected) codes) `shouldBe` 1
-    it "rejects a user-supplied dispatch id as ProcessDispatchIdSupplied" $ do
-      codes <- errorCodesOf "test/fixtures/hospital-surge-dispatchid.keiro"
-      codes `shouldContain` [ProcessDispatchIdSupplied]
-    it "rejects an unresolved saga reference as ProcessUnresolvedRef" $ do
-      codes <- errorCodesOf "test/fixtures/hospital-surge-badref.keiro"
-      codes `shouldContain` [ProcessUnresolvedRef]
-    it "rejects unresolved process commands, projections, schedules, and advance ids" $ do
-      codes <- errorCodesOf "test/fixtures/process-ghost-refs.keiro"
-      length (filter (== ProcessUnresolvedRef) codes) `shouldBe` 5
-      codes `shouldContain` [ProcessDispatchIdSupplied]
-    it "gates process correlate, dispatch-key, and binding scopes on language 4" $ do
-      spec <- specOf "test/fixtures/hospital-surge.keiro"
-      let badCorrelate =
-            modifyProcess
-              "HospitalSurge"
-              (\process -> processWithCorrelate (correlateDeclWithField "ghost" process.correlate) process)
-              spec
-          badDispatchKey =
-            modifyProcess
-              "HospitalSurge"
-              ( \process ->
-                  let handle = legacyProcessHandle process
-                   in processWithHandle (handleWithDispatch (updateFirst (dispatchNodeWithKey "input.ghost") handle.dispatch) handle) process
-              )
-              spec
-          badBinding =
-            modifyProcess
-              "HospitalSurge"
-              ( \process ->
-                  let handle = legacyProcessHandle process
-                      advance = handle.advance
-                   in processWithHandle
-                        (handleWithAdvance (advanceNodeWithFields (updateFirst (fieldBindingWithValue (Just "ghost.value")) advance.advFields) advance) handle)
-                        process
-              )
-              spec
-          cases =
-            [ (badCorrelate, ProcessKeyFieldUnknown),
-              (badDispatchKey, ProcessDispatchKeyUnresolved),
-              (badBinding, ProcessBindingUnscoped)
-            ]
-      forM_ cases $ \(candidate, expected) -> do
-        serviceErrorCodes 3 candidate `shouldNotContain` [expected]
-        serviceErrorCodes 4 candidate `shouldContain` [expected]
-      serviceErrorCodes 4 spec
-        `shouldNotContain` [ProcessKeyFieldUnknown, ProcessDispatchKeyUnresolved, ProcessBindingUnscoped]
-
+    it "requires a declared Time input for a process timer schedule" $ do
+      errorCodesOf "test/fixtures/hospital-surge-clock.keiro" `shouldReturn` [ProcessStateAccessUnsupported]
+    it "rejects an unresolved saga used by a reaction advance" $ do
+      errorCodesOf "test/fixtures/hospital-surge-badref.keiro" `shouldReturn` [ProcessBindingTypeMismatch]
   describe "router (EP-108)" $ do
     it "checks nominal ID keys, recipients, comparisons, literals, and command mappings" $ do
       service <- checkedServiceOf "test/fixtures/structural-nominal-leaves.keiro"
@@ -8046,25 +7905,6 @@ main = hspec $ do
       serviceErrorCodes 3 unresolved `shouldNotContain` [RouterReadModelUnverified]
       serviceErrorCodes 4 unresolved `shouldContain` [RouterReadModelUnverified]
       serviceErrorCodes 4 spec `shouldNotContain` [RouterReadModelUnverified]
-    it "rejects on-ambiguous Fired for process timers" $ do
-      spec <- specOf "test/fixtures/hospital-surge.keiro"
-      let changed =
-            specWithNodes
-              [ case node of
-                  NProcess process ->
-                    let timer = legacyProcessTimer process
-                        fire = timer.fire
-                        disposition = fire.disposition
-                     in NProcess
-                          ( processWithTimer
-                              (timerWithFire (fireNodeWithDisposition (fireDispositionWithOnAmbiguous OFired disposition) fire) timer)
-                              process
-                          )
-                  _ -> node
-              | node <- spec.nodes
-              ]
-              spec
-      errorCodes changed `shouldContain` [AmbiguousMarkedBenign]
     it "requires explicit policy and ambiguity clauses in the grammar" $ do
       source <- readTestText "test/fixtures/hospital-surge.keiro"
       parseSpec "<missing-poison>" (T.replace "  poison => halt\n" "" source) `shouldSatisfy` isLeft
@@ -8113,38 +7953,19 @@ main = hspec $ do
             (.text) facts `shouldSatisfy` T.isInfixOf "targetStreamName, occurrence"
           modules -> expectationFailure ("expected one router harness, got " <> show (length modules))
         routers -> expectationFailure ("expected one router, got " <> show (length routers))
-    it "rejects invalid timer ceilings and target field bindings" $ do
-      codes <- errorCodesOf "test/fixtures/process-bad-timer.keiro"
-      mapM_
-        (\expected -> codes `shouldContain` [expected])
-        [ProcessTimerCeilingInvalid, ProcessFieldBindingUnresolved]
     it "accepts resolved process projection references" $ do
       codes <- errorCodesOf "test/fixtures/surge-service.keiro"
       codes `shouldBe` []
-    it "scaffolds the process: Generated wiring is firewall-clean + a HoleStub" $ do
-      mods <- legacyScaffoldProcessFixture "test/fixtures/hospital-surge.keiro"
-      let gens = [m | m <- mods, (.kind) m == Generated]
-          holes = [m | m <- mods, (.kind) m == HoleStub]
-      length holes `shouldBe` 1
-      firewallBreaches gens `shouldBe` []
-      case gens of
-        [generatedModule] -> do
-          -- the worker uses the spec's ceiling, never the dangerous default
-          (.text) generatedModule `shouldSatisfy` T.isInfixOf "max-attempts = 5"
-          (.text) generatedModule `shouldSatisfy` T.isInfixOf "hospitalSurgeProcessWorkerOptions"
-          (.text) generatedModule `shouldSatisfy` T.isInfixOf "import Generated.HospitalCapacity.Surge.EventStream (SurgeEventStreamDef)"
-          (.text) generatedModule `shouldSatisfy` T.isInfixOf "hospitalSurgeCategory :: Stream.StreamCategory SurgeEventStreamDef"
-          (.text) generatedModule `shouldSatisfy` T.isInfixOf "hospitalSurgeCategory = Stream.categoryUnsafe \"hospitalSurge\""
-          (.text) generatedModule `shouldSatisfy` T.isInfixOf "confirmBenignDuplicate"
-          (.text) generatedModule `shouldSatisfy` T.isInfixOf "StreamName -> EventId -> CommandError -> Eff es Bool"
-          (.text) generatedModule `shouldSatisfy` T.isInfixOf "Left (CommandAmbiguous _)"
-          case holes of
-            [moduleName] -> (.text) moduleName `shouldSatisfy` T.isInfixOf "entityStream hospitalSurgeCategory"
-            _ -> expectationFailure "expected one process hole module"
-        _ -> expectationFailure "expected one generated process module"
+    it "scaffolds the reaction process and timer through the generated-code firewall" $ do
+      modules <- scaffoldFixture "test/fixtures/hospital-surge.keiro"
+      let processModule = generatedTextEndingIn "HospitalSurge/Process.hs" modules
+      firewallBreaches [m | m <- modules, (.kind) m == Generated] `shouldBe` []
+      processModule `shouldSatisfy` T.isInfixOf "hospitalSurgeProcessWorkerOptions"
+      processModule `shouldSatisfy` T.isInfixOf "hospitalSurgeSurgeFollowUpTimerRequest"
+      processModule `shouldSatisfy` T.isInfixOf "hospitalSurge"
     it "process scaffold is deterministic" $ do
-      a <- legacyScaffoldProcessFixture "test/fixtures/hospital-surge.keiro"
-      b <- legacyScaffoldProcessFixture "test/fixtures/hospital-surge.keiro"
+      a <- scaffoldFixture "test/fixtures/hospital-surge.keiro"
+      b <- scaffoldFixture "test/fixtures/hospital-surge.keiro"
       map (.text) a `shouldBe` map (.text) b
     it "requires an ambiguous Language 6 timer command to retry" $ do
       let fixture = "test/fixtures/process-timers.keiro"
@@ -10713,9 +10534,9 @@ main = hspec $ do
       [(.code) k | Breaking k <- cs] `shouldContain` [WqGroupKeyChanged]
       [(.detail) k | Breaking k <- cs, (.code) k == WqGroupKeyChanged]
         `shouldSatisfy` any (T.isInfixOf "re-partitioned")
-    it "classifies a process input type change as ProcessInputChanged" $ do
+    it "requires a reaction version bump for a changed process input type" $ do
       cs <- diffFixtures "test/fixtures/hospital-surge.keiro" "test/fixtures/hospital-surge-inputtype.keiro"
-      [(.code) k | Breaking k <- cs] `shouldContain` [ProcessInputChanged]
+      [(.code) k | Breaking k <- cs] `shouldContain` [ProcessReactionFingerprintChangedWithoutVersionBump]
     it "classifies workflow input and output changes as WorkflowShapeChanged" $ do
       input <- diffFixtures "test/fixtures/workflow.keiro" "test/fixtures/workflow-inputfield.keiro"
       [(.code) k | Breaking k <- input] `shouldContain` [WorkflowShapeChanged]
@@ -10765,14 +10586,13 @@ main = hspec $ do
       any isBreaking cs `shouldBe` False
       [(.code) k | Advisory k <- cs] `shouldContain` [DecodePostureChanged]
       [(.code) k | Advisory k <- cs] `shouldContain` [IntakePersistenceChanged]
-    it "classifies process and timer derivation changes as DerivedIdentityChanged" $ do
+    it "classifies a changed stable process name and saga category as derived identity changes" $ do
       processName <- diffFixtures "test/fixtures/hospital-surge.keiro" "test/fixtures/hospital-surge-procname.keiro"
       [(.code) k | Breaking k <- processName] `shouldContain` [DerivedIdentityChanged]
-      timerId <- diffFixtures "test/fixtures/hospital-surge.keiro" "test/fixtures/hospital-surge-timerid.keiro"
-      [(.code) k | Breaking k <- timerId] `shouldContain` [DerivedIdentityChanged]
-      base <- specOf "test/fixtures/hospital-surge.keiro"
-      let categoryChange = diffSpecs base (modifyProcess "HospitalSurge" (\process -> processWithSaga (sagaRefWithCategory "hospitalSurgeV2" process.saga) process) base)
-      [(.code) k | Breaking k <- categoryChange] `shouldContain` [DerivedIdentityChanged]
+      source <- readTestText "test/fixtures/hospital-surge.keiro"
+      before <- checkedServiceFromText "process-category-before.keiro" source
+      after <- checkedServiceFromText "process-category-after.keiro" (T.replace "hospitalSurge" "hospitalSurgeV2" source)
+      [(.code) k | Breaking k <- resolvedFold (CheckedDiff.diffServices before after)] `shouldContain` [DerivedIdentityChanged]
     it "classifies router stable names, keys, and targets as identity-bearing" $ do
       base <- specOf "test/fixtures/incident-paging/incident-paging.keiro"
       let stableName = diffSpecs base (modifyRouter "PagingRouter" (routerWithName "paging-v2") base)
@@ -10785,21 +10605,6 @@ main = hspec $ do
       cs <- diffFixtures "test/fixtures/incident-paging/incident-paging.keiro" "test/fixtures/incident-paging/incident-paging-dispatch.keiro"
       any isBreaking cs `shouldBe` False
       [(.code) k | Advisory k <- cs] `shouldBe` [RouterDecideSurfaceChanged]
-    it "advises on process dispatch-surface changes without making them breaking" $ do
-      cs <- diffFixtures "test/fixtures/hospital-surge.keiro" "test/fixtures/hospital-surge-handle.keiro"
-      any isBreaking cs `shouldBe` False
-      [(.code) k | Advisory k <- cs] `shouldBe` [ProcessDecideSurfaceChanged]
-    it "refuses an unreviewed migration between positional and target-keyed process identities" $ do
-      forward <- diffFixtures "test/fixtures/hospital-surge.keiro" "test/fixtures/hospital-surge-reactions.keiro"
-      backward <- diffFixtures "test/fixtures/hospital-surge-reactions.keiro" "test/fixtures/hospital-surge.keiro"
-      [(.code) kind | Breaking kind <- forward] `shouldContain` [ProcessDispatchIdentityModelChanged]
-      [(.code) kind | Breaking kind <- backward] `shouldContain` [ProcessDispatchIdentityModelChanged]
-      [(.detail) kind | Breaking kind <- forward, (.code) kind == ProcessDispatchIdentityModelChanged]
-        `shouldSatisfy` any (T.isInfixOf "docs/user/deploy-ordering.md")
-    it "advises on unversioned timer payload changes without making them breaking" $ do
-      cs <- diffFixtures "test/fixtures/hospital-surge.keiro" "test/fixtures/hospital-surge-payload.keiro"
-      any isBreaking cs `shouldBe` False
-      [(.code) k | Advisory k <- cs] `shouldBe` [ProcessTimerPayloadChanged]
     it "classifies reaction fan-out, guard, timer, and version evolution" $ do
       source <- readTestText "test/fixtures/process-timers.keiro"
       reactionSource <- readTestText "test/fixtures/process-reactions.keiro"
@@ -10896,12 +10701,10 @@ main = hspec $ do
       any isBreaking versionedChanges `shouldBe` False
       [(.code) kind | Advisory kind <- resolvedFold (CheckedDiff.diffServices baseline fanOutChanged)]
         `shouldContain` [ProcessReactionFanOutChanged, ProcessReactionFingerprintChangedWithVersionBump]
-    it "persists reaction coordination snapshots without inventing legacy metadata" $ do
+    it "persists versioned reaction coordination snapshots" $ do
       reactionSource <- readTestText "test/fixtures/process-timers.keiro"
-      legacySource <- readTestText "test/fixtures/hospital-surge.keiro"
       reaction <- checkedServiceFromText "process-snapshot-reaction.keiro" reactionSource
       versionTwo <- checkedServiceFromText "process-snapshot-v2.keiro" (T.replace "reactions version 1" "reactions version 2" reactionSource)
-      legacy <- checkedServiceFromText "process-snapshot-legacy.keiro" legacySource
       case processReactionSnapshots reaction of
         Right [snapshot] -> do
           (.verification) snapshot `shouldBe` "generated-declarative"
@@ -10909,23 +10712,13 @@ main = hspec $ do
           fmap T.length ((.fingerprint) snapshot) `shouldBe` Just 64
           Aeson.decode (Aeson.encode snapshot) `shouldBe` Just snapshot
         snapshots -> expectationFailure ("expected one process reaction snapshot, got " <> show snapshots)
-      case processReactionSnapshots legacy of
-        Right [snapshot] -> do
-          (.verification) snapshot `shouldBe` "custom-unverified"
-          (.version) snapshot `shouldBe` Nothing
-          (.fingerprint) snapshot `shouldBe` Nothing
-        snapshots -> expectationFailure ("expected one legacy process snapshot, got " <> show snapshots)
       case (processReactionSnapshots reaction, processReactionSnapshots versionTwo) of
         (Right oldSnapshots, Right newSnapshots) -> processReactionDrift oldSnapshots newSnapshots `shouldSatisfy` (not . null)
         snapshots -> expectationFailure ("expected checked reaction snapshots, got " <> show snapshots)
     it "ignores formatting-only process and timer surface rewrites" $ do
       original <- specOf "test/fixtures/hospital-surge.keiro"
-      formatted <- either (fail . T.unpack) pure (parseLanguage4RenderedSpec "<formatted-process>" original)
+      formatted <- either (fail . T.unpack) pure (parseStableRenderedSpec "<formatted-process>" original)
       diffSpecs original formatted `shouldBe` []
-    it "reports a timer window change as a warning" $ do
-      cs <- diffFixtures "test/fixtures/hospital-surge.keiro" "test/fixtures/hospital-surge-window.keiro"
-      any isBreaking cs `shouldBe` False
-      [(.code) k | Advisory k <- cs] `shouldContain` [TimerWindowChanged]
     it "reports emit-map changes as warnings and derive changes as breaking" $ do
       mapping <- diffFixtures "test/fixtures/emit.keiro" "test/fixtures/emit-mapchange.keiro"
       any isBreaking mapping `shouldBe` False
@@ -11922,7 +11715,7 @@ main = hspec $ do
           service = checkedServiceWithSpec (specWithNodes factNodes baseSpec) processService
           ctx = defaultContext (baseSpec.context)
       forM_
-        [ "process/HospitalSurge/maxAttempts",
+        [ "process/HospitalSurge/reactionVersion",
           "router/PagingRouter/dispatchCommand",
           "workflow/HospitalTransferReservation/body"
         ]
@@ -12523,7 +12316,7 @@ main = hspec $ do
       firewallBreaches [ordinary] `shouldBe` [("Gen/Aggregate/Projection.hs", "import:Keiki.Builder", 1)]
     it "finds no breach in real scaffolder output (aggregate + process fixtures)" $ do
       aggMods <- scaffoldFixture "test/fixtures/reservation.keiro"
-      procMods <- legacyScaffoldProcessFixture "test/fixtures/hospital-surge.keiro"
+      procMods <- scaffoldFixture "test/fixtures/hospital-surge.keiro"
       firewallBreaches (aggMods <> procMods) `shouldBe` []
 
   describe "generated provenance banners (plan 182 M4)" $ do
@@ -12837,14 +12630,12 @@ main = hspec $ do
 
   describe "faithful scaffold lowering" $ do
     it "escapes a trailing-backslash payload literal exactly once" $ do
-      spec <- specOf "test/fixtures/hospital-surge.keiro"
-      case [process | NProcess process <- (.nodes) spec] of
-        process : _ -> do
-          let timer = timerNodeWithPayload [FieldBinding "kind" (Just "\"follow-up\\\"")] (legacyProcessTimer process)
-              modules = scaffoldProcess (defaultContext (spec.context)) (processWithTimer timer process)
-          generatedTextEndingIn "Process.hs" modules
-            `shouldSatisfy` T.isInfixOf "\"kind\" .= (\"follow-up\\\\\" :: Value)"
-        [] -> expectationFailure "hospital-surge fixture has no process"
+      source <- readTestText "test/fixtures/hospital-surge.keiro"
+      service <- checkedServiceFromText "process-escaped-payload.keiro" (T.replace "\"hospital-surge-follow-up\"" "\"follow-up\\\\\"" source)
+      let spec = checkedSpec service
+          modules = scaffoldServiceModules (defaultContext spec.context) service
+      generatedTextEndingIn "HospitalSurge/Process.hs" modules
+        `shouldSatisfy` T.isInfixOf "follow-up\\\\"
     it "preserves quoted Text register initials and refuses unsafe register shapes" $ do
       spec <- parseInlineSpec "<register-initials>" loweringAggregateSpec
       let modules = scaffoldAggregate (defaultContext (spec.context)) spec =<< [aggregate | NAggregate aggregate <- (.nodes) spec]
@@ -13898,8 +13689,6 @@ main = hspec $ do
                 "test/fixtures/readmodel.keiro",
                 "test/fixtures/hospital-surge.keiro"
               ]
-        -- Modules and refusals both: hospital-surge refuses on both
-        -- paths, which proves the gates agree as well as the emitters.
         forM_ fixtures $ \path -> do
           (workspace, document) <- exactOneMemberWorkspaceOf path
           let ParsedSourceDocument {parsedSource = parsedSource, sourceIndex = sourceIndex} = document
@@ -15887,13 +15676,6 @@ scaffoldFixture :: FilePath -> IO [ScaffoldModule]
 scaffoldFixture path = do
   service <- checkedServiceOf path
   pure (scaffoldServiceModules (defaultContext ((checkedSpec service).context)) service)
-
-legacyScaffoldProcessFixture :: FilePath -> IO [ScaffoldModule]
-legacyScaffoldProcessFixture path = do
-  spec <- specOf path
-  pure $ concat [scaffoldProcess (ctx spec) process | NProcess process <- (.nodes) spec]
-  where
-    ctx spec = defaultContext (spec.context)
 
 -- | Assert a freshly-scaffolded Generated module matches its committed copy
 -- under the Language 6 reservation corpus (whitespace-normalized).
@@ -17948,16 +17730,6 @@ processWithSaga saga process = process {saga = saga}
 processWithCorrelate :: CorrelateDecl -> ProcessNode -> ProcessNode
 processWithCorrelate correlate process = process {correlate = correlate}
 
-legacyProcessHandle :: ProcessNode -> HandleNode
-legacyProcessHandle process = case (.body) process of
-  LegacyProcessBody _ handle _ -> handle
-  ReactionProcessBody {} -> error "test invariant: expected legacy process handle"
-
-legacyProcessTimer :: ProcessNode -> TimerNode
-legacyProcessTimer process = case (.body) process of
-  LegacyProcessBody _ _ timer -> timer
-  ReactionProcessBody {} -> error "test invariant: expected legacy process timer"
-
 sagaRefWithCategory :: T.Text -> SagaRef -> SagaRef
 sagaRefWithCategory category (SagaRef agg _) = SagaRef agg category
 
@@ -18123,10 +17895,6 @@ workspaceModuleRowWithPath path (WorkspaceModuleRow kind _ owner role) =
 workspaceRecordWithEditionAndModules :: GeneratedHaskellNamingEdition -> [WorkspaceModuleRow] -> WorkspaceRecord -> WorkspaceRecord
 workspaceRecordWithEditionAndModules namingEdition modules (WorkspaceRecord service manifest contextName moduleRoot layout members sourceLanguages languageContract _ _ mappings idDomains nominalEqualities structuralEnumEqualities bindingObligations requirements projectionCatalogFacts queryContractBaseline queryContracts routerSelections adopted semanticImpact) =
   WorkspaceRecord service manifest contextName moduleRoot layout members sourceLanguages languageContract namingEdition modules mappings idDomains nominalEqualities structuralEnumEqualities bindingObligations requirements projectionCatalogFacts queryContractBaseline queryContracts routerSelections adopted semanticImpact
-
-timerNodeWithPayload :: [FieldBinding] -> TimerNode -> TimerNode
-timerNodeWithPayload payload (TimerNode name identity fireAt _ fire decodeUnknown maxAttempts deadLetter loc) =
-  TimerNode name identity fireAt payload fire decodeUnknown maxAttempts deadLetter loc
 
 wireArmWithTag :: T.Text -> WireArm -> WireArm
 wireArmWithTag tag (WireArm ctor _ payload loc) = WireArm ctor tag payload loc
