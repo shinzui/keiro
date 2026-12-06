@@ -52,6 +52,8 @@ class CompatibilityRetirementTest(unittest.TestCase):
 
     def test_removal_refuses_residual_old_invocations_and_unpublished_deprecation(self):
         self.manifest["phase"] = "removal"
+        publication = self.manifest["releases"]["deprecation"]
+        self.manifest["releases"]["deprecation"] = {"plannedVersion": publication["plannedVersion"]}
         errors = self.errors("removal")
         self.assertTrue(any(error.startswith("retired invocation ") for error in errors))
         self.assertTrue(any(error.startswith("planned coverage mapping:") for error in errors))

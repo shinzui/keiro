@@ -1,0 +1,100 @@
+Using saved setting for 'extra-substituters = https://shinzui.cachix.org' from ~/.local/share/nix/trusted-settings.json.
+Using saved setting for 'extra-trusted-public-keys = shinzui.cachix.org-1:QEmAoJrA9WwLP0uxfDgktLi2BRrcvQQWdz8NzcMg4/E=' from ~/.local/share/nix/trusted-settings.json.
+
+keiro-core-0.27.0.0 2026-12-06T08:23:22Z
+Uploading dist-release/0.27.0.0/keiro-core-0.27.0.0.tar.gz...
+Package successfully published. You can now view it at
+'https://hackage.haskell.org/package/keiro-core-0.27.0.0'.
+Uploading documentation
+dist-release/0.27.0.0/keiro-core-0.27.0.0-docs.tar.gz...
+Package documentation successfully published. You can now view it at
+'https://hackage.haskell.org/package/keiro-core-0.27.0.0'.
+
+keiro-0.27.0.0 2026-12-06T08:23:24Z
+Uploading dist-release/0.27.0.0/keiro-0.27.0.0.tar.gz...
+Package successfully published. You can now view it at
+'https://hackage.haskell.org/package/keiro-0.27.0.0'.
+Uploading documentation dist-release/0.27.0.0/keiro-0.27.0.0-docs.tar.gz...
+Package documentation successfully published. You can now view it at
+'https://hackage.haskell.org/package/keiro-0.27.0.0'.
+
+keiro-pgmq-0.27.0.0 2026-12-06T08:23:28Z
+Uploading dist-release/0.27.0.0/keiro-pgmq-0.27.0.0.tar.gz...
+Package successfully published. You can now view it at
+'https://hackage.haskell.org/package/keiro-pgmq-0.27.0.0'.
+Uploading documentation
+dist-release/0.27.0.0/keiro-pgmq-0.27.0.0-docs.tar.gz...
+Package documentation successfully published. You can now view it at
+'https://hackage.haskell.org/package/keiro-pgmq-0.27.0.0'.
+
+keiro-migrations-0.27.0.0 2026-12-06T08:23:29Z
+Uploading dist-release/0.27.0.0/keiro-migrations-0.27.0.0.tar.gz...
+Package successfully published. You can now view it at
+'https://hackage.haskell.org/package/keiro-migrations-0.27.0.0'.
+Uploading documentation
+dist-release/0.27.0.0/keiro-migrations-0.27.0.0-docs.tar.gz...
+Package documentation successfully published. You can now view it at
+'https://hackage.haskell.org/package/keiro-migrations-0.27.0.0'.
+
+keiro-test-support-0.27.0.0 2026-12-06T08:23:30Z
+Uploading dist-release/0.27.0.0/keiro-test-support-0.27.0.0.tar.gz...
+Package successfully published. You can now view it at
+'https://hackage.haskell.org/package/keiro-test-support-0.27.0.0'.
+Uploading documentation
+dist-release/0.27.0.0/keiro-test-support-0.27.0.0-docs.tar.gz...
+Error: cabal: '/Users/shinzui/.nix-profile/bin/curl' exited with an error:
+curl: (92) HTTP/2 stream 1 reset by server (error 0x1 PROTOCOL_ERROR)
+
+Verified Hackage source archive and documentation index for keiro-core-0.27.0.0
+Verified Hackage source archive and documentation index for keiro-0.27.0.0
+Verified Hackage source archive and documentation index for keiro-pgmq-0.27.0.0
+Verified Hackage source archive and documentation index for keiro-migrations-0.27.0.0
+Verified Hackage source archive and documentation index for keiro-test-support-0.27.0.0
+Using saved setting for 'extra-substituters = https://shinzui.cachix.org' from ~/.local/share/nix/trusted-settings.json.
+Using saved setting for 'extra-trusted-public-keys = shinzui.cachix.org-1:QEmAoJrA9WwLP0uxfDgktLi2BRrcvQQWdz8NzcMg4/E=' from ~/.local/share/nix/trusted-settings.json.
+
+keiro-dsl-0.27.0.0 2026-12-06T08:24:46Z
+Uploading dist-release/0.27.0.0/keiro-dsl-0.27.0.0.tar.gz...
+Package successfully published. You can now view it at
+'https://hackage.haskell.org/package/keiro-dsl-0.27.0.0'.
+Uploading documentation
+dist-release/0.27.0.0/keiro-dsl-0.27.0.0-docs.tar.gz...
+Package documentation successfully published. You can now view it at
+'https://hackage.haskell.org/package/keiro-dsl-0.27.0.0'.
+
+keiro-ops-0.27.0.0 2026-12-06T08:24:50Z
+Uploading dist-release/0.27.0.0/keiro-ops-0.27.0.0.tar.gz...
+Package successfully published. You can now view it at
+'https://hackage.haskell.org/package/keiro-ops-0.27.0.0'.
+Uploading documentation
+dist-release/0.27.0.0/keiro-ops-0.27.0.0-docs.tar.gz...
+Package documentation successfully published. You can now view it at
+'https://hackage.haskell.org/package/keiro-ops-0.27.0.0'.
+
+keiro-ops-http-0.27.0.0 2026-12-06T08:24:51Z
+Uploading dist-release/0.27.0.0/keiro-ops-http-0.27.0.0.tar.gz...
+Package successfully published. You can now view it at
+'https://hackage.haskell.org/package/keiro-ops-http-0.27.0.0'.
+Uploading documentation
+dist-release/0.27.0.0/keiro-ops-http-0.27.0.0-docs.tar.gz...
+Package documentation successfully published. You can now view it at
+'https://hackage.haskell.org/package/keiro-ops-http-0.27.0.0'.
+200 https://hackage.haskell.org/package/keiro-core-0.27.0.0
+200 https://hackage.haskell.org/package/keiro-core-0.27.0.0/docs/doc-index.html
+200 https://hackage.haskell.org/package/keiro-0.27.0.0
+200 https://hackage.haskell.org/package/keiro-0.27.0.0/docs/doc-index.html
+200 https://hackage.haskell.org/package/keiro-pgmq-0.27.0.0
+200 https://hackage.haskell.org/package/keiro-pgmq-0.27.0.0/docs/doc-index.html
+200 https://hackage.haskell.org/package/keiro-migrations-0.27.0.0
+200 https://hackage.haskell.org/package/keiro-migrations-0.27.0.0/docs/doc-index.html
+200 https://hackage.haskell.org/package/keiro-test-support-0.27.0.0
+200 https://hackage.haskell.org/package/keiro-test-support-0.27.0.0/docs/doc-index.html
+200 https://hackage.haskell.org/package/keiro-dsl-0.27.0.0
+200 https://hackage.haskell.org/package/keiro-dsl-0.27.0.0/docs/doc-index.html
+200 https://hackage.haskell.org/package/keiro-ops-0.27.0.0
+200 https://hackage.haskell.org/package/keiro-ops-0.27.0.0/docs/doc-index.html
+200 https://hackage.haskell.org/package/keiro-ops-http-0.27.0.0
+200 https://hackage.haskell.org/package/keiro-ops-http-0.27.0.0/docs/doc-index.html
+Verified Hackage source archive and documentation index for keiro-dsl-0.27.0.0
+Verified Hackage source archive and documentation index for keiro-ops-0.27.0.0
+Verified Hackage source archive and documentation index for keiro-ops-http-0.27.0.0

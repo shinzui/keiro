@@ -71,23 +71,23 @@ Every old test of functionality that remains supported must be migrated to Langu
 
 Every known consumer will be asked to migrate to Language 6 soon, during the preparation/deprecation period. Consumer readiness includes both source/API migration and a decision about existing data and in-flight work. An updated language declaration alone does not migrate stored data. Release R requires a fresh supported environment or an explicit application-owned migration/rebuild into its current data contract; it does not promise a seamless upgrade for old histories. Producing the migration requests and readiness inventory is in scope; sending notices, changing consumer checkouts, deployment, and data deletion are separate actions.
 
-The implementation has reached deprecation preparation. Package publication is the gate between that work and removal. Package mergers and general build-system replacement are outside this plan. The separately authored [Plan 305](305-reuse-dsl-conformance-builds-and-pilot-buck2.md) concerns build reuse; this plan reduces the obsolete work those builds would otherwise perform. Reuse its measurement tooling if implemented, but do not make retirement depend on its optional Buck2 experiment. If its selected codec-comparison target is retired here, record a current-contract replacement before either plan claims that workload as acceptance evidence.
+Keiro `0.27.0.0` completes the deprecation release boundary. Package mergers and general build-system replacement are outside this plan. The separately authored [Plan 305](305-reuse-dsl-conformance-builds-and-pilot-buck2.md) concerns build reuse; this plan reduces the obsolete work those builds would otherwise perform. Reuse its measurement tooling if implemented, but do not make retirement depend on its optional Buck2 experiment. If its selected codec-comparison target is retired here, record a current-contract replacement before either plan claims that workload as acceptance evidence.
 
 
 ## Progress
 
 
 - [ ] M1: Inventory exact compatibility implementations, data contracts, test functions, consumers, and baseline compile/test costs.
-- [ ] M2: Finalize Language 6, including refusal or explicit support of the legacy-shaped source forms its parser still admits, specify the supported data baseline, prepare deprecation release D and requests for every known consumer to migrate soon.
+- [x] M2: Finalize Language 6, including refusal or explicit support of the legacy-shaped source forms its parser still admits, specify the supported data baseline, prepare deprecation release D and requests for every known consumer to migrate soon.
 - [ ] M3: Migrate every retained function's old test to Language 6 and consolidate redundant generated corpora; record consumer readiness.
-- [ ] Release boundary: record D publication and its source/data cutoff guidance before removal.
+- [x] Release boundary: record D publication and its source/data cutoff guidance before removal.
 - [ ] M4: Remove Languages 1–5 and unversioned execution, old Spec-only entry points, and exclusive legacy generator branches.
 - [ ] M5: Consolidate public runtime APIs, removing their obsolete implementations.
 - [ ] M6: End retired data support; delete historical readers, coverage, comparison harnesses, and recurring old-release gates while retaining current-contract replay/recovery coverage.
 - [ ] M7: Verify current-only coverage and actual compile/test work reduction, prepare release R, and distill the final policy into ADRs.
 
 
-Implementation handoff (2026-12-05). [The retirement inventory](../maintenance/pre-1.0-compatibility-retirement.json) records 48 verified mappings and two planned mappings, the baseline costs, and 23 prepared consumer requests. The new aggregate and projection drivers cover nine Language 6 fixtures in two Cabal components. Verify and publish D with the cutoff guidance. The shared frontend assertion audit and repeatable Language 6 service-package proof remain required before removal, alongside D publication.
+Implementation handoff (2026-12-06). The retirement inventory records 48 verified mappings and two planned mappings, the baseline costs, and 23 prepared consumer requests. The new aggregate and projection drivers cover nine Language 6 fixtures in two Cabal components. The shared frontend assertion audit and repeatable Language 6 service-package proof remain required before removal. [Retirement inventory](../maintenance/pre-1.0-compatibility-retirement.json)
 
 
 ## Surprises & Discoveries
@@ -213,6 +213,11 @@ The first ordinary suite run executed 1,028 examples and found one failure in th
 Hackage reports `0.26.0.0` for all eight release packages and no `0.27.0.0` entry. The upstream tags have no `0.27.0.0` matches. D publication and its cutoff guidance remain required before removal.
 
 The uninterrupted `just verify` run on the `d4a87494` implementation passed all 72 DSL suites, including 1,028 main-suite examples, plus the runtime, migration, source inventory, and recovery proofs. It used the local PostgreSQL socket and mounted the producer topology goldens in the HTTP test. The PGMQ suite reported two existing pending cases for transient polling fault injection and the optional pg_partman installation. The separate deprecation CLI proof passed, including rejection of a Language 6 timer marked `on-ambiguous Fired`. A subsequent `just corpus-regen` run produced no changes across 85 entries. This certifies local correctness for the current preparation checkpoint. The versioned D candidate still needs its release gate.
+
+
+Release checkpoint (2026-12-06). Hackage published all eight source packages and their documentation for `0.27.0.0`. The release gate reused the candidate's passing correctness and five benchmark receipts and recorded the successful inbox and command retries. The first attempt recorded inconclusive inbox measurements and a command reference assertion failure. Native Nix checks passed. The isolated consumer passed with the staged archives and with all eight packages installed from HTTPS Hackage. The release notes announce the source and data cutoff before `0.28.0.0`. [Accepted gate](../../keiro/bench/results/release-gates/20261206T075703Z-b9a12f0b-manifest.json), [first attempt](../../keiro/bench/results/release-gates/0.27.0.0-publication/gate-attempt-1-transcript.log), [published consumer](../../keiro/bench/results/release-gates/0.27.0.0-publication/published-result.json), [release notes](https://github.com/shinzui/keiro/releases/tag/keiro-0.27.0.0), [cutoff guide](../guides/migrating-keiro-pre-1.0-compatibility.md)
+
+Recording D exposed a test that relied on the repository's deprecation release being unpublished. The test now supplies a planned release row so it continues to verify the missing-publication diagnostic.
 
 
 ## Context and Orientation

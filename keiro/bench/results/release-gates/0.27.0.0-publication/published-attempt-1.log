@@ -1,0 +1,9 @@
+Using saved setting for 'extra-substituters = https://shinzui.cachix.org' from ~/.local/share/nix/trusted-settings.json.
+Using saved setting for 'extra-trusted-public-keys = shinzui.cachix.org-1:QEmAoJrA9WwLP0uxfDgktLi2BRrcvQQWdz8NzcMg4/E=' from ~/.local/share/nix/trusted-settings.json.
+python3 scripts/release_consumer.py published
++ cabal --config-file=/Users/shinzui/Keikaku/bokuno/keiro/dist-release/0.27.0.0/consumer-published/cabal.config update
++ cabal --config-file=/Users/shinzui/Keikaku/bokuno/keiro/dist-release/0.27.0.0/consumer-published/cabal.config build all --dry-run
+Waiting for the published cohort in the Hackage index (1/30).
++ cabal --config-file=/Users/shinzui/Keikaku/bokuno/keiro/dist-release/0.27.0.0/consumer-published/cabal.config update
+release consumer: Consumer command failed (1); see /Users/shinzui/Keikaku/bokuno/keiro/dist-release/0.27.0.0/consumer-published/proof.log
+error: recipe `release-consumer` failed on line 47 with exit code 1
