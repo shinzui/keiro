@@ -7,7 +7,7 @@ tags: [keiro, routers, fan-out, tutorial]
 generated:
   by: human:nadeem
   at: 2026-08-14T17:05:11Z
-timestamp: 2026-10-27T21:15:00Z
+timestamp: 2026-12-06T21:33:57Z
 ---
 
 # Routers And Effectful Fan-Out
@@ -246,29 +246,19 @@ or failure semantics. Scaffold ledgers and diffs therefore label the boundary
 declarative form when its bounded subset fits, and keep the custom form as the
 honest escape hatch for behavior outside that subset.
 
-## The read model
+## The area-to-chapter lookup
 
-The router needs a queryable mapping from area to chapters. In `jitsurei` that is
-`areaChaptersReadModel`, keyed by `AreaId` and returning the `(member, chapter)`
-pairs whose service areas include it:
+The application maintains a table mapping each area to its eligible
+`(member, chapter)` pairs. The router queries that table when it receives a
+transaction.
 
 ```haskell
-areaChaptersReadModel :: ReadModel AreaId [ChapterTarget]
-areaChaptersReadModel = ReadModel
-  { name = "jitsurei-area-chapters"
-  , tableName = "jitsurei_area_chapters"
-  , schema = "jitsurei"
-  , subscriptionName = "jitsurei-area-chapters-sub"
-  , version = 1
-  , shapeHash = "jitsurei-area-chapters-v1"
-  , defaultConsistency = Eventual
-  , strongScope = EntireLog
-  , query = \(AreaId area) -> Tx.statement area selectAreaChaptersStmt
-  }
+lookupAreaChapters :: (Store :> es) => AreaId -> Eff es [ChapterTarget]
+lookupAreaChapters (AreaId area) = runTransaction (Tx.statement area selectAreaChaptersStmt)
 ```
 
-See [Project Read Models](project-read-models.md) for how read models are built
-and kept up to date.
+See [Project Read Models](project-read-models.md) for projections that derive
+their query tables from events.
 
 ## The target aggregate
 
@@ -287,21 +277,21 @@ chapterStream member chapter =
 
 ## The router
 
-`agentQualRouter` ties them together. Its `resolve` queries the read model once
+`agentQualRouter` ties them together. Its `resolve` queries the area table once
 per area, de-duplicates chapters that overlap across areas, and produces one
 `RecordTransaction` command per resolved chapter stream:
 
 ```haskell
 agentQualRouter ::
-  (IOE :> es, Store :> es) =>
+  (Store :> es) =>
   Router Transaction (HsPred ChapterRegs ChapterCommand) ChapterRegs
          ChapterState ChapterCommand ChapterEvent es
 agentQualRouter = Router
   { name = "agent-qual-router"
   , key = \transaction -> txnIdText transaction.txnId
   , resolve = \transaction -> do
-      resolved <- traverse (runQuery areaChaptersReadModel) transaction.areas
-      let targets = nub (concat [chapters | Right chapters <- resolved])
+      chaptersByArea <- traverse lookupAreaChapters transaction.areas
+      let targets = nub (concat chaptersByArea)
       pure
         [ PMCommand
             { target = chapterStream target.member target.chapter
@@ -314,9 +304,8 @@ agentQualRouter = Router
   }
 ```
 
-Because `resolve` calls `runQuery`, the router's effect row carries
-`(IOE :> es, Store :> es)`. That is the whole point: the read model is in the
-loop between "event arrives" and "targets computed."
+The `Store` effect lets `resolve` query the area's eligible chapters before
+dispatch.
 
 ## Dispatching once
 

@@ -960,12 +960,11 @@ main = withJitsureiSuite $ \fixture -> hspec $ do
       claimed `shouldSatisfy` isJust
 
   describe "Jitsurei agent-qualification router" $ around (withFreshResourceStore fixture) $ do
-    it "reports unknown feeding authority for legacy read models" $ \(_store, StoreRunner runner) -> do
+    it "leaves application-owned lookup tables out of the rebuild inventory" $ \(_store, StoreRunner runner) -> do
       Right () <- runner initializeAreaChapters
+      Right () <- runner initializeOncallRoster
       Right (Right page) <- runner (listProjectionGroupStatusesPage (ProjectionStatusPageRequest 100 Nothing))
-      let rows = filter ((== "$legacy-read-model:jitsurei-area-chapters") . rebuildGroupIdText . (^. #status . #groupId)) (page ^. #items)
-      map (^. #feedingSubscriptions) rows `shouldBe` [[]]
-      map (^. #status . #servingPositionBasis) rows `shouldBe` [ServingPositionUnmanaged]
+      length (page ^. #items) `shouldBe` 0
 
     it "routes a transaction to every chapter resolved from its areas, idempotently" $ \(_store, StoreRunner runner) -> do
       Right () <-
@@ -987,7 +986,7 @@ main = withJitsureiSuite $ \fixture -> hspec $ do
       -- across the two overlapping areas), one command appended to each.
       Right (RouterResult rs1) <-
         runner $
-          runRouterOnce defaultRunCommandOptions (agentQualRouter Nothing) sourceTransactionEvent transaction
+          runRouterOnce defaultRunCommandOptions agentQualRouter sourceTransactionEvent transaction
       length rs1 `shouldBe` 3
       rs1 `shouldSatisfy` all isAppended
       Right c1 <-
@@ -1008,14 +1007,14 @@ main = withJitsureiSuite $ \fixture -> hspec $ do
         runner $
           runRouterOnce
             defaultRunCommandOptions
-            (agentQualRouter Nothing)
+            agentQualRouter
             sourceTransactionEvent
             (Transaction {txnId = TxnId "txn-1", areas = [AreaId "area-empty"]})
       length rsEmpty `shouldBe` 0
       -- Replay: the same source event re-dispatches as duplicates, no new events.
       Right (RouterResult rs2) <-
         runner $
-          runRouterOnce defaultRunCommandOptions (agentQualRouter Nothing) sourceTransactionEvent transaction
+          runRouterOnce defaultRunCommandOptions agentQualRouter sourceTransactionEvent transaction
       length rs2 `shouldBe` 3
       rs2 `shouldSatisfy` all isDuplicate
       Right c1' <-
@@ -1128,7 +1127,7 @@ main = withJitsureiSuite $ \fixture -> hspec $ do
               }
       Right (RouterResult rs1) <-
         runner $
-          runRouterOnce defaultRunCommandOptions (pagingRouter Nothing) incidentRaisedSource raised
+          runRouterOnce defaultRunCommandOptions pagingRouter incidentRaisedSource raised
       length rs1 `shouldBe` 3
       rs1 `shouldSatisfy` all isAppended
       Right pa <-
@@ -1148,7 +1147,7 @@ main = withJitsureiSuite $ \fixture -> hspec $ do
         runner $
           runRouterOnce
             defaultRunCommandOptions
-            (pagingRouter Nothing)
+            pagingRouter
             incidentRaisedSource
             IncidentRaisedData
               { incidentId = raised.incidentId,
@@ -1160,7 +1159,7 @@ main = withJitsureiSuite $ \fixture -> hspec $ do
       -- Replay the same source event: every dispatch is a duplicate, no new pages.
       Right (RouterResult rs2) <-
         runner $
-          runRouterOnce defaultRunCommandOptions (pagingRouter Nothing) incidentRaisedSource raised
+          runRouterOnce defaultRunCommandOptions pagingRouter incidentRaisedSource raised
       length rs2 `shouldBe` 3
       rs2 `shouldSatisfy` all isDuplicate
       Right paAgain <-

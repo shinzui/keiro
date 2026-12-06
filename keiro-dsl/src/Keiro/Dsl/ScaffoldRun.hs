@@ -1902,7 +1902,8 @@ renderRefusals allRefusals =
         <> map ("  " <>) reasons
     render (LedgerUnreadable path) =
       [ "error: scaffold ledger " <> T.pack path <> " exists but could not be parsed; nothing was written",
-        "  restore it from version control or from the edition backup before scaffolding again"
+        "  restore it from version control or from the edition backup before scaffolding again",
+        "  for a ledger from the retired format, use Keiro 0.27.0.0 to migrate it before retrying"
       ]
     render (SidecarMovesAlreadyApplied moves) =
       [ "note: this run had already applied "

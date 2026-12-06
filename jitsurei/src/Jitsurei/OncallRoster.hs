@@ -1,4 +1,4 @@
--- | The on-call roster read model for the escalation worked example.
+-- | The application-owned on-call roster for the escalation worked example.
 --
 -- Maps a service to the responders currently on call for it, ordered by tier. The
 -- 'pagingRouter' in "Jitsurei.Paging" queries this to discover *who to page* for an
@@ -9,7 +9,7 @@ module Jitsurei.OncallRoster
   ( ResponderId (..),
     responderIdText,
     Responder (..),
-    serviceOncallReadModel,
+    lookupOncallResponders,
     initializeOncallRoster,
     initializeOncallRosterTable,
     insertOncallStmt,
@@ -26,7 +26,6 @@ import Hasql.Decoders qualified as D
 import Hasql.Encoders qualified as E
 import Hasql.Statement (Statement, preparable)
 import Jitsurei.Incident (Service (..))
-import Keiro.ReadModel (ConsistencyMode (..), ReadModel (..), StrongScope (..), registerReadModel)
 import Kiroku.Store.Effect (Store)
 import Kiroku.Store.Transaction (runTransaction)
 import "hasql-transaction" Hasql.Transaction qualified as Tx
@@ -43,33 +42,13 @@ data Responder = Responder
   }
   deriving stock (Generic, Eq, Ord, Show)
 
-serviceOncallReadModel :: ReadModel Service [Responder]
-serviceOncallReadModel =
-  ReadModel
-    { name = "jitsurei-service-oncall",
-      tableName = "jitsurei_service_oncall",
-      -- This paging demo keeps its unqualified DDL/DML, so its table resolves
-      -- in the store search_path's first schema (kiroku). Only the order-summary
-      -- read model is migrated to a user-configured schema (EP-4 / MasterPlan 12).
-      schema = "kiroku",
-      subscriptionName = "jitsurei-service-oncall-sub",
-      version = 1,
-      shapeHash = "jitsurei-service-oncall-v1",
-      defaultConsistency = Eventual,
-      strongScope = EntireLog,
-      query = \(Service service) -> Tx.statement service selectOncallStmt
-    }
+-- | Read the current application-owned roster used by the paging router.
+lookupOncallResponders :: (Store :> es) => Service -> Eff es [Responder]
+lookupOncallResponders (Service service) =
+  runTransaction (Tx.statement service selectOncallStmt)
 
--- | Create and register the on-call read model at application startup.
 initializeOncallRoster :: (Store :> es) => Eff es ()
-initializeOncallRoster = do
-  runTransaction initializeOncallRosterTable
-  _ <-
-    registerReadModel
-      serviceOncallReadModel.name
-      serviceOncallReadModel.version
-      serviceOncallReadModel.shapeHash
-  pure ()
+initializeOncallRoster = runTransaction initializeOncallRosterTable
 
 initializeOncallRosterTable :: Tx.Transaction ()
 initializeOncallRosterTable =

@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Generated sidecars use role-bearing names and forward-compatible ledgers
 description: Keiro DSL names machine history as explicit-slot ledgers, names pasted build metadata as Cabal fragments, and migrates old names only through an explicit lossless apply step.
-timestamp: 2026-08-10T02:00:37Z
+timestamp: 2026-12-06T21:36:15Z
 docId: ADR-22
 status: Accepted
 date: 2026-08-05
@@ -71,6 +71,13 @@ keys are ignored. Known rows still reject corruption, unsafe relative paths,
 case-folded duplicate paths, and a service-key mismatch. A historical
 conformance record is parsed and converted only during the explicit migration;
 its original bytes are preserved in the retirement slot.
+
+Workspace scaffold ledgers must explicitly record each member's source
+language, the shared semantic contract and the generated Haskell naming
+edition. If any of these rows are absent, regenerate the workspace ledger
+with Keiro 0.27.0.0 before applying the pre-1.0 compatibility cutoff. Use the
+existing output directory so regeneration can preserve application-owned
+files.
 
 Standalone and workspace scaffold ledgers additionally carry at most one
 `semantic-impact` row with a canonical single-line JSON payload. Unknown row

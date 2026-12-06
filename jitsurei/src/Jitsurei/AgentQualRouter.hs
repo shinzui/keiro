@@ -5,7 +5,7 @@
 -- A single property-sale transaction must be routed to every "chapter" whose
 -- geographic service areas overlap the transaction's areas. That target set is not
 -- a pure function of the event — it is /looked up/ from a read model
--- ('areaChaptersReadModel'). 'agentQualRouter' performs that effectful lookup in
+-- ('lookupAreaChapters'). 'agentQualRouter' performs that effectful lookup in
 -- its @resolve@ and dispatches one @RecordTransaction@ command per resolved
 -- chapter stream, with the crash-safe, exactly-once-per-target idempotency the
 -- router provides.
@@ -43,7 +43,7 @@ module Jitsurei.AgentQualRouter
     chapterTransducer,
 
     -- * The read model and the router
-    areaChaptersReadModel,
+    lookupAreaChapters,
     agentQualRouter,
 
     -- * Schema helpers (for tests / setup)
@@ -62,7 +62,7 @@ import Data.List (nub)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
 import Data.Text qualified as Text
-import Effectful (Eff, IOE, liftIO, (:>))
+import Effectful (Eff, (:>))
 import GHC.Generics (Generic)
 import Hasql.Decoders qualified as D
 import Hasql.Encoders qualified as E
@@ -74,11 +74,9 @@ import Keiro.Codec (Codec (..))
 import Keiro.EventStream (EventStream (..), SnapshotPolicy (..))
 import Keiro.EventStream.Validate (ValidatedEventStream, mkEventStreamOrThrow)
 import Keiro.ProcessManager (PMCommand (..))
-import Keiro.ReadModel (ConsistencyMode (..), ReadModel (..), StrongScope (..), registerReadModel, runQuery)
 import Keiro.Router (Router (..))
 import Keiro.Stream (Stream)
 import Keiro.Stream qualified as Stream
-import Keiro.Telemetry (KeiroMetrics)
 import Kiroku.Store.Effect (Store)
 import Kiroku.Store.Transaction (runTransaction)
 import Kiroku.Store.Types (EventType (..))
@@ -230,40 +228,17 @@ parseChapterEvent (EventType tag) value =
 
 -- | Maps a geographic area to the @(member, chapter)@ pairs whose service areas
 -- include it. The router queries this per area in 'agentQualRouter'.
-areaChaptersReadModel :: ReadModel AreaId [ChapterTarget]
-areaChaptersReadModel =
-  ReadModel
-    { name = "jitsurei-area-chapters",
-      tableName = "jitsurei_area_chapters",
-      -- Unqualified DDL/DML, so this table resolves in the store search_path's
-      -- first schema (kiroku). Only the order-summary read model is migrated to
-      -- a user-configured schema (EP-4 / MasterPlan 12).
-      schema = "kiroku",
-      subscriptionName = "jitsurei-area-chapters-sub",
-      version = 1,
-      shapeHash = "jitsurei-area-chapters-v1",
-      defaultConsistency = Eventual,
-      strongScope = EntireLog,
-      query = \(AreaId area) -> Tx.statement area selectAreaChaptersStmt
-    }
+lookupAreaChapters :: (Store :> es) => AreaId -> Eff es [ChapterTarget]
+lookupAreaChapters (AreaId area) = runTransaction (Tx.statement area selectAreaChaptersStmt)
 
--- | Create and register the area-to-chapter read model at application startup.
 initializeAreaChapters :: (Store :> es) => Eff es ()
-initializeAreaChapters = do
-  runTransaction initializeAreaChaptersTable
-  _ <-
-    registerReadModel
-      areaChaptersReadModel.name
-      areaChaptersReadModel.version
-      areaChaptersReadModel.shapeHash
-  pure ()
+initializeAreaChapters = runTransaction initializeAreaChaptersTable
 
 -- | The router: for each incoming transaction, look up every chapter whose
 -- service areas overlap the transaction's areas (de-duplicated across areas)
 -- and dispatch one @RecordTransaction@ command per chapter stream.
 agentQualRouter ::
-  (IOE :> es, Store :> es) =>
-  Maybe KeiroMetrics ->
+  (Store :> es) =>
   Router
     Transaction
     (HsPred ChapterRegs ChapterCommand)
@@ -272,23 +247,12 @@ agentQualRouter ::
     ChapterCommand
     ChapterEvent
     es
-agentQualRouter metrics =
+agentQualRouter =
   Router
     { name = "agent-qual-router",
       key = \transaction -> txnIdText transaction.txnId,
       resolve = \transaction -> do
-        resolved <- traverse (runQuery metrics areaChaptersReadModel) transaction.areas
-        chaptersByArea <-
-          traverse
-            ( \case
-                Left err ->
-                  liftIO
-                    ( ioError
-                        (userError ("jitsurei area-chapters read model is unavailable: " <> show err))
-                    )
-                Right chapters -> pure chapters
-            )
-            resolved
+        chaptersByArea <- traverse lookupAreaChapters transaction.areas
         let targets = nub (concat chaptersByArea)
         pure
           [ PMCommand

@@ -1537,6 +1537,7 @@
         "assertion": "current workspace scaffold keeps the Language 6 ledger and Hole bytes",
         "additionalAssertions": [
           "current single-file scaffold keeps the Language 6 ledger and Hole bytes",
+          "obsolete workspace ledger refusal preserves generated and hand-owned files",
           "naming-edition idiomatic-v2",
           "semantic-contract {\"languageSupport\":\"stable\",\"languageVersion\":6,"
         ],

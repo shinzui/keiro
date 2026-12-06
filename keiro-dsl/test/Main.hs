@@ -6912,7 +6912,10 @@ main = hspec $ do
                 </> ".keiro-dsl-generated-haskell-migrations/legacy-v1-to-idiomatic-v2"
                 </> workspaceRecordFileName ((.service) workspace)
         currentRecord <- TIO.readFile recordPath
-        TIO.writeFile recordPath (T.unlines (filter (not . T.isPrefixOf "naming-edition ") (T.lines currentRecord)))
+        let retainExplicitEdition row
+              | "naming-edition " `T.isPrefixOf` row = "naming-edition legacy-v1"
+              | otherwise = row
+        TIO.writeFile recordPath (T.unlines (map retainExplicitEdition (T.lines currentRecord)))
         beforeRefusal <- treeSnapshot out
         refused <- executeWorkspaceScaffoldWithMigrations out False False False plan
         refused `shouldSatisfy` \case
@@ -6922,7 +6925,7 @@ main = hspec $ do
         treeSnapshot out `shouldReturn` beforeRefusal
         _ <- executeWorkspaceScaffoldWithMigrations out False False True plan >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
         backedUp <- TIO.readFile backupRecord
-        backedUp `shouldSatisfy` (not . T.isInfixOf "naming-edition ")
+        backedUp `shouldSatisfy` T.isInfixOf "naming-edition legacy-v1"
         adopted <- TIO.readFile recordPath
         adopted `shouldSatisfy` T.isInfixOf "naming-edition idiomatic-v2"
     it "refuses an unreadable single-spec ledger without changing the tree" $
@@ -10486,8 +10489,8 @@ main = hspec $ do
             forAll genSurfaceSet $ \extra ->
               deriveLabel gate compatibility
                 == LabelBreaking
-                  ==> deriveLabel (gate <> extra) compatibility
-                == LabelBreaking
+                ==> deriveLabel (gate <> extra) compatibility
+                  == LabelBreaking
     it "renders the consumer-neutral matrix with separate private, snapshot, and public surfaces" $ do
       baseChanges <- diffFixtures "test/fixtures/compatibility-vector-old.keiro" "test/fixtures/compatibility-vector-new.keiro"
       nominalChanges <-
@@ -14190,13 +14193,17 @@ main = hspec $ do
             semanticRows = filter ("semantic-contract " `T.isPrefixOf`) (T.lines rendered)
             withoutSemanticRows = T.unlines (filter (not . T.isPrefixOf "semantic-contract ") (T.lines rendered))
         parseWorkspaceRecord withoutSourceRows `shouldBe` Nothing
+        let withoutRequiredRows = T.unlines (filter (not . ("semantic-contract " `T.isPrefixOf`)) (T.lines withoutSourceRows))
+            withoutNamingEdition = T.unlines (filter (not . ("naming-edition " `T.isPrefixOf`)) (T.lines rendered))
+        parseWorkspaceRecord withoutRequiredRows `shouldBe` Nothing
+        parseWorkspaceRecord withoutNamingEdition `shouldBe` Nothing
         case sourceRows of
           firstRow : secondRow : _ -> do
             parseWorkspaceRecord (T.unlines (filter (/= secondRow) (T.lines rendered))) `shouldBe` Nothing
             parseWorkspaceRecord (T.replace firstRow (firstRow <> "\n" <> firstRow) rendered) `shouldBe` Nothing
             parseWorkspaceRecord (T.replace firstRow "source-language {malformed}" rendered) `shouldBe` Nothing
           _ -> expectationFailure "expected multiple workspace source-language rows"
-        parseWorkspaceRecord withoutSemanticRows `shouldBe` Just record
+        parseWorkspaceRecord withoutSemanticRows `shouldBe` Nothing
         case semanticRows of
           [semanticRow] -> do
             parseWorkspaceRecord (T.replace semanticRow (semanticRow <> "\n" <> semanticRow) rendered) `shouldBe` Nothing

@@ -65,8 +65,8 @@ import Data.Text.Encoding qualified as Text
 import Keiro.Dsl.BehaviorCoverage (BehaviorRecordRow (..))
 import Keiro.Dsl.CoordinationImpact (RouterSelectionSnapshot (..))
 import Keiro.Dsl.ExplainBindings (BindingHole (..))
-import Keiro.Dsl.HaskellName (GeneratedHaskellNamingEdition (..), parseGeneratedHaskellNamingEdition, renderGeneratedHaskellNamingEdition)
-import Keiro.Dsl.LanguageVersion (SourceLanguage (..), declaredLanguageVersionMaybe, effectiveLanguageVersion, sourceFormText)
+import Keiro.Dsl.HaskellName (GeneratedHaskellNamingEdition, parseGeneratedHaskellNamingEdition, renderGeneratedHaskellNamingEdition)
+import Keiro.Dsl.LanguageVersion (SourceLanguage, declaredLanguageVersionMaybe, effectiveLanguageVersion, sourceFormText)
 import Keiro.Dsl.MappedConsumer (MappingIdentity (..))
 import Keiro.Dsl.ReadModelQueryContract (QueryContractIdentity, queryContractIdentityKey)
 import Keiro.Dsl.Scaffold (ModuleKind (..), ModuleRole (..))
@@ -356,30 +356,20 @@ parseWorkspaceRecord contents = case T.lines contents of
             source = (.source) row,
             spec = (.spec) row
           }
-    parseSourceLanguages members rows = case rowsWith "source-language " rows of
-      [] -> Just [WorkspaceSourceLanguageRow path LegacyUnversioned | path <- members]
-      sourceRows -> do
-        decoded <- traverse (decodeRow "source-language ") sourceRows
-        checked <- traverse checkedSourceLanguage decoded
-        if hasDuplicates (map (.path) checked) || sort (map (.path) checked) /= sort members
-          then Nothing
-          else Just checked
+    parseSourceLanguages members rows = do
+      decoded <- traverse (decodeRow "source-language ") (rowsWith "source-language " rows)
+      checked <- traverse checkedSourceLanguage decoded
+      if null checked || hasDuplicates (map (.path) checked) || sort (map (.path) checked) /= sort members
+        then Nothing
+        else Just checked
     parseLanguageContract sourceLanguages rows = do
-      let inferred = nub [effectiveLanguageContract ((.sourceLanguage) row) | row <- sourceLanguages]
-      common <- case inferred of
-        [contract] -> Just contract
-        [] -> Just (effectiveLanguageContract LegacyUnversioned)
+      row <- exactlyOne "semantic-contract " rows
+      contract <- Aeson.decodeStrict' (Text.encodeUtf8 row)
+      case nub [effectiveLanguageContract ((.sourceLanguage) source) | source <- sourceLanguages] of
+        [common] | contract == common -> Just contract
         _ -> Nothing
-      case rowsWith "semantic-contract " rows of
-        [] -> Just common
-        [row] -> do
-          contract <- decodeRow "semantic-contract " row
-          if contract == common then Just contract else Nothing
-        _ -> Nothing
-    parseNamingEdition rows = case rowsWith "naming-edition " rows of
-      [] -> Just LegacyNamingV1
-      [row] -> T.stripPrefix "naming-edition " row >>= parseGeneratedHaskellNamingEdition
-      _ -> Nothing
+    parseNamingEdition rows =
+      exactlyOne "naming-edition " rows >>= parseGeneratedHaskellNamingEdition
     parseSemanticImpact rows = case rowsWith "semantic-impact " rows of
       [] -> Just Nothing
       [row] -> Just <$> decodeRow "semantic-impact " row

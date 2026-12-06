@@ -34,7 +34,7 @@ import Keiro.Prelude
 import Keiro.Projection (AsyncProjection (..), InlineProjection (..))
 import Keiro.Projection.Catalog
 import Keiro.Projection.Catalog.Operations (ProjectionCatalogOperations, projectionCatalogOperations)
-import Keiro.ReadModel (ConsistencyMode (..), ReadModel (..), StrongScope (..))
+import Keiro.ReadModel (QueryCursorAuthority (..), ReadModel, ReadModelBlueprint (..), immediateReadModel)
 import Kiroku.Store.Subscription.Types (MissingCheckpointPolicy (FromBeginning))
 import Kiroku.Store.Types (CategoryName (..), GlobalPosition (..), RecordedEvent, StreamName (..))
 import "hasql-transaction" Hasql.Transaction qualified as Tx
@@ -76,26 +76,28 @@ data OrderSummary = OrderSummary
   deriving stock (Generic, Eq, Show)
 
 orderSummaryReadModel :: ReadModel OrderSummaryQuery (Maybe OrderSummary)
-orderSummaryReadModel =
-  ReadModel
-    { name = "jitsurei-order-summary",
-      tableName = "jitsurei_order_summary",
-      schema = jitsureiProjectionSchema,
-      subscriptionName = "jitsurei-order-summary-inline",
-      version = 1,
-      shapeHash = "jitsurei-order-summary-v1",
-      defaultConsistency = Eventual,
-      strongScope = EntireLog,
-      query = \(OrderSummaryQuery orderId) ->
-        Tx.statement (orderIdText orderId) selectOrderSummaryStmt
-    }
+orderSummaryReadModel = immediateReadModel orderSummaryBlueprint
 
 orderSummaryReadModelV2 :: ReadModel OrderSummaryQuery (Maybe OrderSummary)
 orderSummaryReadModelV2 =
-  orderSummaryReadModel
-    { name = "jitsurei-order-summary-v2",
-      version = 2,
-      shapeHash = "jitsurei-order-summary-v2"
+  immediateReadModel
+    orderSummaryBlueprint
+      { name = "jitsurei-order-summary-v2",
+        version = 2,
+        shapeHash = "jitsurei-order-summary-v2"
+      }
+
+orderSummaryBlueprint :: ReadModelBlueprint OrderSummaryQuery (Maybe OrderSummary)
+orderSummaryBlueprint =
+  ReadModelBlueprint
+    { name = "jitsurei-order-summary",
+      tableName = "jitsurei_order_summary",
+      schema = jitsureiProjectionSchema,
+      version = 1,
+      shapeHash = "jitsurei-order-summary-v1",
+      cursorAuthority = NoQueryCursor,
+      query = \(OrderSummaryQuery orderId) ->
+        Tx.statement (orderIdText orderId) selectOrderSummaryStmt
     }
 
 orderSummaryInlineProjection :: InlineProjection OrderEvent

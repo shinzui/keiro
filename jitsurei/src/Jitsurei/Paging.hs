@@ -33,10 +33,10 @@ import Data.Aeson.Types (parseEither)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
 import Data.Text qualified as Text
-import Effectful (IOE, liftIO, (:>))
+import Effectful ((:>))
 import GHC.Generics (Generic)
 import Jitsurei.Incident (IncidentId (..), IncidentRaisedData (..), incidentIdText)
-import Jitsurei.OncallRoster (Responder (..), ResponderId (..), responderIdText, serviceOncallReadModel)
+import Jitsurei.OncallRoster (Responder (..), ResponderId (..), lookupOncallResponders, responderIdText)
 import Keiki.Builder qualified as B
 import Keiki.Core (HsPred, RegFile (..), SymTransducer)
 import Keiki.Generics.TH (deriveAggregate)
@@ -44,11 +44,9 @@ import Keiro.Codec (Codec (..))
 import Keiro.EventStream (EventStream (..), SnapshotPolicy (..))
 import Keiro.EventStream.Validate (ValidatedEventStream, mkEventStreamOrThrow)
 import Keiro.ProcessManager (PMCommand (..))
-import Keiro.ReadModel (runQuery)
 import Keiro.Router (Router (..))
 import Keiro.Stream (Stream)
 import Keiro.Stream qualified as Stream
-import Keiro.Telemetry (KeiroMetrics)
 import Kiroku.Store.Effect (Store)
 import Kiroku.Store.Types (EventType (..))
 
@@ -206,23 +204,14 @@ parsePageEvent (EventType tag) value =
 -- for its service. The recipient set is resolved effectfully from the on-call
 -- read model, and each dispatch is idempotent (deterministic command id).
 pagingRouter ::
-  (IOE :> es, Store :> es) =>
-  Maybe KeiroMetrics ->
+  (Store :> es) =>
   Router IncidentRaisedData (HsPred PageRegs PageCommand) PageRegs PageState PageCommand PageEvent es
-pagingRouter metrics =
+pagingRouter =
   Router
     { name = "jitsurei-paging",
       key = \raised -> incidentIdText raised.incidentId,
       resolve = \raised -> do
-        result <- runQuery metrics serviceOncallReadModel raised.service
-        responders <-
-          case result of
-            Left err ->
-              liftIO
-                ( ioError
-                    (userError ("jitsurei paging read model is unavailable: " <> show err))
-                )
-            Right rows -> pure rows
+        responders <- lookupOncallResponders raised.service
         pure
           [ PMCommand
               { target = pageCommandStream raised.incidentId responder.responderId,

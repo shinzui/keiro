@@ -150,16 +150,17 @@ else
   cp "$scratch/aggregate.keiro" "$scratch/diff/service.keiro"
   refuse RetiredLanguageVersion diff "$scratch/diff/service.keiro" --since HEAD
   rg -F '0.27.0.0' "$scratch/stderr"
-
-  rg -v '^source-language ' "$workspace_ledger" > "$scratch/ledger-without-source.txt"
-  cp "$scratch/ledger-without-source.txt" "$workspace_ledger"
-  tree_before="$(find "$workspace_out" -type f -exec sha256sum {} + | LC_ALL=C sort)"
-  if "$cli" scaffold "$workspace" --out "$workspace_out" > "$scratch/stdout" 2> "$scratch/stderr"; then
-    printf 'unexpected successful scaffold with an unversioned ledger\n' >&2
-    exit 1
-  fi
-  rg -F '0.27.0.0' "$scratch/stderr"
-  [[ "$(find "$workspace_out" -type f -exec sha256sum {} + | LC_ALL=C sort)" == "$tree_before" ]]
 fi
+
+rg -v '^(source-language|semantic-contract) ' "$workspace_ledger" > "$scratch/ledger-without-source.txt"
+cp "$scratch/ledger-without-source.txt" "$workspace_ledger"
+tree_before="$(find "$workspace_out" -type f -exec sha256sum {} + | LC_ALL=C sort)"
+if "$cli" scaffold "$workspace" --out "$workspace_out" > "$scratch/stdout" 2> "$scratch/stderr"; then
+  printf 'unexpected successful scaffold with an unversioned ledger\n' >&2
+  exit 1
+fi
+rg -F '0.27.0.0' "$scratch/stderr"
+[[ "$(find "$workspace_out" -type f -exec sha256sum {} + | LC_ALL=C sort)" == "$tree_before" ]]
+printf 'ok: obsolete workspace ledger refusal preserves generated and hand-owned files\n'
 
 printf 'ok: compatibility retirement %s proof\n' "$phase"

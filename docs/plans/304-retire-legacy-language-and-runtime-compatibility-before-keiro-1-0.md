@@ -104,6 +104,8 @@ Implementation checkpoint (2026-12-06). Runtime identity preflights use the curr
 
 Corpus checkpoint (2026-12-06). Another 18 predecessor components have verified Language 6 replacements and are archived at D. The current aggregate, projection, router, workflow and delegated intake components passed after the deletion. The workspace keeps 45 DSL test suites. The remaining 11 predecessor components still have shared tests or mutation drivers that refer to their output. A diagnostic comparison of declaration-only Language 6 variants matched 239 of the 288 inventoried sources. That comparison is triage evidence. The fixtures still need assertion-level and workspace verification.
 
+Workspace and Jitsurei checkpoint (2026-12-06). Workspace ledgers now require explicit source-language, semantic-contract and naming-edition rows. The old reader rewrote a ledger stripped of source and contract rows. The current CLI refuses it, names 0.27.0.0 for migration and preserves the complete output tree. Jitsurei builds both catalog-managed order read models through cursorless immediate blueprints. Its seeded roster and chapter tables are read through application SQL and stay out of the rebuild inventory. The demo builds and all 29 Jitsurei examples pass.
+
 ## Surprises & Discoveries
 
 

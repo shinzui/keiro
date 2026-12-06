@@ -368,7 +368,7 @@ runPagingDemo metrics = withJitsureiStore $ \store -> do
           Tx.statement (serviceText service, "bob", 1) insertOncallStmt
           Tx.statement (serviceText service, "carol", 2) insertOncallStmt
       )
-  roster <- requireEither =<< runJitsureiStore store (runQuery metrics serviceOncallReadModel service)
+  roster <- requireEither =<< runJitsureiStore store (lookupOncallResponders service)
   putStrLn "[jitsurei:paging] resolved roster read-model rows"
   print roster
 
@@ -377,7 +377,7 @@ runPagingDemo metrics = withJitsureiStore $ \store -> do
     requireEither
       =<< runJitsureiStore
         store
-        (runRouterOnce options (pagingRouter metrics) source raised)
+        (runRouterOnce options pagingRouter source raised)
   print routerResult
   traverse_
     ( \responderId -> do
@@ -435,7 +435,7 @@ runEscalationDemo metrics = withJitsureiStore $ \store -> do
     requireEither
       =<< runJitsureiStore
         store
-        (runRouterOnce options (pagingRouter metrics) raisedRecorded raisedEvent)
+        (runRouterOnce options pagingRouter raisedRecorded raisedEvent)
   print pagingResult
 
   putStrLn "[jitsurei:escalation] running EscalationProcess for IncidentRaised; this persists esc-* saga data and a timer"
@@ -510,8 +510,8 @@ runAgentQualDemo metrics = withJitsureiStore $ \store -> do
           Tx.statement (areaIdText south, "m2", "c2") insertAreaChapterStmt
           Tx.statement (areaIdText south, "m3", "c3") insertAreaChapterStmt
       )
-  northTargets <- requireEither =<< runJitsureiStore store (runQuery metrics areaChaptersReadModel north)
-  southTargets <- requireEither =<< runJitsureiStore store (runQuery metrics areaChaptersReadModel south)
+  northTargets <- requireEither =<< runJitsureiStore store (lookupAreaChapters north)
+  southTargets <- requireEither =<< runJitsureiStore store (lookupAreaChapters south)
   putStrLn "[jitsurei:agent-qual] area read-model rows"
   print (northTargets, southTargets)
 
@@ -520,7 +520,7 @@ runAgentQualDemo metrics = withJitsureiStore $ \store -> do
     requireEither
       =<< runJitsureiStore
         store
-        (runRouterOnce options (agentQualRouter metrics) source txn)
+        (runRouterOnce options agentQualRouter source txn)
   print routerResult
   traverse_
     ( \(member, chapter) -> do

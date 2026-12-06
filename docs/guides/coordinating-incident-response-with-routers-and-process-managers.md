@@ -7,7 +7,7 @@ tags: [keiro, routers, process-managers, incident-response]
 generated:
   by: process:codex-cli
   at: 2026-10-11T21:11:39Z
-timestamp: 2026-10-27T21:15:00Z
+timestamp: 2026-12-06T21:33:57Z
 ---
 
 # Coordinating Incident Response: Routers And Process Managers Together
@@ -112,14 +112,13 @@ Both are ordinary keiro `EventStream` definitions built with the keiki Builder
 DSL and validated before they reach routers, process managers, or command
 runners, exactly as in [Build The Command Side](build-the-command-side.md).
 
-## The read model the router queries
+## The roster the router queries
 
-`serviceOncallReadModel` maps a service to the responders on call for it. It is a
-plain read model (see [Project Read Models](project-read-models.md)); the only
-thing special about it here is *who reads it* — the router, at routing time:
+The application owns the on-call roster. The paging router reads it to resolve
+the responders for the incident's service.
 
 ```haskell
-serviceOncallReadModel :: ReadModel Service [Responder]
+lookupOncallResponders :: (Store :> es) => Service -> Eff es [Responder]
 ```
 
 ## Reaction 1 — the router pages the roster
@@ -133,8 +132,7 @@ pagingRouter = Router
   { name = "jitsurei-paging"
   , key = \raised -> incidentIdText raised.incidentId
   , resolve = \raised -> do
-      result <- runQuery serviceOncallReadModel raised.service     -- the effectful seam
-      let responders = either (const []) id result
+      responders <- lookupOncallResponders raised.service
       pure
         [ PMCommand
             { target = pageCommandStream raised.incidentId responder.responderId
