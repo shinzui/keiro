@@ -1063,7 +1063,7 @@
         "pre-ledger conformance package record with whitespace-delimited file rows"
       ],
       "coverageMappings": [
-        "ledger"
+        "conformance-ledger"
       ],
       "evidence": "An orphaned record with no current ledger refuses before writes even with sidecar migration requested. Current conformance ledgers keep their service-key check and repeatable scaffold behavior."
     },
@@ -1418,6 +1418,37 @@
         "failureClasses": "Keep invalid, zero, duplicate and misplaced preamble diagnostics, the body grammar failure class, VertexCtorCollision and workspace member attribution. The ordinary Language 6 cases exercise these classes independently of the archived 0.7 inputs."
       }
     },
+    "shared-language6-evolution": {
+      "oldCase": "Shared mapped consumer, publisher, queue, guard and transition-family fixtures that used predecessor source declarations",
+      "status": "verified",
+      "replacement": {
+        "kind": "language-6",
+        "test": "keiro-dsl/test/Main.hs",
+        "assertion": "covers the mapped evolution matrix with stable codes and non-empty remedies",
+        "additionalAssertions": [
+          "reports each mapped consumer consequence once through the Language 6 service facade",
+          "keeps mapped register binding changes replay-visible",
+          "leaves a Language 6 emit-bearing spec clean enough for --deny-warnings",
+          "classifies workqueue ordering changes as breaking delivery-contract changes",
+          "cancels identical Language 6 siblings across source locations, additions, and declaration order",
+          "prints a valid Language 6 twin without a forward outcome"
+        ],
+        "sources": [
+          "keiro-dsl/test/fixtures/consumer-types.keiro",
+          "keiro-dsl/test/fixtures/emit.keiro",
+          "keiro-dsl/test/fixtures/guard-remedy-unavailable-old.keiro",
+          "keiro-dsl/test/fixtures/projection-catalog-language6.keiro",
+          "keiro-dsl/test/fixtures/transition-family.keiro",
+          "keiro-dsl/test/fixtures/workqueue-policy-base.keiro"
+        ]
+      },
+      "assertionDisposition": "The 46 migrated fixtures exercise current mapped wire and replay changes, queue policy and publisher diagnostics, and transition matching. Source declaration comparison surfaced aggregate fold changes in 21 cases. All retained fixture-based comparisons use matching current language declarations.",
+      "evidence": {
+        "result": "pass",
+        "revision": "a99ed520460187c0f82fca616731485d29296aea",
+        "command": "nix develop -c bash keiro-dsl/test/diff-test.sh && nix develop -c cabal test keiro-dsl:test:keiro-dsl-test --test-show-details=direct --test-options='--skip \"keeps the default run free of witness evaluation and gates every witness only under --behavior-complete\"'"
+      }
+    },
     "behavior": {
       "oldCase": "Current checks on legacy generator and harness paths",
       "status": "verified",
@@ -1571,8 +1602,31 @@
       "assertionDisposition": "Scaffold and regenerate current single-file and workspace sources. Both paths preserve the exact ledger and hand-owned Hole bytes, record current provenance, and refuse absent language and semantic rows without writing. Workspace adoption accepts current context history and refuses a historical record name before modifying output.",
       "evidence": {
         "result": "pass",
-        "revision": "218ec58fffabe87a50182833e101edf10dc8835f",
+        "revision": "73552a3927304cef6b8901c8d97b47343013e4b9",
         "command": "nix develop -c bash keiro-dsl/test/compatibility-retirement-test.sh deprecation"
+      }
+    },
+    "conformance-ledger": {
+      "oldCase": "Historical conformance package record conversion and current package ledger validation",
+      "status": "verified",
+      "replacement": {
+        "kind": "language-6",
+        "test": "keiro-dsl/test/Main.hs",
+        "assertion": "refuses an orphaned predecessor conformance record before writing",
+        "additionalAssertions": [
+          "refuses a current conformance ledger with a different service key",
+          "refuses a bannerless package file before changing any runtime byte",
+          "scaffolds the multi-member proof idempotently through the public CLI"
+        ],
+        "sources": [
+          "keiro-dsl/test/fixtures/process-reactions-minimal.keiro"
+        ]
+      },
+      "assertionDisposition": "Refuse the predecessor record with migration guidance and preserve the whole output tree. Keep current service-key validation, banner ownership, and idempotent workspace package generation.",
+      "evidence": {
+        "result": "pass",
+        "revision": "5c5861a8cd55cedf959fa8782968e5c9379fccd2",
+        "command": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-test --test-show-details=direct --test-options='--match \"predecessor conformance record\" --match \"different service key\" --match \"bannerless package file\" --match \"scaffolds the multi-member proof idempotently\"'"
       }
     },
     "codecs": {
@@ -3241,7 +3295,19 @@
       "refused": 2,
       "refusals": "Both unreadable-member cases were editor-tooling example workspaces in mori://shinzui/keiro-syntax."
     },
-    "scope": "49 mappings have passing current evidence, including the current service-package facade proof. The shared frontend assertion audit remains planned."
+    "postDeprecationCheckpoint": {
+      "revision": "5c5861a8cd55cedf959fa8782968e5c9379fccd2",
+      "command": "nix develop -c just verify",
+      "configuration": "Disposable local PostgreSQL data and socket directories. Z3 4.16.0. The four optional topology fixture cases passed in a separate run with KEIRO_TOPOLOGY_FIXTURES pointed at the producer goldens.",
+      "result": "pass",
+      "dslSuitesPassed": 34,
+      "dslMainExamplesPassed": 1023,
+      "runtimeMainExamplesPassed": 829,
+      "migrationExamplesPassed": 42,
+      "corpusEntriesChecked": 48,
+      "scope": "Repository correctness at the post-deprecation checkpoint. The removal phase and matched performance measurements remain open."
+    },
+    "scope": "51 mappings have passing current evidence. The remaining shared frontend assertion audit is planned."
   },
   "retiredInvocations": [
     "check-replay-compatibility.py",

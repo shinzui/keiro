@@ -9,7 +9,8 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 ### Breaking Changes
 
 - Dispatch uses the current UTF-8 positional manager, target-keyed router,
-  and reaction IDs. Named awakeables allocate fresh IDs in every generation.
+  and reaction IDs. First-time named awakeable allocations use random IDs in
+  every generation.
   Finish or migrate work that relies on the retired dispatch IDs or
   deterministic awakeable adoption using 0.27.0.0.
 - Workflow sleep payloads require an arming generation. Parent-journal child
