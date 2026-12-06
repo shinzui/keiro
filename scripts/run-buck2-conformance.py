@@ -59,16 +59,6 @@ COMPONENTS = (
     (SERVICE_PACKAGE_DIR, "keiro-workspace-proof-conformance.cabal", "conformance"),
     ("keiro-dsl", "keiro-dsl.cabal", "keiro-dsl-conformance-process-reactions"),
 )
-# Nested Cabal packages whose directories lie inside keiro-dsl's source tree.
-# Open-source Buck2 refuses a source file that belongs to a subpackage (a
-# directory with its own BUCK file), so a generated BUCK file here makes the
-# whole //keiro-dsl package unloadable. The excluded package is outside the dependency
-# closure of the five pilot components; the pilot removes its generated
-# Buck2 files after each generation and leaves cabal.project, and therefore
-# the dependency solution, unchanged.
-PILOT_EXCLUDED_PACKAGES = {
-    "keiro-dsl/test/conformance-behavior-complete": "keiro-dsl-behavior-complete-report",
-}
 # Packages whose Template Haskell reads package-relative files at compile time
 # (keiro-migrations embeds expected-schema/, migrations/, ... through
 # makeRelativeToProject and embedDir). Cabal compiles from the package
@@ -257,18 +247,15 @@ def generate(state, granularity, *, force=False):
              and state.get("frameworks") is not None
              and (CHECKOUT / "cabal-buck2" / "packages.bzl").exists())
     if fresh:
-        exclude_nested_packages()
         link_embedded_files()
         print("prepare: generated Buck2 files are current", flush=True)
         return 0.0
     _, _, elapsed = run(["cabal", "buck2", "--enable-tests"], log=REPORTS / "generate.log")
-    exclude_nested_packages()
     link_embedded_files()
     frameworks = prebuilt_frameworks()
     if pilot_config(granularity, frameworks):
         # The file did not exist (or had no DEFAULTS) when the generator ran.
         _, _, again = run(["cabal", "buck2", "--enable-tests"], log=REPORTS / "generate.log")
-        exclude_nested_packages()
         elapsed += again
     state["frameworks"] = frameworks
     if frameworks:
@@ -279,17 +266,6 @@ def generate(state, granularity, *, force=False):
     save_state(state)
     print(f"prepare: cabal buck2 regenerated the Buck2 files in {elapsed:.1f}s", flush=True)
     return elapsed
-
-
-def exclude_nested_packages():
-    for directory, package in PILOT_EXCLUDED_PACKAGES.items():
-        root = CHECKOUT / directory
-        for generated in ("BUCK", "BUCK.cabal.bzl"):
-            with contextlib.suppress(FileNotFoundError):
-                (root / generated).unlink()
-        shutil.rmtree(root / "cabal-buck2", ignore_errors=True)
-    print("prepare: removed the generated Buck2 files of nested packages "
-          + ", ".join(sorted(PILOT_EXCLUDED_PACKAGES.values())) + " (outside the pilot's closure)", flush=True)
 
 
 def link_embedded_files():
@@ -516,9 +492,6 @@ def parity(component):
     compare("build-depends", sorted({re.split(r"[\s<>=^:]", dep, maxsplit=1)[0]
                                      for dep in comma_list(fields.get("build-depends", []))}),
             sorted({dep["package"] for dep in target.get("deps", [])}))
-    excluded = sorted(set(PILOT_EXCLUDED_PACKAGES.values()) & {dep["package"] for dep in target.get("deps", [])})
-    if excluded:
-        problems.append(f"depends on {excluded}, whose Buck2 files the pilot removes")
     sources = expected_sources(package_dir, fields)
     main = sources.pop("<main>", None)
     compare("main-is", main, target.get("main_is"))

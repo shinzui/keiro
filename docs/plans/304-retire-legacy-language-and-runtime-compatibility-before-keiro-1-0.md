@@ -102,6 +102,8 @@ Implementation checkpoint (2026-12-06). The separate Language 6 service-package 
 
 Implementation checkpoint (2026-12-06). Runtime identity preflights use the current ID only. Named workflow awakeable allocation registers a random ID for every generation. The old report, codec comparison, Language 1 contract and Language 3 ID migration components have been archived at D, bringing the active DSL suite count to 63. The remaining source fixtures and predecessor components still depend on the pre-removal frontend. [Retirement inventory](../maintenance/pre-1.0-compatibility-retirement.json)
 
+Corpus checkpoint (2026-12-06). Another 18 predecessor components have verified Language 6 replacements and are archived at D. The current aggregate, projection, router, workflow and delegated intake components passed after the deletion. The workspace keeps 45 DSL test suites. The remaining 11 predecessor components still have shared tests or mutation drivers that refer to their output. A diagnostic comparison of declaration-only Language 6 variants matched 239 of the 288 inventoried sources. That comparison is triage evidence. The fixtures still need assertion-level and workspace verification.
+
 ## Surprises & Discoveries
 
 
