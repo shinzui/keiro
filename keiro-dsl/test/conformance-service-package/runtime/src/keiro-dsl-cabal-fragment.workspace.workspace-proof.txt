@@ -51,8 +51,13 @@ other-modules:
     Proof.WorkspaceProof.Generated.Inspection
     Proof.WorkspaceProof.Generated.Nominals
     Proof.WorkspaceProof.Generated.Nominals.Internal
+    Proof.WorkspaceProof.Generated.ProjectionCatalog
     Proof.WorkspaceProof.Generated.ReplayAudit
     Proof.WorkspaceProof.Generated.StructuralConformance
+    Proof.WorkspaceProof.ProjectionCatalog.ProjectionCatalogHoles
+    Proof.WorkspaceProof.WorkspaceProofRouter.Generated.Router
+    Proof.WorkspaceProof.WorkspaceProofRouter.Generated.RouterHarness
+    Proof.WorkspaceProof.WorkspaceProofRouter.RouterHoles
     Proof.WorkspaceProof.WorkspaceProofWorkflow.Generated.WorkflowFacts
     Proof.WorkspaceProof.WorkspaceProofWorkflow.Generated.WorkflowRuntime
 
@@ -66,6 +71,7 @@ build-depends:
     , keiro
     , keiro-dsl-conformance-service-runtime
     , kiroku-store
+    , shibuya-core
     , text
 
 consumer-packages:

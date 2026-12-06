@@ -50,8 +50,13 @@ library
     Proof.WorkspaceProof.Generated.Inspection
     Proof.WorkspaceProof.Generated.Nominals
     Proof.WorkspaceProof.Generated.Nominals.Internal
+    Proof.WorkspaceProof.Generated.ProjectionCatalog
     Proof.WorkspaceProof.Generated.ReplayAudit
     Proof.WorkspaceProof.Generated.StructuralConformance
+    Proof.WorkspaceProof.ProjectionCatalog.ProjectionCatalogHoles
+    Proof.WorkspaceProof.WorkspaceProofRouter.Generated.Router
+    Proof.WorkspaceProof.WorkspaceProofRouter.Generated.RouterHarness
+    Proof.WorkspaceProof.WorkspaceProofRouter.RouterHoles
     Proof.WorkspaceProof.WorkspaceProofWorkflow.Generated.WorkflowFacts
     Proof.WorkspaceProof.WorkspaceProofWorkflow.Generated.WorkflowRuntime
   build-depends:
@@ -63,6 +68,7 @@ library
     , keiki
     , keiro
     , kiroku-store
+    , shibuya-core
     , text
   default-language: GHC2024
   default-extensions:

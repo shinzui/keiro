@@ -2790,11 +2790,6 @@
     "base16-current": {"oldCase": "Current wire forms formerly verified alongside the historical comparator in keiro-dsl-conformance-refined-base16", "status": "verified", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-refined-base16/Main.hs", "sources": ["keiro-dsl/test/fixtures/refined-base16.keiro"], "assertion": "lowercase output preserves empty and leading-zero bytes", "additionalAssertions": ["mixed-case and uppercase inputs normalize without changing bytes", "normalization preserves serialized multi-event replay state"]}, "evidence": {"result": "pass", "revision": "1c6612133c30c5299c274d13b2839edd175d5b77", "command": "nix develop -c cabal test keiro-dsl:tests --enable-tests --test-show-details=direct", "scope": "The keiro-dsl-conformance-refined-base16 component passed independently in this run."}}
   },
   "sourceInventory": {
-    "keiro-dsl/test/conformance-service-package/domain/alpha.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/conformance-service-package/domain/assignment.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/conformance-service-package/domain/beta.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/conformance-service-package/domain/evidence.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/conformance-service-package/domain/shared.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
     "keiro-dsl/test/fixtures/aggregate-bad-refs.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
     "keiro-dsl/test/fixtures/aggregate-collection-expressions-v2-rejects.keiro": {"version": 2, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
     "keiro-dsl/test/fixtures/aggregate-field-alias.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},

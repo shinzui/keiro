@@ -3,6 +3,7 @@ module Main (main) where
 import Conformance.DeclarativeRouter.Domain (TransferRouteInput (..))
 import Conformance.DeclarativeRouter.Proof (sourceEvent, verifyDeclarativeRouter)
 import Control.Monad (unless, void)
+import Generated.TransferRouting.Hospital.Domain (HospitalCommand (RouteAcceptedTransferNeed), RouteAcceptedTransferNeedData (..))
 import Generated.TransferRouting.HospitalLoad.ReadModel (hospitalLoadReadModel)
 import Generated.TransferRouting.ManualHospitalRouter.Router (manualHospitalRouterWorkerOptions)
 import Generated.TransferRouting.ManualHospitalRouter.RouterHarness (routerHarnessValues)
@@ -49,6 +50,7 @@ verifyManualRouter (StoreRunner runStore) = do
     [ ("custom router uses the generated name and the declared input key", router.name == "manual-hospital-router" && routerKey == "manual-transfer"),
       ("custom router uses generated rejection and poison policies", mode.rejectedCommandPolicy == RejectedDeadLetter && poisonHalts),
       ("custom router hand-owned query resolves the expected physical targets", map (\command -> streamName command.target) commands == map StreamName ["hospital-manual-a", "hospital-manual-b"]),
+      ("custom router dispatches the accepted request to each resolved target", map (.command) commands == [RouteAcceptedTransferNeed (RouteAcceptedTransferNeedData "manual-transfer" "manual-a"), RouteAcceptedTransferNeed (RouteAcceptedTransferNeedData "manual-transfer" "manual-b")]),
       ("custom router redelivery confirms both target events as duplicates", firstAppended first && replayDeduplicated replay),
       ("target-keyed dispatch IDs retain target and occurrence distinctions", firstId == dispatchId "hospital-manual-a" 0 && firstId /= dispatchId "hospital-manual-b" 0 && firstId /= dispatchId "hospital-manual-a" 1),
       ("custom router harness captures resolution, dispatch and error policies", routerHarnessValues == expectedFacts)

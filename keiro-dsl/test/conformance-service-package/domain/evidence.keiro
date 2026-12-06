@@ -1,32 +1,74 @@
-language keiro-dsl 4
+language keiro-dsl 6
 context workspace-proof
 
-readmodel alpha_view {
-  table = "alpha_view"
+target alpha_view_table {
   schema = "workspace_proof"
+  table = "alpha_view"
+  reset = clear
+}
+
+rebuild-group alpha_reporting {
+  targets = [ alpha_view_table ]
+  order = [ alpha_view_table ]
+}
+
+projection-owner alpha_view_writer {
+  source = aggregate Alpha
+  delivery = subscription
+  group = alpha_reporting
+  targets = [ alpha_view_table ]
+  order = 10
+  subscription = "workspace-proof-alpha-view-sub"
+  dedup = "workspace-proof-alpha-view-v1"
+  checkpoint-on-missing = from-beginning
+  replay = explicit
+}
+
+readmodel alpha_view {
   columns {
     proof_id text required
     status text required
   }
   version = 1
-  shape = "fnv1a:ebb780a44ff297c1"
-  consistency = Eventual
-  feed = subscription
-  subscription = "workspace-proof-alpha-view-sub"
+  shape = "fnv1a:78bc75ce4f262037"
+  freshness = immediate
+  group = alpha_reporting
+  targets = [ alpha_view_table ]
+}
+
+target beta_view_table {
+  schema = "workspace_proof"
+  table = "beta_view"
+  reset = clear
+}
+
+rebuild-group beta_reporting {
+  targets = [ beta_view_table ]
+  order = [ beta_view_table ]
+}
+
+projection-owner beta_view_writer {
+  source = aggregate Beta
+  delivery = subscription
+  group = beta_reporting
+  targets = [ beta_view_table ]
+  order = 10
+  subscription = "workspace-proof-beta-view-sub"
+  dedup = "workspace-proof-beta-view-v1"
+  checkpoint-on-missing = from-beginning
+  replay = explicit
 }
 
 readmodel beta_view {
-  table = "beta_view"
-  schema = "workspace_proof"
   columns {
     proof_id text required
     status text required
   }
   version = 1
-  shape = "fnv1a:b20d797cf7a278b5"
-  consistency = Eventual
-  feed = subscription
-  subscription = "workspace-proof-beta-view-sub"
+  shape = "fnv1a:78bc75ce4f262037"
+  freshness = immediate
+  group = beta_reporting
+  targets = [ beta_view_table ]
 }
 
 workflow WorkspaceProofWorkflow
@@ -36,3 +78,16 @@ workflow WorkspaceProofWorkflow
   id from input.proofId via idText
   body
     step summarize-proof -> WorkspaceProofSummary
+
+router WorkspaceProofRouter
+  name "workspace-proof-router"
+  input ProofRequested { proofId current:Bool }
+  key input.proofId via idText
+  resolve stable via hole row { }
+  target Alpha
+  projections [ ]
+  dispatch-each PingAlpha { proofId=input.proofId current=input.current }
+    on-appended AckOk ; on-duplicate AckOk ; on-failed Retry
+  dispatch-id strategy=uuidv5 from=(name, key, sourceEventId, targetStreamName, occurrence)
+  rejected => deadLetter
+  poison => halt
