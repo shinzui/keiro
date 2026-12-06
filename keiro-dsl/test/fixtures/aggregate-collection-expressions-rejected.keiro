@@ -1,4 +1,4 @@
-language keiro-dsl 2
+language keiro-dsl 6
 context aggregate-collection-expressions
 
 aggregate CollectionAccount

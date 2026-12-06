@@ -1,29 +1,73 @@
-language keiro-dsl 4
+language keiro-dsl 6
 context hospital-capacity
 
-readmodel accepted_transfer_needs {
-  table = "accepted_transfer_needs"
+target accepted_transfer_needs_table {
   schema = "hospital_capacity"
+  table = "accepted_transfer_needs"
+  reset = clear
+}
+
+rebuild-group accepted_transfer_needs_group {
+  targets = [ accepted_transfer_needs_table ]
+  order = [ accepted_transfer_needs_table ]
+}
+
+projection-owner accepted_transfer_needs_owner {
+  source = category "accepted_transfer_needs"
+  delivery = subscription
+  group = accepted_transfer_needs_group
+  targets = [ accepted_transfer_needs_table ]
+  order = 1
+  subscription = "hospital-capacity-accepted-transfer-needs-sub"
+  dedup = "hospital-capacity-accepted_transfer_needs-projection-v1"
+  checkpoint-on-missing = from-beginning
+  replay = explicit
+}
+
+readmodel accepted_transfer_needs {
   columns {
     reservation_id text required
     hospital_id text required
   }
   version = 1
-  shape = "fnv1a:fec517dae7760b8a"
-  consistency = Eventual
-  feed = subscription
+  shape = "fnv1a:5c91c3c0a3a2c01b"
+  freshness = immediate
+  group = accepted_transfer_needs_group
+  targets = [ accepted_transfer_needs_table ]
+}
+
+target transfer_decisions_table {
+  schema = "hospital_capacity"
+  table = "transfer_decisions"
+  reset = clear
+}
+
+rebuild-group transfer_decisions_group {
+  targets = [ transfer_decisions_table ]
+  order = [ transfer_decisions_table ]
+}
+
+projection-owner transfer_decisions_owner {
+  source = category "transfer_decisions"
+  delivery = subscription
+  group = transfer_decisions_group
+  targets = [ transfer_decisions_table ]
+  order = 1
+  subscription = "hospital-capacity-transfer-decisions-sub"
+  dedup = "hospital-capacity-transfer_decisions-projection-v1"
+  checkpoint-on-missing = from-beginning
+  replay = explicit
 }
 
 readmodel transfer_decisions {
-  table = "transfer_decisions"
-  schema = "hospital_capacity"
   columns {
     reservation_id text required
   }
   version = 1
-  shape = "fnv1a:d44d218822582783"
-  consistency = Eventual
-  feed = subscription
+  shape = "fnv1a:660844a62fd3d5b2"
+  freshness = immediate
+  group = transfer_decisions_group
+  targets = [ transfer_decisions_table ]
 }
 
 workqueue reservation_work {

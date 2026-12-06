@@ -6,17 +6,13 @@
   "fixtureExceptions": [
     {"path": "test/fixtures/language-6-process-reactions-required.keiro", "sourceForm": "declared", "effectiveVersion": null, "role": "negative-proof", "reason": "Language 6 requires process reactions"},
     {"path": "test/fixtures/language-6-readmodel-group-required.keiro", "sourceForm": "declared", "effectiveVersion": null, "role": "negative-proof", "reason": "Language 6 requires a projection group"},
-    {"path": "test/fixtures/aggregate-collection-expressions-v2-rejects.keiro", "sourceForm": "declared", "effectiveVersion": 2, "role": "compatibility-proof", "reason": "version-2 grammar rejection vector"},
-    {"path": "test/fixtures/aggregate-scalar-expressions-v1-rejects.keiro", "sourceForm": "declared", "effectiveVersion": 1, "role": "compatibility-proof", "reason": "version-1 predecessor feature rejection vector"},
     {"path": "test/fixtures/id-domain-migration-v3.keiro", "sourceForm": "declared", "effectiveVersion": 3, "role": "compatibility-proof", "reason": "version-3 historical replay admission boundary"},
     {"path": "test/fixtures/language-duplicate.keiro", "sourceForm": "declared", "effectiveVersion": null, "role": "compatibility-proof", "reason": "released source-selection compatibility vector"},
     {"path": "test/fixtures/language-legacy.keiro", "sourceForm": "legacy-unversioned", "effectiveVersion": 1, "role": "compatibility-proof", "reason": "released source-selection compatibility vector"},
     {"path": "test/fixtures/language-malformed.keiro", "sourceForm": "declared", "effectiveVersion": null, "role": "compatibility-proof", "reason": "released source-selection compatibility vector"},
     {"path": "test/fixtures/language-misplaced.keiro", "sourceForm": "legacy-unversioned", "effectiveVersion": null, "role": "compatibility-proof", "reason": "released source-selection compatibility vector"},
     {"path": "test/fixtures/language-v1.keiro", "sourceForm": "declared", "effectiveVersion": 1, "role": "compatibility-proof", "reason": "released source-selection compatibility vector"},
-    {"path": "test/fixtures/language-zero.keiro", "sourceForm": "declared", "effectiveVersion": null, "role": "compatibility-proof", "reason": "released source-selection compatibility vector"},
-    {"path": "test/fixtures/nominal-v1.keiro", "sourceForm": "declared", "effectiveVersion": 1, "role": "compatibility-proof", "reason": "version-1 nominal-syntax rejection vector"},
-    {"path": "test/fixtures/outcome-identifier-legacy.keiro", "sourceForm": "legacy-unversioned", "effectiveVersion": 1, "role": "compatibility-proof", "reason": "released outcome-identifier compatibility proof"}
+    {"path": "test/fixtures/language-zero.keiro", "sourceForm": "declared", "effectiveVersion": null, "role": "compatibility-proof", "reason": "released source-selection compatibility vector"}
   ],
   "compiledSuites": [
     {"component": "keiro-dsl-conformance-aggregates-language6", "directory": "test/conformance-aggregates-language6", "sources": {"aggregate-scalars": "test/fixtures/aggregate-scalars-language6.keiro", "aggregate-scalar-expressions": "test/fixtures/aggregate-scalar-expressions-v2-language6.keiro", "behavior-complete": "test/fixtures/behavior-complete-language6.keiro", "import-planning": "test/fixtures/import-planning-collisions-language6.keiro", "nominal-scalars": "test/fixtures/nominal-scalars-language6.keiro", "structural": "test/fixtures/structural-conformance-language6.keiro", "v2": "test/fixtures/reservation-v2-language6.keiro"}, "generation": "source-set", "role": "stable-primary", "languageVersion": 6, "reason": "Consolidated Language 6 aggregates proof during and after deprecation"},

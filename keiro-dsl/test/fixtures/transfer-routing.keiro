@@ -1,19 +1,40 @@
-language keiro-dsl 4
+language keiro-dsl 6
 context transfer-routing
 
-readmodel hospital_load {
-  table = "hospital_load"
+target hospital_load_table {
   schema = "hospital_transfer"
+  table = "hospital_load"
+  reset = clear
+}
+
+rebuild-group hospital_load_group {
+  targets = [ hospital_load_table ]
+  order = [ hospital_load_table ]
+}
+
+projection-owner hospital_load_owner {
+  source = category "hospital_load"
+  delivery = subscription
+  group = hospital_load_group
+  targets = [ hospital_load_table ]
+  order = 1
+  subscription = "transfer-routing-hospital-load-sub"
+  dedup = "transfer-routing-hospital_load-projection-v1"
+  checkpoint-on-missing = from-beginning
+  replay = explicit
+}
+
+readmodel hospital_load {
   columns {
     hospital_id text required
     region text required
     available_beds int required
   }
   version = 1
-  shape = "fnv1a:977395d28f254ddb"
-  consistency = Eventual
-  feed = subscription
-  subscription = "transfer-routing-hospital-load-sub"
+  shape = "fnv1a:476e92304e8784f8"
+  freshness = immediate
+  group = hospital_load_group
+  targets = [ hospital_load_table ]
 }
 
 router HospitalTransferRouter

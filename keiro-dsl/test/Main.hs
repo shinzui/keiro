@@ -2140,26 +2140,6 @@ main = hspec $ do
         `shouldBe` Right ReplayImpact.ReplayNeutral
 
   describe "outcome identifier compatibility" $ do
-    it "parses outcome as an ordinary identifier under legacy and declared language 1" $ do
-      source <- readTestText "test/fixtures/outcome-identifier-legacy.keiro"
-      case parseSource "outcome-identifier-legacy.keiro" source of
-        Left failure -> expectationFailure (T.unpack (renderParseFailure failure))
-        Right _ -> pure ()
-      case parseSource "outcome-identifier-v1.keiro" ("language keiro-dsl 1\n" <> source) of
-        Left failure -> expectationFailure (T.unpack (renderParseFailure failure))
-        Right _ -> pure ()
-
-    it "parses outcome as an ordinary identifier under languages 2, 3, and 4" $ do
-      source <- readTestText "test/fixtures/outcome-identifier.keiro"
-      forM_ ["2", "3", "4"] $ \version ->
-        case parseSource
-          ("outcome-identifier-v" <> T.unpack version <> ".keiro")
-          (T.replace "language keiro-dsl 4" ("language keiro-dsl " <> version) source) of
-          Left failure -> expectationFailure (T.unpack (renderParseFailure failure))
-          Right parsed
-            | version == "4" -> validateService (checkedSource parsed) `shouldBe` []
-            | otherwise -> pure ()
-
     it "parses outcome as an enum constructor, state, and transition source" $ do
       source <- readTestText "test/fixtures/outcome-identifier-positions.keiro"
       case parseSource "outcome-identifier-positions.keiro" source of
@@ -3814,12 +3794,8 @@ main = hspec $ do
       holes `shouldSatisfy` T.isInfixOf "transition1OpenSetHoleFoldVersion = FoldVersion"
       holes `shouldSatisfy` (not . T.isInfixOf "counterTransducer")
 
-    it "pins v1 and collection rejection at their stable boundaries" $ do
-      v1Source <- readTestText "test/fixtures/aggregate-scalar-expressions-v1-rejects.keiro"
-      case parseSource "v1.keiro" v1Source of
-        Left (SourceLanguageFailure diagnostic) -> (.errorCode) diagnostic `shouldBe` LanguageFeatureRequiresVersion
-        other -> expectationFailure ("expected v1 source-language refusal, got " <> show other)
-      collectionSource <- readTestText "test/fixtures/aggregate-collection-expressions-v2-rejects.keiro"
+    it "rejects collection expressions at their Language 6 syntax boundary" $ do
+      collectionSource <- readTestText "test/fixtures/aggregate-collection-expressions-rejected.keiro"
       case parseSource "collections.keiro" collectionSource of
         Left failure -> renderParseFailure failure `shouldSatisfy` T.isInfixOf "CollectionExpressionUnsupported"
         Right _ -> expectationFailure "collection syntax unexpectedly parsed"
@@ -4426,12 +4402,6 @@ main = hspec $ do
       errorCodesOf "test/fixtures/nominal-missing-initial.keiro" `shouldReturn` [NominalMissingInitialValue]
       errorCodesOf "test/fixtures/nominal-name-collision.keiro"
         `shouldReturn` [NominalNameCollision, GeneratedOccurrenceCollision, NominalNameCollision]
-
-    it "keeps v1 rejection at the source-language boundary" $ do
-      source <- readTestText "test/fixtures/nominal-v1.keiro"
-      case parseSource "nominal-v1.keiro" source of
-        Left (SourceLanguageFailure diagnostic) -> (.errorCode) diagnostic `shouldBe` LanguageFeatureRequiresVersion
-        other -> expectationFailure ("expected source-language refusal, got " <> show other)
 
     it "scaffolds consumer types, checked codecs, enum representation, projections, and deterministic manifests" $ do
       spec <- specOf "test/fixtures/nominal-scalars.keiro"
@@ -5314,26 +5284,17 @@ main = hspec $ do
               ("mapped-empty-identity.keiro", MappedInvalidIdentity),
               ("mapped-import-conflict.keiro", MappedImportConflict),
               ("mapped-illtyped-default.keiro", MappedDefaultIllTyped),
-              ("mapped-nominal-leaf-language.keiro", MappedNominalLeafRequiresLanguage),
-              ("mapped-nominal-leaf-enum-language.keiro", MappedNominalLeafRequiresLanguage),
               ("mapped-nominal-leaf-default.keiro", MappedDefaultIllTyped),
-              ("mapped-nominal-queue-only-language.keiro", MappedNominalLeafRequiresLanguage),
               ("mapped-keyed-map-enum-key.keiro", MappedNominalLeafUnsupported),
               ("mapped-guard.keiro", AggregateExpressionOperatorUnsupported)
             ]
       forM_ cases $ \(fixture, expected) ->
         errorCodesOf ("test/fixtures/" <> fixture) `shouldReturn` [expected]
-      errorCodesOf "test/fixtures/mapped-nominal-query-only-language.keiro"
-        `shouldReturn` replicate 2 MappedNominalLeafRequiresLanguage
       errorCodesOf "test/fixtures/mapped-nominal-leaf-enum.keiro" `shouldReturn` []
       errorCodesOf "test/fixtures/mapped-nominal-queue-only-enum.keiro" `shouldReturn` []
       errorCodesOf "test/fixtures/mapped-nominal-query-only-enum.keiro" `shouldReturn` []
       errorCodesOf "test/fixtures/mapped-nominal-queue-only.keiro" `shouldReturn` []
       errorCodesOf "test/fixtures/mapped-nominal-query-only.keiro" `shouldReturn` []
-      language5Source <- readTestText "test/fixtures/mapped-keyed-map-language5.keiro"
-      case parseSource "test/fixtures/mapped-keyed-map-language5.keiro" language5Source of
-        Left (SourceLanguageFailure diagnostic) -> (.errorCode) diagnostic `shouldBe` LanguageFeatureRequiresVersion
-        result -> expectationFailure ("expected keyed-map language refusal, got " <> show result)
     it "keeps Time and Natural in Keiki's curated comparison set" $ do
       errorCodesOf "test/fixtures/mapped-guard-time.keiro" `shouldReturn` []
       errorCodesOf "test/fixtures/mapped-guard-natural.keiro" `shouldReturn` []
@@ -7129,7 +7090,7 @@ main = hspec $ do
               processSpec
           invalidTopic = mapContract (\contract -> contractWithTopics [(alias, "bad topic") | (alias, _) <- contract.topics] contract) integration
           emptyTopic = mapContract (\contract -> contractWithTopics [(alias, "") | (alias, _) <- contract.topics] contract) integration
-          invalidReadModel = modifyReadModel "transferDecision" (readModelWithTable "Bad-Table") workflowSpec
+          invalidReadModel = modifyReadModel "transferDecision" (readModelWithColumns [RmColumn "Bad-Column" "text" True]) workflowSpec
           duplicateColumn = modifyReadModel "transferDecision" (\readModel -> readModelWithColumns (duplicateFirst readModel.columns) readModel) workflowSpec
           gatedCases =
             [ (invalidIdentity, RuntimeIdentityInvalid),
@@ -7767,13 +7728,6 @@ main = hspec $ do
             length ((.timers) reaction) `shouldBe` 1
           LegacyProcessBody {} -> expectationFailure "Language 6 reaction parsed as legacy process"
         processes -> expectationFailure ("expected one reaction process, got " <> show (length processes))
-    it "gates reaction syntax at the reactions marker before Language 6" $ do
-      source <- readTestText "test/fixtures/process-reactions-language5.keiro"
-      case parseSurfaceSource "process-reactions-language5.keiro" source of
-        Left FrontendFailure {code = SourceLanguageError LanguageFeatureRequiresVersion, span = SourceSpan {start = SourcePoint {offset = startOffset}, end = SourcePoint {offset = endOffset}}} ->
-          T.take (endOffset - startOffset) (T.drop startOffset source) `shouldBe` "reactions"
-        Left failure -> expectationFailure (show failure)
-        Right _ -> expectationFailure "Language 5 unexpectedly accepted process reactions"
     it "rejects every process-reaction validation fixture with its stable diagnostic code" $ do
       let cases =
             [ ("unknown-input", ProcessReactionUnknownInput),
@@ -8049,7 +8003,7 @@ main = hspec $ do
       input <- readTestText "test/fixtures/incident-paging/incident-paging.keiro"
       case parseSpec "in" input of
         Left err -> expectationFailure (T.unpack err)
-        Right spec -> parseLanguage4RenderedSpec "in" spec `shouldBe` Right spec
+        Right spec -> parseStableRenderedSpec "in" spec `shouldBe` Right spec
     it "accepts the incident-paging router with warnings only" $ do
       codes <- errorCodesOf "test/fixtures/incident-paging/incident-paging.keiro"
       codes `shouldBe` []
@@ -8635,18 +8589,6 @@ main = hspec $ do
       map (.code) failures `shouldBe` [ContractIdUnknown]
       map (.message) failures `shouldSatisfy` any (T.isInfixOf "is an enum")
 
-    it "gates the contract list field token on Language 6" $ do
-      (status, _, err) <- runKeiroDsl ["check", "test/fixtures/contract-list-fields-language5.keiro"]
-      status `shouldBe` ExitFailure 1
-      err `shouldContain` "LanguageFeatureRequiresVersion"
-      err `shouldContain` "contract-list-fields-language5.keiro:11:1"
-      source <- readTestText "test/fixtures/contract-list-fields-language5.keiro"
-      case parseSurfaceSource "list-language5.keiro" source of
-        Left FrontendFailure {code = SourceLanguageError LanguageFeatureRequiresVersion, span = SourceSpan {start = SourcePoint {offset = startOffset, line = startLine, column = startColumn}, end = SourcePoint {offset = endOffset}}} -> do
-          T.take (endOffset - startOffset) (T.drop startOffset source) `shouldBe` "List"
-          (startLine, startColumn) `shouldBe` (11, 18)
-        other -> expectationFailure (show other)
-
     it "keeps contract list field aliases and import selection" $ do
       source <- readTestText "test/fixtures/contract-list-fields.keiro"
       service <- checkedServiceFromText "aliased-list.keiro" (T.replace "templateIds: List TemplateId" "templateIds haskell selectedTemplates as \"template_ids\": List TemplateId" source)
@@ -8781,18 +8723,6 @@ main = hspec $ do
       let contractModule = generatedTextEndingIn "Templates/Contract.hs" (scaffoldServiceModules (defaultContext (checkedSpec service).context) service)
       forM_ [".:?", "explicitParseFieldMaybe", "Just value <-", "parseTemplatesPayloadAs"] $ \fragment ->
         contractModule `shouldNotSatisfy` T.isInfixOf fragment
-
-    it "gates the Optional contract field token on Language 6" $ do
-      (status, _, err) <- runKeiroDsl ["check", "test/fixtures/contract-foreign-event-language5.keiro"]
-      status `shouldBe` ExitFailure 1
-      err `shouldContain` "LanguageFeatureRequiresVersion"
-      err `shouldContain` "contract-foreign-event-language5.keiro:12:1"
-      source <- readTestText "test/fixtures/contract-foreign-event-language5.keiro"
-      case parseSurfaceSource "optional-language5.keiro" source of
-        Left FrontendFailure {code = SourceLanguageError LanguageFeatureRequiresVersion, span = SourceSpan {start = SourcePoint {offset = startOffset, line = startLine, column = startColumn}, end = SourcePoint {offset = endOffset}}} -> do
-          T.take (endOffset - startOffset) (T.drop startOffset source) `shouldBe` "Optional"
-          (startLine, startColumn) `shouldBe` (12, 11)
-        other -> expectationFailure (show other)
 
     it "refuses Optional List, List Optional, and lower-case optional contract field types" $ do
       source <- readTestText "test/fixtures/contract-foreign-event.keiro"
@@ -8976,7 +8906,7 @@ main = hspec $ do
       forM_ ["  Pinged _ ->\n    object\n      [ \"messageType\" .= (\"Pinged\" :: Text)\n      ]", "  Noted payload ->"] $ \fragment ->
         bodyRendered `shouldSatisfy` T.isInfixOf fragment
 
-    it "round-trips discriminator from envelope and gates it on Language 6" $ do
+    it "round-trips the envelope discriminator in Language 6" $ do
       source <- readTestText "test/fixtures/contract-foreign-event.keiro"
       case parseSource "foreign.keiro" source of
         Right parsed -> do
@@ -8986,16 +8916,6 @@ main = hspec $ do
           [(.discriminator) contract | NContract contract <- (.nodes) ((.spec) parsed)]
             `shouldBe` [DiscriminatorBodyKey "messageType", DiscriminatorEnvelope, DiscriminatorEnvelope]
         Left failure -> expectationFailure (T.unpack (renderParseFailure failure))
-      (status, _, err) <- runKeiroDsl ["check", "test/fixtures/contract-foreign-event-envelope-language5.keiro"]
-      status `shouldBe` ExitFailure 1
-      err `shouldContain` "LanguageFeatureRequiresVersion"
-      err `shouldContain` "contract-foreign-event-envelope-language5.keiro:6:1"
-      language5 <- readTestText "test/fixtures/contract-foreign-event-envelope-language5.keiro"
-      case parseSurfaceSource "envelope-language5.keiro" language5 of
-        Left FrontendFailure {code = SourceLanguageError LanguageFeatureRequiresVersion, span = SourceSpan {start = SourcePoint {offset = startOffset, line = startLine, column = startColumn}, end = SourcePoint {offset = endOffset}}} -> do
-          T.take (endOffset - startOffset) (T.drop startOffset language5) `shouldBe` "from"
-          (startLine, startColumn) `shouldBe` (6, 17)
-        other -> expectationFailure (show other)
 
     it "admits a messageType payload field only without a body discriminator" $ do
       let sourceWith discriminator =
@@ -9126,7 +9046,7 @@ main = hspec $ do
       input <- readTestText "test/fixtures/reservation-work.keiro"
       case parseSpec "in" input of
         Left err -> expectationFailure (T.unpack err)
-        Right spec -> parseSpec "in" (renderSpec spec) `shouldBe` Right spec
+        Right spec -> parseStableRenderedSpec "in" spec `shouldBe` Right spec
     it "round-trips fifo-heads and lowers it to the grouped-head runtime strategy" $ do
       input <- readTestText "test/fixtures/workqueue-fifo-heads.keiro"
       case parseSource "in" input of
@@ -9353,7 +9273,7 @@ main = hspec $ do
       input <- readTestText "test/fixtures/workflow.keiro"
       case parseSpec "in" input of
         Left err -> expectationFailure (T.unpack err)
-        Right spec -> parseLanguage4RenderedSpec "in" spec `shouldBe` Right spec
+        Right spec -> parseStableRenderedSpec "in" spec `shouldBe` Right spec
     it "accepts the workflow spec (await<->signal matches, run resolves)" $ do
       codes <- errorCodesOf "test/fixtures/workflow.keiro"
       codes `shouldBe` []
