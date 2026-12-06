@@ -2,9 +2,9 @@
 # Falsification evidence for plans 150 and 151's structural consumer gates.
 set -euo pipefail
 
-BINDINGS="keiro-dsl/test/conformance-structural/Conformance/Structural/Bindings.hs"
-TRANSDUCER="keiro-dsl/test/conformance-structural/Generated/StructuralConformance/ArtifactCatalog/Transducer.hs"
-HARNESS="keiro-dsl/test/conformance-structural/Generated/StructuralConformance/ArtifactCatalog/Harness.hs"
+BINDINGS="keiro-dsl/test/conformance-aggregates-language6/structural/Conformance/Structural/Bindings.hs"
+TRANSDUCER="keiro-dsl/test/conformance-aggregates-language6/structural/Generated/StructuralConformance/ArtifactCatalog/Transducer.hs"
+HARNESS="keiro-dsl/test/conformance-aggregates-language6/structural/Generated/StructuralConformance/ArtifactCatalog/Harness.hs"
 BACKUP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/keiro-structural-mutation.XXXXXX")"
 case "$BACKUP_DIR" in
   *keiro-structural-mutation.*) ;;
@@ -31,7 +31,7 @@ restore_transducer() { cp "$TRANSDUCER_BACKUP" "$TRANSDUCER"; }
 restore_harness() { cp "$HARNESS_BACKUP" "$HARNESS"; }
 
 run_suite() {
-  cabal test keiro-dsl-conformance-structural --test-show-details=direct 2>&1
+  cabal test keiro-dsl-conformance-aggregates-language6 --test-show-details=direct 2>&1
 }
 
 expect_red() {

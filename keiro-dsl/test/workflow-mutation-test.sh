@@ -1,32 +1,38 @@
 #!/usr/bin/env bash
-# Mutation test for the workflow facts harness (EP-6).
-# Renaming the await label in the spec, re-scaffolding, reddens the `awaits`/`body`
-# assertions (they diverge from the hand-written expectation in
-# test/conformance-workflow/Main.hs). Exit 0 => the mutation was caught.
+# The Language 6 workflow proof pins generated patch and await keys.
 set -euo pipefail
-SPEC="keiro-dsl/test/fixtures/workflow-evolution.keiro"
-OUT="keiro-dsl/test/conformance-workflow"
-EXE="$(cabal list-bin keiro-dsl 2>/dev/null)"
-MUT="$(mktemp).keiro"
-restore() { "$EXE" scaffold "$SPEC" --out "$OUT" >/dev/null 2>&1 || true; rm -f "$MUT"; }
-trap restore EXIT
+cd "$(git rev-parse --show-toplevel)"
 
-"$EXE" scaffold "$SPEC" --out "$OUT" >/dev/null
-cabal test keiro-dsl-conformance-workflow >/dev/null 2>&1 && echo "ok: baseline green" || { echo "FAIL: baseline"; exit 1; }
+runtime="keiro-dsl/test/conformance-workflow-language6/Generated/HospitalCapacity/HospitalTransferReservation/WorkflowRuntime.hs"
+scratch="$(mktemp -d "${TMPDIR:-/tmp}/keiro-workflow-mutation.XXXXXX")"
+cp "$runtime" "$scratch/WorkflowRuntime.hs"
+restore() {
+  cp "$scratch/WorkflowRuntime.hs" "$runtime"
+}
+cleanup() {
+  restore
+  rm -f "$scratch/WorkflowRuntime.hs" "$scratch/test.log"
+  rmdir "$scratch"
+}
+trap cleanup EXIT
 
-sed 's/reservation-confirmation/reservation-confirmed/g' "$SPEC" > "$MUT"
-"$EXE" scaffold "$MUT" --out "$OUT" >/dev/null
-if cabal test keiro-dsl-conformance-workflow >/dev/null 2>&1; then
-  echo "FAIL: the await-rename mutation was not caught"; exit 1
-else
-  echo "ok: the await-rename mutation reddened a specific assertion (caught)"
-fi
+run_proof() {
+  cabal test keiro-dsl:keiro-dsl-conformance-workflow-language6 --test-show-details=direct
+}
+expect_failure() {
+  if run_proof > "$scratch/test.log" 2>&1 ||
+    ! rg -F "workflow runtime preserves declared await and patch keys" "$scratch/test.log"; then
+    tail -50 "$scratch/test.log"
+    printf 'FAIL: expected the workflow key assertion after %s\n' "$1" >&2
+    exit 1
+  fi
+  restore
+}
 
-sed '/patch fraud-check-v2 {/d; /^    }$/d' "$SPEC" > "$MUT"
-"$EXE" scaffold "$MUT" --out "$OUT" >/dev/null
-if cabal test keiro-dsl-conformance-workflow >/dev/null 2>&1; then
-  echo "FAIL: removing the patch guard was not caught"; exit 1
-else
-  echo "ok: removing the patch guard reddened the body/patch assertions (caught)"
-fi
-echo "PASS: the workflow facts harness pins await, body, and patch decisions"
+run_proof > "$scratch/test.log" 2>&1
+perl -0pi -e 's/reservation-confirmation/reservation-confirmed/g' "$runtime"
+expect_failure "renaming an await"
+perl -0pi -e 's/Set.fromList \[PatchId "fraud-check-v2"\]/Set.empty/' "$runtime"
+expect_failure "removing a patch"
+run_proof > "$scratch/test.log" 2>&1
+echo "PASS: current workflow patch and await mutations were detected"

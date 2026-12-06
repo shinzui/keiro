@@ -7,8 +7,8 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
-FIXTURE="keiro-dsl/test/fixtures/nominal-scalars.keiro"
-ROOT="keiro-dsl/test/conformance-nominal-scalars"
+FIXTURE="keiro-dsl/test/fixtures/nominal-scalars-language6.keiro"
+ROOT="keiro-dsl/test/conformance-aggregates-language6/nominal-scalars"
 BINDINGS="$ROOT/NominalConformance/Bindings.hs"
 HARNESS="$ROOT/Generated/NominalScalars/NominalLedger/Harness.hs"
 BACKUP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/keiro-consumer-enum-literal.XXXXXX")"
@@ -58,7 +58,7 @@ if ! grep -Fq 'fieldWitnessGet NominalProjections.orderStatusEqualityWitness val
   echo "FAIL: generated harness does not sample the consumer enum by canonical key"
   exit 1
 fi
-if ! cabal test -v0 keiro-dsl:test:keiro-dsl-conformance-nominal-scalars --test-show-details=direct >"$LOG" 2>&1; then
+if ! cabal test -v0 keiro-dsl:test:keiro-dsl-conformance-aggregates-language6 --test-show-details=direct >"$LOG" 2>&1; then
   sed -n '1,200p' "$LOG"
   echo "FAIL: literal-guarded consumer enum suite failed with the non-matching fixture first"
   exit 1

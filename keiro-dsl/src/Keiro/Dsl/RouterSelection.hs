@@ -253,7 +253,7 @@ checkRouterSelection languageContract graph spec router = case (.source) ((.reso
 
     requireFeature declaration
       | languageSupportsFeature ((.contractLanguageVersion) languageContract) DeclarativeRouterSelectionSyntax = Right ()
-      | otherwise = selectionFailure ((.loc) declaration) SelectionCapabilityUnavailable "declarative router selection requires language keiro-dsl 5"
+      | otherwise = selectionFailure ((.loc) declaration) SelectionCapabilityUnavailable "use language keiro-dsl 6 to declare router selection"
 
     setRouterSelectionFingerprint fingerprint selection =
       CheckedRouterSelection

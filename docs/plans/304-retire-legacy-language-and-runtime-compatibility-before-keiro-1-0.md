@@ -106,6 +106,8 @@ Corpus checkpoint (2026-12-06). Another 18 predecessor components have verified 
 
 Workspace and Jitsurei checkpoint (2026-12-06). Workspace ledgers now require explicit source-language, semantic-contract and naming-edition rows. The old reader rewrote a ledger stripped of source and contract rows. The current CLI refuses it, names 0.27.0.0 for migration and preserves the complete output tree. Jitsurei builds both catalog-managed order read models through cursorless immediate blueprints. Its seeded roster and chapter tables are read through application SQL and stay out of the rebuild inventory. The demo builds and all 29 Jitsurei examples pass.
 
+Compiled corpus checkpoint (2026-12-06). Every compiled DSL primary now selects Language 6. The contract rollout comparison uses two Language 6 declarations. There are 34 DSL test suites and 792 tracked generated test modules. D has 72 suites and 1,258 tracked generated test modules. Shared frontend tests still use predecessor sources, so M3 and the Language 6 source cutoff in M4 remain open. The parser dispatch no longer exposes the 0.7 body-parser projection.
+
 ## Surprises & Discoveries
 
 
@@ -247,6 +249,10 @@ Mori still returns the same 23 distinct consumer projects. The existing local so
 
 
 Replay checkpoint (2026-12-06). The two seeded generation-zero allocation regressions failed on the pre-removal allocator and passed after deleting adoption. The runtime suite passed 834 examples at the identity-removal boundary. The current replay recipe subsequently passed the compiled Language 6 integrated corpus and 13 PostgreSQL examples for event decoding, partial fan-out, workflow continuation, and snapshot wake safety. The normalization law still crosses the generated codecs and replay folds. The release report validation and its test-only comparator are archived at D. The optional Plan 305 pilot now uses the Language 6 aggregate suite and its committed event-byte fixture in place of the historical comparator target.
+
+Verification checkpoint (2026-12-06). At the 45-suite boundary the ordinary DSL suite passed 1,024 examples. Regeneration and a second corpus scan agreed across 59 entries. After requiring explicit workspace ledger metadata, 39 focused workspace, naming-edition and sidecar examples passed. Unpacked source distributions built and passed the integrated Language 6 replay, structural nominal and normalization components. The source archives omitted the retired comparison package and awakeable compatibility modules.
+
+Jitsurei's area and on-call routing tables are seeded by application SQL. They have no event source or replay owner. Its order summary still belongs to the registered projection catalog and tests both serving revisions. The remaining unmanaged runtime APIs and generated predecessor source bodies still require migration before the removal candidate can be released.
 
 ## Context and Orientation
 

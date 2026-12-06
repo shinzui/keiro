@@ -161,10 +161,8 @@ frontendProfilesSpec = do
             (True, Left failure) -> expectationFailure (T.unpack (renderFrontendFailure failure))
 
     it "keeps feature spellings inert in comments, strings, wire keys, and identifiers" $ do
-      inertBody <- readRepoText "keiro-dsl/test/fixtures/language-identifier-v1.keiro"
-      forM_ [1, 2, 3, 4, 5, 6] $ \versionNumber ->
-        parseSurfaceSource ("inert-" <> show versionNumber <> ".keiro") (preamble versionNumber <> inertBody)
-          `shouldSatisfy` isRight
+      source <- readRepoText "keiro-dsl/test/fixtures/language-identifier-language6.keiro"
+      parseSurfaceSource "language-identifier-language6.keiro" source `shouldSatisfy` isRight
 
   describe "FrontendProfiles: frontend diagnostics" $ do
     it "classifies malformed and unsupported preambles at source selection with exact spans" $ do

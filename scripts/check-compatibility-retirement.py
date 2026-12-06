@@ -193,16 +193,23 @@ def validate(manifest: dict[str, Any], root: Path, phase: str) -> list[str]:
         publication = manifest["releases"]["deprecation"]
         if not all(publication.get(key) for key in ("tag", "publishedVersion", "gateEvidence", "cutoffAnnouncement")):
             errors.append("D publication, release gate, and cutoff evidence are required")
-        for path in files:
-            if path == "scripts/check-compatibility-retirement.py" or not (
-                path in INVOCATION_PATHS[:2] or path.startswith(tuple(p + "/" for p in INVOCATION_PATHS[2:]))
-            ):
-                continue
-            if Path(path).suffix not in ("", ".cabal", ".project", ".sh", ".py", ".yaml", ".yml"):
-                continue
-            for name in manifest["retiredInvocations"]:
-                if name in (root / path).read_text():
-                    errors.append(f"retired invocation {name} remains in {path}")
+    retired_names = set(manifest["retiredInvocations"])
+    retired_names.update(
+        key for key, row in mappings.items()
+        if key.startswith("keiro-dsl-conformance") and row.get("archivedTest")
+    )
+    retired_pattern = re.compile(
+        r"(?<![\w.-])(" + "|".join(re.escape(name) for name in sorted(retired_names)) + r")(?![\w.-])"
+    )
+    for path in files:
+        if path == "scripts/check-compatibility-retirement.py" or not (
+            path in INVOCATION_PATHS[:2] or path.startswith(tuple(p + "/" for p in INVOCATION_PATHS[2:]))
+        ):
+            continue
+        if Path(path).suffix not in ("", ".cabal", ".project", ".sh", ".py", ".yaml", ".yml"):
+            continue
+        for name in sorted(set(retired_pattern.findall((root / path).read_text()))):
+            errors.append(f"retired invocation {name} remains in {path}")
     return errors
 
 

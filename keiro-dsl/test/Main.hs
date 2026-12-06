@@ -1747,14 +1747,13 @@ main = hspec $ do
       code "language keiro-dsl 1\nlanguage keiro-dsl 1\ncontext hospital-capacity\n" `shouldBe` Just DuplicateLanguagePreamble
       code "context hospital-capacity\nlanguage keiro-dsl 1\n" `shouldBe` Just MisplacedLanguagePreamble
 
-    it "treats language and successor spellings as data in nested grammar positions" $ do
-      forM_ ["language-identifier-v1.keiro", "language-identifier-v2.keiro"] $ \fixture -> do
-        source <- readTestText ("test/fixtures/" <> fixture)
-        parsed <- parseRight fixture source
-        validateSpec ((.spec) parsed) `shouldBe` []
-      v1 <- readTestText "test/fixtures/language-identifier-v1.keiro"
+    it "preserves contextual identifiers and literal spellings in a checked workspace member" $ do
+      let fixture = "language-identifier-language6.keiro"
+      source <- readTestText ("test/fixtures/" <> fixture)
+      parsed <- parseRight fixture source
+      validateService (checkedSource parsed) `shouldBe` []
       let manifest = "service language-collisions\nspec domain/collisions.keiro\n"
-          workspaceSource = memoryContentSource (Map.fromList [("service.keiro-workspace", manifest), ("domain/collisions.keiro", v1)])
+          workspaceSource = memoryContentSource (Map.fromList [("service.keiro-workspace", manifest), ("domain/collisions.keiro", source)])
       loaded <- loadWorkspace workspaceSource "service.keiro-workspace"
       loaded `shouldSatisfy` isRight
 
@@ -2003,7 +2002,6 @@ main = hspec $ do
             "catalog-readmodel-physical-override.keiro",
             "catalog-readmodel-reorder-a.keiro",
             "catalog-readmodel-reorder-b.keiro",
-            "contract-v1-compat.keiro",
             "contract-declared-id-language5.keiro",
             "contract-declared-id-literal-to-declared.keiro",
             "contract-declared-id-prefix-change.keiro",
@@ -2043,8 +2041,7 @@ main = hspec $ do
             "language-duplicate.keiro",
             "language-6-process-reactions-required.keiro",
             "language-6-readmodel-group-required.keiro",
-            "language-identifier-v1.keiro",
-            "language-identifier-v2.keiro",
+            "language-identifier-language6.keiro",
             "language-legacy.keiro",
             "language-malformed.keiro",
             "language-misplaced.keiro",
@@ -2188,17 +2185,16 @@ main = hspec $ do
       legacyOut `shouldContain` "\"languageSupport\":\"compatibility-only\""
 
     it "checks and scaffolds contextual language identifiers through the CLI" $ do
-      forM_ ["language-identifier-v1.keiro", "language-identifier-v2.keiro"] $ \fixture -> do
-        let sourcePath = "test/fixtures/" <> fixture
-        (checkCode, checkOut, checkErr) <- runKeiroDsl ["check", sourcePath]
-        checkCode `shouldBe` ExitSuccess
-        checkOut `shouldBe` "OK\n"
-        checkErr `shouldContain` "language contract: effective keiro-dsl"
-        withTempDirectory ("keiro-dsl-" <> fixture) $ \out -> do
-          (scaffoldCode, _, scaffoldErr) <- runKeiroDsl ["scaffold", sourcePath, "--out", out]
-          scaffoldCode `shouldBe` ExitSuccess
-          scaffoldErr `shouldContain` "language contract: effective keiro-dsl"
-          scaffoldErr `shouldContain` "firewall: OK"
+      let sourcePath = "test/fixtures/language-identifier-language6.keiro"
+      (checkCode, checkOut, checkErr) <- runKeiroDsl ["check", sourcePath, "--min-language", "6"]
+      checkCode `shouldBe` ExitSuccess
+      checkOut `shouldBe` "OK\n"
+      checkErr `shouldContain` "language contract: effective keiro-dsl 6"
+      withTempDirectory "keiro-dsl-language-identifiers" $ \out -> do
+        (scaffoldCode, _, scaffoldErr) <- runKeiroDsl ["scaffold", sourcePath, "--out", out]
+        scaffoldCode `shouldBe` ExitSuccess
+        scaffoldErr `shouldContain` "language contract: effective keiro-dsl 6"
+        scaffoldErr `shouldContain` "firewall: OK"
 
     it "notices only the working-tree contract during diff" $
       withTempDirectory "keiro-dsl-language-diff" $ \repository -> do
@@ -4085,9 +4081,9 @@ main = hspec $ do
       complementExpr (complementExpr predicate) `shouldBe` predicate
 
     it "keeps the committed scalar-expression conformance tree fresh" $ do
-      modules <- scaffoldFixture "test/fixtures/aggregate-scalar-expressions-v2.keiro"
+      modules <- scaffoldFixture "test/fixtures/aggregate-scalar-expressions-v2-language6.keiro"
       forM_ [generatedModule | generatedModule <- modules, (.kind) generatedModule == Generated] $ \generatedModule -> do
-        committed <- readTestText ("test/conformance-scalar-expressions/" <> (.path) generatedModule)
+        committed <- readTestText ("test/conformance-aggregates-language6/aggregate-scalar-expressions/" <> (.path) generatedModule)
         normalizeGenerated committed `shouldBe` normalizeGenerated ((.text) generatedModule)
 
   describe "behavior obligations" $ do
@@ -5700,9 +5696,9 @@ main = hspec $ do
       legacyAggregateFoldSurface canonical (onlyAggregate canonical)
         `shouldBe` legacyAggregateFoldSurface alias (onlyAggregate alias)
     it "keeps the committed scalar conformance generated tree fresh" $ do
-      modules <- scaffoldFixture "test/fixtures/aggregate-scalars.keiro"
+      modules <- scaffoldFixture "test/fixtures/aggregate-scalars-language6.keiro"
       forM_ [generatedModule | generatedModule <- modules, (.kind) generatedModule == Generated] $ \generatedModule -> do
-        committed <- readTestText ("test/conformance-aggregate-scalars/" <> (.path) generatedModule)
+        committed <- readTestText ("test/conformance-aggregates-language6/aggregate-scalars/" <> (.path) generatedModule)
         normalizeGenerated committed `shouldBe` normalizeGenerated ((.text) generatedModule)
     it "never sends a clean scalar aggregate to a type scaffold refusal" $
       property $
@@ -8546,8 +8542,6 @@ main = hspec $ do
           identities = idDomainIdentitiesForService service
           manifestText = renderManifestForService "contract-v4.keiro" [typedModule] service
       assertGeneratedHaskellContract "contract-v4.keiro" manifestText
-      committed <- readTestText "test/conformance-contract/Generated/HospitalCapacity/Emergency/Contract.hs"
-      normalizeGenerated ((.text) typedModule) `shouldBe` normalizeGenerated committed
       (.text) legacyModule `shouldSatisfy` T.isInfixOf "incidentId :: !Text"
       (.text) legacyModule `shouldSatisfy` (not . T.isInfixOf "KindID")
       (.text) typedModule `shouldSatisfy` T.isInfixOf "incidentId :: !(KindID \"inc\")"
@@ -11508,12 +11502,14 @@ main = hspec $ do
           `shouldSatisfy` any (\(moduleValue, disposition) -> (.path) moduleValue == "Example/Artifact/KeiroBindings.hs" && disposition == Skipped)
     it "fresh binding skeletons compile at the application boundary" $
       withTempDirectory "keiro-dsl-binding-compiles" $ \out -> do
-        spec <- specOf "test/fixtures/structural-conformance.keiro"
-        let ctx = defaultContext (spec.context)
+        parsed <- parsedSourceOf "test/fixtures/structural-conformance-language6.keiro"
+        let service = checkedSource parsed
+            spec = checkedSpec service
+            ctx = defaultContext (spec.context)
             ghcOutput = out </> ".ghc"
             domainSource = out </> "Conformance/Structural/Domain.hs"
-        _ <- executePlannedScaffold out "structural-conformance.keiro" ctx spec
-        readTestText "test/conformance-structural/Conformance/Structural/Domain.hs"
+        _ <- executeServiceScaffold out False "structural-conformance-language6.keiro" ((.sourceLanguage) parsed) ctx service (scaffoldServiceModules ctx service)
+        readTestText "test/conformance-aggregates-language6/structural/Conformance/Structural/Domain.hs"
           >>= writeFileWithParents domainSource
         createDirectoryIfMissing True ghcOutput
         keiroCorePackageId <- activeCabalPackageId "keiro-core"
@@ -11536,7 +11532,7 @@ main = hspec $ do
               "-outputdir",
               ghcOutput,
               "-i" <> out,
-              "-itest/conformance-structural",
+              "-itest/conformance-aggregates-language6/structural",
               out </> "Conformance/Structural/Bindings.hs"
             ]
             ""
@@ -13521,8 +13517,8 @@ main = hspec $ do
       retiring <- scaffoldFixture "test/fixtures/reservation-retiring.keiro"
       map (\m -> ((.path) m, (.kind) m, (.text) m)) retiring
         `shouldBe` map (\m -> ((.path) m, (.kind) m, (.text) m)) ordinary
-    it "matches the committed compiling Generated conformance modules (modulo whitespace)" $ do
-      mods <- scaffoldFixture "test/fixtures/reservation.keiro"
+    it "matches the committed compiling Generated Language 6 reservation modules (modulo whitespace)" $ do
+      mods <- scaffoldFixture "test/fixtures/reservation-v2-language6.keiro"
       mapM_ assertMatchesCommitted [m | m <- mods, (.kind) m == Generated]
     it "matches the compiled Language 6 router service modules (modulo formatting)" $ do
       modules <- scaffoldFixture "test/fixtures/declarative-router/language6.keiro"
@@ -16342,12 +16338,10 @@ legacyScaffoldProcessFixture path = do
     ctx spec = defaultContext (spec.context)
 
 -- | Assert a freshly-scaffolded Generated module matches its committed copy
--- under test/conformance/ (whitespace-normalized). The committed copies are the
--- ones the keiro-dsl-conformance suite compiles, so this pins the live scaffolder
--- to known-compiling output.
+-- under the Language 6 reservation corpus (whitespace-normalized).
 assertMatchesCommitted :: ScaffoldModule -> IO ()
 assertMatchesCommitted m = do
-  let committedPath = "test/conformance/" <> (.path) m
+  let committedPath = "test/conformance-aggregates-language6/v2/" <> (.path) m
   committed <- readTestText committedPath
   normalizeGenerated committed `shouldBe` normalizeGenerated ((.text) m)
 

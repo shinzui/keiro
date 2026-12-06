@@ -4,9 +4,9 @@ set -euo pipefail
 repo_root="$(git rev-parse --show-toplevel)"
 cd "$repo_root"
 
-bindings="keiro-dsl/test/conformance-mapped-readmodel/Conformance/MappedReadModel/Bindings.hs"
-contract="keiro-dsl/test/conformance-mapped-readmodel/Generated/MappedReadmodel/AccountSummary/QueryContract.hs"
-holes="keiro-dsl/test/conformance-mapped-readmodel/MappedReadmodel/AccountSummary/ReadModelHoles.hs"
+bindings="keiro-dsl/test/conformance-projections-language6/mapped-readmodel/Conformance/MappedReadModel/Bindings.hs"
+contract="keiro-dsl/test/conformance-projections-language6/mapped-readmodel/Generated/MappedReadmodel/AccountSummary/QueryContract.hs"
+holes="keiro-dsl/test/conformance-projections-language6/mapped-readmodel/MappedReadmodel/AccountSummary/ReadModelHoles.hs"
 backup_dir="$(mktemp -d "${TMPDIR:-/tmp}/keiro-mapped-readmodel-mutation.XXXXXX")"
 cp "$bindings" "$backup_dir/Bindings.hs"
 cp "$contract" "$backup_dir/QueryContract.hs"
@@ -28,7 +28,7 @@ trap cleanup EXIT
 expect_red() {
   local label="$1"
   set +e
-  cabal test -v0 keiro-dsl:keiro-dsl-conformance-mapped-readmodel >"$backup_dir/mutation.log" 2>&1
+  cabal test -v0 keiro-dsl:keiro-dsl-conformance-projections-language6 >"$backup_dir/mutation.log" 2>&1
   local status=$?
   set -e
   if [[ "$status" -eq 0 ]]; then
@@ -55,5 +55,5 @@ perl -0pi -e 's/(import Hasql\.Transaction qualified as Tx\n)/$1\ntype AccountSu
 expect_red "restore a stale legacy query alias"
 restore_all
 
-cabal test -v0 keiro-dsl:keiro-dsl-conformance-mapped-readmodel
+cabal test -v0 keiro-dsl:keiro-dsl-conformance-projections-language6
 echo "PASS: mapped read-model mutations were caught and exact files restored"

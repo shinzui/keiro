@@ -2,10 +2,10 @@
 # Mutation sentinels for the authoritative inline scalar transducer.
 set -euo pipefail
 
-TRANSDUCER="keiro-dsl/test/conformance-scalar-expressions/Generated/AggregateScalarExpressions/ScalarAccount/Transducer.hs"
-HOLES="keiro-dsl/test/conformance-scalar-expressions/AggregateScalarExpressions/ScalarAccount/Holes.hs"
-FIXTURE="keiro-dsl/test/fixtures/aggregate-scalar-expressions-v2.keiro"
-CONFORMANCE_ROOT="keiro-dsl/test/conformance-scalar-expressions"
+TRANSDUCER="keiro-dsl/test/conformance-aggregates-language6/aggregate-scalar-expressions/Generated/AggregateScalarExpressions/ScalarAccount/Transducer.hs"
+HOLES="keiro-dsl/test/conformance-aggregates-language6/aggregate-scalar-expressions/AggregateScalarExpressions/ScalarAccount/Holes.hs"
+FIXTURE="keiro-dsl/test/fixtures/aggregate-scalar-expressions-v2-language6.keiro"
+CONFORMANCE_ROOT="keiro-dsl/test/conformance-aggregates-language6/aggregate-scalar-expressions"
 
 BACKUP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/keiro-scalar-mutation.XXXXXX")"
 case "$BACKUP_DIR" in
@@ -52,7 +52,7 @@ expect_red() {
 }
 
 run_conformance() {
-  cabal test keiro-dsl-conformance-aggregate-scalar-expressions --test-show-details=direct
+  cabal test keiro-dsl-conformance-aggregates-language6 --test-show-details=direct
 }
 
 echo "== baseline: scalar expression checks are green =="
@@ -63,7 +63,7 @@ sed -i.sed-bak \
   's/d.requested .- B.reg @"capacity"/K.TApp2 (-) (d.requested) (B.reg @"capacity")/' \
   "$TRANSDUCER"
 rm -f "$TRANSDUCER.sed-bak"
-expect_red "Natural monus becomes partial subtraction" cabal test keiro-dsl-conformance-aggregate-scalar-expressions --test-show-details=direct
+expect_red "Natural monus becomes partial subtraction" cabal test keiro-dsl-conformance-aggregates-language6 --test-show-details=direct
 restore_file Transducer.hs "$TRANSDUCER"
 
 sed -i.sed-bak \
@@ -71,8 +71,8 @@ sed -i.sed-bak \
         B.requireGuard K.PTop' \
   "$TRANSDUCER"
 rm -f "$TRANSDUCER.sed-bak"
-expect_red "generated guard is bypassed" cabal test keiro-dsl-conformance-aggregate-scalar-expressions --test-show-details=direct
-cabal run -v0 keiro-dsl -- scaffold "$FIXTURE" --out keiro-dsl/test/conformance-scalar-expressions >/dev/null
+expect_red "generated guard is bypassed" cabal test keiro-dsl-conformance-aggregates-language6 --test-show-details=direct
+cabal run -v0 keiro-dsl -- scaffold "$FIXTURE" --out keiro-dsl/test/conformance-aggregates-language6/aggregate-scalar-expressions >/dev/null
 run_conformance >/dev/null
 cmp "$BACKUP_DIR/Transducer.hs" "$TRANSDUCER"
 restore_file Transducer.hs "$TRANSDUCER"
@@ -81,7 +81,7 @@ sed -i.sed-bak \
   's/K.lit (2 :: Integer)/K.lit (3 :: Integer)/' \
   "$TRANSDUCER"
 rm -f "$TRANSDUCER.sed-bak"
-expect_red "generated write operand changes" cabal test keiro-dsl-conformance-aggregate-scalar-expressions --test-show-details=direct
+expect_red "generated write operand changes" cabal test keiro-dsl-conformance-aggregates-language6 --test-show-details=direct
 restore_file Transducer.hs "$TRANSDUCER"
 
 sed -i.sed-bak \
@@ -98,28 +98,28 @@ sed -i.sed-bak \
         B.noEmit' \
   "$TRANSDUCER"
 rm -f "$TRANSDUCER.sed-bak"
-expect_red "Hole transition violates its declared event envelope" cabal test keiro-dsl-conformance-aggregate-scalar-expressions --test-show-details=direct
+expect_red "Hole transition violates its declared event envelope" cabal test keiro-dsl-conformance-aggregates-language6 --test-show-details=direct
 restore_file Transducer.hs "$TRANSDUCER"
 
 sed -i.sed-bak \
   's/B.goto ScalarAccountClosed/B.goto ScalarAccountReviewed/' \
   "$TRANSDUCER"
 rm -f "$TRANSDUCER.sed-bak"
-expect_red "Hole transition violates its declared target envelope" cabal test keiro-dsl-conformance-aggregate-scalar-expressions --test-show-details=direct
+expect_red "Hole transition violates its declared target envelope" cabal test keiro-dsl-conformance-aggregates-language6 --test-show-details=direct
 restore_file Transducer.hs "$TRANSDUCER"
 
 sed -i.sed-bak \
   's/transition2ReviewedCloseHoleFoldVersion/omittedTransition2ReviewedCloseHoleFoldVersion/g' \
   "$HOLES"
 rm -f "$HOLES.sed-bak"
-expect_red "Hole fold version is omitted" cabal test keiro-dsl-conformance-aggregate-scalar-expressions --test-show-details=direct
+expect_red "Hole fold version is omitted" cabal test keiro-dsl-conformance-aggregates-language6 --test-show-details=direct
 restore_file Holes.hs "$HOLES"
 
 sed -i.sed-bak \
   's/verifyTransition "transition2ReviewedClose" HoleOwned ScalarAccountReviewed 0/pure ("transition2ReviewedClose", HoleOwned, S.VerifiedSatisfiable)/' \
   "$TRANSDUCER"
 rm -f "$TRANSDUCER.sed-bak"
-expect_red "opaque Hole is falsely reported verified" cabal test keiro-dsl-conformance-aggregate-scalar-expressions --test-show-details=direct
+expect_red "opaque Hole is falsely reported verified" cabal test keiro-dsl-conformance-aggregates-language6 --test-show-details=direct
 restore_file Transducer.hs "$TRANSDUCER"
 
 restore_all

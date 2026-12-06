@@ -2,7 +2,7 @@
 # Mutation test for the Time/Natural replay-safety boundary (plan 157).
 set -euo pipefail
 
-HOLES="keiro-dsl/test/conformance-aggregate-scalars/AggregateScalars/ScalarLedger/Holes.hs"
+HOLES="keiro-dsl/test/conformance-aggregates-language6/aggregate-scalars/AggregateScalars/ScalarLedger/Holes.hs"
 BACKUP="$(mktemp)"
 cp "$HOLES" "$BACKUP"
 restore() {
@@ -12,7 +12,7 @@ restore() {
 trap restore EXIT
 
 echo "== baseline: scalar conformance is green =="
-if cabal test keiro-dsl-conformance-aggregate-scalars >/dev/null 2>&1; then
+if cabal test keiro-dsl-conformance-aggregates-language6 >/dev/null 2>&1; then
   echo "ok: baseline green"
 else
   echo "FAIL: baseline scalar conformance is not green"
@@ -32,7 +32,7 @@ sed -i.sed-bak \
 rm -f "$HOLES.sed-bak"
 
 echo "== rebuild + run conformance (expect the revision replay-safety gate red) =="
-if MUTATION_OUTPUT="$(cabal test keiro-dsl-conformance-aggregate-scalars --test-show-details=direct 2>&1)"; then
+if MUTATION_OUTPUT="$(cabal test keiro-dsl-conformance-aggregates-language6 --test-show-details=direct 2>&1)"; then
   echo "$MUTATION_OUTPUT"
   echo "FAIL: the dishonest Natural event value was not caught"
   exit 1

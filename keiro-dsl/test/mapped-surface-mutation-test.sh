@@ -4,10 +4,10 @@ set -euo pipefail
 repo_root="$(git rev-parse --show-toplevel)"
 cd "$repo_root"
 
-bindings="keiro-dsl/test/conformance-projection-catalog/CatalogDemo/MappedBindings.hs"
-queue="keiro-dsl/test/conformance-projection-catalog/Generated/CatalogDemo/QualificationJobs/Queue.hs"
-query_contract="keiro-dsl/test/conformance-projection-catalog/Generated/CatalogDemo/OrderInline/QueryContract.hs"
-projection_catalog="keiro-dsl/test/conformance-projection-catalog/Generated/CatalogDemo/ProjectionCatalog.hs"
+bindings="keiro-dsl/test/conformance-projections-language6/projection-catalog/CatalogDemo/MappedBindings.hs"
+queue="keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/QualificationJobs/Queue.hs"
+query_contract="keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/OrderInline/QueryContract.hs"
+projection_catalog="keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/ProjectionCatalog.hs"
 semantic_impact="keiro-dsl/src/Keiro/Dsl/SemanticImpact.hs"
 service_harness="keiro-dsl/src/Keiro/Dsl/ServiceHarness.hs"
 targets=(
@@ -51,7 +51,7 @@ cleanup() {
 trap cleanup EXIT
 
 run_integrated() {
-  cabal test -v0 keiro-dsl:keiro-dsl-conformance-projection-catalog
+  cabal test -v0 keiro-dsl:keiro-dsl-conformance-projections-language6
 }
 
 run_qualification() {

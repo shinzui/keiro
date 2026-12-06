@@ -9,7 +9,7 @@ cabal test -v0 keiro-dsl:keiro-dsl-test \
   --test-options='--match "mapped surface qualification"'
 
 echo "== integrated single-service runtime conformance =="
-cabal test -v0 keiro-dsl:keiro-dsl-conformance-projection-catalog
+cabal test -v0 keiro-dsl:keiro-dsl-conformance-projections-language6
 
 echo "== integrated workspace composition =="
 cabal run -v0 keiro-dsl -- check \

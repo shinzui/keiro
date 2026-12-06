@@ -207,10 +207,10 @@ mappedRegisterConstructionSpec = describe "mapped register construction" $ do
         fields = [snd (T.breakOn "mapped-write-lifts=" line) | line <- T.lines surface, "mapped-write-lifts=" `T.isInfixOf` line]
     golden <- T.stripEnd <$> TIO.readFile "test/fixtures/mapped-register-construction-lifts.golden"
     fields `shouldBe` [golden, golden]
-  it "keeps historical scaffold records and their mapping drift baseline readable" $ do
-    ledger <- TIO.readFile "test/conformance-structural/keiro-dsl-ledger.context.structural-conformance.txt"
+  it "round-trips current records without mapped write lifts" $ do
+    ledger <- TIO.readFile "test/conformance-aggregates-language6/structural/keiro-dsl-ledger.context.structural-conformance.txt"
     case parseRecord ledger of
-      Nothing -> expectationFailure "pre-lift ledger lost its complete scaffold record"
+      Nothing -> expectationFailure "current structural scaffold record did not parse"
       Just record -> do
         record.mappings `shouldSatisfy` (not . null)
         forM_ record.mappings $ \case

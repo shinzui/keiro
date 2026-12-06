@@ -4,7 +4,7 @@ set -euo pipefail
 repo_root="$(git rev-parse --show-toplevel)"
 cd "$repo_root"
 
-catalog="keiro-dsl/test/conformance-projection-catalog/Generated/CatalogDemo/ProjectionCatalog.hs"
+catalog="keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/ProjectionCatalog.hs"
 backup_dir="$(mktemp -d "${TMPDIR:-/tmp}/keiro-projection-supply-mutation.XXXXXX")"
 case "$backup_dir" in
   *keiro-projection-supply-mutation.*) ;;
@@ -27,7 +27,7 @@ cleanup() {
 trap cleanup EXIT
 
 run_conformance() {
-  cabal test -v0 keiro-dsl:keiro-dsl-conformance-projection-catalog --test-show-details=direct
+  cabal test -v0 keiro-dsl:keiro-dsl-conformance-projections-language6 --test-show-details=direct
 }
 
 expect_red() {

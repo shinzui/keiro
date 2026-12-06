@@ -61,10 +61,17 @@ class CompatibilityRetirementTest(unittest.TestCase):
             (root / CHECKER.CORPUS).parent.mkdir(parents=True)
             (root / CHECKER.CORPUS).write_text((ROOT / CHECKER.CORPUS).read_text())
             command = self.manifest["retiredInvocations"][0]
-            (root / "Justfile").write_text(f"verify:\n    {command}\n")
+            retired = next(
+                key for key, row in self.manifest["coverageMappings"].items()
+                if row.get("archivedTest", "").endswith("/conformance-router/Main.hs")
+            )
+            current = retired + "-language6"
+            (root / "Justfile").write_text(f"verify:\n    {command}\n    cabal test {retired}\n    cabal test {current}\n")
             with patch.object(CHECKER, "repository_files", return_value=["Justfile"]):
                 errors = CHECKER.validate(self.manifest, root, "removal")
         self.assertIn(f"retired invocation {command} remains in Justfile", errors)
+        self.assertIn(f"retired invocation {retired} remains in Justfile", errors)
+        self.assertNotIn(f"retired invocation {current} remains in Justfile", errors)
         self.assertTrue(any(error.startswith("planned coverage mapping:") for error in errors))
         self.assertIn("D publication, release gate, and cutoff evidence are required", errors)
 

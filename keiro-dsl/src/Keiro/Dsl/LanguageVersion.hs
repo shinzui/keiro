@@ -15,7 +15,6 @@ module Keiro.Dsl.LanguageVersion
     sourceFormText,
     declaredLanguageVersionMaybe,
     effectiveLanguageVersion,
-    LanguageBodyParser (..),
     SyntaxProfile,
     syntaxProfileIdentifier,
     syntaxProfileSupportsFeature,
@@ -107,14 +106,6 @@ sourceFormText DeclaredLanguage {} = "declared"
 declaredLanguageVersionMaybe :: SourceLanguage -> Maybe LanguageVersion
 declaredLanguageVersionMaybe LegacyUnversioned = Nothing
 declaredLanguageVersionMaybe DeclaredLanguage {declaredLanguageVersion = version} = Just version
-
--- | The body-parser configuration selected by a released version.
-{-# DEPRECATED LanguageBodyParser "Use LanguageDefinition.syntaxProfile and syntaxProfileSupportsFeature." #-}
-
-data LanguageBodyParser
-  = LanguageBodyParserV1
-  | LanguageBodyParserV2
-  deriving stock (Eq, Show)
 
 -- | An immutable, explicitly named set of source-language capabilities.
 -- Constructors stay private so a released profile can only be selected from
@@ -242,9 +233,6 @@ data LanguageLifecycle
 data LanguageDefinition = LanguageDefinition
   { version :: !LanguageVersion,
     predecessor :: !(Maybe LanguageVersion),
-    -- | Compatibility projection retained for the 0.7 public API. Parser
-    -- dispatch uses 'definitionSyntaxProfile', never this historical tag.
-    bodyParser :: !LanguageBodyParser,
     syntaxProfile :: !SyntaxProfile,
     runtimeSemanticsProfile :: !RuntimeSemanticsProfile,
     support :: !LanguageSupport,
@@ -280,12 +268,12 @@ version6 = LanguageVersion 6
 -- entries are append-only; any future pre-release candidate is amended in place.
 languageRegistry :: NonEmpty LanguageDefinition
 languageRegistry =
-  LanguageDefinition version1 Nothing LanguageBodyParserV1 profileV1 runtimeProfileV1 CompatibilityOnly PublishedLanguage DeprecatedLanguage
-    :| [ LanguageDefinition version2 (Just version1) LanguageBodyParserV2 profileV2 runtimeProfileV1 CompatibilityOnly PublishedLanguage DeprecatedLanguage,
-         LanguageDefinition version3 (Just version2) LanguageBodyParserV2 profileV2 runtimeProfileV2 CompatibilityOnly PublishedLanguage DeprecatedLanguage,
-         LanguageDefinition version4 (Just version3) LanguageBodyParserV2 profileV3 runtimeProfileV3 CompatibilityOnly PublishedLanguage DeprecatedLanguage,
-         LanguageDefinition version5 (Just version4) LanguageBodyParserV2 profileV4 runtimeProfileV4 CompatibilityOnly PublishedLanguage DeprecatedLanguage,
-         LanguageDefinition version6 (Just version5) LanguageBodyParserV2 profileV5 runtimeProfileV5 Stable PublishedLanguage CurrentLanguage
+  LanguageDefinition version1 Nothing profileV1 runtimeProfileV1 CompatibilityOnly PublishedLanguage DeprecatedLanguage
+    :| [ LanguageDefinition version2 (Just version1) profileV2 runtimeProfileV1 CompatibilityOnly PublishedLanguage DeprecatedLanguage,
+         LanguageDefinition version3 (Just version2) profileV2 runtimeProfileV2 CompatibilityOnly PublishedLanguage DeprecatedLanguage,
+         LanguageDefinition version4 (Just version3) profileV3 runtimeProfileV3 CompatibilityOnly PublishedLanguage DeprecatedLanguage,
+         LanguageDefinition version5 (Just version4) profileV4 runtimeProfileV4 CompatibilityOnly PublishedLanguage DeprecatedLanguage,
+         LanguageDefinition version6 (Just version5) profileV5 runtimeProfileV5 Stable PublishedLanguage CurrentLanguage
        ]
 
 profileV1 :: SyntaxProfile
