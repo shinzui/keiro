@@ -57,11 +57,11 @@ remains authoritative and the old bytes are retired under
 is a conflict rather than overwrite authority. Repeating the migration plans no
 further move.
 
-Adoption is the sole permanent legacy-reading path: it searches current context
-history first, then its historical record name, and appends `superseded-by:` to
-the file it actually adopted. Sidecar name migration never writes that marker;
-it continues to mean only that context history was imported into workspace
-history.
+Workspace adoption reads the current context ledger and appends `superseded-by:`
+to the adopted ledger. A context ledger under the historical record name needs
+the 0.27.0.0 migration before a workspace can adopt it. Sidecar name migration
+leaves the marker alone. It records the import of context history into the
+workspace ledger.
 
 **Every machine-read sidecar has an extension-tolerant durability contract.** The
 conformance ledger begins with `keiro-dsl conformance ledger v1`, retains its
@@ -72,9 +72,9 @@ case-folded duplicate paths, and a service-key mismatch. A historical
 conformance record is parsed and converted only during the explicit migration;
 its original bytes are preserved in the retirement slot.
 
-Workspace scaffold ledgers must explicitly record each member's source
-language, the shared semantic contract and the generated Haskell naming
-edition. If any of these rows are absent, regenerate the workspace ledger
+Scaffold ledgers must explicitly record source language, semantic contract and
+generated Haskell naming edition. Workspace ledgers contain a separate language
+row for each member. If any required row is absent, regenerate the ledger
 with Keiro 0.27.0.0 before applying the pre-1.0 compatibility cutoff. Use the
 existing output directory so regeneration can preserve application-owned
 files.

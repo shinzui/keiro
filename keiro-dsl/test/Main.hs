@@ -2189,11 +2189,10 @@ main = hspec $ do
       (checkCode, checkOut, checkErr) <- runKeiroDsl ["check", sourcePath, "--min-language", "6"]
       checkCode `shouldBe` ExitSuccess
       checkOut `shouldBe` "OK\n"
-      checkErr `shouldContain` "language contract: effective keiro-dsl 6"
+      checkErr `shouldBe` ""
       withTempDirectory "keiro-dsl-language-identifiers" $ \out -> do
         (scaffoldCode, _, scaffoldErr) <- runKeiroDsl ["scaffold", sourcePath, "--out", out]
         scaffoldCode `shouldBe` ExitSuccess
-        scaffoldErr `shouldContain` "language contract: effective keiro-dsl 6"
         scaffoldErr `shouldContain` "firewall: OK"
 
     it "notices only the working-tree contract during diff" $
@@ -13248,8 +13247,9 @@ main = hspec $ do
             withoutSemanticRows = T.unlines (filter (not . T.isPrefixOf "semantic-contract ") (T.lines contents))
         parseRecord contents `shouldBe` Just expected
         contents `shouldNotSatisfy` T.isInfixOf "query-contract-baseline"
-        parseRecord withoutSourceRows `shouldBe` Just expected
-        parseRecord withoutSemanticRows `shouldBe` Just expected
+        parseRecord withoutSourceRows `shouldBe` Nothing
+        parseRecord withoutSemanticRows `shouldBe` Nothing
+        parseRecord (T.unlines (filter (not . T.isPrefixOf "naming-edition ") (T.lines contents))) `shouldBe` Nothing
         case sourceRows of
           [sourceRow] -> do
             parseRecord (T.replace sourceRow (sourceRow <> "\n" <> sourceRow) contents) `shouldBe` Nothing
@@ -14732,11 +14732,8 @@ main = hspec $ do
           -- Reproduce today's defect first: two same-specs.context
           -- scaffolded independently into one directory, the second
           -- replacing the first's record and calling its files stale.
-          specA <- parseInlineSpec "domain/a.keiro" adoptionMemberA
-          specB <- parseInlineSpec "domain/b.keiro" adoptionMemberB
-          let ctx = defaultContext "adoption-demo"
-          legacyA <- executePlannedScaffold out "domain/a.keiro" ctx specA
-          legacyB <- executePlannedScaffold out "domain/b.keiro" ctx specB
+          legacyA <- scaffoldAdoptionMember out "domain/a.keiro" adoptionMemberA
+          legacyB <- scaffoldAdoptionMember out "domain/b.keiro" adoptionMemberB
           (.stale) legacyB `shouldSatisfy` (not . null)
           legacyBefore <- TIO.readFile (out </> recordFileName "adoption-demo")
 
@@ -14783,22 +14780,19 @@ main = hspec $ do
             adoptedTree <- treeSnapshot out
             freshTree <- treeSnapshot fresh
             haskellOnly adoptedTree `shouldBe` haskellOnly freshTree
-      it "adopts and marks context history under the legacy record name" $
+      it "refuses a retired context ledger without adopting or changing its output" $
         withInlineWorkspace "keiro-dsl-workspace-adopt-legacy-name" adoptionMembers $ \_ out workspace -> do
-          specA <- parseInlineSpec "domain/a.keiro" adoptionMemberA
-          _ <- executePlannedScaffold out "domain/a.keiro" (defaultContext "adoption-demo") specA
+          _ <- scaffoldAdoptionMember out "domain/a.keiro" adoptionMemberA
           let current = contextLedgerFileName "adoption-demo"
-              legacy = legacyContextRecordFileName "adoption-demo"
-          renameFile (out </> current) (out </> legacy)
-          ledgerBefore <- TIO.readFile (out </> legacy)
-          report <- executePlannedWorkspaceScaffold out workspace
-          case (.migration) report of
-            Nothing -> expectationFailure "expected legacy-name context history to be adopted"
-            Just migration -> (.legacyRecord) migration `shouldBe` Just (legacy, "domain/a.keiro")
-          doesFileExist (out </> current) `shouldReturn` False
-          ledgerAfter <- TIO.readFile (out </> legacy)
-          T.lines ledgerAfter `shouldBe` T.lines ledgerBefore <> [supersededByLine "adoption-demo"]
-          parseRecord ledgerAfter `shouldBe` parseRecord ledgerBefore
+              retired = out </> legacyContextRecordFileName "adoption-demo"
+          renameFile (out </> current) retired
+          before <- treeSnapshot out
+          plan <- shouldPlanWorkspaceSpec workspace
+          result <- executeWorkspaceScaffold out False plan
+          case result of
+            Left [LedgerUnreadable path] -> path `shouldBe` retired
+            other -> expectationFailure ("expected refusal for retired context ledger, got " <> show other)
+          treeSnapshot out `shouldReturn` before
       it "lists hand-written files as unclaimed and leaves their bytes alone" $
         withInlineWorkspace "keiro-dsl-workspace-unclaimed" adoptionMembers $ \_ out workspace -> do
           plan <- shouldPlanWorkspaceSpec workspace
@@ -14830,8 +14824,7 @@ main = hspec $ do
                 `shouldReturn` False
       it "adopts at most once, and the second run is an ordinary idempotent run" $
         withInlineWorkspace "keiro-dsl-workspace-adopt-once" adoptionMembers $ \_ out workspace -> do
-          specA <- parseInlineSpec "domain/a.keiro" adoptionMemberA
-          _ <- executePlannedScaffold out "domain/a.keiro" (defaultContext "adoption-demo") specA
+          _ <- scaffoldAdoptionMember out "domain/a.keiro" adoptionMemberA
           first <- executePlannedWorkspaceScaffold out workspace
           (.migration) first `shouldSatisfy` \case Just _ -> True; Nothing -> False
           treeBefore <- treeSnapshot out
@@ -15964,7 +15957,8 @@ adoptionMembers = ("adoption-demo", [("domain/a.keiro", adoptionMemberA), ("doma
 adoptionMemberA :: T.Text
 adoptionMemberA =
   T.unlines
-    [ "context adoption-demo",
+    [ "language keiro-dsl 6",
+      "context adoption-demo",
       "",
       "aggregate Counter",
       "  regs",
@@ -15979,7 +15973,8 @@ adoptionMemberA =
 adoptionMemberB :: T.Text
 adoptionMemberB =
   T.unlines
-    [ "context adoption-demo",
+    [ "language keiro-dsl 6",
+      "context adoption-demo",
       "",
       "aggregate Widget",
       "  regs",
@@ -15990,6 +15985,18 @@ adoptionMemberB =
       "  event WidgetShipped { size:Int }",
       "  Draft -- Ship --> emit WidgetShipped ; goto Shipped"
     ]
+
+scaffoldAdoptionMember :: FilePath -> FilePath -> T.Text -> IO ScaffoldReport
+scaffoldAdoptionMember out path source = do
+  parsed <- case parseSource path source of
+    Right parsed -> pure parsed
+    Left failure -> expectationFailure (T.unpack (renderParseFailure failure)) >> fail "unreachable"
+  let service = checkedSource parsed
+      ctx = defaultContext (checkedSpec service).context
+  result <- executeServiceScaffold out False path parsed.sourceLanguage ctx service (scaffoldServiceModules ctx service)
+  case result of
+    Right report -> pure report
+    Left refusals -> expectationFailure ("expected current member scaffold, got " <> show refusals) >> fail "unreachable"
 
 writeFileWithParents :: FilePath -> T.Text -> IO ()
 writeFileWithParents path contents = do

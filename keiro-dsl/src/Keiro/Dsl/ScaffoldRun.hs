@@ -1901,7 +1901,7 @@ renderRefusals allRefusals =
       ["error: generated Haskell edition migration could not be applied safely; nothing was written"]
         <> map ("  " <>) reasons
     render (LedgerUnreadable path) =
-      [ "error: scaffold ledger " <> T.pack path <> " exists but could not be parsed; nothing was written",
+      [ "error: scaffold ledger " <> T.pack path <> " exists but could not be used; nothing was written",
         "  restore it from version control or from the edition backup before scaffolding again",
         "  for a ledger from the retired format, use Keiro 0.27.0.0 to migrate it before retrying"
       ]

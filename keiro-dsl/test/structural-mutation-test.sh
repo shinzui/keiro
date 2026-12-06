@@ -89,7 +89,7 @@ echo "== mutate event stream: omit the mapped-state event =="
 sed -i.sed-bak '/^        B\.emit wireArtifactRecorded /,/^          })$/c\
         B.noEmit' "$TRANSDUCER"
 rm -f "$TRANSDUCER.sed-bak"
-expect_red "mapped-state event omission" '^FAIL  validateTransducer is empty$|^FAIL  forward/replay equality: ObserveArtifact from ArtifactCatalogEmpty -- replay succeeds$'
+expect_red "mapped-state event omission" '^topology machine proof: test/fixtures/structural-conformance-language6\.keiro: machine ArtifactCatalog: exported machine differs from keiki$'
 restore_transducer
 
 echo "== restored baseline: structural conformance is green =="

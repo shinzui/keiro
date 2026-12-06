@@ -2,6 +2,8 @@
 
 ## 2026-12-06
 
+* **Update**: Document the ledger prerequisites for adopting standalone scaffold history into a workspace.
+
 * **Update**: Point the generated projection example to the Language 6 catalog proof.
 
 * **Update**: Record current projection distance and outbox envelope APIs after removing deprecated aliases

@@ -4,7 +4,6 @@ keiro-dsl conformance corpus manifest v1
 # skeleton <kind> <module-root> <out-dir>
 # extra-args <out-dir> <keiro-dsl scaffold arguments...>
 # uncompiled-generated <generated-module-path>
-# legacy-generated <generated-module-path>
 
 workspace keiro-dsl/test/fixtures/workspace-nominals/service.keiro-workspace keiro-dsl/test/conformance-workspace-nominals
 workspace keiro-dsl/test/conformance-service-package/service.keiro-workspace keiro-dsl/test/conformance-service-package/runtime/src
@@ -21,7 +20,7 @@ skeleton workflow Skel6Workflow keiro-dsl/test/conformance-skeletons-language6/w
 skeleton workqueue Skel6Workqueue keiro-dsl/test/conformance-skeletons-language6/workqueue
 
 
-# Reviewed legacy suites intentionally compile only the output surface under test.
+# These suites compile only the output surface under test.
 uncompiled-generated keiro-dsl/test/conformance-process-reactions/Generated/ProcessReactions/AuditOnly/ProcessHarness.hs
 uncompiled-generated keiro-dsl/test/conformance-process-reactions/Generated/ProcessReactions/BehaviorSourceMap.hs
 uncompiled-generated keiro-dsl/test/conformance-process-reactions/Generated/ProcessReactions/Incident/BehaviorContract.hs

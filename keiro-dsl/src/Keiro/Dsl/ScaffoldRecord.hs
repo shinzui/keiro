@@ -30,7 +30,7 @@ import Keiro.Dsl.CoordinationImpact (RouterSelectionSnapshot (..))
 import Keiro.Dsl.ExplainBindings (BindingHole (..))
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.HaskellName (GeneratedHaskellNamingEdition (..), parseGeneratedHaskellNamingEdition, renderGeneratedHaskellNamingEdition)
-import Keiro.Dsl.LanguageVersion (SourceLanguage (..))
+import Keiro.Dsl.LanguageVersion (SourceLanguage)
 import Keiro.Dsl.MappedConsumer (MappingIdentity (..))
 import Keiro.Dsl.ProcessReaction (CheckedProcessReaction (..), checkProcessReaction)
 import Keiro.Dsl.ProjectionSupply
@@ -288,20 +288,17 @@ parseRecord contents = case T.lines contents of
             then Nothing
             else Just path
     parseSourceLanguage rows = case filter ("source-language " `T.isPrefixOf`) rows of
-      [] -> Just LegacyUnversioned
       [row] -> do
         payload <- T.stripPrefix "source-language " row
         Aeson.decodeStrict' (Text.encodeUtf8 payload)
       _ -> Nothing
     parseLanguageContract sourceLanguage rows = case filter ("semantic-contract " `T.isPrefixOf`) rows of
-      [] -> Just (effectiveLanguageContract sourceLanguage)
       [row] -> do
         payload <- T.stripPrefix "semantic-contract " row
         contract <- Aeson.decodeStrict' (Text.encodeUtf8 payload)
         if contract == effectiveLanguageContract sourceLanguage then Just contract else Nothing
       _ -> Nothing
     parseNamingEdition rows = case filter ("naming-edition " `T.isPrefixOf`) rows of
-      [] -> Just LegacyNamingV1
       [row] -> T.stripPrefix "naming-edition " row >>= parseGeneratedHaskellNamingEdition
       _ -> Nothing
     hasDuplicateMappingNames mappings =

@@ -269,6 +269,11 @@ that backup slot. A further run plans no sidecar moves. The `superseded-by:`
 marker remains exclusive to workspace adoption and is never written by a
 sidecar rename.
 
+Workspace adoption requires the current standalone ledger name and explicit
+source-language, semantic-contract and naming-edition rows. Use Keiro 0.27.0.0
+to migrate a historical context record in its existing output directory before
+adopting that directory into a workspace.
+
 Every successful run also reports created, overwritten, unchanged, skipped,
 and stale paths.
 

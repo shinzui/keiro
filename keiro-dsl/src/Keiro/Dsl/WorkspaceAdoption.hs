@@ -9,7 +9,7 @@
 --
 -- So adoption claims only what is __attributable__:
 --
---   * @record@ evidence — the file is listed in a legacy per-context scaffold
+--   * @record@ evidence — the file is listed in a per-context scaffold
 --     record for this workspace's effective context, and the workspace still
 --     produces it.
 --
@@ -26,7 +26,7 @@
 -- the workspace record: the record states what this workspace produces and
 -- adopted, not what an abandoned scaffold once produced.
 --
--- Nothing is deleted and nothing is renamed. The legacy record gains exactly one
+-- Nothing is deleted and nothing is renamed. The prior context record gains exactly one
 -- appended @superseded-by:@ line, which its own v1 parser ignores, so an older
 -- keiro-dsl binary keeps reading it unchanged.
 module Keiro.Dsl.WorkspaceAdoption
@@ -50,7 +50,7 @@ import Data.Text.IO qualified as TIO
 import Keiro.Dsl.Scaffold (ModuleKind (..), ScaffoldModule (..), isGeneratedBannerLine)
 import Keiro.Dsl.ScaffoldRecord (ScaffoldRecord (..), parseRecord)
 import Keiro.Dsl.ScaffoldRun (StaleGeneratedEvidence (..), StaleModule (..), staleAgainst)
-import Keiro.Dsl.SidecarNames (contextLedgerFileName, legacyContextRecordFileName)
+import Keiro.Dsl.SidecarNames (contextLedgerFileName)
 import Keiro.Dsl.WorkspaceRecord (AdoptedRow (..), supersededByLine, workspaceMigrationReportFileName)
 import System.Directory (doesDirectoryExist, doesFileExist, listDirectory)
 import System.FilePath ((</>))
@@ -210,14 +210,9 @@ readContextLedger out context = do
 
 existingContextLedgerPath :: FilePath -> Text -> IO (Maybe FilePath)
 existingContextLedgerPath out context = do
-  let current = contextLedgerFileName context
-      legacy = legacyContextRecordFileName context
-  currentExists <- doesFileExist (out </> current)
-  if currentExists
-    then pure (Just current)
-    else do
-      legacyExists <- doesFileExist (out </> legacy)
-      pure (if legacyExists then Just legacy else Nothing)
+  let path = contextLedgerFileName context
+  exists <- doesFileExist (out </> path)
+  pure (if exists then Just path else Nothing)
 
 hasGeneratedBanner :: FilePath -> IO Bool
 hasGeneratedBanner path = do

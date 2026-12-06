@@ -108,6 +108,8 @@ Workspace and Jitsurei checkpoint (2026-12-06). Workspace ledgers now require ex
 
 Compiled corpus checkpoint (2026-12-06). Every compiled DSL primary now selects Language 6. The contract rollout comparison uses two Language 6 declarations. There are 34 DSL test suites and 792 tracked generated test modules. D has 72 suites and 1,258 tracked generated test modules. Shared frontend tests still use predecessor sources, so M3 and the Language 6 source cutoff in M4 remain open. The parser dispatch no longer exposes the 0.7 body-parser projection.
 
+Mutation and ledger checkpoint (2026-12-06). The workflow, mapped queue, projection supply, mapped read-model, and structural mutation drivers caught their intended failures and restored their fixtures. The structural event-omission case now requires the named machine comparison failure. All 48 corpus entries regenerated without changes. Standalone and workspace scaffold now refuse histories without explicit provenance and preserve generated files and Holes. Workspace adoption accepts current context history and routes historical context records through the 0.27.0.0 migration.
+
 ## Surprises & Discoveries
 
 

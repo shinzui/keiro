@@ -2,7 +2,7 @@
 
 ## 2026-12-06
 
-* **Update**: Require explicit workspace language, semantic contract and naming edition rows under the pre-1.0 cutoff.
+* **Update**: Require explicit scaffold ledger provenance and current ledger names for workspace context adoption under the pre-1.0 cutoff.
 
 
 * **Update**: ADR-24 records the retirement of historical dispatch probes and deterministic awakeable adoption.

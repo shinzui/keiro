@@ -958,7 +958,7 @@
       "coverageMappings": [
         "read-model"
       ],
-      "evidence": "Legacy read-model generation and hand-written jitsurei register the old structure; group registration is the current writer.",
+      "evidence": "Predecessor read-model generation and compatibility tests still use the old registration path. Jitsurei now builds catalog queries with cursorless blueprints and reads its static lookup tables directly.",
       "deletedFiles": [
         "keiro/test/Compatibility/ReadModel011.hs"
       ]
@@ -1044,7 +1044,7 @@
       "coverageMappings": [
         "ledger"
       ],
-      "evidence": "Workspace readers refuse missing source-language, semantic-contract and naming-edition rows. Standalone defaults and old per-context adoption remain."
+      "evidence": "Standalone and workspace readers refuse missing source-language, semantic-contract and naming-edition rows. Workspace adoption refuses a historical context record by name and reads current context history. Explicit predecessor contracts still depend on the old source-language registry."
     },
     {
       "key": "old-frontend-and-skeleton-corpora",
@@ -1540,13 +1540,14 @@
         "assertion": "current workspace scaffold keeps the Language 6 ledger and Hole bytes",
         "additionalAssertions": [
           "current single-file scaffold keeps the Language 6 ledger and Hole bytes",
+          "obsolete context ledger refusal preserves generated and hand-owned files",
           "obsolete workspace ledger refusal preserves generated and hand-owned files",
           "naming-edition idiomatic-v2",
           "semantic-contract {\"languageSupport\":\"stable\",\"languageVersion\":6,"
         ],
         "sources": ["keiro-dsl/test/fixtures/process-reactions-minimal.keiro"]
       },
-      "assertionDisposition": "Scaffold and regenerate current single-file and workspace sources. Both paths preserve the exact ledger and hand-owned Hole bytes and record the current source and naming metadata. Obsolete-record adoption and old release reports remain separate retirement cases.",
+      "assertionDisposition": "Scaffold and regenerate current single-file and workspace sources. Both paths preserve the exact ledger and hand-owned Hole bytes, record current provenance, and refuse absent language and semantic rows without writing. Workspace adoption accepts current context history and refuses a historical record name before modifying output.",
       "evidence": {
         "result": "pass",
         "revision": "218ec58fffabe87a50182833e101edf10dc8835f",
@@ -2949,7 +2950,6 @@
     "keiro-dsl/test/fixtures/hospital-surge-window.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
     "keiro-dsl/test/fixtures/hospital-surge.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-process-runtime", "keiro-dsl-conformance-process"]},
     "keiro-dsl/test/fixtures/id-domain-migration-v3.keiro": {"version": 3, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-id-domain-migration"]},
-    "keiro-dsl/test/fixtures/import-planning-collisions.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-import-planning"]},
     "keiro-dsl/test/fixtures/incident-paging/incident-paging-dispatch.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
     "keiro-dsl/test/fixtures/incident-paging/incident-paging.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-router-runtime", "keiro-dsl-conformance-router", "keiro-dsl-conformance-router-full"]},
     "keiro-dsl/test/fixtures/intake-decode.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
@@ -3033,7 +3033,6 @@
     "keiro-dsl/test/fixtures/readmodel-strong-inline.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
     "keiro-dsl/test/fixtures/readmodel-strong-standalone.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
     "keiro-dsl/test/fixtures/readmodel.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
-    "keiro-dsl/test/fixtures/replay-divergence.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["keiro-dsl-conformance-replay"]},
     "keiro-dsl/test/fixtures/reservation-bad-command.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
     "keiro-dsl/test/fixtures/reservation-body-removed-partial-twin.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
     "keiro-dsl/test/fixtures/reservation-chain-gap.keiro": {"version": 4, "classification": "deprecation-input", "coverageMappings": ["frontend"]},
@@ -3267,7 +3266,7 @@
       "refused": 2,
       "refusals": "Both unreadable-member cases were editor-tooling example workspaces in mori://shinzui/keiro-syntax."
     },
-    "scope": "48 mappings have passing current evidence. The shared frontend assertion audit and the repeatable current service-package facade proof remain planned."
+    "scope": "49 mappings have passing current evidence, including the current service-package facade proof. The shared frontend assertion audit remains planned."
   },
   "retiredInvocations": [
     "check-replay-compatibility.py",

@@ -121,6 +121,7 @@ import Keiro.Dsl.ScaffoldRun
     preparedGeneratedHaskellEditionImpact,
     preparedSourceMove,
     queryContractMigrations,
+    readRecord,
     renderGeneratedArtifactImpact,
     renderInertNodeSection,
     renderMappingIdentity,
@@ -134,7 +135,7 @@ import Keiro.Dsl.SemanticContract (CheckedService, checkedLanguageContract, chec
 import Keiro.Dsl.SemanticImpact (SemanticImpactReport, SemanticImpactSnapshot)
 import Keiro.Dsl.ServiceHarness (DuplicateServiceFactKey, serviceConformanceModuleName, serviceHarnessModule)
 import Keiro.Dsl.SidecarMigration
-import Keiro.Dsl.SidecarNames (legacyWorkspaceRecordFileName)
+import Keiro.Dsl.SidecarNames (contextLedgerFileName, legacyContextRecordFileName, legacyWorkspaceRecordFileName)
 import Keiro.Dsl.StructuralConformance (structuralConformanceModule)
 import Keiro.Dsl.Validate (nodeIdentity)
 import Keiro.Dsl.Workspace (WorkspaceMember (..), WorkspaceSpec (..), checkedWorkspace, declarationOwner, nodeOwner)
@@ -543,8 +544,22 @@ executeWorkspaceScaffoldWithMigrations out forceGeneratedOverwrite applyNameMigr
     readMigrationRecord = do
       current <- readWorkspaceRecord recordPath
       case current of
-        LedgerAbsent -> readWorkspaceRecord legacyRecordPath
+        LedgerAbsent -> do
+          previous <- readWorkspaceRecord legacyRecordPath
+          case previous of
+            LedgerAbsent -> checkContextHistory
+            _ -> pure previous
         _ -> pure current
+    checkContextHistory = do
+      let context = (.context) ((.workspace) plan)
+          retiredContextLedger = out </> legacyContextRecordFileName context
+      history <- readRecord (out </> contextLedgerFileName context)
+      case history of
+        LedgerParsed _ -> pure LedgerAbsent
+        LedgerReadUnreadable path -> pure (LedgerReadUnreadable path)
+        LedgerAbsent -> do
+          retiredExists <- doesFileExist retiredContextLedger
+          pure (if retiredExists then LedgerReadUnreadable retiredContextLedger else LedgerAbsent)
     preflightEdition previousRead = case previousRead of
       LedgerReadUnreadable path -> pure (Left [LedgerUnreadable path])
       _ -> do

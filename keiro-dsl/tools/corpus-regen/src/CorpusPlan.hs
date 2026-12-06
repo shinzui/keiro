@@ -83,8 +83,7 @@ data Supplement = Supplement
   { supWorkspaces :: [(FilePath, FilePath)],
     supSkeletons :: [(Text, Text, FilePath)],
     supExtraArgs :: [(FilePath, [Text])],
-    supExemptions :: [FilePath],
-    supLegacyGenerated :: [FilePath]
+    supExemptions :: [FilePath]
   }
   deriving stock (Eq, Show)
 
@@ -148,8 +147,6 @@ parseSupplement path contents =
                   checked [T.unpack outDir] (ExtraArgsRow (T.unpack outDir) args)
             ["uncompiled-generated", modulePath] ->
               checked [T.unpack modulePath] (ExemptionRow (T.unpack modulePath))
-            ["legacy-generated", modulePath] ->
-              checked [T.unpack modulePath] (LegacyGeneratedRow (T.unpack modulePath))
             _ -> failure ("invalid manifest row: " <> row)
 
 data SupplementRow
@@ -157,25 +154,22 @@ data SupplementRow
   | SkeletonRow Text Text FilePath
   | ExtraArgsRow FilePath [Text]
   | ExemptionRow FilePath
-  | LegacyGeneratedRow FilePath
 
 emptySupplement :: Supplement
-emptySupplement = Supplement [] [] [] [] []
+emptySupplement = Supplement [] [] [] []
 
 addRow :: SupplementRow -> Supplement -> Supplement
-addRow row (Supplement workspaces skeletons extraArgs exemptions legacyGenerated) = case row of
-  WorkspaceRow manifest outDir -> Supplement ((manifest, outDir) : workspaces) skeletons extraArgs exemptions legacyGenerated
-  SkeletonRow kind root outDir -> Supplement workspaces ((kind, root, outDir) : skeletons) extraArgs exemptions legacyGenerated
-  ExtraArgsRow outDir args -> Supplement workspaces skeletons ((outDir, args) : extraArgs) exemptions legacyGenerated
-  ExemptionRow path -> Supplement workspaces skeletons extraArgs (path : exemptions) legacyGenerated
-  LegacyGeneratedRow path -> Supplement workspaces skeletons extraArgs exemptions (path : legacyGenerated)
+addRow row (Supplement workspaces skeletons extraArgs exemptions) = case row of
+  WorkspaceRow manifest outDir -> Supplement ((manifest, outDir) : workspaces) skeletons extraArgs exemptions
+  SkeletonRow kind root outDir -> Supplement workspaces ((kind, root, outDir) : skeletons) extraArgs exemptions
+  ExtraArgsRow outDir args -> Supplement workspaces skeletons ((outDir, args) : extraArgs) exemptions
+  ExemptionRow path -> Supplement workspaces skeletons extraArgs (path : exemptions)
 
 validateSupplement :: Supplement -> [Text]
 validateSupplement supplement =
   duplicateMessages "workspace out-dir" (map snd supplement.supWorkspaces)
     <> duplicateMessages "extra-args out-dir" (map fst supplement.supExtraArgs)
     <> duplicateMessages "uncompiled-generated path" supplement.supExemptions
-    <> duplicateMessages "legacy-generated path" supplement.supLegacyGenerated
   where
     duplicateMessages label values =
       [ "duplicate " <> label <> " in corpus manifest: " <> T.pack value
@@ -305,12 +299,10 @@ checkRecordDiskConsistency :: FilePath -> [CorpusEntry] -> IO [Text]
 checkRecordDiskConsistency repoRoot entries = do
   historiesResult <- loadTrackedHistories repoRoot
   conformanceResult <- loadConformanceRecordViews repoRoot
-  supplementResult <- loadSupplement (repoRoot </> manifestPath)
-  case (historiesResult, conformanceResult, supplementResult) of
-    (Left errors, _, _) -> pure errors
-    (_, Left errors, _) -> pure errors
-    (_, _, Left errors) -> pure errors
-    (Right histories, Right conformanceViews, Right supplement) -> do
+  case (historiesResult, conformanceResult) of
+    (Left errors, _) -> pure errors
+    (_, Left errors) -> pure errors
+    (Right histories, Right conformanceViews) -> do
       let views = map historyRecordView histories <> conformanceViews
           recordedFiles =
             [ (kind, normalise (takeDirectory view.rvRecordPath </> path), view.rvRecordPath)
@@ -334,7 +326,6 @@ checkRecordDiskConsistency repoRoot entries = do
               | path <- generatedOnDisk,
                 any (`pathWithin` path) skeletonClaims
               ]
-          legacyGenerated = Set.fromList supplement.supLegacyGenerated
           generatedSet = Set.fromList generatedOnDisk
           unrecorded =
             Set.toList
@@ -342,17 +333,12 @@ checkRecordDiskConsistency repoRoot entries = do
                   `Set.difference` recordedGenerated
                   `Set.difference` comparisonOutputs
                   `Set.difference` manifestClaimed
-                  `Set.difference` legacyGenerated
               )
-          unknownLegacy = Set.toList (legacyGenerated `Set.difference` generatedSet)
-          staleLegacy = Set.toList (legacyGenerated `Set.intersection` recordedGenerated)
       pure $
         [ T.pack recordPath <> ": recorded file is missing: " <> T.pack path
         | (_, path, recordPath) <- missing
         ]
           <> ["generated Haskell file is absent from scaffold history: " <> T.pack path | path <- sort unrecorded]
-          <> ["legacy-generated path is not a generated Haskell file in the corpus: " <> T.pack path | path <- sort unknownLegacy]
-          <> ["legacy-generated path is stale because scaffold history now records it: " <> T.pack path | path <- sort staleLegacy]
 
 historyRecordView :: RecordHistory -> RecordView
 historyRecordView history = case history of
