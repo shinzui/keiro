@@ -1,5 +1,9 @@
 # Bundle Update Log
 
+## 2026-12-06
+
+* **Addition**: IR-71 requests that outbox claims and head-of-line checks order rows by an enqueue sequence instead of (created_at, outbox_id), after Meibo's 42-event backlog reached the Labs meibo.v1 topic in SHA-256 outbox-id order, with eight keys out of order.
+
 ## 2026-12-03
 
 * **Completion**: IR-61 completed under ExecPlan 350. The replay-impact report still covers aggregate logs, store-backed helpers retain Store, and cross-repository diff --since runs per unit. The topology consumer handoff is mori://shinzui/keiro-ui/plans/31-show-workflow-fragments-and-extension-points-from-service-topology-schema-3.
