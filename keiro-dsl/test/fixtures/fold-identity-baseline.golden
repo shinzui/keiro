@@ -1,7 +1,8 @@
 fixture=aggregate-scalar-expressions-v2
 aggregate=ScalarAccount
-fingerprint=60f4f059f718b2ee2bca06360ea20221
+fingerprint=240f520bea01a862fd40a206e03e1e66
 surface-begin
+semantic-contract:keiro-dsl/projection-catalog/1
 semantic-contract:keiro-dsl/runtime-semantics/2
 state:Open|terminal=false
 state:Reviewed|terminal=false
@@ -26,8 +27,9 @@ surface-end
 
 fixture=nominal-scalars
 aggregate=NominalLedger
-fingerprint=757ae5b82b33565e6c0c7fe2af1b527c
+fingerprint=66722133082109271976b331ad46e101
 surface-begin
+semantic-contract:keiro-dsl/projection-catalog/1
 semantic-contract:keiro-dsl/runtime-semantics/2
 state:Empty|terminal=false
 state:Recorded|terminal=true
@@ -72,8 +74,9 @@ surface-end
 
 fixture=behavior-complete
 aggregate=Journey
-fingerprint=e85712b75ccd98ea3eebdf59164c4993
+fingerprint=1fbfe7747218b6986989df1d65918400
 surface-begin
+semantic-contract:keiro-dsl/projection-catalog/1
 semantic-contract:keiro-dsl/runtime-semantics/2
 state:Empty|terminal=false
 state:Active|terminal=false

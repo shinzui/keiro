@@ -1,4 +1,4 @@
-language keiro-dsl 4
+language keiro-dsl 6
 context aggregate-scalars-invalid-capabilities
 
 aggregate InvalidCapabilities

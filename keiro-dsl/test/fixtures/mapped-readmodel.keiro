@@ -1,4 +1,4 @@
-language keiro-dsl 5
+language keiro-dsl 6
 context mapped-readmodel
 
 mapped structural record TenantKey {

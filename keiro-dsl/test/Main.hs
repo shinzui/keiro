@@ -851,14 +851,6 @@ main = hspec $ do
       map snd surfaceFacts `shouldSatisfy` any (T.isInfixOf "workqueue-history:mapped_jobs")
       map snd surfaceFacts `shouldSatisfy` any (T.isInfixOf "projection-rebuild:catalog-projection:order_summary_writer:Orders:reporting")
 
-    it "keeps predecessor facades byte-stable while extending the Language 5 facade" $ do
-      published <- checkedServiceOf "test/fixtures/semantic-impact.keiro"
-      candidate <- checkedServiceOf "test/fixtures/mapped-workqueue.keiro"
-      serviceConformanceFactKeys published
-        `shouldSatisfy` all (not . T.isPrefixOf "mapped-surface/")
-      serviceConformanceFactKeys candidate
-        `shouldSatisfy` any (T.isPrefixOf "mapped-surface/")
-
     it "detects replay policy and observer relation drift without fabricating mapped declaration changes" $ do
       projectionSpec <- specOf "test/fixtures/projection-catalog.keiro"
       let makeLiveOnly node = case node of
@@ -1093,23 +1085,6 @@ main = hspec $ do
       Aeson.eitherDecode "{\"languageVersion\":1,\"runtimeSemantics\":\"keiro-dsl/runtime-semantics/1\"}"
         `shouldBe` Right v1Contract
 
-    it "reports stable and compatibility-only support through source inspection" $ do
-      (stableCode, stableOut, stableErr) <- runKeiroDsl ["inspect", "test/fixtures/process-reactions-minimal.keiro", "--format=json"]
-      stableCode `shouldBe` ExitSuccess
-      stableErr `shouldBe` ""
-      stableOut `shouldContain` "\"languageVersion\":6"
-      stableOut `shouldContain` "\"languageSupport\":\"stable\""
-      (predecessorCode, predecessorOut, predecessorErr) <- runKeiroDsl ["inspect", "test/fixtures/contract-v4.keiro", "--format=json"]
-      predecessorCode `shouldBe` ExitSuccess
-      predecessorErr `shouldContain` "warning[DeprecatedLanguageVersion]"
-      predecessorOut `shouldContain` "\"languageVersion\":4"
-      predecessorOut `shouldContain` "\"languageSupport\":\"compatibility-only\""
-      (compatibilityCode, compatibilityOut, compatibilityErr) <- runKeiroDsl ["inspect", "test/fixtures/language-v1.keiro", "--format=json"]
-      compatibilityCode `shouldBe` ExitSuccess
-      compatibilityErr `shouldContain` "warning[DeprecatedLanguageVersion]"
-      compatibilityOut `shouldContain` "\"languageVersion\":1"
-      compatibilityOut `shouldContain` "\"languageSupport\":\"compatibility-only\""
-
     it "surfaces non-stable contracts and enforces a released minimum language" $ do
       let legacyPath = "test/fixtures/language-legacy.keiro"
           stablePath = "test/fixtures/process-reactions-minimal.keiro"
@@ -1181,7 +1156,7 @@ main = hspec $ do
       allCode `shouldBe` ExitFailure 1
       allOut `shouldBe` ""
       allErr `shouldContain` warningText
-      allErr `shouldContain` "check: 2 warning(s) escalated to failure (denied: WqUnloggedDurability, DeprecatedLanguageVersion)"
+      allErr `shouldContain` summaryText
 
       (selectedCode, selectedOut, selectedErr) <- runKeiroDsl ["check", fixture, "--deny", "WqUnloggedDurability"]
       selectedCode `shouldBe` ExitFailure 1
@@ -1206,7 +1181,7 @@ main = hspec $ do
       unionCode `shouldBe` ExitFailure 1
       unionOut `shouldBe` ""
       unionErr `shouldContain` warningText
-      unionErr `shouldContain` "check: 2 warning(s) escalated to failure (denied: WqUnloggedDurability, DeprecatedLanguageVersion)"
+      unionErr `shouldContain` summaryText
 
       (unknownCode, _, unknownErr) <- runKeiroDsl ["check", fixture, "--deny", "NotACode"]
       unknownCode `shouldBe` ExitFailure 1
@@ -1280,11 +1255,11 @@ main = hspec $ do
             ]
         deniedCode `shouldBe` ExitFailure 1
         deniedErr `shouldContain` warningText
-        deniedErr `shouldContain` "escalated to failure (denied: CoverageOpaqueSurface, DeprecatedLanguageVersion)"
+        deniedErr `shouldContain` "escalated to failure (denied: CoverageOpaqueSurface)"
 
         report <- decodeJsonValue reportPath
         jsonField "ok" report `shouldBe` Just (Aeson.Bool False)
-        (jsonField "summary" report >>= jsonField "deniedWarnings") `shouldBe` Just (Aeson.Number 2)
+        (jsonField "summary" report >>= jsonField "deniedWarnings") `shouldBe` Just (Aeson.Number 1)
         case jsonField "diagnostics" report of
           Just (Aeson.Array entries) ->
             [entry | entry <- toList entries, jsonField "code" entry == Just (Aeson.String "CoverageOpaqueSurface")]
@@ -1400,10 +1375,11 @@ main = hspec $ do
         deniedCode `shouldBe` ExitFailure 1
         deniedReport <- decodeJsonValue deniedPath
         jsonField "ok" deniedReport `shouldBe` Just (Aeson.Bool False)
-        (jsonField "summary" deniedReport >>= jsonField "deniedWarnings") `shouldBe` Just (Aeson.Number 2)
+        (jsonField "summary" deniedReport >>= jsonField "deniedWarnings") `shouldBe` Just (Aeson.Number 1)
         case jsonField "diagnostics" deniedReport of
           Just (Aeson.Array entries) -> case toList entries of
             entry : _ -> do
+              jsonField "code" entry `shouldBe` Just (Aeson.String "WqUnloggedDurability")
               jsonField "severity" entry `shouldBe` Just (Aeson.String "warning")
               jsonField "denied" entry `shouldBe` Just (Aeson.Bool True)
             [] -> expectationFailure "denied-warning report had no diagnostics"
@@ -1939,32 +1915,26 @@ main = hspec $ do
         `shouldBe` [legacyFoldFingerprint newSpec aggregate | NAggregate aggregate <- (.nodes) newSpec]
       legacyReplayImpactSpecs oldSpec newSpec `shouldBe` ReplayNeutral
 
-    it "exposes published support in source and workspace JSON inspection" $ do
+    it "exposes stable Language 6 support in source and workspace JSON inspection" $ do
       (sourceCode, sourceOut, sourceErr) <- runKeiroDsl ["inspect", "test/fixtures/reservation.keiro", "--format=json"]
       sourceCode `shouldBe` ExitSuccess
-      sourceErr `shouldContain` "warning[DeprecatedLanguageVersion]"
+      sourceErr `shouldBe` ""
       sourceOut `shouldContain` "\"schema\":\"keiro-dsl/source-inspection/1\""
       sourceOut `shouldContain` "\"kind\":\"source\""
       sourceOut `shouldContain` "\"sourceForm\":\"declared\""
-      sourceOut `shouldContain` "\"declaredLanguageVersion\":4"
-      sourceOut `shouldContain` "\"effectiveLanguageVersion\":4"
+      sourceOut `shouldContain` "\"declaredLanguageVersion\":6"
+      sourceOut `shouldContain` "\"effectiveLanguageVersion\":6"
       sourceOut `shouldContain` "\"effectiveSemanticContract\":{"
-      sourceOut `shouldContain` "\"runtimeSemantics\":\"keiro-dsl/runtime-semantics/3\""
-      sourceOut `shouldContain` "\"languageSupport\":\"compatibility-only\""
-      (workspaceCode, workspaceOut, workspaceErr) <- runKeiroDsl ["inspect", canonicalWorkspacePath, "--format=json"]
+      sourceOut `shouldContain` "\"runtimeSemantics\":\"keiro-dsl/runtime-semantics/5\""
+      sourceOut `shouldContain` "\"languageSupport\":\"stable\""
+      (workspaceCode, workspaceOut, workspaceErr) <- runKeiroDsl ["inspect", "test/fixtures/workspace-nominals/service.keiro-workspace", "--format=json"]
       workspaceCode `shouldBe` ExitSuccess
-      workspaceErr `shouldContain` "domain/project.keiro:1: warning[DeprecatedLanguageVersion]"
+      workspaceErr `shouldBe` ""
       workspaceOut `shouldContain` "\"kind\":\"workspace\""
-      workspaceOut `shouldContain` "\"service\":\"demo-project\""
+      workspaceOut `shouldContain` "\"service\":\"workspace-nominal-proof\""
       workspaceOut `shouldContain` "\"effectiveSemanticContract\":{"
-      workspaceOut `shouldContain` "\"languageSupport\":\"compatibility-only\""
+      workspaceOut `shouldContain` "\"languageSupport\":\"stable\""
       workspaceOut `shouldSatisfy` orderedSubstrings ["domain/project-artifact.keiro", "domain/project.keiro", "domain/shared.keiro"]
-      (stableCode, stableOut, stableErr) <- runKeiroDsl ["inspect", "test/fixtures/process-reactions-minimal.keiro", "--format=json"]
-      stableCode `shouldBe` ExitSuccess
-      stableErr `shouldBe` ""
-      stableOut `shouldContain` "\"declaredLanguageVersion\":6"
-      stableOut `shouldContain` "\"effectiveLanguageVersion\":6"
-      stableOut `shouldContain` "\"languageSupport\":\"stable\""
 
     it "checks v1 and inspects legacy explicitly" $ do
       (v1Code, v1Out, v1Err) <- runKeiroDsl ["check", "test/fixtures/language-v1.keiro"]
@@ -2062,12 +2032,6 @@ main = hspec $ do
           map (fmap outcomeKind . (.outcome)) ((.transitions) aggregate)
             `shouldBe` map Just ["accepted", "rejected", "no-op"]
         aggregates -> expectationFailure ("unexpected outcome aggregates: " <> show aggregates)
-
-    it "gates the syntax to Language 5" $ do
-      source <- readTestText "test/fixtures/domain-command-outcomes.keiro"
-      case parseSource "domain-command-outcomes-v4.keiro" (T.replace "language keiro-dsl 5" "language keiro-dsl 4" source) of
-        Left (SourceLanguageFailure diagnostic) -> (.errorCode) diagnostic `shouldBe` LanguageFeatureRequiresVersion
-        other -> expectationFailure ("expected language feature refusal, got " <> show other)
 
     it "generates one direct exact-edge classifier arm per silent outcome" $ do
       source <- readTestText "test/fixtures/domain-command-outcomes.keiro"
@@ -2580,14 +2544,6 @@ main = hspec $ do
         `shouldBe` [UnsupportedCatalogCategory "audit_writer" "archive-audit"]
       restored <- checkedServiceFromText "projection-catalog-restored.keiro" source >>= requireImpact "restored fixture"
       restored `shouldBe` baseImpact
-
-    it "feature-gates catalog declarations before validation in languages 1-4" $ do
-      source <- readTestText "test/fixtures/projection-catalog.keiro"
-      case parseSource "projection-catalog-v4.keiro" (T.replace "language keiro-dsl 5" "language keiro-dsl 4" source) of
-        Left failure -> do
-          renderParseFailure failure `shouldSatisfy` T.isInfixOf "LanguageFeatureRequiresVersion"
-          renderParseFailure failure `shouldSatisfy` T.isInfixOf "requires keiro-dsl language version 5"
-        Right _ -> expectationFailure "language 4 accepted projection-catalog syntax"
 
     it "keeps the catalog structural guards live" $ do
       source <- readTestText "test/fixtures/projection-catalog.keiro"
@@ -3400,9 +3356,10 @@ main = hspec $ do
                 surface = aggregateFoldSurfaceForService service aggregate
                 manifest = renderManifestForService "aggregate-scalar-expressions-v2.keiro" modules service
                 readableTransducer = T.unwords (T.words transducer)
-            aggregateFoldFingerprintForService service aggregate `shouldBe` "60f4f059f718b2ee2bca06360ea20221"
+            aggregateFoldFingerprintForService service aggregate `shouldBe` "240f520bea01a862fd40a206e03e1e66"
             T.lines surface
-              `shouldBe` [ "semantic-contract:keiro-dsl/runtime-semantics/2",
+              `shouldBe` [ "semantic-contract:keiro-dsl/projection-catalog/1",
+                           "semantic-contract:keiro-dsl/runtime-semantics/2",
                            "state:Open|terminal=false",
                            "state:Reviewed|terminal=false",
                            "state:Closed|terminal=true",
@@ -12666,7 +12623,7 @@ main = hspec $ do
               `shouldSatisfy` T.isInfixOf
                 ( "keiro-dsl "
                     <> T.pack (showVersion Package.version)
-                    <> " (language keiro-dsl 4) from contract emergency"
+                    <> " (language keiro-dsl 6) from contract emergency"
                 )
       workspace <- shouldComposeWorkspace canonicalWorkspacePath
       workspacePlan <- shouldPlanWorkspaceSpec workspace

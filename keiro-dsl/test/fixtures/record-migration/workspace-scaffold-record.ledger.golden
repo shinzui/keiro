@@ -6,8 +6,8 @@ module-root: (none)
 layout: prefixed
 naming-edition idiomatic-v1
 member behavior-complete.keiro
-source-language {"declaredLanguageVersion":4,"effectiveLanguageVersion":4,"path":"behavior-complete.keiro","sourceForm":"declared"}
-semantic-contract {"languageSupport":"compatibility-only","languageVersion":4,"runtimeSemantics":"keiro-dsl/runtime-semantics/3"}
+source-language {"declaredLanguageVersion":6,"effectiveLanguageVersion":6,"path":"behavior-complete.keiro","sourceForm":"declared"}
+semantic-contract {"languageSupport":"stable","languageVersion":6,"runtimeSemantics":"keiro-dsl/runtime-semantics/5"}
 behavior {"aggregate":"Journey","command":"LegacyStart","evidence":"generated-authoritative","key":"behavior-v1-0128e858fee6f2b3","kind":"replay-transition","outputs":[{"command":"LegacyStart","ownership":"generated-command-identity"}],"source":"Empty"}
 behavior {"aggregate":"Journey","command":"Start","evidence":"generated-authoritative","key":"behavior-v1-08a2bda57424a16e","kind":"replay-transition","outputs":[{"command":"Start","ownership":"generated-command-identity"}],"source":"Empty"}
 behavior {"aggregate":"Journey","command":"Ping","evidence":"generated-authoritative","key":"behavior-v1-2e1fd6b9580e1a3d","kind":"required-rejection","outputs":[],"source":"Closed"}

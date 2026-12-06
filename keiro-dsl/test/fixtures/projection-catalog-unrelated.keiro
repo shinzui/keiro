@@ -1,4 +1,4 @@
-language keiro-dsl 5
+language keiro-dsl 6
 context catalog-demo
 
 target auxiliary_target {

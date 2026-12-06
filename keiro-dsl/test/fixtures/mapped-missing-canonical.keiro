@@ -1,4 +1,4 @@
-language keiro-dsl 4
+language keiro-dsl 6
 context mapped-missing-canonical
 
 mapped structural record Thing {
