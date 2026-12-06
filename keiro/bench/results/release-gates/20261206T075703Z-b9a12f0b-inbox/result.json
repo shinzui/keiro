@@ -1,0 +1,418 @@
+{
+  "candidate_sha256": "f85f81b13c64883de937080d40a8bd17d0d0129015ed61b0cbf04ba266933233",
+  "cases": {
+    "All.inbox.batch-100": {
+      "historical_ratio": 1.3816987028791319,
+      "lower": 0.8172592671569718,
+      "ratio": 1.004945708518279,
+      "status": "passed",
+      "upper": 1.2292652090567298
+    },
+    "All.inbox.downstream.delegated-batch-100.all-duplicate.metrics-off": {
+      "historical_ratio": 1.519102333452297,
+      "lower": 0.9960170620039948,
+      "ratio": 1.0897901994603765,
+      "status": "passed",
+      "upper": 1.192700262344803
+    },
+    "All.inbox.downstream.delegated-batch-100.all-duplicate.metrics-on": {
+      "historical_ratio": 1.362188331549668,
+      "lower": 1.0083223527609708,
+      "ratio": 1.1660613188775883,
+      "status": "passed",
+      "upper": 1.3562425857020395
+    },
+    "All.inbox.downstream.delegated-batch-100.fresh.metrics-off": {
+      "historical_ratio": 1.4499883732640464,
+      "lower": 1.0328735640276814,
+      "ratio": 1.217756061294743,
+      "status": "passed",
+      "upper": 1.4256840111516307
+    },
+    "All.inbox.downstream.delegated-batch-100.repeated-key.metrics-off": {
+      "confirmation": [
+        {
+          "lower": 0.6912678806991869,
+          "ratio": 0.9009123087985845,
+          "status": "passed",
+          "upper": 1.2071907301628144
+        },
+        {
+          "lower": 0.9488850040659375,
+          "ratio": 1.1247923608291177,
+          "status": "passed",
+          "upper": 1.3375004145429545
+        }
+      ],
+      "historical_ratio": 3.1820984188089607,
+      "lower": 0.0019406120339821595,
+      "ratio": 2.4335129461003184,
+      "status": "passed",
+      "upper": 5.413491256715581
+    },
+    "All.inbox.downstream.delegated-batch-100.repeated-key.metrics-on": {
+      "confirmation": [
+        {
+          "lower": 0.8525491363418153,
+          "ratio": 0.9763285414666663,
+          "status": "passed",
+          "upper": 1.115225935480636
+        },
+        {
+          "lower": 0.9388440955569652,
+          "ratio": 1.0745479912807674,
+          "status": "passed",
+          "upper": 1.2294206602812392
+        }
+      ],
+      "historical_ratio": 2.1680471570943456,
+      "lower": 1.5245382966771195,
+      "ratio": 1.7772268520098216,
+      "status": "passed",
+      "upper": 2.0608232688729315
+    },
+    "All.inbox.downstream.delegated-batch-1000.all-duplicate.metrics-off": {
+      "confirmation": [
+        {
+          "lower": 0.7866258027843153,
+          "ratio": 0.9178515411573681,
+          "status": "passed",
+          "upper": 1.0773604896269895
+        },
+        {
+          "lower": 0.8098912078346686,
+          "ratio": 0.9478728047364063,
+          "status": "passed",
+          "upper": 1.1102652005027382
+        }
+      ],
+      "reason": "Initial measurement timed out",
+      "status": "passed"
+    },
+    "All.inbox.downstream.delegated-batch-1000.all-duplicate.metrics-on": {
+      "historical_ratio": 1.2734949733539798,
+      "lower": 0.9673975341148404,
+      "ratio": 1.110070710865397,
+      "status": "passed",
+      "upper": 1.2701354049308724
+    },
+    "All.inbox.downstream.delegated-batch-1000.fresh.metrics-off": {
+      "historical_ratio": 1.4062958546197932,
+      "lower": 0.9633685470463622,
+      "ratio": 1.1610583823981049,
+      "status": "passed",
+      "upper": 1.3835599150494142
+    },
+    "All.inbox.downstream.delegated-batch-1000.repeated-key.metrics-off": {
+      "confirmation": [
+        {
+          "lower": 0.927111505225109,
+          "ratio": 1.0853198947053726,
+          "status": "passed",
+          "upper": 1.269317536878313
+        },
+        {
+          "lower": 0.8260572500825878,
+          "ratio": 0.9789793893449419,
+          "status": "passed",
+          "upper": 1.1554614450753402
+        }
+      ],
+      "historical_ratio": 1.5734290960951598,
+      "lower": 0.9081697289848015,
+      "ratio": 1.3000645081344302,
+      "status": "passed",
+      "upper": 1.7609653719547222
+    },
+    "All.inbox.downstream.delegated-batch-1000.repeated-key.metrics-on": {
+      "historical_ratio": 1.2922867537613079,
+      "lower": 1.042761877800233,
+      "ratio": 1.1255058252606438,
+      "status": "passed",
+      "upper": 1.2156532822598676
+    },
+    "All.inbox.downstream.delegated-direct-single.fresh.metrics-off": {
+      "historical_ratio": 1.4240650425030226,
+      "lower": 0.9631554372352743,
+      "ratio": 1.1194518978298407,
+      "status": "passed",
+      "upper": 1.295120504226863
+    },
+    "All.inbox.downstream.delegated-history-duplicate.events-10": {
+      "historical_ratio": 1.429384857122398,
+      "lower": 0.9156926684084361,
+      "ratio": 1.0345782893868865,
+      "status": "passed",
+      "upper": 1.1717590426425648
+    },
+    "All.inbox.downstream.delegated-history-duplicate.events-1000": {
+      "historical_ratio": 1.5050579920623481,
+      "lower": 0.6068059241619086,
+      "ratio": 0.8875880539896679,
+      "status": "passed",
+      "upper": 1.5057137521147002
+    },
+    "All.inbox.downstream.delegated-history-duplicate.events-100000": {
+      "historical_ratio": 1.4534077791240139,
+      "lower": 0.9173768513040876,
+      "ratio": 1.041213709014235,
+      "status": "passed",
+      "upper": 1.183588976519856
+    },
+    "All.inbox.downstream.delegated-single.all-duplicate.metrics-off": {
+      "historical_ratio": 1.4250272997147129,
+      "lower": 0.9313362008803839,
+      "ratio": 1.0886114019067428,
+      "status": "passed",
+      "upper": 1.2647567445908905
+    },
+    "All.inbox.downstream.delegated-single.fresh.metrics-off": {
+      "historical_ratio": 1.5091963355213223,
+      "lower": 1.0137140282992545,
+      "ratio": 1.161521523712055,
+      "status": "passed",
+      "upper": 1.3374934233935274
+    },
+    "All.inbox.downstream.delegated-single.fresh.metrics-on": {
+      "historical_ratio": 1.61462590013832,
+      "lower": 1.062845650780384,
+      "ratio": 1.2233705399423898,
+      "status": "passed",
+      "upper": 1.3992633517108783
+    },
+    "All.inbox.downstream.delegated-single.repeated-key.metrics-off": {
+      "historical_ratio": 1.6528076025965772,
+      "lower": 0.7979494272188078,
+      "ratio": 1.1469036653908573,
+      "status": "passed",
+      "upper": 1.783854366957695
+    },
+    "All.inbox.downstream.delegated-single.repeated-key.metrics-on": {
+      "historical_ratio": 1.467582496076788,
+      "lower": 0.9704321674723951,
+      "ratio": 1.1319738666426153,
+      "status": "passed",
+      "upper": 1.3429680026598039
+    },
+    "All.inbox.downstream.table-downstream-batch-100.all-duplicate.metrics-off": {
+      "historical_ratio": 1.4685002284312232,
+      "lower": 0.9773467681679222,
+      "ratio": 1.1830329244322195,
+      "status": "passed",
+      "upper": 1.4254992908207178
+    },
+    "All.inbox.downstream.table-downstream-batch-100.all-duplicate.metrics-on": {
+      "historical_ratio": 1.3943805867394237,
+      "lower": 1.0277333924126266,
+      "ratio": 1.160483096249769,
+      "status": "passed",
+      "upper": 1.3123123571027948
+    },
+    "All.inbox.downstream.table-downstream-batch-100.fresh.metrics-off": {
+      "historical_ratio": 1.3711762481676957,
+      "lower": 0.8831831452992299,
+      "ratio": 1.0470535798052891,
+      "status": "passed",
+      "upper": 1.227638897221418
+    },
+    "All.inbox.downstream.table-downstream-batch-100.repeated-key.metrics-off": {
+      "confirmation": [
+        {
+          "lower": 0.8385687605048046,
+          "ratio": 0.9773272123132246,
+          "status": "passed",
+          "upper": 1.1372228878168635
+        },
+        {
+          "lower": 0.39375346412298773,
+          "ratio": 0.9370190806817965,
+          "status": "passed",
+          "upper": 2.4964520861914217
+        }
+      ],
+      "historical_ratio": 1.9621644495507697,
+      "lower": 1.2441837649660787,
+      "ratio": 1.446489902673579,
+      "status": "passed",
+      "upper": 1.6715622556090841
+    },
+    "All.inbox.downstream.table-downstream-batch-100.repeated-key.metrics-on": {
+      "confirmation": [
+        {
+          "lower": 0.8835443123021267,
+          "ratio": 0.9965084297327806,
+          "status": "passed",
+          "upper": 1.1254992048150327
+        },
+        {
+          "lower": 0.8080411004031766,
+          "ratio": 0.9096521778757457,
+          "status": "passed",
+          "upper": 1.0190256432179492
+        }
+      ],
+      "historical_ratio": 1.6672013388931946,
+      "lower": 0.9977454757820672,
+      "ratio": 1.3000912091615093,
+      "status": "passed",
+      "upper": 1.6619919407494628
+    },
+    "All.inbox.downstream.table-downstream-batch-1000.all-duplicate.metrics-off": {
+      "historical_ratio": 1.4348589525623439,
+      "lower": 0.9969823484243424,
+      "ratio": 1.156150434186713,
+      "status": "passed",
+      "upper": 1.342979129463449
+    },
+    "All.inbox.downstream.table-downstream-batch-1000.all-duplicate.metrics-on": {
+      "historical_ratio": 1.3299143716801183,
+      "lower": 0.9674541927955996,
+      "ratio": 1.1293567422136543,
+      "status": "passed",
+      "upper": 1.315881049434572
+    },
+    "All.inbox.downstream.table-downstream-batch-1000.fresh.metrics-off": {
+      "confirmation": [
+        {
+          "lower": 0.8759400755838728,
+          "ratio": 1.0204286077582092,
+          "status": "passed",
+          "upper": 1.1934949130879329
+        },
+        {
+          "lower": 0.9194382315113214,
+          "ratio": 1.0116857103506967,
+          "status": "passed",
+          "upper": 1.1065934760766334
+        }
+      ],
+      "historical_ratio": 1.7158130465850772,
+      "lower": 0.9804675667519694,
+      "ratio": 1.3608869911496497,
+      "status": "passed",
+      "upper": 1.7881980148979568
+    },
+    "All.inbox.downstream.table-downstream-batch-1000.repeated-key.metrics-off": {
+      "confirmation": [
+        {
+          "lower": 0.7940541487604756,
+          "ratio": 0.9097070423591465,
+          "status": "passed",
+          "upper": 1.0383574811474818
+        },
+        {
+          "lower": 0.7481614780506229,
+          "ratio": 0.9741698029812106,
+          "status": "passed",
+          "upper": 1.296195962730953
+        }
+      ],
+      "historical_ratio": 1.855727046794883,
+      "lower": 1.237716952838703,
+      "ratio": 1.445704023209188,
+      "status": "passed",
+      "upper": 1.695829668395691
+    },
+    "All.inbox.downstream.table-downstream-batch-1000.repeated-key.metrics-on": {
+      "historical_ratio": 1.4561270266976933,
+      "lower": 1.095578184982261,
+      "ratio": 1.2164071737410271,
+      "status": "passed",
+      "upper": 1.3500752338634576
+    },
+    "All.inbox.downstream.table-downstream-single.all-duplicate.metrics-off": {
+      "historical_ratio": 1.3392746174564345,
+      "lower": 0.8910664938066016,
+      "ratio": 1.069751080211913,
+      "status": "passed",
+      "upper": 1.2875678156328862
+    },
+    "All.inbox.downstream.table-downstream-single.fresh.metrics-off": {
+      "historical_ratio": 1.364438368424435,
+      "lower": 0.771663205461397,
+      "ratio": 1.068741584590091,
+      "status": "passed",
+      "upper": 1.4040508842167272
+    },
+    "All.inbox.downstream.table-downstream-single.fresh.metrics-on": {
+      "historical_ratio": 1.4426160132744792,
+      "lower": 0.9145658464292834,
+      "ratio": 1.1835047938050414,
+      "status": "passed",
+      "upper": 1.5064918098052107
+    },
+    "All.inbox.downstream.table-downstream-single.repeated-key.metrics-off": {
+      "historical_ratio": 1.2528353429936732,
+      "lower": 0.7363238256337944,
+      "ratio": 0.9361427303595319,
+      "status": "passed",
+      "upper": 1.2605418191510829
+    },
+    "All.inbox.downstream.table-downstream-single.repeated-key.metrics-on": {
+      "historical_ratio": 1.2206048912091991,
+      "lower": 0.839363105597805,
+      "ratio": 0.9594215482045375,
+      "status": "passed",
+      "upper": 1.092456008990829
+    },
+    "All.inbox.single-full": {
+      "historical_ratio": 1.3202524280942747,
+      "lower": 0.8659881817963778,
+      "ratio": 1.004472924382497,
+      "status": "passed",
+      "upper": 1.1678234407314279
+    },
+    "All.inbox.single-nometrics": {
+      "historical_ratio": 1.3406174659166228,
+      "lower": 0.6927617316806182,
+      "ratio": 0.9360597510567804,
+      "status": "passed",
+      "upper": 1.3280771984721027
+    },
+    "All.inbox.single-slim": {
+      "historical_ratio": 1.3055316734452524,
+      "lower": 0.8846981772749479,
+      "ratio": 1.0275373340401917,
+      "status": "passed",
+      "upper": 1.1881641918789971
+    }
+  },
+  "ceiling": 1.25,
+  "finished": 1796544265.839453,
+  "group": "inbox",
+  "load_average": [
+    6.42138671875,
+    6.693359375,
+    7.3896484375
+  ],
+  "measurement_environment": {
+    "cabal": "3.16.1.0",
+    "compiler": "[(\"Project name\",\"The Glorious Glasgow Haskell Compilation System\")\n ,(\"C compiler command\",\"/nix/store/zb4dn54dd83q4vch99hy18kg0n8p9nwb-clang-wrapper-21.1.8/bin/cc\")\n ,(\"C compiler flags\",\"--target=arm64-apple-darwin  -Qunused-arguments\")\n ,(\"C compiler link flags\",\"--target=arm64-apple-darwin   -Wl,-no_fixup_chains -Wl,-no_warn_duplicate_libraries\")\n ,(\"C compiler supports -no-pie\",\"NO\")\n ,(\"C++ compiler command\",\"/nix/store/zb4dn54dd83q4vch99hy18kg0n8p9nwb-clang-wrapper-21.1.8/bin/c++\")\n ,(\"C++ compiler flags\",\"--target=arm64-apple-darwin \")\n ,(\"C-- CPP command\",\"/nix/store/zb4dn54dd83q4vch99hy18kg0n8p9nwb-clang-wrapper-21.1.8/bin/cc\")\n ,(\"C-- CPP flags\",\"-E\")\n ,(\"C-- CPP supports -g0\",\"YES\")\n ,(\"CPP command\",\"/nix/store/zb4dn54dd83q4vch99hy18kg0n8p9nwb-clang-wrapper-21.1.8/bin/cc\")\n ,(\"CPP flags\",\"-E\")\n ,(\"Haskell CPP command\",\"/nix/store/zb4dn54dd83q4vch99hy18kg0n8p9nwb-clang-wrapper-21.1.8/bin/cc\")\n ,(\"Haskell CPP flags\",\"-E -undef -traditional -Wno-invalid-pp-token -Wno-unicode -Wno-trigraphs\")\n ,(\"JavaScript CPP command\",\"/nix/store/zb4dn54dd83q4vch99hy18kg0n8p9nwb-clang-wrapper-21.1.8/bin/cc\")\n ,(\"JavaScript CPP flags\",\"-E -CC -Wno-unicode -nostdinc\")\n ,(\"LLVM llc command\",\"llc\")\n ,(\"LLVM llvm-as command\",\"clang\")\n ,(\"LLVM opt command\",\"opt\")\n ,(\"LLVM target\",\"arm64-apple-darwin\")\n ,(\"Leading underscore\",\"YES\")\n ,(\"Merge objects command\",\"/nix/store/g06apskfgai9pcp84cn1ig4b7l1rasjx-cctools-binutils-darwin-wrapper-1010.6/bin/ld\")\n ,(\"Merge objects flags\",\"-r\")\n ,(\"Merge objects supports response files\",\"YES\")\n ,(\"RTS expects libdw\",\"NO\")\n ,(\"RTS ways\",\"v thr thr_debug thr_debug_p thr_debug_p_dyn thr_debug_dyn thr_p thr_p_dyn thr_dyn debug debug_p debug_p_dyn debug_dyn p p_dyn dyn\")\n ,(\"Relative Global Package DB\",\"package.conf.d\")\n ,(\"Support SMP\",\"YES\")\n ,(\"Tables next to code\",\"YES\")\n ,(\"Unregisterised\",\"NO\")\n ,(\"Use LibFFI\",\"YES\")\n ,(\"Use inplace MinGW toolchain\",\"NO\")\n ,(\"Use interpreter\",\"YES\")\n ,(\"ar command\",\"/nix/store/g06apskfgai9pcp84cn1ig4b7l1rasjx-cctools-binutils-darwin-wrapper-1010.6/bin/ar\")\n ,(\"ar flags\",\"qcls\")\n ,(\"ar supports -L\",\"NO\")\n ,(\"ar supports at file\",\"YES\")\n ,(\"cross compiling\",\"NO\")\n ,(\"install_name_tool command\",\"/nix/store/4czi5s6rqvdk060p98mzp6cihxq13chs-cctools-binutils-darwin-1010.6/bin/install_name_tool\")\n ,(\"ld is GNU ld\",\"NO\")\n ,(\"ld supports compact unwind\",\"YES\")\n ,(\"ld supports filelist\",\"YES\")\n ,(\"ld supports single module\",\"YES\")\n ,(\"otool command\",\"/nix/store/4czi5s6rqvdk060p98mzp6cihxq13chs-cctools-binutils-darwin-1010.6/bin/otool\")\n ,(\"ranlib command\",\"/nix/store/g06apskfgai9pcp84cn1ig4b7l1rasjx-cctools-binutils-darwin-wrapper-1010.6/bin/ranlib\")\n ,(\"target RTS linker only supports shared libraries\",\"NO\")\n ,(\"target arch\",\"ArchAArch64\")\n ,(\"target has .ident directive\",\"YES\")\n ,(\"target has GNU nonexec stack\",\"NO\")\n ,(\"target has libm\",\"YES\")\n ,(\"target has subsections via symbols\",\"NO\")\n ,(\"target os\",\"OSDarwin\")\n ,(\"target platform string\",\"aarch64-apple-darwin\")\n ,(\"target word big endian\",\"NO\")\n ,(\"target word size\",\"8\")\n ,(\"unlit command\",\"/nix/store/g1qpr9sf56sr9znrqk05wxqrbgnnyanj-ghc-9.12.4/lib/ghc-9.12.4/lib/../bin/unlit\")\n ,(\"windres command\",\"/bin/false\")\n ,(\"Project version\",\"9.12.4\")\n ,(\"Project Git commit id\",\"44c6796f535d60861fa2510025ec79f27696a15e\")\n ,(\"Project Version Int\",\"912\")\n ,(\"Project Patch Level\",\"4\")\n ,(\"Project Patch Level1\",\"4\")\n ,(\"Project Patch Level2\",\"0\")\n ,(\"Project Unit Id\",\"ghc-9.12.4-8bff\")\n ,(\"Booter version\",\"9.10.3\")\n ,(\"Stage\",\"2\")\n ,(\"Build platform\",\"aarch64-apple-darwin\")\n ,(\"Host platform\",\"aarch64-apple-darwin\")\n ,(\"Target platform\",\"aarch64-apple-darwin\")\n ,(\"Have interpreter\",\"YES\")\n ,(\"Object splitting supported\",\"NO\")\n ,(\"Have native code generator\",\"YES\")\n ,(\"target has RTS linker\",\"YES\")\n ,(\"Target default backend\",\"native code generator\")\n ,(\"Support dynamic-too\",\"YES\")\n ,(\"Support parallel --make\",\"YES\")\n ,(\"Support reexported-modules\",\"YES\")\n ,(\"Support thinning and renaming package flags\",\"YES\")\n ,(\"Support Backpack\",\"YES\")\n ,(\"Requires unified installed package IDs\",\"YES\")\n ,(\"Uses package keys\",\"YES\")\n ,(\"Uses unit IDs\",\"YES\")\n ,(\"GHC Dynamic\",\"YES\")\n ,(\"GHC Profiled\",\"NO\")\n ,(\"Debug on\",\"NO\")\n ,(\"LibDir\",\"/nix/store/g1qpr9sf56sr9znrqk05wxqrbgnnyanj-ghc-9.12.4/lib/ghc-9.12.4/lib\")\n ,(\"Global Package DB\",\"/nix/store/g1qpr9sf56sr9znrqk05wxqrbgnnyanj-ghc-9.12.4/lib/ghc-9.12.4/lib/package.conf.d\")\n ]",
+    "config": "9bd8135e7f9c035ed8fd8290f8fedcf2fddd9ee2c62abacb53e96432af66e4ae",
+    "environment": {
+      "IN_NIX_SHELL": "5a8c729370cf99d111bae012ee5600ac52974d80c3c39c5cf2a1abf6bb3dc341",
+      "KEIRO_TOPOLOGY_FIXTURES": "833ccdcca7920bf64f779bc25956ea8c8357d07c2dda40f079ce0baedb2fb6cb",
+      "LANG": "7f3b359fe6d3eed101e3ea689e7da3976b6b85aa617be90c66cb8d8aa39e07a0",
+      "LC_ALL": "26275e702b089d1487b23b4cb2db11f3362f13f048b05ebc8427739a64d2accc",
+      "LC_CTYPE": "26275e702b089d1487b23b4cb2db11f3362f13f048b05ebc8427739a64d2accc",
+      "LD_DYLD_PATH": "d865cdb1c3d8dfb625287461eb543af821116467d15bb191aa65762d3a58e7d7",
+      "PATH": "e1c91ee818656723354bb11d184651d63ea508a347f539dea0266b91a34fa153",
+      "PGDATA": "c999e1263ee261b91bdd60455bd14111da95524df8a2cd5192b0358921dfab5e",
+      "PGDATABASE": "005a0b8c90b314f94c804390969060195bb857db4c07faae810523f0912671eb",
+      "PGHOST": "eb6328cfceb0f59ada538befa093c6cf0a40351a0e52025848304299aed7df6a",
+      "PGLOG": "7a214164b90ed7a4c1236cfc647d86700393da8360bfc45200480bfaae4fa658",
+      "PG_CONNECTION_STRING": "b877ac26992a14f437e29f270e304031c439cad1b2f9d12e058ef5e0168970fa"
+    },
+    "flake": "e794dcfd6c385d254c5d28e4c0e61c3ded0fcf4548db6ee235167a73be211d55",
+    "machine": [
+      "yujin",
+      "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+      36
+    ],
+    "postgres": "postgres (PostgreSQL) 18.6"
+  },
+  "reference_reused": true,
+  "reference_source": "b8695a0d050c5b0db2f251887d43182da2b47eed",
+  "schema": 1,
+  "status": "passed"
+}

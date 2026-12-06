@@ -1,0 +1,31 @@
+{
+  "command": [
+    "/Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.27.0.0/b/keiro-bench/build/keiro-bench/keiro-bench",
+    "-p",
+    "$0 == \"All.command.control.accepted-1\" || $0 == \"All.command.legacy.accepted-1\"",
+    "-j1",
+    "--time-mode",
+    "wall",
+    "--hide-progress",
+    "--stdev",
+    "5",
+    "--timeout",
+    "10s",
+    "--csv",
+    "/Users/shinzui/Keikaku/bokuno/keiro/keiro/bench/results/release-gates/20261206T075703Z-b9a12f0b-command/confirm-1-candidate.csv",
+    "+RTS",
+    "-N2",
+    "-RTS"
+  ],
+  "cwd": "/Users/shinzui/Keikaku/bokuno/keiro/keiro",
+  "finished": 1796544485.976192,
+  "load_average": [
+    5.45703125,
+    6.109375,
+    6.98291015625
+  ],
+  "recoverable": false,
+  "started": 1796544469.925449,
+  "status": 0,
+  "timeout_only": false
+}

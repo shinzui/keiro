@@ -1,0 +1,31 @@
+{
+  "command": [
+    "/Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/benchmark-reference/d5a84832564825b27da7171ccea69cd5150003aac1dfaea4230094284d3af1e0/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.21.0.0/b/keiro-bench/build/keiro-bench/keiro-bench",
+    "-p",
+    "$0 == \"All.inbox.downstream.delegated-history-duplicate.events-10\" || $0 == \"All.inbox.downstream.delegated-history-duplicate.events-1000\" || $0 == \"All.inbox.downstream.delegated-history-duplicate.events-100000\"",
+    "-j1",
+    "--time-mode",
+    "wall",
+    "--hide-progress",
+    "--stdev",
+    "5",
+    "--timeout",
+    "10s",
+    "--csv",
+    "/Users/shinzui/Keikaku/bokuno/keiro/keiro/bench/results/release-gates/20261206T063957Z-878f299b-inbox/confirm-1-reference.csv",
+    "+RTS",
+    "-N2",
+    "-RTS"
+  ],
+  "cwd": "/Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/benchmark-reference/d5a84832564825b27da7171ccea69cd5150003aac1dfaea4230094284d3af1e0/keiro",
+  "finished": 1796543179.060996,
+  "load_average": [
+    8.91357421875,
+    7.005859375,
+    6.8203125
+  ],
+  "recoverable": false,
+  "started": 1796543154.979257,
+  "status": 0,
+  "timeout_only": false
+}

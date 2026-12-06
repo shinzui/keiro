@@ -1,0 +1,45 @@
+All
+  command
+    legacy
+      accepted-1:     OK
+        556  μs ±  48 μs
+    control
+      accepted-1:     OK
+        436  μs ±  40 μs
+    domain-warmup
+      accepted-1:     OK
+        974  μs ± 244 μs
+    domain
+      accepted-1:     FAIL
+        872  μs ±  58 μs, 2.00x
+        Use -p '/command/&&/domain.accepted-1/' to rerun this test only.
+    legacy
+      accepted-large: OK
+        8.67 ms ± 2.7 ms
+    domain
+      accepted-large: OK
+        8.93 ms ± 5.7 ms, 1.03x
+    legacy
+      no-op:          OK
+        138  μs ±  77 μs
+    domain
+      rejected:       OK
+        112  μs ±  10 μs, 0.81x
+      no-op:          OK
+        108  μs ±  12 μs, 0.78x
+      router-fanout
+        10:           OK
+          6.98 ms ± 1.8 ms
+        100:          OK
+          33.7 ms ± 4.7 ms
+        1000:         OK
+          336  ms ±  27 ms
+      process-manager-fanout
+        10:           OK
+          2.83 ms ± 135 μs
+        100:          OK
+          29.3 ms ± 2.0 ms
+        1000:         OK
+          299  ms ±  13 ms
+
+1 out of 15 tests failed (82.82s)

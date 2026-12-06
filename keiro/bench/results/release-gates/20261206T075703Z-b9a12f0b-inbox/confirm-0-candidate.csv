@@ -1,0 +1,9 @@
+Name,Mean (ps),2*Stdev (ps)
+All.inbox.downstream.table-downstream-batch-100.repeated-key.metrics-off,3098292187,251739328
+All.inbox.downstream.table-downstream-batch-100.repeated-key.metrics-on,4023751562,219819458
+All.inbox.downstream.delegated-batch-100.repeated-key.metrics-off,767344140,68282178
+All.inbox.downstream.delegated-batch-100.repeated-key.metrics-on,2078569140,159059550
+All.inbox.downstream.table-downstream-batch-1000.fresh.metrics-off,548426600062,35288730392
+All.inbox.downstream.table-downstream-batch-1000.repeated-key.metrics-off,825497753,66612114
+All.inbox.downstream.delegated-batch-1000.repeated-key.metrics-off,386708593,31476150
+All.inbox.downstream.delegated-batch-1000.all-duplicate.metrics-off,111459960,6642694

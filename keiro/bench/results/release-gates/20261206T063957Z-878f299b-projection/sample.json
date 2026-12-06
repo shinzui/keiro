@@ -1,0 +1,15 @@
+{
+  "complete": true,
+  "finished": 1796543362.106716,
+  "key": "135ce39c605750f4dd054b399056877f72308bc0996698e50c4f853ccd396248",
+  "load_average": [
+    12.67041015625,
+    13.3154296875,
+    9.81884765625
+  ],
+  "sha256": {
+    "reference-command.json": "2be7c58b929fe2250c7a445a558d64fdb2aa29913146b5fea4d7f04fde7bbd9d",
+    "reference.csv": "b65e1c85c051cc954f57b405fbdd737adfb74965f8ea968250626d8c24791ea2",
+    "reference.log": "1a39b4d31fedd95eda8342f9c80f57290eb9445323992f2d7fc4f761d331c3bd"
+  }
+}

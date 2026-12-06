@@ -1,0 +1,8 @@
+{
+  "error": "Benchmark assertion/execution failed: reference",
+  "finished": 1796543290.224106,
+  "group": "command",
+  "schema": 1,
+  "started": 1796543201.324238,
+  "status": "benchmark-error"
+}

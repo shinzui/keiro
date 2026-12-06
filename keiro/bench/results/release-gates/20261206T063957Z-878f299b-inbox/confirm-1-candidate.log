@@ -1,0 +1,12 @@
+All
+  inbox
+    downstream
+      delegated-history-duplicate
+        events-10:     OK
+          84.1 ms ±  28 ms
+        events-1000:   OK
+          86.2 ms ± 103 ms
+        events-100000: OK
+          44.4 ms ± 4.1 ms
+
+All 3 tests passed (19.05s)

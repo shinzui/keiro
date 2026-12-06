@@ -1,0 +1,31 @@
+All
+  inbox
+    downstream
+      table-downstream-batch-100
+        repeated-key
+          metrics-off: OK
+            3.17 ms ± 224 μs
+          metrics-on:  OK
+            4.04 ms ± 267 μs
+      delegated-batch-100
+        repeated-key
+          metrics-off: OK
+            852  μs ± 160 μs
+          metrics-on:  OK
+            2.13 ms ± 123 μs
+      table-downstream-batch-1000
+        fresh
+          metrics-off: OK
+            537  ms ±  48 ms
+        repeated-key
+          metrics-off: OK
+            907  μs ±  48 μs
+      delegated-batch-1000
+        repeated-key
+          metrics-off: OK
+            356  μs ±  27 μs
+        all-duplicate
+          metrics-off: OK
+            121  μs ±  12 μs
+
+All 8 tests passed (40.83s)

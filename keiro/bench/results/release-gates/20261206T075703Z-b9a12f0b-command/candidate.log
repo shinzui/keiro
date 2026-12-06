@@ -1,0 +1,58 @@
+All
+  tracing
+    command
+      append-distinct-streams:        OK
+        21.4 ms ± 1.9 ms
+      append-distinct-streams/tracer: OK
+        20.7 ms ± 1.7 ms
+      append-one-stream:              OK
+        67.8 ms ± 3.0 ms
+      append-one-stream/tracer:       OK
+        82.9 ms ±  14 ms
+      append-batch:                   OK
+        2.11 ms ± 156 μs
+      append-batch/tracer:            OK
+        2.08 ms ± 125 μs
+  command
+    legacy
+      accepted-1:                     OK
+        238  μs ±  11 μs, 58% more than baseline
+    control
+      accepted-1:                     OK
+        230  μs ±  17 μs, 54% more than baseline
+    domain-warmup
+      accepted-1:                     OK
+        233  μs ± 7.7 μs, 49% more than baseline
+    domain
+      accepted-1:                     OK
+        243  μs ±  18 μs, 1.05x, 61% more than baseline
+    legacy
+      accepted-large:                 OK
+        2.11 ms ± 116 μs, 39% more than baseline
+    domain
+      accepted-large:                 OK
+        2.01 ms ± 152 μs, 0.95x, 33% more than baseline
+    legacy
+      no-op:                          OK
+        23.2 μs ± 1.7 μs, 42% more than baseline
+    domain
+      rejected:                       OK
+        21.1 μs ± 2.1 μs, 0.91x, 28% more than baseline
+      no-op:                          OK
+        21.3 μs ± 1.6 μs, 0.92x, 29% more than baseline
+      router-fanout
+        10:                           OK
+          2.76 ms ± 345 μs, 28% more than baseline
+        100:                          OK
+          27.9 ms ± 925 μs, 28% more than baseline
+        1000:                         OK
+          280  ms ±  20 ms, 30% more than baseline
+      process-manager-fanout
+        10:                           OK
+          2.66 ms ± 190 μs, 27% more than baseline
+        100:                          OK
+          29.2 ms ± 3.4 ms, 42% more than baseline
+        1000:                         OK
+          316  ms ±  29 ms, 54% more than baseline
+
+All 21 tests passed (83.48s)

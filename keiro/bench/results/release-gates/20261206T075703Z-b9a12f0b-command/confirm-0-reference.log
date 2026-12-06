@@ -1,0 +1,10 @@
+All
+  command
+    legacy
+      accepted-1: OK
+        182  μs ±  17 μs
+    control
+      accepted-1: OK
+        184  μs ±  13 μs
+
+All 2 tests passed (11.09s)

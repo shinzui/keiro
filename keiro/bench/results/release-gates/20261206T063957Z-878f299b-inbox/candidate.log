@@ -1,0 +1,132 @@
+All
+  inbox
+    single-full:       OK
+      159  ms ±  16 ms, 28% more than baseline
+    single-nometrics:  OK
+      161  ms ± 5.8 ms, 31% more than baseline
+    batch-100:         OK
+      77.6 ms ± 3.4 ms, 42% more than baseline
+    single-slim:       OK
+      157  ms ± 6.0 ms, 30% more than baseline
+    downstream
+      table-downstream-single
+        fresh
+          metrics-off: OK
+            536  ms ±  44 ms, 23% more than baseline
+          metrics-on:  OK
+            548  ms ±  33 ms, 26% more than baseline
+        repeated-key
+          metrics-off: OK
+            197  ms ±  18 ms, 20% more than baseline
+          metrics-on:  OK
+            198  ms ±  14 ms, 20% more than baseline
+        all-duplicate
+          metrics-off: OK
+            197  ms ±  17 ms, 19% more than baseline
+          metrics-on:  OK
+            198  ms ±  19 ms
+      delegated-single
+        fresh
+          metrics-off: OK
+            464  ms ±  45 ms, 24% more than baseline
+          metrics-on:  OK
+            468  ms ±  34 ms, 18% more than baseline
+        repeated-key
+          metrics-off: OK
+            31.3 ms ± 2.4 ms, 27% more than baseline
+          metrics-on:  OK
+            33.3 ms ± 2.5 ms, 29% more than baseline
+        all-duplicate
+          metrics-off: OK
+            30.9 ms ± 2.5 ms, 30% more than baseline
+          metrics-on:  OK
+            32.0 ms ± 3.0 ms
+      delegated-direct-single
+        fresh
+          metrics-off: OK
+            465  ms ±  38 ms, 23% more than baseline
+          metrics-on:  OK
+            471  ms ±  71 ms
+        repeated-key
+          metrics-off: OK
+            31.8 ms ± 1.9 ms
+          metrics-on:  OK
+            31.4 ms ± 2.1 ms
+        all-duplicate
+          metrics-off: OK
+            31.4 ms ± 1.9 ms
+          metrics-on:  OK
+            31.3 ms ± 2.0 ms
+      table-downstream-batch-100
+        fresh
+          metrics-off: OK
+            373  ms ±  27 ms, 31% more than baseline
+          metrics-on:  OK
+            383  ms ±  32 ms
+        repeated-key
+          metrics-off: OK
+            2.59 ms ± 135 μs, 33% more than baseline
+          metrics-on:  OK
+            3.65 ms ± 359 μs, 22% more than baseline
+        all-duplicate
+          metrics-off: OK
+            2.25 ms ± 154 μs, 25% more than baseline
+          metrics-on:  OK
+            3.37 ms ± 243 μs, 19% more than baseline
+      delegated-batch-100
+        fresh
+          metrics-off: OK
+            476  ms ±  37 ms, 21% more than baseline
+          metrics-on:  OK
+            459  ms ±  35 ms
+        repeated-key
+          metrics-off: OK
+            665  μs ±  51 μs, 28% more than baseline
+          metrics-on:  OK
+            1.83 ms ±  84 μs, 20% more than baseline
+        all-duplicate
+          metrics-off: OK
+            412  μs ±  29 μs, 41% more than baseline
+          metrics-on:  OK
+            1.59 ms ± 147 μs, 19% more than baseline
+      table-downstream-batch-1000
+        fresh
+          metrics-off: OK
+            506  ms ±  44 ms, 25% more than baseline
+          metrics-on:  OK
+            511  ms ±  40 ms
+        repeated-key
+          metrics-off: OK
+            870  μs ± 205 μs, 50% more than baseline
+          metrics-on:  OK
+            2.07 ms ± 168 μs, 32% more than baseline
+        all-duplicate
+          metrics-off: OK
+            454  μs ±  29 μs, 43% more than baseline
+          metrics-on:  OK
+            1.66 ms ±  96 μs, 30% more than baseline
+      delegated-batch-1000
+        fresh
+          metrics-off: OK
+            556  ms ±  28 ms, 42% more than baseline
+          metrics-on:  OK
+            564  ms ± 212 ms
+        repeated-key
+          metrics-off: OK
+            387  μs ±  16 μs, 42% more than baseline
+          metrics-on:  OK
+            1.79 ms ±  91 μs, 38% more than baseline
+        all-duplicate
+          metrics-off: OK
+            106  μs ± 7.4 μs, 23% more than baseline
+          metrics-on:  OK
+            1.42 ms ± 181 μs, 32% more than baseline
+      delegated-history-duplicate
+        events-10:     OK
+          44.5 ms ± 2.3 ms, 87% more than baseline
+        events-1000:   OK
+          50.7 ms ±  20 ms, 114% more than baseline
+        events-100000: OK
+          42.2 ms ±  20 ms,       same as baseline
+
+All 49 tests passed (240.70s)
