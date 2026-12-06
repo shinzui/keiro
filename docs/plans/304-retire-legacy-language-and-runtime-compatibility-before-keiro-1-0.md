@@ -230,6 +230,8 @@ The workflow negative controls returned two failures on the D readers because th
 
 The current router and workflow suites also replace four predecessor runtime and full-scaffold components. Projection gauge negative controls on the old instrument observed the legacy series at both positive distance and a caught-up zero distance. Both removal checks pass through the current recorder. The ordinary DSL suite passed 1,024 examples after the frontend 0.7 corpus was archived. The Language 6 router and generated workflow components pass, and the corpus policy passes across 79 regeneration entries. The API migration notes name the explicit outbox choices and the dashboard metric.
 
+At `5b44558a` the full runtime suite passed 844 examples. Release-static checks, the deprecation-phase inventory checker and five mutation tests, corpus regeneration, and the Keiro and DSL archive inventories also passed. The regenerated corpus stays clean across 79 invocations.
+
 Mori still returns the same 23 distinct consumer projects. The existing local source-check outcomes and separate data readiness dispositions remain in the inventory. The final removal gate and matched performance measurements remain open.
 
 
