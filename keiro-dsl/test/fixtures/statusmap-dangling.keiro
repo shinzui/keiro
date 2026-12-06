@@ -1,4 +1,4 @@
-language keiro-dsl 4
+language keiro-dsl 6
 context repro
 
 aggregate Reservation
@@ -14,5 +14,5 @@ aggregate Reservation
   Held -- UnholdIt --> emit ReservationUnHeld ; goto UnHeld
 
   wire kind=ctorName fields=camelCase schemaVersion=1
-  projection reservations consistency=Eventual key=reservationId
+  projection reservations key=reservationId
     status-map { Held=>held UnHeld=>available }

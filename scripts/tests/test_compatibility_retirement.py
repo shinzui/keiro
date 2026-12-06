@@ -40,7 +40,7 @@ class CompatibilityRetirementTest(unittest.TestCase):
             "kind": "language-6",
             "test": "keiro-dsl/test/Main.hs",
             "assertion": "a nonexistent example",
-            "sources": ["keiro-dsl/test/fixtures/readmodel.keiro"],
+            "sources": ["keiro-dsl/test/fixtures/language-v1.keiro"],
         }
         row["evidence"] = {"result": "pass", "revision": "baseline", "command": "example"}
         errors = self.errors()

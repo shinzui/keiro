@@ -21,22 +21,13 @@ import Test.Hspec
 workflowFragmentSpec :: Spec
 workflowFragmentSpec = describe "workflow fragments" $ do
   describe "syntax and validation" $ do
-    forM_ ["in-spec.keiro", "pack-a/examples.keiro", "host/agent-run.keiro", "frozen-identifiers.keiro"] $ \path ->
+    forM_ ["in-spec.keiro", "pack-a/examples.keiro", "host/agent-run.keiro", "contextual-identifiers.keiro"] $ \path ->
       it ("accepts and round-trips " <> path) $ do
         parsed <- readFixture path
         validateService (checkedSource parsed) `shouldBe` []
         reparsed <- parse path (renderSource parsed)
         relocateLocs (const 0) reparsed.spec `shouldBe` relocateLocs (const 0) parsed.spec
         renderSource reparsed `shouldBe` renderSource parsed
-
-    forM_ [("frozen-extension.keiro", 11), ("frozen-fragment.keiro", 4)] $ \(path, lineNumber) ->
-      it ("reports the language gate at the keyword in " <> path) $ do
-        input <- readText path
-        case parseSource path input of
-          Left (SourceLanguageFailure failure) -> do
-            failure.errorCode `shouldBe` LanguageFeatureRequiresVersion
-            failure.loc `shouldBe` G.Loc lineNumber
-          other -> expectationFailure (show other)
 
     it "recognizes a fragment after a multi-word query operation result" $ do
       input <- readText "pack-a/examples.keiro"

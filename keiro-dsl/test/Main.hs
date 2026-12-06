@@ -1590,7 +1590,7 @@ main = hspec $ do
       behaviorKey <- case Behavior.deriveBehaviorRequirements behaviorSpec of
         Right (requirement : _) -> pure (Behavior.unBehaviorKey ((.key) requirement))
         result -> expectationFailure ("missing behavior requirement: " <> show result) >> fail "unreachable"
-      deriveShapeHash readModel `shouldBe` "fnv1a:3717f6d9e3c44bd6"
+      deriveShapeHash readModel `shouldBe` "fnv1a:bbd9418e1212852d"
       wireFingerprint graph "ArtifactInfo" `shouldBe` "2bd99b3e57bcde9b"
       behaviorKey `shouldBe` "behavior-v1-0128e858fee6f2b3"
 
@@ -7249,18 +7249,13 @@ main = hspec $ do
       reservation <- specOf "test/fixtures/reservation.keiro"
       emitSpec <- specOf "test/fixtures/emit.keiro"
       dispatchSpec <- specOf "test/fixtures/reservation-work.keiro"
-      readModelSpec <- specOf "test/fixtures/readmodel.keiro"
       let projectionKey = modifyAggregate "Reservation" (\aggregate -> aggregateWithProjection (fmap (projectionSpecWithKey "ghost") aggregate.projection) aggregate) reservation
           outboxField = mapPublisher (publisherWithOutboxField "ghost") emitSpec
           sourceKey = mapDispatch (pgmqDispatchWithSourceKey "ghost") dispatchSpec
-          subscriptionIdentity = modifyReadModel "transfer_decisions" (\readModel -> readModelWithSupply (setLegacySubscription (Just "bad subscription") readModel.supply) readModel) readModelSpec
-          scopeIdentity = modifyReadModel "transfer_decisions" (\readModel -> readModelWithSupply (setLegacyScope (Just (RmCategory "bad-category")) readModel.supply) readModel) readModelSpec
           cases =
             [ (projectionKey, AggProjectionKeyUnresolved),
               (outboxField, PublisherOutboxFieldUnresolved),
-              (sourceKey, DispatchReadModelFieldUnknown),
-              (subscriptionIdentity, RuntimeIdentityInvalid),
-              (scopeIdentity, RuntimeIdentityInvalid)
+              (sourceKey, DispatchReadModelFieldUnknown)
             ]
       forM_ cases $ \(candidate, expected) -> do
         serviceErrorCodes 3 candidate `shouldBe` []
@@ -8983,14 +8978,14 @@ main = hspec $ do
                          RmColumn "status" "text" True,
                          RmColumn "decided_at" "timestamptz" False
                        ]
-          legacyReadModelScope subscriptionModel `shouldBe` Just (RmCategory "reservation")
-          legacyReadModelFeed subscriptionModel `shouldBe` Just RmSubscription
-          legacyReadModelSubscription subscriptionModel `shouldBe` Just "hospital-capacity-transfer-decisions-sub"
-          (.name) inlineModel `shouldBe` "subscriptions"
-          legacyReadModelScope inlineModel `shouldBe` Nothing
-          legacyReadModelFeed inlineModel `shouldBe` Just RmInline
+          subscriptionModel.freshness `shouldBe` FreshnessWaitForHead (RmCategory "reservation")
+          subscriptionModel.group `shouldBe` Just "transfer_decisions_group"
+          subscriptionModel.observedTargets `shouldBe` ["transfer_decisions_table"]
+          inlineModel.name `shouldBe` "subscriptions"
+          inlineModel.freshness `shouldBe` FreshnessImmediate
+          inlineModel.group `shouldBe` Just "subscriptions_group"
         nodes -> expectationFailure ("expected two readmodel nodes, got " <> show (length nodes))
-      parseLanguage4RenderedSpec "in" spec `shouldBe` Right spec
+      parseStableRenderedSpec "in" spec `shouldBe` Right spec
     it "accepts an aggregate projection without a consistency clause" $ do
       spec <- parseInlineSpec "<projection-without-consistency>" projectionWithoutConsistencySpec
       case [projection | NAggregate aggregate <- (.nodes) spec, Just projection <- [(.projection) aggregate]] of
@@ -9001,93 +8996,58 @@ main = hspec $ do
       case [readModel | NReadModel readModel <- (.nodes) spec] of
         (subscriptionModel : inlineModel : _) -> do
           canonicalShape subscriptionModel
-            `shouldBe` "transfer_decisions|reservation_id:text:req|hospital_id:text:req|status:text:req|decided_at:timestamptz:null"
-          deriveShapeHash subscriptionModel `shouldBe` "fnv1a:3717f6d9e3c44bd6"
-          deriveShapeHash inlineModel `shouldBe` "fnv1a:f54d9bb2f40a6738"
+            `shouldBe` "query-model|reservation_id:text:req|hospital_id:text:req|status:text:req|decided_at:timestamptz:null"
+          deriveShapeHash subscriptionModel `shouldBe` "fnv1a:bbd9418e1212852d"
+          deriveShapeHash inlineModel `shouldBe` "fnv1a:26567c3089a6384e"
           registryNameFor (spec.context) subscriptionModel `shouldBe` "hospital-capacity-transfer-decisions"
-          subscriptionNameFor (spec.context) subscriptionModel `shouldBe` "hospital-capacity-transfer-decisions-sub"
-          subscriptionNameFor "billing" inlineModel `shouldBe` "billing-subscriptions-sub"
+          [(.subscription) owner | NProjectionOwner owner <- spec.nodes]
+            `shouldBe` [Just "hospital-capacity-transfer-decisions-sub", Nothing]
         nodes -> expectationFailure ("expected readmodel nodes, got " <> show (length nodes))
     it "accepts the positive readmodel fixture with all references resolved" $ do
-      spec <- specOf "test/fixtures/readmodel.keiro"
-      validateSpec spec `shouldBe` []
+      service <- checkedServiceOf "test/fixtures/readmodel.keiro"
+      validateService service `shouldBe` []
     it "rejects shape drift and unknown SQL column types" $ do
       codes <- errorCodesOf "test/fixtures/readmodel-shape-drift.keiro"
       codes `shouldContain` [RmShapeHashDrift, RmUnknownColumnType]
-    it "rejects Strong on inline and standalone projections" $ do
-      inlineCodes <- errorCodesOf "test/fixtures/readmodel-strong-inline.keiro"
-      inlineCodes `shouldContain` [RmStrongInlineOnly]
-      standalone <- specOf "test/fixtures/readmodel-strong-standalone.keiro"
-      let diagnostics = validateSpec standalone
-      map (.code) diagnostics `shouldContain` [RmStrongInlineOnly, RmProjectionWithoutNode]
-      [(.severity) diagnostic | diagnostic <- diagnostics, (.code) diagnostic == RmProjectionWithoutNode]
-        `shouldBe` [Warning]
-    it "rejects scope without Strong and an unreferenced inline feed" $ do
-      scopeCodes <- errorCodesOf "test/fixtures/readmodel-scope-eventual.keiro"
-      scopeCodes `shouldContain` [RmScopeWithoutStrong]
-      inlineCodes <- errorCodesOf "test/fixtures/readmodel-inline-unreferenced.keiro"
-      inlineCodes `shouldContain` [RmInlineFeedUnreferenced]
-    it "warns when an inline feed carries an ignored subscription override" $ do
-      source <- readTestText "test/fixtures/readmodel.keiro"
-      spec <-
-        parseInlineSpec
-          "<inline-subscription>"
-          (T.replace "  feed = inline\n" "  feed = inline\n  subscription = \"ignored-subscription\"\n" source)
-      diagnosticCodes spec `shouldContain` [RmInlineSubscriptionIgnored]
-    it "rejects projection consistency conflicts" $ do
-      codes <- errorCodesOf "test/fixtures/readmodel-consistency-conflict.keiro"
-      codes `shouldContain` [RmConsistencyConflict]
+    it "rejects a wait backed only by an inline projection" $ do
+      errorCodesOf "test/fixtures/readmodel-strong-inline.keiro"
+        `shouldReturn` [CatalogQueryWaitWithoutCompatibleCursor]
     it "resolves query read models and validates query consistency" $ do
       codes <- errorCodesOf "test/fixtures/readmodel-query-unresolved.keiro"
       codes `shouldContain` [QueryUnresolvedReadModel, QueryConsistencyInvalid]
     it "resolves dispatch read models and declared dedup columns" $ do
       codes <- errorCodesOf "test/fixtures/readmodel-dispatch-unresolved.keiro"
       codes `shouldContain` [DispatchReadModelUnresolved, DispatchReadModelFieldUnknown]
-    it "scaffolds runtime records, rebuild helpers, async wiring, and typed holes" $ do
-      spec <- specOf "test/fixtures/readmodel.keiro"
-      let ctx = defaultContext (spec.context)
-          readModels = [readModel | NReadModel readModel <- (.nodes) spec]
-          modules = concatMap (scaffoldReadModel ctx) readModels
-          transfer = generatedTextEndingIn "TransferDecisions/ReadModel.hs" modules
+    it "scaffolds catalog query models, subscription registration, and typed projector holes" $ do
+      modules <- scaffoldFixture "test/fixtures/readmodel.keiro"
+      let transfer = generatedTextEndingIn "TransferDecisions/ReadModel.hs" modules
           inline = generatedTextEndingIn "Subscriptions/ReadModel.hs" modules
-          transferHoles = [(.text) m | m <- modules, "TransferDecisions/ReadModelHoles.hs" `T.isSuffixOf` T.pack ((.path) m)]
-      length modules `shouldBe` 6
-      length [m | m <- modules, (.kind) m == Generated] `shouldBe` 4
-      length [m | m <- modules, (.kind) m == HoleStub] `shouldBe` 2
-      firewallBreaches modules `shouldBe` []
-      transfer `shouldSatisfy` T.isInfixOf "registerTransferDecisions"
-      transfer `shouldSatisfy` T.isInfixOf "Rebuild.startRebuild transferDecisionsReadModel [\"hospital-capacity-transfer-decisions-async\"]"
-      transfer `shouldSatisfy` T.isInfixOf "strongScope = CategoryHead \"reservation\""
-      transfer `shouldSatisfy` T.isInfixOf "transferDecisionsAsyncProjection"
-      inline `shouldSatisfy` T.isInfixOf "Rebuild.startRebuild subscriptionsReadModel []"
-      inline `shouldNotSatisfy` T.isInfixOf "AsyncProjection"
-      transferHoles `shouldSatisfy` any (T.isInfixOf "RecordedEvent -> Tx.Transaction ()")
-    it "threads qualified table and column guidance into aggregate projection holes" $ do
-      spec <- specOf "test/fixtures/readmodel.keiro"
-      case [aggregate | NAggregate aggregate <- (.nodes) spec] of
-        [aggregate] -> do
-          let modules = scaffoldAggregate (defaultContext (spec.context)) spec aggregate
-              holes = [(.text) m | m <- modules, (.kind) m == HoleStub]
-              projection = generatedTextEndingIn "Projection.hs" modules
-          holes `shouldSatisfy` any (T.isInfixOf "subscriptionsQualifiedTable")
-          holes `shouldSatisfy` any (T.isInfixOf "Table: \"billing\".\"subscriptions\"")
-          projection `shouldSatisfy` T.isInfixOf "ReadModelTable.subscriptionsQualifiedTable"
-        aggregates -> expectationFailure ("expected one aggregate, got " <> show (length aggregates))
-    it "emits runtime-free derivation facts for each read model" $ do
-      spec <- specOf "test/fixtures/readmodel.keiro"
-      case [readModel | NReadModel readModel <- (.nodes) spec] of
-        (subscriptionModel : _) -> do
-          let modules = harnessReadModel (defaultContext (spec.context)) spec subscriptionModel
-              harnessText = generatedTextEndingIn "ReadModelHarness.hs" modules
-          length modules `shouldBe` 1
-          firewallBreaches modules `shouldBe` []
-          harnessText `shouldNotSatisfy` T.isInfixOf "{-# LANGUAGE OverloadedRecordDot #-}"
-          harnessText `shouldSatisfy` T.isInfixOf "import Generated.HospitalCapacity.TransferDecisions.ReadModel (transferDecisionsReadModel, transferDecisionsAsyncProjection)"
-          harnessText `shouldSatisfy` T.isInfixOf "(\"shapeHash\", \"fnv1a:3717f6d9e3c44bd6\", T.unpack transferDecisionsReadModel.shapeHash)"
-          harnessText `shouldSatisfy` T.isInfixOf "(\"strongScope\", \"CategoryHead reservation\", renderStrongScope transferDecisionsReadModel.strongScope)"
-          harnessText `shouldSatisfy` T.isInfixOf "T.unpack transferDecisionsAsyncProjection.name"
-          harnessText `shouldSatisfy` T.isInfixOf "runReadModelFacts"
-        nodes -> expectationFailure ("expected readmodel nodes, got " <> show (length nodes))
+          catalog = generatedTextEndingIn "ProjectionCatalog.hs" modules
+          holes = [(.text) m | m <- modules, "ProjectionCatalogHoles.hs" `isSuffixOfPath` m]
+      firewallBreaches [m | m <- modules, (.kind) m == Generated] `shouldBe` []
+      transfer `shouldSatisfy` T.isInfixOf "headWaitingReadModel (CategoryVisibleHead \"reservation\")"
+      transfer `shouldSatisfy` T.isInfixOf "cursorAuthority = DurableQueryCursor \"hospital-capacity-transfer-decisions-sub\""
+      inline `shouldSatisfy` T.isInfixOf "immediateReadModel subscriptionsReadModelBlueprint"
+      inline `shouldSatisfy` T.isInfixOf "cursorAuthority = NoQueryCursor"
+      catalog `shouldSatisfy` T.isInfixOf "projectionCatalogAsyncRegistrations"
+      catalog `shouldSatisfy` T.isInfixOf "subscriptionsOwnerInlineProjections"
+      holes `shouldSatisfy` any (T.isInfixOf "applyTransferDecisionsOwnerLive :: RecordedEvent -> Tx.Transaction ()")
+      holes `shouldSatisfy` any (T.isInfixOf "applySubscriptionsOwnerLive :: SubscriptionEvent -> RecordedEvent -> Tx.Transaction ()")
+    it "renders a separately qualified table for the inline query supply" $ do
+      modules <- scaffoldFixture "test/fixtures/readmodel.keiro"
+      let table = generatedTextEndingIn "Subscriptions/ReadModelTable.hs" modules
+          catalog = generatedTextEndingIn "ProjectionCatalog.hs" modules
+      table `shouldSatisfy` T.isInfixOf "subscriptionsQualifiedTable"
+      table `shouldSatisfy` T.isInfixOf "qualifyTable \"billing\" \"subscriptions\""
+      catalog `shouldSatisfy` T.isInfixOf "subscriptionInlineProjections"
+    it "emits runtime-free derivation facts for the catalog query supply" $ do
+      modules <- scaffoldFixture "test/fixtures/readmodel.keiro"
+      let harness = generatedTextEndingIn "TransferDecisions/ReadModelHarness.hs" modules
+      harness `shouldSatisfy` T.isInfixOf "(\"shapeHash\", \"fnv1a:bbd9418e1212852d\""
+      harness `shouldSatisfy` T.isInfixOf "readModelDefaultFreshness transferDecisionsReadModel"
+      harness `shouldSatisfy` T.isInfixOf "readModelCursorAuthority transferDecisionsReadModel"
+      harness `shouldSatisfy` T.isInfixOf "transfer_decisions_owner|transfer_decisions_group|transfer_decisions_table"
+      harness `shouldSatisfy` T.isInfixOf "runReadModelFacts"
 
   describe "workflow/operation (EP-6)" $ do
     it "round-trips the workflow spec through parse . pretty" $ do
@@ -10791,106 +10751,32 @@ main = hspec $ do
       registryNameFor (inputChanged.context) (onlyReadModel inputChanged)
         `shouldBe` registryNameFor (base.context) (onlyReadModel base)
       replayImpactSpecs base inputChanged `shouldBe` ReplayNeutral
-    it "classifies read-model registry, table, subscription, and removal identities" $ do
-      base <- specOf "test/fixtures/readmodel-runtime.keiro"
-      let tableChanged = modifyReadModel "transfer_decisions" (readModelWithTable "transfer_decisions_v2") base
-          subscriptionChanged = modifyReadModel "transfer_decisions" (\readModel -> readModelWithSupply (setLegacySubscription (Just "transfer-decisions-v2") readModel.supply) readModel) base
-          renamed = modifyReadModel "transfer_decisions" (readModelWithName "reservation_decisions") base
-          removed = removeReadModel "transfer_decisions" base
-      mapM_
-        (\changes -> [(.code) k | Breaking k <- changes] `shouldContain` [DerivedIdentityChanged])
-        [diffSpecs base tableChanged, diffSpecs base subscriptionChanged, diffSpecs base renamed, diffSpecs base removed]
-    it "classifies read-model feed flips and consistency/scope weakening as breaking" $ do
-      base <- specOf "test/fixtures/readmodel-runtime.keiro"
-      let feedChanged = modifyReadModel "transfer_decisions" (\readModel -> readModel {supply = setLegacyFeed RmInline ((.supply) readModel)}) base
-          consistencyWeakened = modifyReadModel "transfer_decisions" (\readModel -> readModel {supply = setLegacyConsistency Eventual ((.supply) readModel), freshness = FreshnessImmediate}) base
-          entireLog = modifyReadModel "transfer_decisions" (\readModel -> readModel {supply = setLegacyScope (Just RmEntireLog) ((.supply) readModel), freshness = FreshnessWaitForHead RmEntireLog}) base
-      [(.code) k | Breaking k <- diffSpecs base feedChanged] `shouldContain` [ReadModelFeedChanged]
-      [(.code) k | Breaking k <- diffSpecs base consistencyWeakened] `shouldContain` [ReadModelConsistencyWeakened]
-      [(.code) k | Breaking k <- diffSpecs entireLog base] `shouldContain` [ReadModelConsistencyWeakened]
-    it "classifies Eventual to Strong read-model consistency as additive" $ do
-      strong <- specOf "test/fixtures/readmodel-runtime.keiro"
-      let eventual = modifyReadModel "transfer_decisions" (\readModel -> readModel {supply = setLegacyConsistency Eventual ((.supply) readModel), freshness = FreshnessImmediate}) strong
-          changes = diffSpecs eventual strong
-      any isBreaking changes `shouldBe` False
-      [(.facet) k | Additive k <- changes] `shouldContain` ["read-model-consistency"]
-    it "classifies the legacy Strong to language-5 immediate freshness migration as breaking" $ do
-      source <- readTestText "test/fixtures/readmodel-migration-l4.keiro"
-      let legacyStrongPolicy =
-            "  consistency = Strong\n  scope = category \"reservation\"\n  feed = subscription\n  subscription = \"hospital-capacity-transfer-decisions-sub\"\n"
-          toLanguage5 policy =
-            T.replace "language keiro-dsl 4" "language keiro-dsl 5"
-              . T.replace legacyStrongPolicy policy
-      legacyStrong <- checkedServiceFromText "readmodel-migration-legacy-strong.keiro" source
-      immediate <- checkedServiceFromText "readmodel-migration-immediate.keiro" (toLanguage5 "  freshness = immediate\n" source)
-      let changes = diffServices legacyStrong immediate
-      [(.code) k | Breaking k <- changes] `shouldContain` [QueryFreshnessChanged]
-      [(.facet) k | Breaking k <- changes] `shouldContain` ["query-freshness"]
-      [(.facet) k | Additive k <- changes] `shouldNotContain` ["read-model-scope"]
-      [(.detail) k | Breaking k <- changes, (.code) k == QueryFreshnessChanged]
-        `shouldSatisfy` any (T.isInfixOf "wait-for-head category 'reservation' -> immediate")
-    it "keeps equivalent and strengthened freshness migrations non-breaking" $ do
-      source <- readTestText "test/fixtures/readmodel-migration-l4.keiro"
-      let legacyStrongPolicy =
-            "  consistency = Strong\n  scope = category \"reservation\"\n  feed = subscription\n  subscription = \"hospital-capacity-transfer-decisions-sub\"\n"
-          legacyEventualPolicy =
-            "  consistency = Eventual\n  feed = subscription\n  subscription = \"hospital-capacity-transfer-decisions-sub\"\n"
-          toLanguage5 policy =
-            T.replace "language keiro-dsl 4" "language keiro-dsl 5"
-              . T.replace legacyStrongPolicy policy
-          readModelFacets = filter (\facet -> facet == "query-freshness" || "read-model-" `T.isPrefixOf` facet) . map ((.facet) . kindOfChange)
-          assertEquivalent changes = do
-            any isBreaking changes `shouldBe` False
-            readModelFacets changes `shouldBe` []
-      legacyStrong <- checkedServiceFromText "readmodel-migration-equivalent-legacy-strong.keiro" source
-      strongEquivalent <- checkedServiceFromText "readmodel-migration-equivalent-wait.keiro" (toLanguage5 "  freshness = wait-for-head category \"reservation\"\n" source)
-      assertEquivalent (diffServices legacyStrong strongEquivalent)
-      let eventualSource = T.replace legacyStrongPolicy legacyEventualPolicy source
-      legacyEventual <- checkedServiceFromText "readmodel-migration-equivalent-legacy-eventual.keiro" eventualSource
-      immediate <- checkedServiceFromText "readmodel-migration-equivalent-immediate.keiro" (toLanguage5 "  freshness = immediate\n" source)
-      assertEquivalent (diffServices legacyEventual immediate)
-      strengthened <- checkedServiceFromText "readmodel-migration-strengthened.keiro" (toLanguage5 "  freshness = wait-for-head entire-log\n" source)
-      let strengthenedChanges = diffServices legacyEventual strengthened
-      any isBreaking strengthenedChanges `shouldBe` False
-      [(.code) k | Additive k <- strengthenedChanges] `shouldContain` [CompatibilityStrengthened]
-      [(.facet) k | Additive k <- strengthenedChanges] `shouldContain` ["query-freshness"]
-    it "classifies scope changes and reverse downgrades in the freshness migration by the normalized pair" $ do
-      source <- readTestText "test/fixtures/readmodel-migration-l4.keiro"
-      let legacyStrongPolicy =
-            "  consistency = Strong\n  scope = category \"reservation\"\n  feed = subscription\n  subscription = \"hospital-capacity-transfer-decisions-sub\"\n"
-          legacyEventualPolicy =
-            "  consistency = Eventual\n  feed = subscription\n  subscription = \"hospital-capacity-transfer-decisions-sub\"\n"
-          toLanguage5 policy =
-            T.replace "language keiro-dsl 4" "language keiro-dsl 5"
-              . T.replace legacyStrongPolicy policy
-      legacyStrong <- checkedServiceFromText "readmodel-migration-scope-legacy-strong.keiro" source
-      widened <- checkedServiceFromText "readmodel-migration-scope-widened.keiro" (toLanguage5 "  freshness = wait-for-head entire-log\n" source)
-      let widenedChanges = diffServices legacyStrong widened
-      any isBreaking widenedChanges `shouldBe` False
-      [(.code) k | Additive k <- widenedChanges] `shouldContain` [CompatibilityStrengthened]
-      [(.facet) k | Additive k <- widenedChanges] `shouldContain` ["query-freshness"]
-      categoryChanged <- checkedServiceFromText "readmodel-migration-scope-category-changed.keiro" (toLanguage5 "  freshness = wait-for-head category \"other\"\n" source)
-      [(.code) k | Breaking k <- diffServices legacyStrong categoryChanged] `shouldContain` [QueryFreshnessChanged]
-      immediate <- checkedServiceFromText "readmodel-migration-reverse-immediate.keiro" (toLanguage5 "  freshness = immediate\n" source)
-      let reverseStrengthened = diffServices immediate legacyStrong
-      any isBreaking reverseStrengthened `shouldBe` False
-      [(.code) k | Additive k <- reverseStrengthened] `shouldContain` [CompatibilityStrengthened]
-      legacyEventual <- checkedServiceFromText "readmodel-migration-reverse-legacy-eventual.keiro" (T.replace legacyStrongPolicy legacyEventualPolicy source)
-      waitCategory <- checkedServiceFromText "readmodel-migration-reverse-wait.keiro" (toLanguage5 "  freshness = wait-for-head category \"reservation\"\n" source)
-      [(.code) k | Breaking k <- diffServices waitCategory legacyEventual] `shouldContain` [QueryFreshnessChanged]
-    it "keeps identical same-language freshness migration pairs free of policy findings" $ do
-      source <- readTestText "test/fixtures/readmodel-migration-l4.keiro"
-      let legacyStrongPolicy =
-            "  consistency = Strong\n  scope = category \"reservation\"\n  feed = subscription\n  subscription = \"hospital-capacity-transfer-decisions-sub\"\n"
-          language5Source =
-            T.replace "language keiro-dsl 4" "language keiro-dsl 5"
-              . T.replace legacyStrongPolicy "  freshness = immediate\n"
-              $ source
-          policyFacets = filter (\facet -> facet == "query-freshness" || "read-model-" `T.isPrefixOf` facet) . map ((.facet) . kindOfChange)
-      language4 <- checkedServiceFromText "readmodel-migration-identical-language-4.keiro" source
-      language5 <- checkedServiceFromText "readmodel-migration-identical-language-5.keiro" language5Source
-      policyFacets (diffServices language4 language4) `shouldBe` []
-      policyFacets (diffServices language5 language5) `shouldBe` []
+    it "classifies physical target and subscription changes as catalog identity changes" $ do
+      source <- readTestText "test/fixtures/readmodel-runtime.keiro"
+      before <- checkedServiceFromText "query-identity-before.keiro" source
+      moved <- checkedServiceFromText "query-target-moved.keiro" (T.replace "table = \"transfer_decisions\"" "table = \"transfer_decisions_v2\"" source)
+      rekeyed <- checkedServiceFromText "query-owner-rekeyed.keiro" (T.replace "hospital-capacity-transfer-decisions-sub" "hospital-capacity-transfer-decisions-v2-sub" source)
+      let breakingCodes service = [(.code) change | Breaking change <- diffServices before service]
+      breakingCodes moved `shouldContain` [CatalogTargetLocationChanged]
+      breakingCodes rekeyed `shouldContain` [CatalogFeedIdentityChanged]
+
+    it "classifies catalog freshness changes as breaking in both directions" $ do
+      fixture <- readTestText "test/fixtures/readmodel-runtime.keiro"
+      let source = T.replace "source = category \"reservation\"" "source = all" fixture
+          currentFreshness = "freshness = wait-for-head category \"reservation\""
+          withFreshness label policy =
+            checkedServiceFromText label (T.replace currentFreshness policy source)
+      waiting <- checkedServiceFromText "query-freshness-waiting.keiro" source
+      immediate <- withFreshness "query-freshness-immediate.keiro" "freshness = immediate"
+      entireLog <- withFreshness "query-freshness-entire-log.keiro" "freshness = wait-for-head entire-log"
+      forM_ [waiting, immediate, entireLog] $ \service ->
+        validateService service `shouldBe` []
+      let changes before after = [finding | Breaking finding <- diffServices before after, finding.code == QueryFreshnessChanged]
+      map (.detail) (changes waiting immediate) `shouldSatisfy` any (T.isInfixOf "wait-for-head category 'reservation' -> immediate")
+      map (.detail) (changes immediate waiting) `shouldSatisfy` any (T.isInfixOf "immediate -> wait-for-head category 'reservation'")
+      map (.facet) (changes entireLog waiting) `shouldBe` ["query-freshness"]
+      map (.facet) (changes waiting entireLog) `shouldBe` ["query-freshness"]
+      changes waiting waiting `shouldBe` []
 
   describe "module placement (M1)" $ do
     it "GeneratedPrefix is today's namespace (Generated.<Ctx>.<Node>, holes at <Ctx>.<Node>)" $ do
@@ -13319,7 +13205,7 @@ main = hspec $ do
       project <- readTestText "test/fixtures/workspace/domain/project.keiro"
       artifact <- readTestText "test/fixtures/workspace/domain/project-artifact.keiro"
       shared <- readTestText "test/fixtures/workspace/domain/shared.keiro"
-      let extra = "language keiro-dsl 4\ncontext demo-project\n\nid ExtraId prefix=extra\n"
+      let extra = "language keiro-dsl 6\ncontext demo-project\n\nid ExtraId prefix=extra\n"
           manifest members =
             T.unlines
               ( ["service demo-project", "module Demo.Modules.Project", "layout collocated"]
@@ -13546,7 +13432,7 @@ main = hspec $ do
           [semanticRow] -> do
             parseWorkspaceRecord (T.replace semanticRow (semanticRow <> "\n" <> semanticRow) rendered) `shouldBe` Nothing
             parseWorkspaceRecord (T.replace semanticRow "semantic-contract {malformed}" rendered) `shouldBe` Nothing
-            parseWorkspaceRecord (T.replace "\"languageVersion\":4" "\"languageVersion\":3" rendered) `shouldBe` Nothing
+            parseWorkspaceRecord (T.replace "\"languageVersion\":6" "\"languageVersion\":5" rendered) `shouldBe` Nothing
           _ -> expectationFailure "expected one workspace semantic-contract row"
       it "rejects unsafe module, owner, member, and adoption paths" $ do
         workspace <- shouldComposeWorkspace canonicalWorkspacePath
@@ -13796,7 +13682,7 @@ main = hspec $ do
               -- else names the member that produced it.
               [(.path) row | row <- (.modules) record, (.owner) row == Nothing]
                 `shouldSatisfy` \ownerless ->
-                  length ownerless == 7
+                  length ownerless == 9
                     && any (T.isSuffixOf "StructuralConformance.hs" . T.pack) ownerless
                     && any (T.isSuffixOf "BehaviorSourceMap.hs" . T.pack) ownerless
                     && any (T.isSuffixOf "StructuralProjections.hs" . T.pack) ownerless
@@ -13804,6 +13690,8 @@ main = hspec $ do
                     && any (T.isSuffixOf "Nominals/Internal.hs" . T.pack) ownerless
                     && any (T.isSuffixOf "ReplayAudit.hs" . T.pack) ownerless
                     && any (T.isSuffixOf "Inspection.hs" . T.pack) ownerless
+                    && any (T.isSuffixOf "/ProjectionCatalog.hs" . T.pack) ownerless
+                    && any (T.isSuffixOf "ProjectionCatalogHoles.hs" . T.pack) ownerless
               [ (.owner) row
                 | row <- (.modules) record,
                   "Project/Generated/Domain.hs" `T.isSuffixOf` T.pack ((.path) row)

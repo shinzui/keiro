@@ -1,17 +1,36 @@
-language keiro-dsl 4
+language keiro-dsl 6
 context demo-project
 
-readmodel project_activity {
-  table = "project_activity"
+target project_activity_table {
   schema = "demo_project"
+  table = "project_activity"
+  reset = clear
+}
+
+rebuild-group project_activity_group {
+  targets = [ project_activity_table ]
+  order = [ project_activity_table ]
+}
+
+projection-owner project_activity_owner {
+  source = aggregate Project
+  delivery = inline
+  group = project_activity_group
+  targets = [ project_activity_table ]
+  order = 1
+  replay = explicit
+}
+
+readmodel project_activity {
   columns {
     project_id text required
     status text required
   }
   version = 1
-  shape = "fnv1a:2b484a02644bc021"
-  consistency = Eventual
-  feed = inline
+  shape = "fnv1a:fd28338118bf59d4"
+  freshness = immediate
+  group = project_activity_group
+  targets = [ project_activity_table ]
 }
 
 aggregate ProjectArtifact

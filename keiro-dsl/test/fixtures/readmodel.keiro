@@ -1,9 +1,30 @@
-language keiro-dsl 4
+language keiro-dsl 6
 context hospital-capacity
 
-readmodel transfer_decisions {
-  table = "transfer_decisions"
+target transfer_decisions_table {
   schema = "hospital_capacity"
+  table = "transfer_decisions"
+  reset = clear
+}
+
+rebuild-group transfer_decisions_group {
+  targets = [ transfer_decisions_table ]
+  order = [ transfer_decisions_table ]
+}
+
+projection-owner transfer_decisions_owner {
+  source = category "reservation"
+  delivery = subscription
+  group = transfer_decisions_group
+  targets = [ transfer_decisions_table ]
+  order = 1
+  subscription = "hospital-capacity-transfer-decisions-sub"
+  dedup = "hospital-capacity-transfer_decisions-projection-v1"
+  checkpoint-on-missing = from-beginning
+  replay = explicit
+}
+
+readmodel transfer_decisions {
   columns {
     reservation_id text required
     hospital_id text required
@@ -11,24 +32,42 @@ readmodel transfer_decisions {
     decided_at timestamptz
   }
   version = 1
-  shape = "fnv1a:3717f6d9e3c44bd6"
-  consistency = Strong
-  scope = category "reservation"
-  feed = subscription
-  subscription = "hospital-capacity-transfer-decisions-sub"
+  shape = "fnv1a:bbd9418e1212852d"
+  freshness = wait-for-head category "reservation"
+  group = transfer_decisions_group
+  targets = [ transfer_decisions_table ]
+}
+
+target subscriptions_table {
+  schema = "billing"
+  table = "subscriptions"
+  reset = clear
+}
+
+rebuild-group subscriptions_group {
+  targets = [ subscriptions_table ]
+  order = [ subscriptions_table ]
+}
+
+projection-owner subscriptions_owner {
+  source = aggregate Subscription
+  delivery = inline
+  group = subscriptions_group
+  targets = [ subscriptions_table ]
+  order = 1
+  replay = explicit
 }
 
 readmodel subscriptions {
-  table = "subscriptions"
-  schema = "billing"
   columns {
     subscription_id text required
     status text required
   }
   version = 1
-  shape = "fnv1a:f54d9bb2f40a6738"
-  consistency = Eventual
-  feed = inline
+  shape = "fnv1a:26567c3089a6384e"
+  freshness = immediate
+  group = subscriptions_group
+  targets = [ subscriptions_table ]
 }
 
 aggregate Subscription
@@ -40,8 +79,6 @@ aggregate Subscription
 
   Active -- Activate --> emit Activated ; goto Active
 
-  projection subscriptions key=subscriptionId
-    status-map { Activated=>active }
 
 operation QueryTransferDecisions
   query transfer_decisions
