@@ -20,11 +20,6 @@ skeleton router Skel6Router keiro-dsl/test/conformance-skeletons-language6/route
 skeleton workflow Skel6Workflow keiro-dsl/test/conformance-skeletons-language6/workflow
 skeleton workqueue Skel6Workqueue keiro-dsl/test/conformance-skeletons-language6/workqueue
 
-extra-args keiro-dsl/test/conformance-structural --codec-comparison ArtifactInfo --comparison-out keiro-dsl/test/conformance-structural/Generated/StructuralConformance/Structural/CodecCompare/ArtifactInfo.hs
-extra-args keiro-dsl/test/conformance-structural-nominals --codec-comparison TemplateState --comparison-out keiro-dsl/test/conformance-structural-nominals/Generated/StructuralNominalLeaves/Structural/CodecCompare/TemplateState.hs
-extra-args keiro-dsl/test/conformance-bare-containers --codec-comparison MaybeText --comparison-out keiro-dsl/test/conformance-bare-containers/Generated/BareContainers/Structural/CodecCompare/MaybeText.hs
-extra-args keiro-dsl/test/conformance-calendar-days --codec-comparison MaybeLocalDay --comparison-out keiro-dsl/test/conformance-calendar-days/Generated/CalendarDays/Structural/CodecCompare/MaybeLocalDay.hs
-extra-args keiro-dsl/test/conformance-refined-base16 --codec-comparison ContentHash --comparison-out keiro-dsl/test/conformance-refined-base16/Generated/RefinedBase16/Structural/CodecCompare/ContentHash.hs
 
 # Reviewed legacy suites intentionally compile only the output surface under test.
 uncompiled-generated keiro-dsl/test/conformance-aggregate-scalars/Generated/AggregateScalars/ScalarLedger/BehaviorContract.hs
@@ -35,13 +30,6 @@ uncompiled-generated keiro-dsl/test/conformance-dispatch-full/Generated/Hospital
 uncompiled-generated keiro-dsl/test/conformance-dispatch-full/Generated/HospitalCapacity/TransferDecisions/ReadModel.hs
 uncompiled-generated keiro-dsl/test/conformance-dispatch-full/Generated/HospitalCapacity/TransferDecisions/ReadModelHarness.hs
 uncompiled-generated keiro-dsl/test/conformance-dispatch-full/Generated/HospitalCapacity/TransferDecisions/ReadModelTable.hs
-uncompiled-generated keiro-dsl/test/conformance-id-domain-migration/Generated/IdDomainMigration/Inspection.hs
-uncompiled-generated keiro-dsl/test/conformance-id-domain-migration/Generated/IdDomainMigration/OrderBook/BehaviorContract.hs
-uncompiled-generated keiro-dsl/test/conformance-id-domain-migration/Generated/IdDomainMigration/OrderBook/EventStream.hs
-uncompiled-generated keiro-dsl/test/conformance-id-domain-migration/Generated/IdDomainMigration/OrderBook/Harness.hs
-uncompiled-generated keiro-dsl/test/conformance-id-domain-migration/Generated/IdDomainMigration/OrderBook/Projection.hs
-uncompiled-generated keiro-dsl/test/conformance-id-domain-migration/Generated/IdDomainMigration/OrderBook/Transducer.hs
-uncompiled-generated keiro-dsl/test/conformance-id-domain-migration/Generated/IdDomainMigration/ReplayAudit.hs
 uncompiled-generated keiro-dsl/test/conformance-intake-full/Generated/HospitalCapacity/Emergency/Contract.hs
 uncompiled-generated keiro-dsl/test/conformance-intake-runtime/Generated/HospitalCapacity/Emergency/Contract.hs
 uncompiled-generated keiro-dsl/test/conformance-process-full/Generated/SurgeDemo/Hospital/BehaviorContract.hs

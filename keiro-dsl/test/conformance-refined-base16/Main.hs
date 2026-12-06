@@ -1,8 +1,7 @@
 module Main (main) where
 
-import Conformance.RefinedBase16.Bindings (contentHashBinding, contentHashFixtures)
+import Conformance.RefinedBase16.Bindings (contentHashBinding)
 import Conformance.RefinedBase16.Domain
-import Conformance.RefinedBase16.Historical (historicalContentHashCodec)
 import Control.Monad (forM_, unless)
 import Data.Aeson (Value (..), parseJSON)
 import Data.Aeson qualified as Aeson
@@ -11,7 +10,6 @@ import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Aeson.Types (parseEither)
 import Data.ByteString qualified as BS
 import Data.Either (isLeft)
-import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -21,21 +19,15 @@ import Generated.RefinedBase16.HashStore.Codec
 import Generated.RefinedBase16.HashStore.Domain
 import Generated.RefinedBase16.HashStore.Harness (harnessAssertions)
 import Generated.RefinedBase16.HashStore.Transducer (hashStoreTransducer)
-import Generated.RefinedBase16.Structural.CodecCompare.ContentHash (compareWithHistorical)
 import Generated.RefinedBase16.StructuralConformance (structuralConformanceAssertions)
 import Keiki.Core (applyEventsEither, (!))
 import Keiro.Codec (EventType (..), eventType)
-import Keiro.Codec.Structural (FixtureCases (..), StructuralBinding (..), bindingDomainRoundTrip, bindingShapeRoundTrip)
-import Keiro.Dsl.CodecCompare (CompareObservation (..), FixtureVerdict (..), HistoricalCodec (..), classifyObservation, reportSucceeded)
-import Keiro.Test.ReplayCompatibility (checkNormalizationLaw)
+import Keiro.Codec.Structural (StructuralBinding (..), bindingDomainRoundTrip, bindingShapeRoundTrip)
+import Keiro.Test.Normalization (checkNormalizationLaw)
 import System.Exit (exitFailure)
 
 main :: IO ()
 main = do
-  comparison <-
-    compareWithHistorical
-      historicalContentHashCodec
-      "test/conformance-refined-base16/fixtures/codec-compare"
   let assertions =
         [("structural/" <> label, passed) | (label, passed) <- structuralConformanceAssertions]
           <> harnessAssertions
@@ -47,8 +39,6 @@ main = do
                ("replay-only history preserves the decoded hash", replayOnlyNormalization),
                ("a first event that loses the hash is rejected", headInformationLossRejected),
                ("a transposing consumer binding violates both total laws", transposingBindingRejected),
-               ("historical repository codec remains byte-compatible", historicalCodecParity),
-               ("generated historical codec comparison succeeds", reportSucceeded comparison),
                ("canonicalization preserves content-derived durable identity", durableIdentityStable),
                ("optional, list, and map compositions round-trip", nestedRoundTrip),
                ("queue payloads preserve refined hashes", queueRoundTrip),
@@ -145,25 +135,14 @@ transposingBindingRejected =
           bindingFromShape = ContentHash
         }
 
-historicalCodecParity :: Bool
-historicalCodecParity =
-  all
-    ( \(label, value) ->
-        classifyObservation
-          (EncodeObservation label (historicalContentHashCodec.encode value) (encodeContentHashMapped value))
-          == Right JsonParity
-    )
-    (NonEmpty.toList (fixtureCases contentHashFixtures))
-    && historicalContentHashCodec.decode (String "00AF") == Right (hash [0, 175])
-
 durableIdentityStable :: Bool
 durableIdentityStable =
-  case historicalContentHashCodec.decode (String "00AF") of
+  case decodeContentHashMapped (String "00AF") of
     Left _ -> False
-    Right historical ->
+    Right nonCanonical ->
       case decodeContentHashMapped (String "00af") of
         Left _ -> False
-        Right candidate -> durableIdentity historical == durableIdentity candidate
+        Right canonical -> durableIdentity nonCanonical == durableIdentity canonical
 
 durableIdentity :: ContentHash -> Word
 durableIdentity (ContentHash bytes) = BS.foldl' (\acc byte -> acc * 16777619 + fromIntegral byte) 2166136261 bytes

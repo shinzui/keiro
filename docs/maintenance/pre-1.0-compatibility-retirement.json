@@ -752,6 +752,48 @@
       }
     }
   ],
+  "priorCheckedMappingImplementations": [
+    {
+      "role": "calendar-day historical reader",
+      "path": "keiro-core/src/Keiro/Codec/CalendarDay.hs",
+      "anchor": "parseCalendarDayText :: Text -> Either Text Day"
+    },
+    {
+      "role": "text-set historical reader",
+      "path": "keiro-core/src/Keiro/Codec/TextSet.hs",
+      "anchor": "parseTextSet :: Value -> Parser (Set Text)"
+    },
+    {
+      "role": "base16 historical reader",
+      "path": "keiro-core/src/Keiro/Codec/Base16Bytes.hs",
+      "anchor": "parseBase16Bytes :: Value -> Parser ByteString"
+    },
+    {
+      "role": "admitted-id legacy decoder",
+      "path": "keiro-dsl/test/conformance-checked-mapping-replay/Generated/CheckedMappingReplay/Nominals/Internal.hs",
+      "anchor": "unsafeRetainedIdFromLegacyText :: Text -> RetainedId"
+    },
+    {
+      "role": "retired-event replay-only edge",
+      "path": "keiro-dsl/test/conformance-checked-mapping-replay/Generated/CheckedMappingReplay/ReplayLedger/Transducer.hs",
+      "anchor": "B.replayOnly"
+    },
+    {
+      "role": "workflow stored-result decoder",
+      "path": "keiro/src/Keiro/Workflow.hs",
+      "anchor": "decodeStored :: (Aeson.FromJSON a) => Text -> Aeson.Value -> Eff es a"
+    },
+    {
+      "role": "pre-UTF-8 deterministic identity probe",
+      "path": "keiro/src/Keiro/DeterministicId.hs",
+      "anchor": "deterministicIdProbes :: Text -> NonEmpty UUID"
+    },
+    {
+      "role": "positional process-manager identity",
+      "path": "keiro/src/Keiro/ProcessManager.hs",
+      "anchor": "legacyDeterministicCommandId :: Text -> Text -> EventId -> Int -> EventId"
+    }
+  ],
   "implementations": [
     {
       "key": "unversioned-and-predecessor-source",
@@ -1046,7 +1088,8 @@
         "legacySeedBytes",
         "deterministicIdProbes",
         "legacyDeterministicCommandId",
-        "routerCommandIdProbes"
+        "routerCommandIdProbes",
+        "firstExistingEventId"
       ],
       "files": [
         "keiro/src/Keiro/DeterministicId.hs",
@@ -1063,7 +1106,7 @@
       "coverageMappings": [
         "position"
       ],
-      "evidence": "The current writer chooses UTF-8. Router probes additionally match its retired positional output.",
+      "evidence": "Current code performs one preflight for the existing UTF-8 manager or target-keyed router identity.",
       "checkedMapping": [
         {
           "path": "keiro/src/Keiro/DeterministicId.hs",
@@ -1138,7 +1181,8 @@
     {
       "key": "workflow-awakeable-adoption",
       "symbols": [
-        "generation0AwakeableUuidProbes"
+        "generation0AwakeableUuidProbes",
+        "allocateAwakeableId"
       ],
       "files": [
         "keiro/src/Keiro/Workflow/Awakeable.hs",
@@ -1153,9 +1197,10 @@
       "coverageMappings": [
         "workflow"
       ],
-      "evidence": "allocateAwakeableId probes deterministic generation-0 rows before allocating a random id.",
+      "evidence": "Allocation journals a random ID in every generation. Two seeded historical rows establish the removal of adoption.",
       "deletedFiles": [
-        "keiro/src/Keiro/Workflow/Awakeable/Compatibility.hs"
+        "keiro/src/Keiro/Workflow/Awakeable/Compatibility.hs",
+        "keiro/src/Keiro/Workflow/Awakeable/Internal/Identity.hs"
       ]
     },
     {
@@ -1200,10 +1245,11 @@
         "codecs",
         "ledger"
       ],
-      "evidence": "The replay-compatibility recipe validates reports and Python comparator tests. It does not rebuild historical software. Comparison code and reports in the local harness need independent attribution.",
+      "evidence": "The old recipe validated reports and Python comparator tests. The current proof executes the Language 6 integrated replay, persisted event decoding, process partial recovery and workflow continuation. Scaffold preservation runs independently.",
       "deletedFiles": [
         "scripts/check-replay-compatibility.py",
         "scripts/check-checked-mapping-release.py",
+        "keiro-test-support/src/Keiro/Test/ReplayCompatibility.hs",
         "keiro-dsl/test/fixtures/checked-mapping-replay-workspace/release-manifest.json"
       ]
     },
@@ -1429,6 +1475,8 @@
         "assertion": "delivers an awakeable shadowed by a snapshot on a later run",
         "additionalAssertions": [
           "allocates a fresh awakeable for the same label after continueAsNew",
+          "allocates a fresh id despite a seeded generation-0 deterministic row",
+          "allocates a fresh id despite a seeded pre-UTF-8 row",
           "delivers an honest child result equal to the old cancellation sentinel",
           "throws WorkflowStepDecodeError when an enveloped child result has the wrong type",
           "validates workflow identity smart constructors",
@@ -1461,7 +1509,8 @@
         "additionalAssertions": [
           "encodes colon-bearing and non-ASCII id components without collisions",
           "RouterSelection preserves target-keyed stable union across result drift",
-          "freezes the ASCII sleep, awakeable, and process-manager ids",
+          "freezes the ASCII sleep and process-manager ids",
+          "freezes UTF-8 positional process-manager identities",
           "separates seeds the codepoint-truncating derivation collapsed",
           "keeps the seed components positional"
         ],
@@ -1918,7 +1967,7 @@
         ],
         "compiledComponent": "keiro-dsl-conformance-aggregates-language6"
       },
-      "oldTest": "keiro-dsl/test/conformance-codec-compare/Main.hs",
+      "archivedTest": "keiro-0.27.0.0:keiro-dsl/test/conformance-codec-compare/Main.hs",
       "oldAssertionLabels": [
         "authority framing is mandatory",
         "comparison has explicit differences",
@@ -2153,7 +2202,7 @@
         ],
         "sources": ["keiro-dsl/test/fixtures/contract-declared-id.keiro"]
       },
-      "oldTest": "keiro-dsl/test/conformance-contract-v1-compat/Main.hs",
+      "archivedTest": "keiro-0.27.0.0:keiro-dsl/test/conformance-contract-v1-compat/Main.hs",
       "oldAssertionLabels": [
         "IncidentTransferNeedDeclared",
         "TransferReservationAccepted",
@@ -2809,8 +2858,8 @@
       },
       "assertionDisposition": "The current aggregate still declares the v1 upcaster and reads the retained golden without an older build. The same generated modules exercise the current writer."
     },
-    "keiro-dsl-conformance-id-domain-migration": {"oldCase": "keiro-dsl/test/conformance-id-domain-migration/Main.hs (version-3 historical replay admission proof)", "status": "verified", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-id-admission-domains/Main.hs", "assertion": "generated admission accepts committed UUIDv7", "additionalAssertions": ["malformed identifiers fail current admission at the owning field", "current event replay preserves the same raw identifier", "wrong prefixes remain rejected"], "sources": ["keiro-dsl/test/fixtures/id-admission-domains.keiro"]}, "oldTest": "keiro-dsl/test/conformance-id-domain-migration/Main.hs", "oldAssertionLabels": ["historical event replay accepts the legacy malformed text", "new admission rejects the identical legacy malformed text", "new-admission rejection identifies the owning field", "safe constructor accepts canonical TypeID-v7", "safe constructor rejects a wrong prefix", "safe constructor rejects the legacy malformed text"], "evidence": {"result": "pass", "revision": "1c6612133c30c5299c274d13b2839edd175d5b77", "command": "nix develop -c cabal test keiro-dsl:keiro-dsl-conformance-id-admission-domains keiro-dsl:keiro-dsl-conformance-workflow-language6 --enable-tests --test-show-details=direct"}},
-    "calendar-day-current": {"oldCase": "Current wire forms formerly verified alongside the historical comparator in keiro-dsl-conformance-calendar-days", "status": "verified", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-calendar-days/Main.hs", "sources": ["keiro-dsl/test/fixtures/calendar-days.keiro"], "assertion": "bare Day uses canonical calendar bytes", "additionalAssertions": ["invalid Gregorian dates are rejected", "historical non-canonical spellings normalize", "root optional date fields treat omission and null alike"]}, "evidence": {"result": "pass", "revision": "1c6612133c30c5299c274d13b2839edd175d5b77", "command": "nix develop -c cabal test keiro-dsl:tests --enable-tests --test-show-details=direct", "scope": "The keiro-dsl-conformance-calendar-days component passed independently in this run."}},
+    "keiro-dsl-conformance-id-domain-migration": {"oldCase": "keiro-dsl/test/conformance-id-domain-migration/Main.hs (version-3 historical replay admission proof)", "status": "verified", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-id-admission-domains/Main.hs", "assertion": "generated admission accepts committed UUIDv7", "additionalAssertions": ["malformed identifiers fail current admission at the owning field", "current event replay preserves the same raw identifier", "wrong prefixes remain rejected"], "sources": ["keiro-dsl/test/fixtures/id-admission-domains.keiro"]}, "archivedTest": "keiro-0.27.0.0:keiro-dsl/test/conformance-id-domain-migration/Main.hs", "oldAssertionLabels": ["historical event replay accepts the legacy malformed text", "new admission rejects the identical legacy malformed text", "new-admission rejection identifies the owning field", "safe constructor accepts canonical TypeID-v7", "safe constructor rejects a wrong prefix", "safe constructor rejects the legacy malformed text"], "evidence": {"result": "pass", "revision": "1c6612133c30c5299c274d13b2839edd175d5b77", "command": "nix develop -c cabal test keiro-dsl:keiro-dsl-conformance-id-admission-domains keiro-dsl:keiro-dsl-conformance-workflow-language6 --enable-tests --test-show-details=direct"}},
+    "calendar-day-current": {"oldCase": "Current wire forms formerly verified alongside the historical comparator in keiro-dsl-conformance-calendar-days", "status": "verified", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-calendar-days/Main.hs", "sources": ["keiro-dsl/test/fixtures/calendar-days.keiro"], "assertion": "bare Day uses canonical calendar bytes", "additionalAssertions": ["invalid Gregorian dates are rejected", "admitted non-canonical spellings normalize", "root optional date fields treat omission and null alike"]}, "evidence": {"result": "pass", "revision": "1c6612133c30c5299c274d13b2839edd175d5b77", "command": "nix develop -c cabal test keiro-dsl:tests --enable-tests --test-show-details=direct", "scope": "The keiro-dsl-conformance-calendar-days component passed independently in this run."}},
     "text-set-current": {"oldCase": "Current wire forms formerly verified alongside the historical comparator in keiro-dsl-conformance-structural-text-sets", "status": "verified", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-structural-text-sets/Main.hs", "sources": ["keiro-dsl/test/fixtures/structural-text-sets.keiro"], "assertion": "bare Set Text writes sorted unique arrays", "additionalAssertions": ["duplicate and permuted arrays normalize before binding", "normalization preserves actual transducer replay state"]}, "evidence": {"result": "pass", "revision": "1c6612133c30c5299c274d13b2839edd175d5b77", "command": "nix develop -c cabal test keiro-dsl:tests --enable-tests --test-show-details=direct", "scope": "The keiro-dsl-conformance-structural-text-sets component passed independently in this run."}},
     "base16-current": {"oldCase": "Current wire forms formerly verified alongside the historical comparator in keiro-dsl-conformance-refined-base16", "status": "verified", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-refined-base16/Main.hs", "sources": ["keiro-dsl/test/fixtures/refined-base16.keiro"], "assertion": "lowercase output preserves empty and leading-zero bytes", "additionalAssertions": ["mixed-case and uppercase inputs normalize without changing bytes", "normalization preserves serialized multi-event replay state"]}, "evidence": {"result": "pass", "revision": "1c6612133c30c5299c274d13b2839edd175d5b77", "command": "nix develop -c cabal test keiro-dsl:tests --enable-tests --test-show-details=direct", "scope": "The keiro-dsl-conformance-refined-base16 component passed independently in this run."}}
   },
@@ -3118,7 +3167,7 @@
   "testComponents": {
     "jitsurei/jitsurei.cabal": ["jitsurei-test"],
     "jitsurei/ops-http/jitsurei-ops-http.cabal": ["jitsurei-ops-http-test"],
-    "keiro-dsl/keiro-dsl.cabal": ["keiro-dsl-test", "keiro-dsl-import-planning-test", "keiro-dsl-haskell-name-test", "keiro-dsl-runtime-vocabulary-test", "keiro-dsl-conformance", "keiro-dsl-conformance-aggregate-scalars", "keiro-dsl-conformance-aggregate-scalar-expressions", "keiro-dsl-conformance-history-dependent-holes", "keiro-dsl-conformance-behavior-complete", "keiro-dsl-conformance-domain-outcomes", "keiro-dsl-conformance-nominal-scalars", "keiro-dsl-conformance-workspace-nominals", "keiro-dsl-conformance-structural", "keiro-dsl-conformance-structural-nominals", "keiro-dsl-conformance-bare-containers", "keiro-dsl-conformance-calendar-days", "keiro-dsl-conformance-structural-text-sets", "keiro-dsl-conformance-refined-base16", "keiro-dsl-conformance-mapped-queue", "keiro-dsl-conformance-mapped-readmodel", "keiro-dsl-conformance-import-planning", "keiro-dsl-conformance-codec-compare", "keiro-dsl-conformance-replay", "keiro-dsl-conformance-snapshot", "keiro-dsl-conformance-skeletons-language6", "keiro-dsl-conformance-coldstart", "keiro-dsl-conformance-contract", "keiro-dsl-conformance-contract-declared-id", "keiro-dsl-conformance-contract-list-fields", "keiro-dsl-conformance-contract-foreign-event", "keiro-dsl-conformance-contract-rollout", "keiro-dsl-conformance-contract-v1-compat", "keiro-dsl-conformance-intake-runtime", "keiro-dsl-conformance-intake-delegated", "keiro-dsl-conformance-intake-delegated-noop", "keiro-dsl-conformance-intake-full", "keiro-dsl-conformance-publisher-runtime", "keiro-dsl-conformance-queue", "keiro-dsl-conformance-queue-runtime", "keiro-dsl-conformance-readmodel-runtime", "keiro-dsl-conformance-keyword-segments", "keiro-dsl-conformance-projection-catalog", "keiro-dsl-conformance-dispatch-full", "keiro-dsl-conformance-workflow", "keiro-dsl-conformance-process-full", "keiro-dsl-conformance-workflow-language6", "keiro-dsl-conformance-process-runtime", "keiro-dsl-conformance-process-reactions", "keiro-dsl-conformance-topology-machine", "keiro-dsl-conformance-process-timers", "keiro-dsl-conformance-process-state-authority", "keiro-dsl-conformance-declarative-router", "keiro-dsl-conformance-router-language6", "keiro-dsl-conformance-router", "keiro-dsl-conformance-process", "keiro-dsl-conformance-v2", "keiro-dsl-conformance-id-domain-migration", "keiro-dsl-conformance-id-admission-domains", "keiro-dsl-conformance-checked-mapping-replay", "keiro-dsl-conformance-mapped-register-construction", "keiro-dsl-conformance-initial-guarded-pair", "keiro-dsl-conformance-replay-disjointness", "keiro-dsl-conformance-mapped-structural-enum-equality", "keiro-dsl-conformance-workflow-fragment", "keiro-dsl-conformance-aggregates-language6", "keiro-dsl-conformance-projections-language6"],
+    "keiro-dsl/keiro-dsl.cabal": ["keiro-dsl-test", "keiro-dsl-import-planning-test", "keiro-dsl-haskell-name-test", "keiro-dsl-runtime-vocabulary-test", "keiro-dsl-conformance", "keiro-dsl-conformance-aggregate-scalars", "keiro-dsl-conformance-aggregate-scalar-expressions", "keiro-dsl-conformance-history-dependent-holes", "keiro-dsl-conformance-behavior-complete", "keiro-dsl-conformance-domain-outcomes", "keiro-dsl-conformance-nominal-scalars", "keiro-dsl-conformance-workspace-nominals", "keiro-dsl-conformance-structural", "keiro-dsl-conformance-structural-nominals", "keiro-dsl-conformance-bare-containers", "keiro-dsl-conformance-calendar-days", "keiro-dsl-conformance-structural-text-sets", "keiro-dsl-conformance-refined-base16", "keiro-dsl-conformance-mapped-queue", "keiro-dsl-conformance-mapped-readmodel", "keiro-dsl-conformance-import-planning", "keiro-dsl-conformance-replay", "keiro-dsl-conformance-snapshot", "keiro-dsl-conformance-skeletons-language6", "keiro-dsl-conformance-coldstart", "keiro-dsl-conformance-contract", "keiro-dsl-conformance-contract-declared-id", "keiro-dsl-conformance-contract-list-fields", "keiro-dsl-conformance-contract-foreign-event", "keiro-dsl-conformance-contract-rollout", "keiro-dsl-conformance-intake-runtime", "keiro-dsl-conformance-intake-delegated", "keiro-dsl-conformance-intake-delegated-noop", "keiro-dsl-conformance-intake-full", "keiro-dsl-conformance-publisher-runtime", "keiro-dsl-conformance-queue", "keiro-dsl-conformance-queue-runtime", "keiro-dsl-conformance-readmodel-runtime", "keiro-dsl-conformance-keyword-segments", "keiro-dsl-conformance-projection-catalog", "keiro-dsl-conformance-dispatch-full", "keiro-dsl-conformance-workflow", "keiro-dsl-conformance-process-full", "keiro-dsl-conformance-workflow-language6", "keiro-dsl-conformance-process-runtime", "keiro-dsl-conformance-process-reactions", "keiro-dsl-conformance-topology-machine", "keiro-dsl-conformance-process-timers", "keiro-dsl-conformance-process-state-authority", "keiro-dsl-conformance-declarative-router", "keiro-dsl-conformance-router-language6", "keiro-dsl-conformance-router", "keiro-dsl-conformance-process", "keiro-dsl-conformance-v2", "keiro-dsl-conformance-id-admission-domains", "keiro-dsl-conformance-checked-mapping-replay", "keiro-dsl-conformance-mapped-register-construction", "keiro-dsl-conformance-initial-guarded-pair", "keiro-dsl-conformance-replay-disjointness", "keiro-dsl-conformance-mapped-structural-enum-equality", "keiro-dsl-conformance-workflow-fragment", "keiro-dsl-conformance-aggregates-language6", "keiro-dsl-conformance-projections-language6"],
     "keiro-dsl/test/conformance-service-package/runtime/src/keiro-dsl-conformance.workspace.workspace-proof/keiro-workspace-proof-conformance.cabal": ["conformance"],
     "keiro-migrations/keiro-migrations.cabal": ["keiro-migrations-test", "keiro-migrations-legacy-test"],
     "keiro-ops-http/keiro-ops-http.cabal": ["keiro-ops-http-test"],
@@ -3213,6 +3262,9 @@
   },
   "retiredInvocations": [
     "check-replay-compatibility.py",
+    "replay-compatibility",
+    "keiro-dsl-codec-compare-artifact-info",
+    "keiro-dsl-conformance-codec-compare",
     "check-checked-mapping-release.py",
     "id-domain-migration-mutation-test.sh",
     "keiro-dsl-codec-compare-artifact-info.cabal"

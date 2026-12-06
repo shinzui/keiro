@@ -29,7 +29,7 @@ import Generated.CheckedMappingReplay.ReplayTarget.Harness qualified as ReplayTa
 import Generated.CheckedMappingReplay.StructuralConformance (structuralConformanceAssertions)
 import Keiki.Core (applyEventsEither, (!))
 import Keiro.Codec (EventType (..))
-import Keiro.Test.ReplayCompatibility
+import Keiro.Test.Normalization (checkNormalizationLaw)
 import System.Exit (exitFailure)
 
 main :: IO ()
@@ -50,16 +50,6 @@ main = do
                ("generated process reaction decisions remain pinned", processReactionHarnessAgreement),
                ("application-owned workflow result codec preserves the integrated envelope", workflowCodecAgreement),
                ("snapshot discriminator remains explicit in the integrated evidence", replayLedgerSnapshotFixture == (1, "checked-mapping-replay-v1")),
-               ("baseline and candidate replay evidence satisfy the release comparator", releaseReady integratedInventory baselineReport candidateReport),
-               ("date semantic mutations are detected", mutationDetected "date" (mutateState "date" (String "2000-03-01"))),
-               ("set semantic mutations are detected", mutationDetected "set" (mutateState "labels" (Aeson.toJSON (["a", "c"] :: [Text])))),
-               ("base16 semantic mutations are detected", mutationDetected "base16" (mutateState "contentHash" (String "00bf"))),
-               ("identifier mutations are detected", mutationDetected "identifier" (mutateIdentity "entity" retainedV7Text)),
-               ("consumer binding mutations are detected", mutationDetected "binding" (mutateState "binding" (String "transposed"))),
-               ("event-shape mutations are detected", mutationDetected "event-shape" (integratedObservation {continuations = [String "MappingReplaced"]})),
-               ("process-manager identity mutations are detected", mutationDetected "process" (mutateIdentity "process" "replay-process-v2")),
-               ("workflow journal-key mutations are detected", mutationDetected "workflow" (mutateIdentity "workflow" "workflow/replay/v2")),
-               ("unverified consumer evidence prevents release readiness", not (releaseReady integratedInventory baselineReport unverifiedCandidateReport)),
                ("information-losing event changes fail before replay", informationLossRejected)
              ]
   forM_ assertions $ \(label, passed) ->
@@ -247,109 +237,3 @@ deleteNestedEnvelopeField _ value = value
 
 firstText :: (Show problem) => Either problem value -> Either Text value
 firstText = either (Left . Text.pack . show) Right
-
-integratedInventory :: EvidenceInventory
-integratedInventory =
-  EvidenceInventory
-    { inventoryVersion = inventoryVersionV1,
-      inventoryId = "checked-mapping-replay/inventory/v1",
-      buildPair = integratedBuildPair,
-      contributions =
-        [ InventoryContribution source Applicable integratedCases
-        | source <- inventorySourcesV1
-        ]
-    }
-
-integratedCases :: [RequiredCase]
-integratedCases =
-  [ RequiredCase "aggregate-history" HistoricalRead aggregateSurface,
-    RequiredCase "semantic-equivalence" SemanticEquivalence aggregateSurface,
-    RequiredCase "old-reader-new-writer" OldReaderNewWriter aggregateSurface,
-    RequiredCase "snapshot-replay" SnapshotReplay snapshotSurface,
-    RequiredCase "process-recovery" ProcessManagerReplay processSurface,
-    RequiredCase "workflow-journal" WorkflowReplay workflowSurface
-  ]
-
-aggregateSurface, snapshotSurface, processSurface, workflowSurface :: PersistedSurface
-aggregateSurface = PersistedSurface "event-stream" "ReplayLedger" "replayLedger/<retained-id>"
-snapshotSurface = PersistedSurface "snapshot" "ReplayLedger" "checked-mapping-replay-v1"
-processSurface = PersistedSurface "process-manager" "ReplayProjection" "replay-process-v1"
-workflowSurface = PersistedSurface "workflow-journal" "ReplayWorkflow" "workflow/replay/v1"
-
-integratedBuildPair :: BuildPair
-integratedBuildPair =
-  BuildPair
-    (BuildIdentity "retained-v1" "keiro-dsl-6" "keiro-runtime-v1" "integrated-plan-v1")
-    (BuildIdentity "candidate-v1" "keiro-dsl-6" "keiro-runtime-v1" "integrated-plan-v1")
-
-baselineReport, candidateReport, unverifiedCandidateReport :: CaptureReport
-baselineReport = capture BaselineCapture
-candidateReport = capture CandidateCapture
-unverifiedCandidateReport =
-  candidateReport
-    { results = case candidateReport.results of
-        [] -> []
-        row : remaining -> row {verdict = Unverified "consumer history was not captured"} : remaining
-    }
-
-capture :: CaptureRole -> CaptureReport
-capture captureRole =
-  CaptureReport
-    { reportVersion = reportVersionV1,
-      role = captureRole,
-      buildPair = integratedBuildPair,
-      inventoryId = "checked-mapping-replay/inventory/v1",
-      corpusHash = "checked-mapping-replay-retained-v1",
-      observationContractVersion = "checked-mapping-replay/observation/v1",
-      highWaterMarks = [HighWaterMark "replayLedger/retained-v5" 2],
-      selectedSurfaces = [aggregateSurface, snapshotSurface, processSurface, workflowSurface],
-      determinismInputs = DeterminismInputs "frozen" "none" "none" "partial-success-after-first-target",
-      results = [CaseResult required Passed (Just (observationFor required.caseKind)) | required <- integratedCases]
-    }
-
-observationFor :: CaseKind -> Observation
-observationFor kind = case kind of
-  ProcessManagerReplay -> processObservation
-  WorkflowReplay -> workflowObservation
-  _ -> integratedObservation
-
-integratedObservation :: Observation
-integratedObservation =
-  Observation
-    { durableState =
-        Map.fromList
-          [ ("date", String "2000-02-29"),
-            ("labels", Aeson.toJSON (["a", "b"] :: [Text])),
-            ("contentHash", String "00af"),
-            ("binding", canonicalEnvelope),
-            ("state", String "ReplayLedgerRecorded")
-          ],
-      continuations = [String "MappingRecorded", String "MappingAudited"],
-      durableIdentities = Map.fromList [("entity", retainedV5Text), ("snapshot", "checked-mapping-replay-v1")],
-      freshAllocations = []
-    }
-
-processObservation :: Observation
-processObservation =
-  integratedObservation
-    { durableState = Map.insert "partialFanout" (String "resume-second-target") integratedObservation.durableState,
-      continuations = integratedObservation.continuations <> [String "timer/retry-v1"],
-      durableIdentities = Map.insert "process" "replay-process-v1" integratedObservation.durableIdentities
-    }
-
-workflowObservation :: Observation
-workflowObservation =
-  integratedObservation
-    { durableState = Map.insert "workflowResult" canonicalEnvelope integratedObservation.durableState,
-      continuations = integratedObservation.continuations <> [String "resume/checked-mapping"],
-      durableIdentities = Map.insert "workflow" "workflow/replay/v1" integratedObservation.durableIdentities
-    }
-
-mutationDetected :: Text -> Observation -> Bool
-mutationDetected label mutated = not (null (compareObservation label integratedObservation mutated))
-
-mutateState :: Text -> Value -> Observation
-mutateState key value = integratedObservation {durableState = Map.insert key value integratedObservation.durableState}
-
-mutateIdentity :: Text -> Text -> Observation
-mutateIdentity key value = integratedObservation {durableIdentities = Map.insert key value integratedObservation.durableIdentities}

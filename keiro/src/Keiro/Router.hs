@@ -55,7 +55,6 @@ where
 import Data.ByteString qualified as ByteString
 import Data.ByteString.Char8 qualified as ByteString.Char8
 import Data.Coerce (coerce)
-import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as Text
 import Data.Text.Encoding qualified as Text.Encoding
@@ -84,7 +83,6 @@ import Keiro.ProcessManager
     decideForFailures,
     defaultWorkerOptions,
     dispatchDeduplicatedCommand,
-    legacyDeterministicCommandId,
     summarizeDomainCommandResult,
   )
 import Keiro.Projection (InlineProjection, runCommandWithProjections, runDomainCommandWithProjections)
@@ -237,18 +235,6 @@ deterministicRouterCommandId routerName correlationId sourceEventId targetStream
               bytes
             ]
 
-routerCommandIdProbes ::
-  Text ->
-  Text ->
-  EventId ->
-  Int ->
-  StreamName ->
-  Int ->
-  NonEmpty EventId
-routerCommandIdProbes routerName correlationId sourceEventId legacyIndex targetStreamName occurrence =
-  deterministicRouterCommandId routerName correlationId sourceEventId targetStreamName occurrence
-    :| [legacyDeterministicCommandId routerName correlationId sourceEventId legacyIndex]
-
 annotateRouterOccurrences ::
   (PMCommand targetCi -> StreamName) ->
   [PMCommand targetCi] ->
@@ -256,11 +242,11 @@ annotateRouterOccurrences ::
 annotateRouterOccurrences streamNameOf commands =
   snd (mapAccumL occurrenceStep Map.empty (zip [0 ..] commands))
   where
-    occurrenceStep seen (legacyIndex, command) =
+    occurrenceStep seen (dispatchIndex, command) =
       let targetStreamName = streamNameOf command
           occurrence = Map.findWithDefault 0 targetStreamName seen
        in ( Map.insert targetStreamName (occurrence + 1) seen,
-            (legacyIndex, occurrence, targetStreamName, command)
+            (dispatchIndex, occurrence, targetStreamName, command)
           )
 
 -- | Resolve the targets for one source event, then dispatch one command per
@@ -331,22 +317,14 @@ dispatchRouterCommands options routerName targetEventStream targetProjections co
       ((unvalidated targetEventStream) ^. #resolveStreamName)
         (retarget (command ^. #target))
 
-    dispatchCommand (legacyIndex, occurrence, targetStreamName, command) = do
-      let commandProbes =
-            routerCommandIdProbes
-              routerName
-              correlationId
-              sourceEventId
-              legacyIndex
-              targetStreamName
-              occurrence
-          commandId = NonEmpty.head commandProbes
+    dispatchCommand (_, occurrence, targetStreamName, command) = do
+      let commandId = deterministicRouterCommandId routerName correlationId sourceEventId targetStreamName occurrence
           targetOptions = options & #eventIds .~ [commandId]
           targetStream = retarget (command ^. #target)
       dispatchDeduplicatedCommand
         options
         targetStreamName
-        commandProbes
+        commandId
         PMCommandDuplicate
         (PMCommandFailed targetStreamName)
         PMCommandAppended
@@ -457,23 +435,15 @@ dispatchDomainRouterCommand ::
   EventId ->
   (Int, Int, StreamName, PMCommand targetCi) ->
   Eff es (DomainPMCommandResult (EventStream targetPhi targetRs targetState targetCi targetCo) targetCo rejection noOp)
-dispatchDomainRouterCommand options router correlationId sourceEventId (legacyIndex, occurrence, targetStreamName, command) = do
-  let commandProbes =
-        routerCommandIdProbes
-          (router ^. #name)
-          correlationId
-          sourceEventId
-          legacyIndex
-          targetStreamName
-          occurrence
-      commandId = NonEmpty.head commandProbes
+dispatchDomainRouterCommand options router correlationId sourceEventId (_, occurrence, targetStreamName, command) = do
+  let commandId = deterministicRouterCommandId (router ^. #name) correlationId sourceEventId targetStreamName occurrence
       targetOptions = options & #eventIds .~ [commandId]
       handler = router ^. #targetHandler
       targetStream = retarget (command ^. #target)
   dispatchDeduplicatedCommand
     options
     targetStreamName
-    commandProbes
+    commandId
     DomainPMCommandDuplicate
     (DomainPMCommandFailed targetStreamName)
     DomainPMCommandHandled

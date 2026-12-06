@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Deterministic ids hash UTF-8 seed bytes and are frozen replay identity
 description: Every Keiro deterministic id hashes the UTF-8 bytes of its seed text, and that derivation may never change again without a versioned migration story.
-timestamp: 2026-10-05T17:33:36Z
+timestamp: 2026-12-06T21:21:17Z
 docId: ADR-24
 status: Accepted
 date: 2026-08-06
@@ -92,66 +92,24 @@ frozen derivation when Language 6 is published; until then ADR 16 permits its
 candidate corpus to be amended in place.
 
 
-### Compatibility bridge for pre-UTF-8 identity
+### Pre-1.0 retirement
 
-The UTF-8 derivation remains the only identity used for new writes. During the
-upgrade window Keiro also retains `Keiro.DeterministicId.legacySeedBytes`, an
-immutable reproduction of the pre-0.12 codepoint-to-byte truncation. UUIDs
-captured by running the genuine pre-change implementation pin that artifact in
-`keiro/test/Main.hs`; it is not a general-purpose encoder and must never mint a
-new append id.
+The deprecation release, 0.27.0.0, supported two historical probes together.
+Process managers could match a pre-UTF-8 command ID. Routers could match a
+pre-UTF-8 positional dispatch ID. Generation-zero named awakeables could also
+adopt deterministic rows before allocating an opaque ID.
 
-Process-manager writes derive their ordered candidate set through
-`Keiro.ProcessManager.deterministicCommandIdProbes`: the current UTF-8 id first,
-then the legacy id only when the full seed contains non-ASCII text. ASCII seeds
-produce identical bytes, so they retain one database probe. Every manager-state
-and target-command preflight uses `firstExistingEventId` and reports whichever
-candidate matched, while a miss still appends only under the current id.
-Generation-0 awakeable adoption follows the same order through shared internal
-identity probes, exposed for compatibility inspection as
-`generation0AwakeableId` and `preUtf8Generation0AwakeableId`; fresh allocations
-remain random and journaled.
+The breaking release retires both dispatch probes and deterministic awakeable
+adoption under the support cutoff in
+[ADR-49](0049-language-6-is-the-sole-pre-1-0-coverage-and-data-support-baseline.md).
+Process managers check their current UTF-8 positional ID. Routers check their
+target-keyed ID. An awakeable allocation step journals a fresh random ID after
+registering it. Replay of an already journaled current allocation keeps its ID.
 
-Those probes are compatibility identities, not allocation recipes. They are exported
-only from `Keiro.Workflow.Awakeable.Compatibility`; the ordinary awakeable module
-exposes only opaque allocated ids. Runtime adoption and the compatibility module share
-`Keiro.Workflow.Awakeable.Internal.Identity`, so there is one frozen implementation
-without placing it on the ordinary application surface. Generated workflow runtimes
-likewise expose abstract declared-await bindings whose allocation delegates to
-`awakeableNamed`; they never reconstruct a fresh id from workflow coordinates.
-
-The router has an additional, older compatibility identity: before 0.2.0.0 it
-used positional process-manager command ids rather than target-keyed router ids.
-Every released positional router write predates the UTF-8 switch, so the two
-router paths derive that candidate with `legacyDeterministicCommandId` and do
-not probe a nonexistent UTF-8 positional variant.
-
-The old encoding was non-injective. If two distinct historical seeds collided
-to one legacy id in the same target stream, a probe cannot know which command
-the row represents. The bridge therefore preserves the old suppression in
-that ambiguous case rather than risking a double application. This is accepted
-only for the bounded compatibility window; new UTF-8 identities do not create
-that ambiguity.
-
-The command-id bridge and the positional-router bridge form one compatibility
-unit and must be removed together. They may not be removed in 0.12.x; the
-earliest eligible release is 0.13.0.0, and even then removal requires an
-operator attestation that no pre-upgrade dispatch remains inside any dedup or
-redelivery horizon. Concretely, every at-least-once channel — Kafka consumer
-groups, PGMQ live queues and archives, durable timers, and planned operator
-replays — must be unable to redeliver a source event first delivered before the
-0.12 upgrade. Version age alone is not sufficient evidence.
-
-These conditions govern compatibility-preserving upgrades while pre-upgrade
-dispatch remains supported. The explicit pre-1.0 support cutoff in
-[ADR-49](0049-language-6-is-the-sole-pre-1-0-coverage-and-data-support-baseline.md)
-permits release R to retire both bridges and their historical coverage without
-universal consumer attestations, because the affected old dispatch is then
-unsupported. Consumers must finish, migrate, or isolate that work before R
-adoption; source-language migration alone does not drain it. Current deterministic
-identity remains frozen, and this exception does not silently switch a live old
-process to a new identity family.
-
+Consumers must finish, migrate, or isolate work that can redeliver an affected
+dispatch or resume an old allocation before adopting the breaking release.
+Current deterministic ID derivations, including workflow journal and sleep
+timer IDs for generation zero, remain frozen.
 
 ## Consequences
 
@@ -164,12 +122,6 @@ process to a new identity family.
     index check fires before the event id matters.
   - An in-flight non-ASCII sleep may arm one duplicate timer row; its fire
     collapses in the idempotent append.
-  - A generation-0 awakeable registered under an old non-ASCII derived id is
-    adopted through the frozen legacy candidate after the current candidate
-    misses. New allocations remain random v4 UUIDs.
-  - A non-ASCII process-manager or router emission retried across the deploy
-    boundary probes its historical id and is reported as a duplicate without
-    appending a second command.
 - Workflows previously wedged by a non-ASCII step-name collision now run. This
   is the behavioral acceptance criterion, not an incidental improvement.
 - The legacy Languages 1 through 5 process template remains byte-frozen and

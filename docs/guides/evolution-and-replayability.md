@@ -7,7 +7,7 @@ tags: [keiro, evolution, replay, guide]
 generated:
   by: human:nadeem
   at: 2026-09-18T04:08:09Z
-timestamp: 2026-10-27T21:15:00Z
+timestamp: 2026-12-06T21:23:25Z
 ---
 
 # Evolution And Replayability
@@ -158,54 +158,28 @@ evolution. Context/module/layout/service authority changes are likewise reported
    asynchronously verifies one in 1000 accepted seeds by default; disagreement
    increments `keiro.snapshot.seed.divergence`.
 
-### Compare retained-history evidence across builds
+### Verify current replay and recovery
 
-For a refactor that must preserve stored meaning, capture the baseline and
-candidate with separate binaries, then compare the reports against an
-independently derived inventory:
+Run the current PostgreSQL event, process and workflow tests alongside the
+Language 6 checked-mapping proof.
 
 ```bash
-python3 scripts/check-replay-compatibility.py \
-  --baseline build/replay-baseline.json \
-  --candidate build/replay-candidate.json \
-  --inventory build/replay-inventory.json \
-  --require-all
+nix develop -c just current-replay-proof
+nix develop -c just checked-mapping-adoption
 ```
 
-The inventory binds the exact build pair and lists obligations from both
-persisted-surface inventories, ordinary compatibility findings, aggregate
-replay impact, mapped consequences, checked process reactions, and
-application-owned workflows or `Hole` implementations. Every source must be
-present as applicable, not applicable with a reason, or unverified. Unverified
-and missing evidence fail the gate. A wire-neutral DSL result does not remove an
-application-owned obligation after a binding, `Hole`, or dependency edit.
+The replay proof writes and decodes the current event envelopes, verifies the
+fold after serialization, and checks partial process completion and workflow
+continuation. The adoption proof verifies that fresh and repeated generation
+preserve application-owned bindings and Holes.
 
-Each capture records its corpus hash, stream high-water marks, determinism
-inputs, selected surfaces, and versioned semantic observations. Observations
-include durable state and identities, continuations such as follow-up commands
-or retries, and separately identified fresh allocations. The comparator
-requires matching case and surface coverage and reports the first divergent
-prefix or key. Two empty observations cannot establish compatibility.
-
-Run the repository fixture and mutation suite with `just replay-compatibility`.
-Consumer repositories own database access and capture tools because only the
-application can define a lossless observation of its domain. Keep the reports
-immutable: do not regenerate baseline evidence from candidate code merely to
-make the comparison pass.
-
-For the checked-mapping initiative, that recipe also validates
-`keiro-dsl/test/fixtures/checked-mapping-replay-workspace/release-manifest.json`.
-The manifest keeps four results independent: package-release eligibility,
-atomic candidate-language publication eligibility, adoption by a named
-consumer, and implementation retirement. Repository fixtures can make the
-first two eligible. They cannot turn missing consumer history into a passed
-adoption or authorize deletion of historical readers.
-
-This is scoped evidence for the captured corpus through its recorded
-high-water marks. It is not a theorem about arbitrary refactors or writes that
-arrive later. Audit the tail or control writer cutover before adoption, retain
-historical readers for every retained generation, and treat old-reader/new-
-writer compatibility as a separate rollout direction.
+For application changes that must preserve stored meaning, capture the two
+builds against the same immutable data and compare durable state, identities
+and continuation work through matching stream high-water marks. Include
+application-owned bindings, Holes and workflow codecs. Control incoming writes
+during rollout or independently audit the events that arrived after capture.
+For data outside the supported Keiro contract, use the migration or fresh
+environment workflow. [Pre-1.0 migration guide](migrating-keiro-pre-1.0-compatibility.md)
 
 ### Roll out checked mapping readers before writers
 

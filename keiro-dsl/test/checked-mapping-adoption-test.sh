@@ -61,7 +61,7 @@ existing="$proof_root/existing"
 mkdir -p "$fresh" "$existing"
 
 echo "checked-mapping adoption: public check"
-"$keiro_dsl" check "$workspace"
+"$keiro_dsl" check "$workspace" --min-language 6
 
 echo "checked-mapping adoption: fresh scaffold"
 "$keiro_dsl" scaffold "$workspace" --out "$fresh" >/dev/null
@@ -82,6 +82,4 @@ hand_hashes "$existing" >"$proof_root/existing.after"
 cmp "$proof_root/existing.before" "$proof_root/existing.after"
 diff -ru "$committed/Generated" "$existing/Generated"
 
-echo "checked-mapping adoption: compiled harness"
-cabal test -v0 keiro-dsl:test:keiro-dsl-conformance-checked-mapping-replay --test-show-details=direct
 echo "checked-mapping adoption: PASS"

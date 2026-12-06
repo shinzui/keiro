@@ -1,6 +1,9 @@
 # Keiro Guides Log
 
 ## 2026-12-06
+
+* **Update**: Document the current replay and scaffold proofs and the application-owned adoption boundary in DOC-26 and DOC-28.
+
 * **Update**: Record the published deprecation release and workflow payload cutoff
 
 ## 2026-12-05

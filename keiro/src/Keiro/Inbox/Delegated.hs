@@ -128,7 +128,7 @@ delegatedCommand baseOptions targetStream markerId dispatch =
   dispatchDeduplicatedCommand
     preparedOptions
     targetStream
-    (markerId :| [])
+    markerId
     (const (Right DelegatedDuplicate))
     (Left . DelegatedCommandFailed targetStream)
     classifySuccess
@@ -261,7 +261,7 @@ delegatedDomainCommand receipt baseOptions targetStream dispatch =
   dispatchDeduplicatedCommand
     preparedOptions
     targetStream
-    (marker :| [])
+    marker
     (const (Right DelegatedDuplicate))
     (Left . DelegatedDomainCommandError . DelegatedCommandFailed targetStream)
     id

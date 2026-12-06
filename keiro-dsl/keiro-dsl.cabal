@@ -655,7 +655,6 @@ test-suite keiro-dsl-conformance-structural-nominals
   other-modules:
     Conformance.StructuralNominals.Bindings
     Conformance.StructuralNominals.Domain
-    Conformance.StructuralNominals.Historical
     Generated.MappedNominalQueryOnly.Inspection
     Generated.MappedNominalQueryOnly.Nominals
     Generated.MappedNominalQueryOnly.Nominals.Internal
@@ -680,7 +679,6 @@ test-suite keiro-dsl-conformance-structural-nominals
     Generated.StructuralNominalLeaves.Nominals.Internal
     Generated.StructuralNominalLeaves.ProjectionCatalog
     Generated.StructuralNominalLeaves.ReplayAudit
-    Generated.StructuralNominalLeaves.Structural.CodecCompare.TemplateState
     Generated.StructuralNominalLeaves.Structural.NominalLeaves
     Generated.StructuralNominalLeaves.Structural.Shape.TemplateBook
     Generated.StructuralNominalLeaves.Structural.Shape.TemplateLookupInput
@@ -743,7 +741,6 @@ test-suite keiro-dsl-conformance-bare-containers
     BareContainers.ProjectionCatalog.ProjectionCatalogHoles
     Conformance.BareContainers.Bindings
     Conformance.BareContainers.Domain
-    Conformance.BareContainers.Historical
     Generated.BareContainers.BareJobs.Queue
     Generated.BareContainers.BareJobs.QueueCodec
     Generated.BareContainers.BareJobs.QueuePolicy
@@ -764,7 +761,6 @@ test-suite keiro-dsl-conformance-bare-containers
     Generated.BareContainers.Nominals.Internal
     Generated.BareContainers.ProjectionCatalog
     Generated.BareContainers.ReplayAudit
-    Generated.BareContainers.Structural.CodecCompare.MaybeText
     Generated.BareContainers.Structural.NominalLeaves
     Generated.BareContainers.Structural.Shape.BareEnvelope
     Generated.BareContainers.Structural.Shape.MaybeText
@@ -803,7 +799,6 @@ test-suite keiro-dsl-conformance-calendar-days
     CalendarDays.ProjectionCatalog.ProjectionCatalogHoles
     Conformance.CalendarDays.Bindings
     Conformance.CalendarDays.Domain
-    Conformance.CalendarDays.Historical
     Generated.CalendarDays.BehaviorSourceMap
     Generated.CalendarDays.CalendarJobs.Queue
     Generated.CalendarDays.CalendarJobs.QueueCodec
@@ -822,7 +817,6 @@ test-suite keiro-dsl-conformance-calendar-days
     Generated.CalendarDays.Inspection
     Generated.CalendarDays.ProjectionCatalog
     Generated.CalendarDays.ReplayAudit
-    Generated.CalendarDays.Structural.CodecCompare.MaybeLocalDay
     Generated.CalendarDays.Structural.Shape.CalendarEnvelope
     Generated.CalendarDays.Structural.Shape.LocalDay
     Generated.CalendarDays.Structural.Shape.MaybeLocalDay
@@ -856,7 +850,6 @@ test-suite keiro-dsl-conformance-structural-text-sets
   other-modules:
     Conformance.StructuralTextSets.Bindings
     Conformance.StructuralTextSets.Domain
-    Conformance.StructuralTextSets.Historical
     Generated.StructuralTextSets.BehaviorSourceMap
     Generated.StructuralTextSets.Inspection
     Generated.StructuralTextSets.LabelJobs.Queue
@@ -909,7 +902,6 @@ test-suite keiro-dsl-conformance-refined-base16
   other-modules:
     Conformance.RefinedBase16.Bindings
     Conformance.RefinedBase16.Domain
-    Conformance.RefinedBase16.Historical
     Generated.RefinedBase16.BehaviorSourceMap
     Generated.RefinedBase16.HashJobs.Queue
     Generated.RefinedBase16.HashJobs.QueueCodec
@@ -928,7 +920,6 @@ test-suite keiro-dsl-conformance-refined-base16
     Generated.RefinedBase16.Inspection
     Generated.RefinedBase16.ProjectionCatalog
     Generated.RefinedBase16.ReplayAudit
-    Generated.RefinedBase16.Structural.CodecCompare.ContentHash
     Generated.RefinedBase16.Structural.Shape.ContentHash
     Generated.RefinedBase16.Structural.Shape.HashEnvelope
     Generated.RefinedBase16.Structural.Shape.MaybeContentHash
@@ -1061,42 +1052,6 @@ test-suite keiro-dsl-conformance-import-planning
 -- Plan 152 / Experiment B: a consumer-owned historical codec and finite JSON
 -- corpus compared with the generated structural codec. The comparison module
 -- is opt-in tooling output and is not part of the production scaffold record.
-test-suite keiro-dsl-conformance-codec-compare
-  import: warnings, generated-output
-  type: exitcode-stdio-1.0
-  hs-source-dirs:
-    test/conformance-codec-compare
-    test/conformance-structural
-
-  main-is: Main.hs
-  other-modules:
-    Conformance.CodecCompare.Historical
-    Conformance.Structural.Bindings
-    Conformance.Structural.Domain
-    Generated.StructuralConformance.ArtifactCatalog.Codec
-    Generated.StructuralConformance.ArtifactCatalog.Domain
-    Generated.StructuralConformance.Structural.CodecCompare.ArtifactInfo
-    Generated.StructuralConformance.Structural.Shape.ArtifactInfo
-    Generated.StructuralConformance.Structural.Shape.ArtifactKind
-    Generated.StructuralConformance.Structural.Shape.ArtifactLocation
-    Generated.StructuralConformance.Structural.Shape.ArtifactMetadata
-
-  build-depends:
-    aeson >=2.2.1 && <2.3,
-    base >=4.21 && <5,
-    containers >=0.6 && <0.8,
-    deepseq >=1.5 && <1.6,
-    directory >=1.3 && <1.4,
-    filepath >=1.4 && <1.6,
-    keiki >=0.9 && <0.10,
-    keiro,
-    keiro-dsl,
-    text >=2.1 && <2.2,
-
--- Plan 147 M2: a dedicated honest-wire baseline plus a dormant idempotent
--- dishonest WireCtor used by replay-mutation-test.sh to prove that generated
--- forward/replay register comparisons catch state divergence missed by the
--- pre-existing validator, codec round-trip, and accept assertions.
 test-suite keiro-dsl-conformance-replay
   import: warnings, generated-output
   type: exitcode-stdio-1.0
@@ -1469,20 +1424,6 @@ test-suite keiro-dsl-conformance-contract-rollout
 
 -- Language-1 compatibility proof: the historical permissive Text contract DTO
 -- still accepts pre-TypeID-v7 samples and retains its released JSON image.
-test-suite keiro-dsl-conformance-contract-v1-compat
-  import: warnings, generated-output
-  type: exitcode-stdio-1.0
-  hs-source-dirs: test/conformance-contract-v1-compat
-  main-is: Main.hs
-  other-modules: Generated.HospitalCapacity.Emergency.Contract
-  build-depends:
-    aeson >=2.2 && <2.3,
-    base >=4.21 && <5,
-    bytestring >=0.12 && <0.13,
-    text >=2.1 && <2.2,
-
--- EP-4 intake runtime conformance: the scaffolded Inbox disposition + dedupe
--- policy compiled against the LIVE Keiro.Inbox.Types (InboxResult / dedupe).
 test-suite keiro-dsl-conformance-intake-runtime
   import: warnings, generated-output
   type: exitcode-stdio-1.0
@@ -2303,27 +2244,6 @@ test-suite keiro-dsl-conformance-v2
 -- IR-14 / EP-171 migration conformance. The generated v3 public ID surface
 -- rejects malformed current input while its explicitly internal event-replay
 -- seam preserves identical malformed text from a legacy payload.
-test-suite keiro-dsl-conformance-id-domain-migration
-  import: warnings, generated-output
-  type: exitcode-stdio-1.0
-  hs-source-dirs: test/conformance-id-domain-migration
-  main-is: Main.hs
-  other-modules:
-    Generated.IdDomainMigration.BehaviorSourceMap
-    Generated.IdDomainMigration.Nominals
-    Generated.IdDomainMigration.Nominals.Internal
-    Generated.IdDomainMigration.OrderBook.Codec
-    Generated.IdDomainMigration.OrderBook.Domain
-
-  build-depends:
-    aeson >=2.2 && <2.3,
-    base >=4.21 && <5,
-    keiki >=0.9 && <0.10,
-    keiro-core,
-    text >=2.1 && <2.2,
-
--- Plan 294 / IR-46: explicit UUIDv5-or-v7 admission remains exact across
--- aggregate, structural, keyed-map, queue, and public-contract boundaries.
 test-suite keiro-dsl-conformance-id-admission-domains
   import: warnings, generated-output
   type: exitcode-stdio-1.0

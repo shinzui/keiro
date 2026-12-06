@@ -7,7 +7,7 @@ tags: [keiro, dsl, mappings, adoption]
 generated:
   by: process:codex-cli
   at: 2026-10-26T23:15:24Z
-timestamp: 2026-12-05T04:48:00Z
+timestamp: 2026-12-06T21:23:25Z
 ---
 
 # Checked Mapping Adoption
@@ -138,13 +138,15 @@ running the effect again.
 
 Haskell module names, selector names, and imports may move while the declared
 canonical type, wire keys, binding version, process name/version, workflow step
-key, and ID domain remain unchanged. The adoption proof regenerates after such
-source-level movement and compares durable observations, not module spelling.
+key, and ID domain remain unchanged. Regenerate after the source change and compare durable observations across
+your application builds. Run `just checked-mapping-adoption` to verify the
+current generation and Hole preservation workflow.
 
 A changed date domain, set equivalence, base16 interpretation, ID admission
 domain, binding direction, event shape, process identity, or workflow key is a
-semantic change. Version it, retain the old reader or replay-only path, and run
-`just replay-compatibility`; do not relabel it as a refactor.
+semantic change. Version the change and retain a reader for every wire form
+your application continues to support. Run `just current-replay-proof` for
+the Language 6 baseline and test your own migration against your data.
 
 ## Roll out readers before writers
 
@@ -177,14 +179,10 @@ location and names the supported alternative. Do not replace a rejection with
 opaque `Json` merely to make the check pass: that changes the claim from checked
 wire authority to an explicit unverified boundary.
 
-The committed release manifest reports four results independently. Package and
-language publication are eligible on repository evidence. An immutable
-baseline/candidate rehearsal also makes adoption for `mori://shinzui/rei`
-eligible, and proves retirement of exactly that consumer's obsolete `ActionId`
-mapped-opaque declaration in favor of the checked v5-or-v7 nominal path.
-Generic mapped-opaque support and every historical reader remain retained. The
-manifest performs no release, publication, consumer edit, deployment, or
-main-tree deletion.
+The 0.27.0.0 tag retains the original checked-mapping release manifest and
+the rehearsal for the `mori://shinzui/rei` ActionId migration. For adoption
+after the pre-1.0 compatibility cutoff, check each environment's data against
+the supported contract. [Pre-1.0 migration guide](migrating-keiro-pre-1.0-compatibility.md)
 
 
 ## Reusing a structural enum in guards

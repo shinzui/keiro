@@ -40,7 +40,6 @@ import Data.Aeson (object, (.=))
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Encoding qualified as Encoding
 import Data.Aeson.KeyMap qualified as KeyMap
-import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (mapMaybe)
@@ -57,7 +56,7 @@ import Keiro.EventStream.Validate (ValidatedEventStream, unvalidated)
 import Keiro.Inspection.Aggregate (hydrationSourceJson)
 import Keiro.Inspection.Cursor
 import Keiro.Prelude hiding ((.=))
-import Keiro.ProcessManager (DomainProcessManager, ProcessManager, deterministicCommandIdProbes, firstExistingEventId)
+import Keiro.ProcessManager (DomainProcessManager, ProcessManager, deterministicCommandId, eventAlreadyIn)
 import Keiro.ProcessManager.Provenance
 import Keiro.ProcessManager.Reaction (ReactiveProcessManager)
 import Keiro.Stream (Stream, StreamCategory, categoryName, categoryText)
@@ -289,9 +288,9 @@ inspectProcessManagerInstance inspector request correlation
       statuses <- maybe (pure []) (\record -> traverse (probe record) record.dispatched) provenance
       pure (LastReaction event.eventId event.eventType event.streamVersion event.globalPosition event.createdAt provenance sourceName statuses)
     probe record (index, target) = do
-      let probes = deterministicCommandIdProbes inspector.name correlation record.sourceEventId index
-      existing <- firstExistingEventId inspectionRunCommandOptions target probes
-      pure (DispatchedCommandStatus index target (fromMaybe (NonEmpty.head probes) existing) (maybe NotObserved (const EventPresent) existing))
+      let commandId = deterministicCommandId inspector.name correlation record.sourceEventId index
+      existing <- eventAlreadyIn inspectionRunCommandOptions target commandId
+      pure (DispatchedCommandStatus index target commandId (if existing then EventPresent else NotObserved))
 
 data InstanceListRequest = InstanceListRequest {pageSize :: !Int, after :: !(Maybe InspectionCursor)}
   deriving stock (Generic, Eq, Show)

@@ -13,6 +13,7 @@ import Control.Concurrent.MVar (MVar, modifyMVar, newEmptyMVar, newMVar, putMVar
 import Control.Concurrent.STM (atomically, putTMVar)
 import Control.Exception (AsyncException (..), ErrorCall, Exception, SomeException, displayException, evaluate, finally, throwIO, try)
 import Control.Monad (forM, forM_, replicateM_)
+import CurrentEventReplaySpec qualified
 import Data.Aeson (object, withObject, (.:), (.:?))
 import Data.Aeson qualified as Aeson
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -103,7 +104,6 @@ import Keiro.DeadLetter.Replay
     listSubscriptionDeadLetters,
     replaySubscriptionDeadLetters,
   )
-import Keiro.DeterministicId (deterministicIdProbes, identitySeedBytes, legacySeedBytes)
 import Keiro.EventStream (Terminality (..))
 import Keiro.EventStream qualified as EventStream
 import Keiro.EventStream.Validate
@@ -267,7 +267,6 @@ import Keiro.Test.Postgres
     withFreshStores2,
     withMigratedSuite,
   )
-import Keiro.Test.ReplayCompatibility qualified as ReplayEvidence
 import Keiro.Timer
 import Keiro.Timer qualified as Timer
 import Keiro.Wake
@@ -326,10 +325,6 @@ import Keiro.Workflow.Awakeable
     cancelAwakeable,
     signalAwakeable,
     signalAwakeableFrom,
-  )
-import Keiro.Workflow.Awakeable.Compatibility
-  ( generation0AwakeableId,
-    preUtf8Generation0AwakeableId,
   )
 import Keiro.Workflow.Awakeable.Schema qualified as Awk
 import Keiro.Workflow.Child
@@ -443,11 +438,9 @@ import OpenTelemetry.Util (appendOnlyBoundedCollectionValues)
 import Paths_keiro qualified as Package
 import PreCanonicalRecoverySpec qualified
 import PreimageSpec qualified
-import ProcessManagerReplayCompatibilitySpec qualified
 import ProjectionReplaySpec qualified
 import ReactionExample qualified
 import ReadModelSpec qualified
-import ReplayCompatibilitySpec qualified
 import Shibuya.Adapter (Adapter (..), AdapterTelemetry (traceCorrelation), TraceCorrelation (..), defaultAdapterTelemetry)
 import Shibuya.Adapter.Kiroku (defaultKirokuAdapterConfig, kirokuAdapter)
 import Shibuya.Core.Ack (AckDecision (..), DeadLetterReason (..), HaltReason (..), RetryDelay (..), deadLetterCodeText, deadLetterReasonCode, deadLetterReasonDetail, renderDeadLetterReason)
@@ -461,8 +454,8 @@ import System.Timeout (timeout)
 import Test.Hspec
 import VersionedRebuildSpec qualified
 import VersionedTargetPostgresSpec qualified
+import WorkflowContinuationSpec qualified
 import WorkflowInspectionSpec qualified
-import WorkflowReplayCompatibilitySpec qualified
 import "hasql-transaction" Hasql.Transaction qualified as Tx
 
 main :: IO ()
@@ -481,11 +474,10 @@ main = withMigratedSuite $ \fixture -> hspec $ do
   VersionedTargetPostgresSpec.spec fixture
   VersionedRebuildSpec.spec fixture
   PreCanonicalRecoverySpec.spec fixture
-  ProcessManagerReplayCompatibilitySpec.spec
   ProjectionReplaySpec.spec fixture
   ReadModelSpec.spec
-  ReplayCompatibilitySpec.spec fixture
-  WorkflowReplayCompatibilitySpec.spec fixture
+  CurrentEventReplaySpec.spec fixture
+  WorkflowContinuationSpec.spec fixture
 
   describe "catalog-fenced inline projections" $ around (withFreshResourceStore fixture) $ do
     it "rolls back the event append and target write while its group rebuilds" $ \(_storeHandle, StoreRunner runStore) -> do
@@ -4700,7 +4692,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
                 .~ "reaction-feasibility"
             runSilentBranch = do
               silent <- runner $ runDomainCommand sourceOptions feasibilityGateDomainHandler target (TryAccept 9)
-              probe <- runner $ firstExistingEventId sourceOptions targetName (witnessId :| [])
+              probe <- runner $ eventAlreadyIn sourceOptions targetName witnessId
               putMVar probeReady (silent, probe)
               takeMVar releaseTimer
               scheduled <- runner $ Store.runTransaction (scheduleTimerOnceTx request)
@@ -4710,7 +4702,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         case initial of
           Right (Right DomainCommandOutcome {decision = DomainNoOp "gate closed"}) -> pure ()
           other -> expectationFailure ("expected silent branch before probe, got " <> show other)
-        negativeProbe `shouldBe` Right Nothing
+        negativeProbe `shouldBe` Right False
         Right (Right _) <- runner $ runDomainCommand defaultRunCommandOptions feasibilityGateDomainHandler target OpenGate
         Right (Right DomainCommandOutcome {decision = DomainAccepted (GateAccepted 9 :| [])}) <-
           runner $ runDomainCommand sourceOptions feasibilityGateDomainHandler target (TryAccept 9)
@@ -4924,7 +4916,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       traverse (decodeRecorded feasibilityGateCodec) (Vector.toList events)
         `shouldBe` Right [GateOpened, GateAccepted 7]
 
-    it "compares cross-build partial recovery traces and locates changed command meaning" $ \(_storeHandle, StoreRunner runner) -> do
+    it "preserves current partial recovery traces and detects changed command meaning" $ \(_storeHandle, StoreRunner runner) -> do
       let sourceEvent = recordedFromEventId (EventId sampleUuid) (CounterAdded 1)
           runScenario correlation targetName timerId candidateAmount = do
             let target = stream targetName :: Stream FeasibilityGateCommand
@@ -4977,29 +4969,12 @@ main = withMigratedSuite $ \fixture -> hspec $ do
             let timerTrace = case timer of
                   Just row -> Text.pack (show (row ^. #status, row ^. #payload))
                   Nothing -> "missing"
-            pure
-              ReplayEvidence.Observation
-                { durableState =
-                    Map.fromList
-                      [ ("saga-events", Aeson.toJSON (map (Text.pack . show) decodedSaga)),
-                        ("target-events", Aeson.toJSON (map (Text.pack . show) decodedTarget)),
-                        ("timer-state", Aeson.toJSON timerTrace)
-                      ],
-                  continuations = [],
-                  durableIdentities =
-                    Map.fromList
-                      [ ("manager", "strict-target-reaction"),
-                        ("source-event", Text.pack (show (sourceEvent ^. #eventId))),
-                        ("target-occurrences", "logical-target:0,logical-target:1")
-                      ],
-                  freshAllocations = []
-                }
-      baseline <- runScenario "cross-build-baseline" "cross-build-target-baseline" (TimerId (UUID.fromWords 0 0 0 201)) 7
-      refactored <- runScenario "cross-build-refactored" "cross-build-target-refactored" (TimerId (UUID.fromWords 0 0 0 202)) 7
-      changed <- runScenario "cross-build-changed" "cross-build-target-changed" (TimerId (UUID.fromWords 0 0 0 203)) 8
-      ReplayEvidence.compareObservation "process/partial-recovery" baseline refactored `shouldBe` []
-      ReplayEvidence.compareObservation "process/partial-recovery" baseline changed
-        `shouldBe` [ReplayEvidence.ObservationMismatch "process/partial-recovery"]
+            pure (decodedSaga, decodedTarget, timerTrace)
+      baseline <- runScenario "current-trace-baseline" "current-trace-target-baseline" (TimerId (UUID.fromWords 0 0 0 201)) 7
+      refactored <- runScenario "current-trace-refactored" "current-trace-target-refactored" (TimerId (UUID.fromWords 0 0 0 202)) 7
+      changed <- runScenario "current-trace-changed" "current-trace-target-changed" (TimerId (UUID.fromWords 0 0 0 203)) 8
+      refactored `shouldBe` baseline
+      changed `shouldNotBe` baseline
 
     it "reconciles a concurrent target loser that rehydrates to a silent result" $ \(_storeHandle, StoreRunner runner) -> do
       arrivals <- newMVar (0 :: Int)
@@ -5768,15 +5743,15 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       Vector.length managerEvents `shouldBe` 1
       Vector.length targetEvents `shouldBe` 1
 
-    it "bridges a pre-UTF-8 process-manager state and command redelivery" $ \(storeHandle, StoreRunner _runner) -> do
+    it "deduplicates current UTF-8 process-manager state and command redelivery" $ \(storeHandle, StoreRunner _runner) -> do
       let sourceEvent = recordedFromEventId (EventId sampleUuid) (CounterAdded 9)
           correlationId = "\x4E2D\x6587-42"
           managerStreamName = StreamName "pm:counter-unicode"
           targetStreamName = StreamName "counter-target-unicode"
-          legacyManagerId = legacyDeterministicCommandId "unicode-pm" correlationId (sourceEvent ^. #eventId) (-1)
-          legacyCommandId = legacyDeterministicCommandId "unicode-pm" correlationId (sourceEvent ^. #eventId) 0
-      appendCounterEventWithId storeHandle managerStreamName legacyManagerId (CounterAdded 9)
-      appendCounterEventWithId storeHandle targetStreamName legacyCommandId (CounterAdded 9)
+          managerId = deterministicCommandId "unicode-pm" correlationId (sourceEvent ^. #eventId) (-1)
+          commandId = deterministicCommandId "unicode-pm" correlationId (sourceEvent ^. #eventId) 0
+      appendCounterEventWithId storeHandle managerStreamName managerId (CounterAdded 9)
+      appendCounterEventWithId storeHandle targetStreamName commandId (CounterAdded 9)
       Right (Right pmResult) <-
         _runner $
           runProcessManagerOnce defaultRunCommandOptions unicodeCounterProcessManager sourceEvent (CounterAdded 9)
@@ -5787,22 +5762,22 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         Vector.length managerEvents,
         Vector.length targetEvents
         )
-        `shouldBe` ( PMStateDuplicate legacyManagerId,
-                     [PMCommandDuplicate legacyCommandId],
+        `shouldBe` ( PMStateDuplicate managerId,
+                     [PMCommandDuplicate commandId],
                      1,
                      1
                    )
 
-    it "bridges a pre-UTF-8 domain process-manager state and command redelivery" $ \(storeHandle, StoreRunner _runner) -> do
+    it "deduplicates current UTF-8 domain process-manager state and command redelivery" $ \(storeHandle, StoreRunner _runner) -> do
       let sourceEvent = recordedFromEventId (EventId sampleUuid) (CounterAdded 9)
           correlationId = "\x4E2D\x6587-9"
           managerStreamName = StreamName ("domain-pm:" <> correlationId)
           targetStreamName = StreamName ("domain-pm-target:" <> correlationId <> ":0")
-          legacyManagerId = legacyDeterministicCommandId "domain-pm" correlationId (sourceEvent ^. #eventId) (-1)
-          legacyCommandId = legacyDeterministicCommandId "domain-pm" correlationId (sourceEvent ^. #eventId) 0
+          managerId = deterministicCommandId "domain-pm" correlationId (sourceEvent ^. #eventId) (-1)
+          commandId = deterministicCommandId "domain-pm" correlationId (sourceEvent ^. #eventId) 0
           input = DomainDispatchInput correlationId [CoordinatorAccept 9]
-      appendCounterEventWithId storeHandle managerStreamName legacyManagerId (CounterAdded 1)
-      appendCounterEventWithId storeHandle targetStreamName legacyCommandId (CounterAdded 9)
+      appendCounterEventWithId storeHandle managerStreamName managerId (CounterAdded 1)
+      appendCounterEventWithId storeHandle targetStreamName commandId (CounterAdded 9)
       Right (Right pmResult) <-
         _runner $
           runDomainProcessManagerOnce defaultRunCommandOptions domainProcessManager sourceEvent input
@@ -5813,8 +5788,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         Vector.length managerEvents,
         Vector.length targetEvents
         )
-        `shouldBe` ( PMStateDuplicate legacyManagerId,
-                     [DomainPMCommandDuplicate legacyCommandId],
+        `shouldBe` ( PMStateDuplicate managerId,
+                     [DomainPMCommandDuplicate commandId],
                      1,
                      1
                    )
@@ -6943,62 +6918,6 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         _runner $
           Store.readStreamForward targetStreamName (StreamVersion 0) 10
       Vector.length targetEvents `shouldBe` 1
-
-    it "dedups a pre-upgrade positional router dispatch during the transition" $ \(_storeHandle, StoreRunner _runner) -> do
-      Right () <-
-        _runner $
-          initializeRegisteredReadModel routerTargetsReadModel initializeRouterTargetsTable
-      Right () <-
-        _runner $
-          Store.runTransaction (Tx.statement ("g1", "transition-target") insertRouterTargetStmt)
-      let sourceEvent = recordedFromEventId (EventId sampleUuid) (CounterAdded 1)
-          legacyId = deterministicCommandId "demo-router" "g1" (sourceEvent ^. #eventId) 0
-          targetStreamName = StreamName "transition-target"
-      appendCounterEventWithId _storeHandle targetStreamName legacyId (CounterAdded 1)
-      result <-
-        _runner $
-          runRouterOnce defaultRunCommandOptions demoRouter sourceEvent (RouteGroup "g1")
-      case result of
-        Right (RouterResult [PMCommandDuplicate duplicateId]) ->
-          duplicateId `shouldBe` legacyId
-        other -> expectationFailure ("expected transition duplicate, got " <> show other)
-      Right targetEvents <-
-        _runner $
-          Store.readStreamForward targetStreamName (StreamVersion 0) 10
-      Vector.length targetEvents `shouldBe` 1
-
-    it "bridges a pre-UTF-8 positional router redelivery with a non-ASCII key" $ \(storeHandle, StoreRunner _runner) -> do
-      Right () <-
-        _runner $
-          initializeRegisteredReadModel routerTargetsReadModel initializeRouterTargetsTable
-      let correlationId = "g-\x4E2D\x6587"
-          targetStreamName = StreamName "transition-unicode-target"
-          sourceEvent = recordedFromEventId (EventId sampleUuid) (CounterAdded 1)
-          legacyId = legacyDeterministicCommandId "demo-router" correlationId (sourceEvent ^. #eventId) 0
-      Right () <-
-        _runner $
-          Store.runTransaction (Tx.statement (correlationId, "transition-unicode-target") insertRouterTargetStmt)
-      appendCounterEventWithId storeHandle targetStreamName legacyId (CounterAdded 1)
-      Right (RouterResult results) <-
-        _runner $
-          runRouterOnce defaultRunCommandOptions demoRouter sourceEvent (RouteGroup correlationId)
-      Right targetEvents <- _runner $ Store.readStreamForward targetStreamName (StreamVersion 0) 10
-      (results, Vector.length targetEvents)
-        `shouldBe` ([PMCommandDuplicate legacyId], 1)
-
-    it "bridges a pre-UTF-8 domain router redelivery with a non-ASCII key" $ \(storeHandle, StoreRunner _runner) -> do
-      let sourceEvent = recordedFromEventId (EventId sampleUuid) (CounterAdded 9)
-          correlationId = "\x4E2D\x6587-9"
-          targetStreamName = StreamName ("domain-router-target:" <> correlationId <> ":0")
-          legacyId = legacyDeterministicCommandId "domain-router" correlationId (sourceEvent ^. #eventId) 0
-          input = DomainDispatchInput correlationId [CoordinatorAccept 9]
-      appendCounterEventWithId storeHandle targetStreamName legacyId (CounterAdded 9)
-      Right (DomainRouterResult results) <-
-        _runner $
-          runDomainRouterOnce defaultRunCommandOptions domainRouter sourceEvent input
-      Right targetEvents <- _runner $ Store.readStreamForward targetStreamName (StreamVersion 0) 10
-      (results, Vector.length targetEvents)
-        `shouldBe` ([DomainPMCommandDuplicate legacyId], 1)
 
   describe "Keiro.Timer foreground consumer"
     $ around
@@ -13356,7 +13275,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
           appendJournalEntry name wid (StepRecorded "awk:first" (toJSON ()) gateAt)
       -- Register one pending awakeable (independent of the suspended workflow's
       -- own await) so the pending gauge has something to count.
-      let aid = awakeableIdToUuid (generation0AwakeableId (WorkflowName "ext") (WorkflowId "1") "cb")
+      let aid = sampleUuid
       Right () <-
         Store.runStoreIO storeHandle $ Store.runTransaction $ Awk.registerAwakeableTx aid "ext" "1"
       -- One resume pass with metrics threaded through the run options.
@@ -13463,19 +13382,23 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       deterministicJournalId name wid 0 (sleepStepName (StepName "cool"))
         `shouldBe` EventId (uuidLiteral "e3a009bd-f287-5331-9f72-8e273f0040cf")
 
-    it "freezes the ASCII sleep, awakeable, and process-manager ids" $ do
+    it "freezes the ASCII sleep and process-manager ids" $ do
       sleepTimerId name wid 0 "sleep:cool"
         `shouldBe` TimerId (uuidLiteral "cfebe58e-b34c-5031-af98-18e71e6f4cfa")
       sleepTimerId name wid 1 "sleep:cool"
         `shouldBe` TimerId (uuidLiteral "e9696450-3993-59da-902e-4e5ebcfd1ab0")
       sleepTimerId name wid 2 "sleep:cool"
         `shouldBe` TimerId (uuidLiteral "6affc998-5cf2-51d0-9bbb-22e792581433")
-      generation0AwakeableId name wid "approval"
-        `shouldBe` AwakeableId (uuidLiteral "f677231c-8a27-51b6-9a5e-69015262b26f")
       deterministicCommandId "counter-pm" "order-1" sourceEventId 0
         `shouldBe` EventId (uuidLiteral "ff20892c-6665-5e92-8c99-d1569d2ce629")
       deterministicCommandId "counter-pm" "order-1" sourceEventId (-1)
         `shouldBe` EventId (uuidLiteral "4f3aa6bc-b12c-5dae-8eb5-81f6364f41ef")
+
+    it "freezes UTF-8 positional process-manager identities" $ do
+      deterministicCommandId "counter-pm" "\x4E2D\x6587" sourceEventId 0
+        `shouldBe` EventId (uuidLiteral "637ed2e5-eb57-5e63-83de-9d5fb5b881ca")
+      deterministicCommandId "counter-pm" "\x4E2D\x6587" sourceEventId (-1)
+        `shouldBe` EventId (uuidLiteral "9e5481be-a1d6-501b-aa16-f053a918da6f")
 
     it "freezes target-keyed process-reaction ids and their byte preimage" $ do
       let asciiId =
@@ -13522,8 +13445,6 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         `shouldNotBe` deterministicJournalId name wid 0 "\x2E2D\x2587"
       sleepTimerId name wid 0 "\x0101"
         `shouldNotBe` sleepTimerId name wid 0 "\SOH"
-      generation0AwakeableId name wid "\x0101"
-        `shouldNotBe` generation0AwakeableId name wid "\SOH"
       deterministicCommandId "counter-pm" "\x0101" sourceEventId 0
         `shouldNotBe` deterministicCommandId "counter-pm" "\SOH" sourceEventId 0
 
@@ -13553,98 +13474,6 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         firstRecorded `shouldBe` True
         Right secondRecorded <- Store.runStoreIO storeHandle $ stepExists wfName wfId 0 "\SOH"
         secondRecorded `shouldBe` True
-
-  describe "Keiro deterministic id legacy-encoding bridge" $ do
-    -- These values were captured by running the pre-UTF-8 implementation at
-    -- 7d7a200b in an isolated worktree. Do not regenerate them from the bridge
-    -- implementation: they are the independent evidence that it reproduces
-    -- deployed identity.
-    let sourceEventId = EventId (uuidLiteral "3f2504e0-4f89-51d3-9a0c-0305e82c3301")
-        name = WorkflowName "legacy-awake"
-        wid = WorkflowId "la-1"
-
-    it "reproduces every captured process-manager command id" $ do
-      let commandGoldens =
-            [ ("order-1", 0, "ff20892c-6665-5e92-8c99-d1569d2ce629"),
-              ("order-1", -1, "4f3aa6bc-b12c-5dae-8eb5-81f6364f41ef"),
-              ("Jos\x00E9", 0, "78cbd6e1-c15f-58c3-be0e-14c861de6c85"),
-              ("\x4E2D\x6587", 0, "58e6ef7b-a2c9-5e46-b580-db8df2ce72c7"),
-              ("\x4E2D\x6587", -1, "f276cf1b-0f5c-5427-a27a-f6d4ad2ca577"),
-              ("\x1F600", 0, "ddc163fc-3563-5ae6-a7f8-fbe1af2712b2"),
-              ("\x0101", 0, "cfa5de78-8cc7-5eb2-8edd-da847221541d"),
-              ("\SOH", 0, "cfa5de78-8cc7-5eb2-8edd-da847221541d"),
-              ("\x0169ser", 0, "4fb869b4-d5b7-5c99-8c5d-c4552c5d4115"),
-              ("iser", 0, "4fb869b4-d5b7-5c99-8c5d-c4552c5d4115")
-            ]
-      for_ commandGoldens $ \(correlation, emitIndex, golden) ->
-        legacyDeterministicCommandId "counter-pm" correlation sourceEventId emitIndex
-          `shouldBe` EventId (uuidLiteral golden)
-      legacyDeterministicCommandId "demo-router" "g-\x4E2D\x6587" sourceEventId 0
-        `shouldBe` EventId (uuidLiteral "379ebaad-62e1-5265-9605-340789ae6af7")
-
-    it "reproduces every captured deterministic awakeable id" $ do
-      preUtf8Generation0AwakeableId name wid "\x627F\x8A8D"
-        `shouldBe` AwakeableId (uuidLiteral "c4eb4dfa-4108-577d-8e92-84edb337a48b")
-      preUtf8Generation0AwakeableId name wid "caf\x00E9"
-        `shouldBe` AwakeableId (uuidLiteral "446e5258-0697-525d-af06-0c2c3911ded7")
-      preUtf8Generation0AwakeableId name wid "\x4E2D"
-        `shouldBe` AwakeableId (uuidLiteral "7b252ef4-c7c0-579e-8f15-8f26c73196de")
-      preUtf8Generation0AwakeableId name wid "-"
-        `shouldBe` AwakeableId (uuidLiteral "7b252ef4-c7c0-579e-8f15-8f26c73196de")
-
-    it "keeps ASCII identity stable and moves every non-ASCII capture" $ do
-      legacyDeterministicCommandId "counter-pm" "order-1" sourceEventId 0
-        `shouldBe` deterministicCommandId "counter-pm" "order-1" sourceEventId 0
-      legacyDeterministicCommandId "counter-pm" "\SOH" sourceEventId 0
-        `shouldBe` deterministicCommandId "counter-pm" "\SOH" sourceEventId 0
-      legacyDeterministicCommandId "counter-pm" "iser" sourceEventId 0
-        `shouldBe` deterministicCommandId "counter-pm" "iser" sourceEventId 0
-      for_ ["Jos\x00E9", "\x4E2D\x6587", "\x1F600", "\x0101", "\x0169ser"] $ \correlation ->
-        legacyDeterministicCommandId "counter-pm" correlation sourceEventId 0
-          `shouldNotBe` deterministicCommandId "counter-pm" correlation sourceEventId 0
-      legacyDeterministicCommandId "counter-pm" "\x4E2D\x6587" sourceEventId (-1)
-        `shouldNotBe` deterministicCommandId "counter-pm" "\x4E2D\x6587" sourceEventId (-1)
-      preUtf8Generation0AwakeableId name wid "legacy"
-        `shouldBe` generation0AwakeableId name wid "legacy"
-      preUtf8Generation0AwakeableId name wid "-"
-        `shouldBe` generation0AwakeableId name wid "-"
-      for_ ["\x627F\x8A8D", "caf\x00E9", "\x4E2D"] $ \label ->
-        preUtf8Generation0AwakeableId name wid label
-          `shouldNotBe` generation0AwakeableId name wid label
-
-    it "documents the historical truncation collisions and their UTF-8 separation" $ do
-      legacyDeterministicCommandId "counter-pm" "\x0101" sourceEventId 0
-        `shouldBe` legacyDeterministicCommandId "counter-pm" "\SOH" sourceEventId 0
-      deterministicCommandId "counter-pm" "\x0101" sourceEventId 0
-        `shouldNotBe` deterministicCommandId "counter-pm" "\SOH" sourceEventId 0
-      legacyDeterministicCommandId "counter-pm" "\x0169ser" sourceEventId 0
-        `shouldBe` legacyDeterministicCommandId "counter-pm" "iser" sourceEventId 0
-      deterministicCommandId "counter-pm" "\x0169ser" sourceEventId 0
-        `shouldNotBe` deterministicCommandId "counter-pm" "iser" sourceEventId 0
-      preUtf8Generation0AwakeableId name wid "\x4E2D"
-        `shouldBe` preUtf8Generation0AwakeableId name wid "-"
-      generation0AwakeableId name wid "\x4E2D"
-        `shouldNotBe` generation0AwakeableId name wid "-"
-
-    it "adds a legacy command probe only when the seed moved" $ do
-      NonEmpty.toList (deterministicCommandIdProbes "counter-pm" "order-1" sourceEventId 0)
-        `shouldBe` [deterministicCommandId "counter-pm" "order-1" sourceEventId 0]
-      NonEmpty.toList (deterministicCommandIdProbes "counter-pm" "\x4E2D\x6587" sourceEventId 0)
-        `shouldBe` [ deterministicCommandId "counter-pm" "\x4E2D\x6587" sourceEventId 0,
-                     legacyDeterministicCommandId "counter-pm" "\x4E2D\x6587" sourceEventId 0
-                   ]
-
-    it "builds one current probe for an ASCII seed" $ do
-      let seed = "keiro:probe:ascii"
-      NonEmpty.toList (deterministicIdProbes seed)
-        `shouldBe` [UUID.V5.generateNamed UUID.V5.namespaceURL (identitySeedBytes seed)]
-
-    it "orders the current and legacy probes for a non-ASCII seed" $ do
-      let seed = "keiro:probe:\x4E2D"
-      NonEmpty.toList (deterministicIdProbes seed)
-        `shouldBe` [ UUID.V5.generateNamed UUID.V5.namespaceURL (identitySeedBytes seed),
-                     UUID.V5.generateNamed UUID.V5.namespaceURL (legacySeedBytes seed)
-                   ]
 
   describe "Keiro.Workflow.Sleep" $ do
     -- Pure (no-DB) checks of the id/payload/step-name helpers.
@@ -14582,20 +14411,10 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       delivered `shouldBe` False
 
   describe "Keiro.Workflow.Awakeable" $ do
-    -- Pure (no-DB) check of the frozen generation-0 compatibility derivation.
-    it "reproduces a stable, label-sensitive generation-0 AwakeableId" $ do
-      let aid1 = generation0AwakeableId (WorkflowName "w") (WorkflowId "1") "approval"
-          aid2 = generation0AwakeableId (WorkflowName "w") (WorkflowId "1") "approval"
-          aidOther = generation0AwakeableId (WorkflowName "w") (WorkflowId "1") "other"
-          awakeableGolden = uuidLiteral "ccaeaf74-3ffe-5ea5-a118-a3441a95c279"
-      aid1 `shouldBe` aid2
-      (aid1 == aidOther) `shouldBe` False
-      aid1 `shouldBe` AwakeableId awakeableGolden
-
     around (withFreshStore fixture) $ do
       it "schema: registers, completes once (idempotent), cancels, and counts pending rows" $ \storeHandle -> do
-        let aidA = awakeableIdToUuid (generation0AwakeableId (WorkflowName "sch") (WorkflowId "1") "a")
-            aidB = awakeableIdToUuid (generation0AwakeableId (WorkflowName "sch") (WorkflowId "1") "b")
+        let aidA = sampleUuid
+            aidB = sampleUuid2
         now <- getCurrentTime
         Right () <- Store.runStoreIO storeHandle $ Store.runTransaction $ do
           Awk.registerAwakeableTx aidA "sch" "1"
@@ -14779,7 +14598,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         aidRef <- newIORef Nothing
         let name = WorkflowName "fresh-awake"
             wid = WorkflowId "fa-1"
-            forged = generation0AwakeableId name wid "approval"
+            forged = AwakeableId (uuidLiteral "5ef005d1-ca52-5ba4-b14e-12a113fcacaa")
         Right Suspended <- Store.runStoreIO storeHandle $ runWorkflow name wid (approvalFlowWithId aidRef)
         real <- readRequiredAwakeableId aidRef
         real `shouldNotBe` forged
@@ -14792,36 +14611,35 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         completed <- Store.runStoreIO storeHandle $ runWorkflow name wid (approvalFlowWithId aidRef)
         completed `shouldBe` Right (Completed "ok!")
 
-      it "adopts a generation-0 legacy deterministic row" $ \storeHandle -> do
+      it "allocates a fresh id despite a seeded generation-0 deterministic row" $ \storeHandle -> do
         aidRef <- newIORef Nothing
         let name = WorkflowName "legacy-awake"
             wid = WorkflowId "la-1"
-            legacy = generation0AwakeableId name wid "approval"
+            legacy = AwakeableId (uuidLiteral "0bc7bfd8-365e-59ba-8f57-023bb0e4c101")
         Right () <-
           Store.runStoreIO storeHandle $
             Store.runTransaction $
               Awk.registerAwakeableTx (awakeableIdToUuid legacy) (unWorkflowName name) (unWorkflowId wid)
         Right Suspended <- Store.runStoreIO storeHandle $ runWorkflow name wid (approvalFlowWithId aidRef)
-        adopted <- readRequiredAwakeableId aidRef
-        adopted `shouldBe` legacy
-        Right True <- Store.runStoreIO storeHandle $ signalAwakeable legacy ("ok" :: Text)
+        allocated <- readRequiredAwakeableId aidRef
+        allocated `shouldNotBe` legacy
+        Right True <- Store.runStoreIO storeHandle $ signalAwakeable allocated ("ok" :: Text)
         completed <- Store.runStoreIO storeHandle $ runWorkflow name wid (approvalFlowWithId aidRef)
         completed `shouldBe` Right (Completed "ok!")
 
-      it "adopts a pre-UTF-8 generation-0 row for a non-ASCII label" $ \storeHandle -> do
+      it "allocates a fresh id despite a seeded pre-UTF-8 row" $ \storeHandle -> do
         aidRef <- newIORef Nothing
         let name = WorkflowName "legacy-awake"
             wid = WorkflowId "la-1"
             legacy = AwakeableId (uuidLiteral "c4eb4dfa-4108-577d-8e92-84edb337a48b")
-        preUtf8Generation0AwakeableId name wid "\x627F\x8A8D" `shouldBe` legacy
         Right () <-
           Store.runStoreIO storeHandle $
             Store.runTransaction $
               Awk.registerAwakeableTx (awakeableIdToUuid legacy) (unWorkflowName name) (unWorkflowId wid)
         Right Suspended <- Store.runStoreIO storeHandle $ runWorkflow name wid (unicodeApprovalFlowWithId aidRef)
-        adopted <- readRequiredAwakeableId aidRef
-        adopted `shouldBe` legacy
-        Right True <- Store.runStoreIO storeHandle $ signalAwakeable legacy ("ok" :: Text)
+        allocated <- readRequiredAwakeableId aidRef
+        allocated `shouldNotBe` legacy
+        Right True <- Store.runStoreIO storeHandle $ signalAwakeable allocated ("ok" :: Text)
         completed <- Store.runStoreIO storeHandle $ runWorkflow name wid (unicodeApprovalFlowWithId aidRef)
         completed `shouldBe` Right (Completed "ok!")
 

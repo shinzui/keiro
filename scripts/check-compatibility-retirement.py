@@ -13,7 +13,6 @@ from typing import Any
 
 SCHEMA = "keiro.compatibility-retirement/v1"
 CORPUS = Path("keiro-dsl/test/conformance-baseline.json")
-CHECKED_MAPPING = Path("keiro-dsl/test/fixtures/checked-mapping-replay-workspace/release-manifest.json")
 PREAMBLE = re.compile(r"^\s*language[ \t]+keiro-dsl[ \t]+([0-9]+)\s*(?:#.*)?$")
 # Only literal source starts are discoverable. Dynamically constructed inputs
 # need a named coverage entry identifying their owner and language selection.
@@ -166,8 +165,8 @@ def validate(manifest: dict[str, Any], root: Path, phase: str) -> list[str]:
     entries = manifest["implementations"]
     retained = {
         (entry["path"], entry["anchor"])
-        for entry in json.loads((root / CHECKED_MAPPING).read_text())["retainedImplementations"]
-    } if (root / CHECKED_MAPPING).is_file() else set()
+        for entry in manifest["priorCheckedMappingImplementations"]
+    }
     classified = {(entry["path"], entry["anchor"]) for row in entries for entry in row.get("checkedMapping", [])}
     for path, anchor in sorted(retained - classified):
         errors.append(f"unclassified checked-mapping reader: {path} ({anchor})")

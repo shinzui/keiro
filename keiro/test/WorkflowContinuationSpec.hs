@@ -5,7 +5,7 @@
 {-# LANGUAGE TypeApplications #-}
 {-# LANGUAGE TypeOperators #-}
 
-module WorkflowReplayCompatibilitySpec
+module WorkflowContinuationSpec
   ( spec,
   )
 where
@@ -24,7 +24,7 @@ import Kiroku.Store qualified as Store
 import Test.Hspec
 
 spec :: Fixture -> Spec
-spec fixture = describe "cross-version workflow replay compatibility" $ around (withFreshStore fixture) do
+spec fixture = describe "current workflow continuation" $ around (withFreshStore fixture) do
   it "continues a captured prefix under a source-only refactor without repeating its effect" $ \store -> do
     baselineEffects <- newIORef (0 :: Int)
     candidateEffects <- newIORef (0 :: Int)

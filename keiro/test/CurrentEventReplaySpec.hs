@@ -3,7 +3,7 @@
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
 
-module ReplayCompatibilitySpec
+module CurrentEventReplaySpec
   ( spec,
   )
 where
@@ -12,24 +12,22 @@ import Data.Aeson (Value, object, withObject, (.:))
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Types (parseEither)
 import Data.List.NonEmpty (NonEmpty (..))
-import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Vector qualified as Vector
 import Keiro.Codec
 import Keiro.Test.Postgres (Fixture, withFreshStore)
-import Keiro.Test.ReplayCompatibility
 import Kiroku.Store qualified as Store
 import Kiroku.Store.Types (ExpectedVersion (..), StreamName (..), StreamVersion (..))
 import Test.Hspec
 
 spec :: Fixture -> Spec
 spec fixture = do
-  describe "serialized aggregate replay compatibility" $ around (withFreshStore fixture) do
-    it "crosses the PostgreSQL event envelope before candidate decoding" $ \store -> do
+  describe "current serialized aggregate replay" $ around (withFreshStore fixture) do
+    it "writes and decodes the current envelope through PostgreSQL" $ \store -> do
       encoded <- shouldBeRight (encodeForAppend baselineCodec (WordHead 7))
-      Right _ <- Store.runStoreIO store (Store.appendToStream (StreamName "replay-compatibility-aggregate") NoStream [encoded])
-      Right stored <- Store.runStoreIO store (Store.readStreamForward (StreamName "replay-compatibility-aggregate") (StreamVersion 0) 10)
+      Right _ <- Store.runStoreIO store (Store.appendToStream (StreamName "current-event-replay") NoStream [encoded])
+      Right stored <- Store.runStoreIO store (Store.readStreamForward (StreamName "current-event-replay") (StreamVersion 0) 10)
       case Vector.toList stored of
         [recorded] -> do
           decodeRecorded baselineCodec recorded `shouldBe` Right (WordHead 7)
@@ -50,14 +48,6 @@ spec fixture = do
       observeChangedWrite complete `shouldNotBe` observeCompletePrefix complete
       observeRetiredInverse complete `shouldBe` Left "WordHead inverse is unavailable"
       observeCompletePrefix [WordTail 3] `shouldBe` Left "transition word lost its head"
-
-    it "turns a semantic prefix drift into a compatibility failure" do
-      let baselineObservation = observationFor 5
-          candidateObservation = observationFor 6
-          oldReport = reportFor BaselineCapture baselineObservation
-          newReport = reportFor CandidateCapture candidateObservation
-      validateCompatibility prefixInventory oldReport newReport
-        `shouldContain` [ObservationMismatch "aggregate/word/prefix-1"]
 
 data WordEvent = WordHead Int | WordTail Int
   deriving stock (Eq, Show)
@@ -121,50 +111,6 @@ observeRetiredInverse events
   where
     isHead WordHead {} = True
     isHead WordTail {} = False
-
-prefixCase :: RequiredCase
-prefixCase = RequiredCase "aggregate/word/prefix-1" SemanticEquivalence prefixSurface
-
-prefixSurface :: PersistedSurface
-prefixSurface = PersistedSurface "aggregate-stream" "word" "WordHead+WordTail:v1"
-
-prefixBuildPair :: BuildPair
-prefixBuildPair =
-  BuildPair
-    { baseline = BuildIdentity "baseline" "language-v5" "runtime-v1" "plan-a",
-      candidate = BuildIdentity "candidate" "language-v5" "runtime-v1" "plan-b"
-    }
-
-prefixInventory :: EvidenceInventory
-prefixInventory =
-  EvidenceInventory
-    inventoryVersionV1
-    "prefix-inventory"
-    prefixBuildPair
-    [ InventoryContribution source applicability cases
-    | source <- inventorySourcesV1,
-      let applicable = source == BaselinePersistedSurfaces,
-      let applicability = if applicable then Applicable else NotApplicable "fixture does not exercise this source",
-      let cases = if applicable then [prefixCase] else []
-    ]
-
-observationFor :: Int -> Observation
-observationFor total = Observation (Map.fromList [("total", Aeson.toJSON total)]) [] Map.empty []
-
-reportFor :: CaptureRole -> Observation -> CaptureReport
-reportFor role observation =
-  CaptureReport
-    { reportVersion = reportVersionV1,
-      role,
-      buildPair = prefixBuildPair,
-      inventoryId = "prefix-inventory",
-      corpusHash = "prefix-corpus",
-      observationContractVersion = "word-observation/v1",
-      highWaterMarks = [HighWaterMark "word-1" 2],
-      selectedSurfaces = [prefixSurface],
-      determinismInputs = DeterminismInputs "fixed-clock" "fixed-randomness" "responses" "failures",
-      results = [CaseResult prefixCase Passed (Just observation)]
-    }
 
 shouldBeRight :: (Show error) => Either error value -> IO value
 shouldBeRight = either (\problem -> expectationFailure (show problem) >> fail "unreachable") pure

@@ -78,7 +78,6 @@ COMMON_TIMED = [
           role="timed", locked=True),
     phase("mapped-register-construction-proof",
           ["bash", "keiro-dsl/test/mapped-register-construction-mutation-test.sh"], role="timed", locked=True),
-    phase("replay-compatibility", ["just", "replay-compatibility"], role="timed"),
 ]
 
 

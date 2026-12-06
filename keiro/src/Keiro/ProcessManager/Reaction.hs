@@ -48,7 +48,6 @@ import Data.ByteString qualified as ByteString
 import Data.ByteString.Char8 qualified as ByteString.Char8
 import Data.Coerce (coerce)
 import Data.List qualified as List
-import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as Text
 import Data.Text.Encoding qualified as Text.Encoding
@@ -82,9 +81,9 @@ import Keiro.ProcessManager
     ackForCommandError,
     decideForFailures,
     defaultWorkerOptions,
-    deterministicCommandIdProbes,
+    deterministicCommandId,
     dispatchDeduplicatedCommand,
-    firstExistingEventId,
+    eventAlreadyIn,
   )
 import Keiro.Projection (InlineProjection, runCommandWithProjections)
 import Keiro.Stream (Stream)
@@ -286,10 +285,10 @@ runReactiveProcessManagerEngine reducer options manager sourceEvent input =
       timers <- runTimerPhase (options ^. #tracer) unconditional
       finish ReactionNotAdvanced timers unconditional
     AdvanceReaction sagaCommand unconditional acceptedOnly -> do
-      existing <- firstExistingEventId options sagaStreamName managerProbes
-      case existing of
-        Just matchedId -> recoverAndFinish matchedId (unconditional <> acceptedOnly)
-        Nothing -> do
+      alreadyAppended <- eventAlreadyIn options sagaStreamName managerId
+      if alreadyAppended
+        then recoverAndFinish managerId (unconditional <> acceptedOnly)
+        else do
           creation <- timerPhaseContext (options ^. #tracer) (unconditional <> acceptedOnly)
           outcome <-
             runDomainCommandWithSqlEvents
@@ -300,19 +299,19 @@ runReactiveProcessManagerEngine reducer options manager sourceEvent input =
               (\_ _ -> runTimerPhaseTx creation (unconditional <> acceptedOnly))
           case outcome of
             Left commandError -> do
-              raced <- firstExistingEventId options sagaStreamName managerProbes
-              case raced of
-                Just matchedId -> recoverAndFinish matchedId (unconditional <> acceptedOnly)
-                Nothing -> pure (Left (ReactionCommandFailed commandError))
+              raced <- eventAlreadyIn options sagaStreamName managerId
+              if raced
+                then recoverAndFinish managerId (unconditional <> acceptedOnly)
+                else pure (Left (ReactionCommandFailed commandError))
             Right (domainOutcome@DomainCommandOutcome {decision = DomainAccepted {}}, Just timers) ->
               finish (ReactionEvaluated domainOutcome) timers (unconditional <> acceptedOnly)
             Right (DomainCommandOutcome {decision = DomainAccepted {}}, Nothing) ->
               Prelude.error "runReactiveProcessManagerOnce: accepted append omitted timer callback result"
             Right (domainOutcome, Nothing) -> do
-              raced <- firstExistingEventId options sagaStreamName managerProbes
-              case raced of
-                Just matchedId -> recoverAndFinish matchedId (unconditional <> acceptedOnly)
-                Nothing -> do
+              raced <- eventAlreadyIn options sagaStreamName managerId
+              if raced
+                then recoverAndFinish managerId (unconditional <> acceptedOnly)
+                else do
                   timers <- runTimerPhase (options ^. #tracer) unconditional
                   finish (ReactionEvaluated domainOutcome) timers unconditional
             Right (_, Just _) ->
@@ -323,8 +322,7 @@ runReactiveProcessManagerEngine reducer options manager sourceEvent input =
     sagaStream = (manager ^. #streamFor) correlationId
     sagaEventStream = (manager ^. #sagaHandler) ^. #eventStream
     sagaStreamName = ((unvalidated sagaEventStream) ^. #resolveStreamName) sagaStream
-    managerProbes = deterministicCommandIdProbes (manager ^. #name) correlationId sourceId (-1)
-    managerId = NonEmpty.head managerProbes
+    managerId = deterministicCommandId (manager ^. #name) correlationId sourceId (-1)
     managerOptions = options & #eventIds .~ [managerId]
 
     recoverAndFinish matchedId selected = do
@@ -676,7 +674,7 @@ dispatchReactionCommandsWith reduce initial options manager correlationId source
         dispatchDeduplicatedCommand
           options
           targetName
-          (commandId :| [])
+          commandId
           PMCommandDuplicate
           (PMCommandFailed targetName)
           PMCommandAppended
@@ -694,8 +692,8 @@ dispatchReactionCommandsWith reduce initial options manager correlationId source
         _ -> pure dispatchedInitial
       where
         reconcile preserved = do
-          raced <- firstExistingEventId options targetName (commandId :| [])
-          pure (maybe preserved PMCommandDuplicate raced)
+          raced <- eventAlreadyIn options targetName commandId
+          pure (if raced then PMCommandDuplicate commandId else preserved)
 
     retarget :: Stream targetCi -> Stream (EventStream targetPhi targetRs targetState targetCi targetCo)
     retarget = coerce

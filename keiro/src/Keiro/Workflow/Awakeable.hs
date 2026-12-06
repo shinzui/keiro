@@ -72,7 +72,6 @@ module Keiro.Workflow.Awakeable
 where
 
 import Control.Exception (Exception)
-import Data.List.NonEmpty qualified as NonEmpty
 import Data.Text qualified as Text
 import Data.UUID (UUID)
 import Data.UUID qualified as UUID
@@ -94,13 +93,11 @@ import Keiro.Workflow
     awakeableAllocStepPrefix,
     awakeableStepPrefix,
     currentGeneration,
-    currentRunGeneration,
     currentWorkflow,
     currentWorkflowTracer,
     freshOrdinal,
     step,
   )
-import Keiro.Workflow.Awakeable.Internal.Identity (generation0AwakeableUuidProbes)
 import Keiro.Workflow.Awakeable.Schema
   ( AwakeableRow,
     AwakeableStatus (..),
@@ -122,11 +119,8 @@ import "hasql-transaction" Hasql.Transaction qualified as Tx
 -- ---------------------------------------------------------------------------
 
 -- | The opaque id of an awakeable. New allocations are random and journaled by
--- 'awakeableNamed'. Frozen generation-0 probes live in the explicitly named
--- "Keiro.Workflow.Awakeable.Compatibility" module. The @ToJSON@\/@FromJSON@
--- instances are over the
--- inner UUID, so the workflow journal can replay the id and webhook payloads may
--- carry it.
+-- 'awakeableNamed'. The @ToJSON@\/@FromJSON@ instances are over the inner
+-- UUID so the workflow journal can replay the id and webhook payloads can carry it.
 newtype AwakeableId = AwakeableId UUID
   deriving stock (Eq, Show, Generic)
   deriving newtype (ToJSON, FromJSON)
@@ -184,10 +178,9 @@ awakeableNamed ::
   Eff es (AwakeableId, Eff es a)
 awakeableNamed (StepName label) = do
   (name, wid) <- currentWorkflow
-  gen <- currentRunGeneration
   aid <-
     step (StepName (awakeableAllocStepPrefix <> label)) $ do
-      allocated <- allocateAwakeableId name wid gen label
+      allocated <- AwakeableId <$> liftIO UUID.V4.nextRandom
       runTransaction $
         registerAwakeableTx
           (awakeableIdToUuid allocated)
@@ -197,26 +190,6 @@ awakeableNamed (StepName label) = do
   let stepNm = StepName (awakeableStepPrefix <> awakeableIdText aid)
       await = awaitCancellable name wid aid stepNm
   pure (aid, await)
-
-allocateAwakeableId ::
-  (Store :> es, IOE :> es) =>
-  WorkflowName ->
-  WorkflowId ->
-  Int ->
-  Text ->
-  Eff es AwakeableId
-allocateAwakeableId name wid gen label
-  | gen <= 0 = adopt (NonEmpty.toList probes)
-  | otherwise = freshAwakeableId
-  where
-    probes = fmap AwakeableId (generation0AwakeableUuidProbes name wid label)
-    freshAwakeableId = AwakeableId <$> liftIO UUID.V4.nextRandom
-    adopt [] = freshAwakeableId
-    adopt (candidate : rest) = do
-      row <- lookupAwakeable (awakeableIdToUuid candidate)
-      case row of
-        Just _ -> pure candidate
-        Nothing -> adopt rest
 
 -- | Allocate an awakeable under an ordinal label (the @N@th awakeable in a run
 -- becomes @ord:N@). Convenient, but its determinism is __conditional__: adding or

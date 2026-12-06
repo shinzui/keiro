@@ -1,7 +1,6 @@
 module Main (main) where
 
 import Conformance.BareContainers.Domain
-import Conformance.BareContainers.Historical (historicalMaybeTextCodec)
 import Control.Monad (forM_, unless)
 import Data.Aeson (Value (..), object, (.=))
 import Data.Aeson qualified as Aeson
@@ -18,20 +17,14 @@ import Generated.BareContainers.BareStore.Codec
 import Generated.BareContainers.BareStore.Domain
 import Generated.BareContainers.BareStore.Harness (harnessAssertions)
 import Generated.BareContainers.Nominals (parseItemId)
-import Generated.BareContainers.Structural.CodecCompare.MaybeText (compareWithHistorical)
 import Generated.BareContainers.StructuralConformance (structuralConformanceAssertions)
 import Keiro.Codec (eventType)
-import Keiro.Dsl.CodecCompare (reportSucceeded)
 import Keiro.PGMQ.Codec (JobCodec (..))
 import Keiro.PGMQ.Job (JobOrdering (FifoHeads), JobTuning (ordering), defaultJobTuning)
 import System.Exit (exitFailure)
 
 main :: IO ()
 main = do
-  comparison <-
-    compareWithHistorical
-      historicalMaybeTextCodec
-      "test/conformance-bare-containers/fixtures/codec-compare"
   let assertions =
         [("structural/" <> label, passed) | (label, passed) <- structuralConformanceAssertions]
           <> harnessAssertions
@@ -41,8 +34,7 @@ main = do
                ("missing optional alias fields apply their declared defaults", missingAliasDefaults),
                ("root optional mapped event fields treat omission and null alike", rootOptionalAbsenceEquivalence),
                ("non-optional mapped event fields still reject omission", nonOptionalRootStrict),
-               ("query aliases preserve bare domain types", queryAliasAgreement),
-               ("historical opaque MaybeText codec has parity with the generated codec", reportSucceeded comparison)
+               ("query aliases preserve bare domain types", queryAliasAgreement)
              ]
           <> queueAssertions
   forM_ assertions $ \(label, passed) ->

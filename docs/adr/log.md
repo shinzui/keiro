@@ -1,6 +1,9 @@
 # Bundle Update Log
 
 ## 2026-12-06
+
+* **Update**: ADR-24 records the retirement of historical dispatch probes and deterministic awakeable adoption.
+
 * **Update**: Require arming generation on workflow-sleep payloads after the compatibility cutoff
 
 ## 2026-12-05

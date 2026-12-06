@@ -19,7 +19,7 @@ verify:
 # so a stale inventory or an invalid document fails before the long Haskell
 # build and test run instead of after it.
 [private]
-_verify: release-static mapped-structural-enum-equality-proof consumer-enum-literal-proof mapped-register-construction-proof process-compose-check jitsurei-verify haskell-verify adr-validate research-validate capabilities-validate reviews-validate bug-reports-validate user-documentation-validate terminology-validate extension-policy dsl-api-boundaries topology-schema-validate keiro-reexports record-migration-policy generated-name-policy conformance-corpus-policy compatibility-retirement-policy process-reaction-proof service-package-proof initial-hole-proof replay-compatibility checked-mapping-adoption
+_verify: release-static mapped-structural-enum-equality-proof consumer-enum-literal-proof mapped-register-construction-proof process-compose-check jitsurei-verify haskell-verify adr-validate research-validate capabilities-validate reviews-validate bug-reports-validate user-documentation-validate terminology-validate extension-policy dsl-api-boundaries topology-schema-validate keiro-reexports record-migration-policy generated-name-policy conformance-corpus-policy compatibility-retirement-policy process-reaction-proof service-package-proof initial-hole-proof checked-mapping-adoption
     cabal test keiro-migrations-test
 
 # Run before compilation. Registry reachability and generated inventories must
@@ -123,12 +123,11 @@ process-reaction-proof:
 service-package-proof:
     python3 scripts/check-service-package-mutation.py
 
-[group('meta')]
-replay-compatibility:
-    python3 scripts/check-replay-compatibility.py --baseline scripts/tests/fixtures/replay-compatibility/baseline-v1.json --candidate scripts/tests/fixtures/replay-compatibility/candidate-v1.json --inventory scripts/tests/fixtures/replay-compatibility/inventory-v1.json --require-all
-    python3 -m unittest discover -s scripts/tests -p test_replay_compatibility.py
-    python3 scripts/check-checked-mapping-release.py keiro-dsl/test/fixtures/checked-mapping-replay-workspace/release-manifest.json
-    python3 -m unittest discover -s scripts/tests -p test_checked_mapping_release.py
+# The full gate already exercises these components through haskell-test.
+[group('haskell')]
+current-replay-proof:
+    cabal test keiro-dsl:keiro-dsl-conformance-checked-mapping-replay --test-show-details=direct
+    cabal test keiro:keiro-test --test-show-details=direct --test-options='--match "current serialized aggregate replay" --match "current workflow continuation" --match "current partial recovery traces" --match "Keiro.Workflow snapshot wake-safety"'
 
 [group('meta')]
 checked-mapping-adoption:
@@ -187,6 +186,7 @@ haskell-build:
 
 [group('haskell')]
 haskell-test:
+    cabal test keiro-test-support:test:keiro-test-support-test
     cabal test keiro:test:workflow-recording-test
     cabal test keiro-test
     cabal test keiro-retention

@@ -1,8 +1,6 @@
 module Main (main) where
 
-import Conformance.StructuralTextSets.Bindings (textLabelsFixtures)
 import Conformance.StructuralTextSets.Domain
-import Conformance.StructuralTextSets.Historical (historicalTextLabelsCodec)
 import Control.Monad (forM_, unless)
 import Data.Aeson (Value (..), parseJSON)
 import Data.Aeson qualified as Aeson
@@ -10,7 +8,6 @@ import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Aeson.Types (parseEither)
 import Data.Either (isLeft)
-import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -24,9 +21,7 @@ import Generated.StructuralTextSets.LabelStore.Transducer (labelStoreTransducer)
 import Generated.StructuralTextSets.StructuralConformance (structuralConformanceAssertions)
 import Keiki.Core (applyEventsEither, (!))
 import Keiro.Codec (EventType (..), eventType)
-import Keiro.Codec.Structural qualified
-import Keiro.Dsl.CodecCompare (CompareObservation (..), DecodeOutcome (..), FixtureVerdict (..), HistoricalCodec (..), classifyObservation)
-import Keiro.Test.ReplayCompatibility (NormalizationFailure (..), checkNormalizationLaw)
+import Keiro.Test.Normalization (NormalizationFailure (..), checkNormalizationLaw)
 import System.Exit (exitFailure)
 
 main :: IO ()
@@ -40,8 +35,6 @@ main = do
                ("replay-only history normalizes before reaching the transducer", replayOnlyNormalization),
                ("a first event that loses set information is rejected", headInformationLossRejected),
                ("a list-valued live mutation fails the replay law", listMutationRejected),
-               ("a strict duplicate reader requires versioned compatibility work", strictDuplicateReaderRejected),
-               ("historical Aeson Set writer and reader remain compatible", historicalCodecParity),
                ("invalid set elements fail at their array position", invalidElementRejected),
                ("root optional set fields treat omission and null alike", rootOptionalAbsenceEquivalence),
                ("non-optional set fields still reject omission", nonOptionalRootStrict),
@@ -147,30 +140,6 @@ listMutationRejected =
       Left problem -> Left problem
       Right [] -> Left "empty mutation trace"
       Right decoded -> Right (last decoded)
-
-strictDuplicateReaderRejected :: Bool
-strictDuplicateReaderRejected =
-  case
-      classifyObservation
-        ( DecodeObservation
-            "duplicate-text-set.json"
-            (Aeson.toJSON (["b", "a", "a"] :: [Text]))
-            (DecodedShape (Aeson.toJSON (["a", "b"] :: [Text])))
-            (DecodeFailed "candidate reader rejected a duplicate accepted by v1")
-        )
-    of
-    Right (RequiresVersionWork _) -> True
-    _ -> False
-
-historicalCodecParity :: Bool
-historicalCodecParity =
-  all
-    ( \(label, value) ->
-        classifyObservation (EncodeObservation label (historicalTextLabelsCodec.encode value) (encodeTextLabelsMapped value)) == Right JsonParity
-    )
-    (NonEmpty.toList (Keiro.Codec.Structural.fixtureCases textLabelsFixtures))
-    && historicalTextLabelsCodec.decode (Aeson.toJSON (["b", "a", "a"] :: [Text]))
-      == Right (TextLabels (Set.fromList ["a", "b"]))
 
 invalidElementRejected :: Bool
 invalidElementRejected =

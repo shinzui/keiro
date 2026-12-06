@@ -46,6 +46,11 @@ provenance:
       at: 2026-12-06T13:55:14Z
       mode: "implement"
       note: "Migrate the separate service package and shared frontend proofs to Language 6 and begin post-deprecation corpus retirement"
+    - model: "gpt-6.2-sol"
+      harness: "codex-cli"
+      at: 2026-12-06T21:21:17Z
+      mode: "implement"
+      note: "Retire historical identity probes and continue moving replay verification onto the Language 6 baseline"
   reviews:
     - model: "gpt-6-astra"
       harness: "codex-cli"
@@ -94,6 +99,8 @@ Keiro `0.27.0.0` completes the deprecation release boundary. Package mergers and
 
 Implementation checkpoint (2026-12-06). The separate Language 6 service-package proof replaces the published surface component alongside the compiled Language 6 router proof. The inventory has 49 verified mappings and one planned mapping for the remaining shared predecessor fixtures and embedded assertions. The frozen skeleton and published surface suites, four predecessor router and workflow suites, and the frontend 0.7 corpus are archived at the D tag. Cabal now declares 66 DSL test suites, down from 72 at D. Two workflow readers reject retired payloads, and the obsolete outbox and projection telemetry APIs have been removed. Source selection still accepts predecessor languages while the remaining shared fixtures are audited. [Retirement inventory](../maintenance/pre-1.0-compatibility-retirement.json)
 
+
+Implementation checkpoint (2026-12-06). Runtime identity preflights use the current ID only. Named workflow awakeable allocation registers a random ID for every generation. The old report, codec comparison, Language 1 contract and Language 3 ID migration components have been archived at D, bringing the active DSL suite count to 63. The remaining source fixtures and predecessor components still depend on the pre-removal frontend. [Retirement inventory](../maintenance/pre-1.0-compatibility-retirement.json)
 
 ## Surprises & Discoveries
 
@@ -234,6 +241,8 @@ At `5b44558a` the full runtime suite passed 844 examples. Release-static checks,
 
 Mori still returns the same 23 distinct consumer projects. The existing local source-check outcomes and separate data readiness dispositions remain in the inventory. The final removal gate and matched performance measurements remain open.
 
+
+Replay checkpoint (2026-12-06). The two seeded generation-zero allocation regressions failed on the pre-removal allocator and passed after deleting adoption. The runtime suite passed 834 examples at the identity-removal boundary. The current replay recipe subsequently passed the compiled Language 6 integrated corpus and 13 PostgreSQL examples for event decoding, partial fan-out, workflow continuation, and snapshot wake safety. The normalization law still crosses the generated codecs and replay folds. The release report validation and its test-only comparator are archived at D. The optional Plan 305 pilot now uses the Language 6 aggregate suite and its committed event-byte fixture in place of the historical comparator target.
 
 ## Context and Orientation
 

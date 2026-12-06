@@ -105,7 +105,6 @@ library
     Keiro.Wake
     Keiro.Workflow
     Keiro.Workflow.Awakeable
-    Keiro.Workflow.Awakeable.Compatibility
     Keiro.Workflow.Awakeable.Schema
     Keiro.Workflow.Child
     Keiro.Workflow.Child.Schema
@@ -132,7 +131,6 @@ library
     Keiro.ReadModel.Rebuild.Stream
     Keiro.ReadModel.Rebuild.Versioned
     Keiro.ReplayDigest
-    Keiro.Workflow.Awakeable.Internal.Identity
     Keiro.Workflow.Child.Cancel
     Keiro.Workflow.Effect
     Keiro.Workflow.Inspection.Query
@@ -207,6 +205,7 @@ test-suite keiro-test
     CatalogSpec
     Compatibility.ReadModel011
     ConsumerInspectionSpec
+    CurrentEventReplaySpec
     DurableTracingSpec
     ExternalReadSpec
     GroupRebuildSpec
@@ -217,15 +216,13 @@ test-suite keiro-test
     Paths_keiro
     PreCanonicalRecoverySpec
     PreimageSpec
-    ProcessManagerReplayCompatibilitySpec
     ProjectionReplaySpec
     ReactionExample
     ReadModelSpec
-    ReplayCompatibilitySpec
     VersionedRebuildSpec
     VersionedTargetPostgresSpec
+    WorkflowContinuationSpec
     WorkflowInspectionSpec
-    WorkflowReplayCompatibilitySpec
 
   ghc-options:
     -threaded

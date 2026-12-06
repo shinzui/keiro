@@ -133,17 +133,13 @@ module Keiro.ProcessManager
 
     -- * Idempotency primitives
     deterministicCommandId,
-    legacyDeterministicCommandId,
-    deterministicCommandIdProbes,
     dispatchDeduplicatedCommand,
-    firstExistingEventId,
     eventAlreadyIn,
     confirmBenignDuplicate,
   )
 where
 
 import Data.Coerce (coerce)
-import Data.List.NonEmpty qualified as NonEmpty
 import Data.Text qualified as Text
 import Data.UUID qualified as UUID
 import Data.UUID.V5 qualified as UUID.V5
@@ -162,7 +158,7 @@ import Keiro.Command
     runCommandWithSql,
   )
 import Keiro.DeadLetter (DispatchDeadLetter (..), DispatcherKind (..), recordDispatchDeadLetter)
-import Keiro.DeterministicId (deterministicIdProbes, legacySeedBytes)
+import Keiro.DeterministicId (identitySeedBytes)
 import Keiro.EventStream (EventStream)
 import Keiro.EventStream.Validate (ValidatedEventStream, unvalidated)
 import Keiro.Prelude
@@ -473,43 +469,23 @@ ackForCommandError delay err
 -- it distinct from the dispatched commands (which start at @0@). This positional
 -- index is sound because 'handle' is pure and therefore returns the same command
 -- order for the same input. The effectful router uses
--- 'Keiro.Router.deterministicRouterCommandId' instead, retaining this positional
--- id only as a transition probe for pre-upgrade router dispatches.
+-- 'Keiro.Router.deterministicRouterCommandId' for target-keyed dispatch.
 --
 -- The seed is hashed as UTF-8 bytes
 -- ('Keiro.DeterministicId.identitySeedBytes'), which is
 -- byte-identical to the original codepoint encoding for ASCII seeds and
 -- collision-free for the rest; see
 -- @docs\/adr\/0024-deterministic-ids-hash-utf-8-seed-bytes-and-are-frozen-replay-identity.md@.
--- During ADR 0024's operator-attested compatibility window, dispatch preflights
--- also consult 'deterministicCommandIdProbes'; this function remains the only
--- append identity.
 -- Unlike 'Keiro.Router.deterministicRouterCommandId' the fields are joined with
 -- a delimiter rather than length-prefixed, so a manager name or correlation id
 -- containing @\":\"@ can still alias; new derivations should follow the router's
 -- length-prefixed encoding.
 deterministicCommandId :: Text -> Text -> EventId -> Int -> EventId
 deterministicCommandId managerName correlationId sourceEventId emitIndex =
-  NonEmpty.head (deterministicCommandIdProbes managerName correlationId sourceEventId emitIndex)
-
--- | Reproduce the deterministic command id written before Keiro switched its
--- seed encoding to UTF-8. This exists only for compatibility probes; all new
--- writes continue to use 'deterministicCommandId'. It is removed together with
--- the positional-router probe only under ADR 0024's operator-attested criteria.
-legacyDeterministicCommandId :: Text -> Text -> EventId -> Int -> EventId
-legacyDeterministicCommandId managerName correlationId sourceEventId emitIndex =
   EventId
     $ UUID.V5.generateNamed UUID.V5.namespaceURL
-    $ legacySeedBytes
+    $ identitySeedBytes
     $ commandIdSeed managerName correlationId sourceEventId emitIndex
-
--- | Candidate ids for a process-manager write, ordered with the current UTF-8
--- append id first and the frozen legacy id second only when the seed contains
--- non-ASCII text. 'deterministicIdProbes' is the single source of truth for
--- the compatibility probe described by ADR 0024.
-deterministicCommandIdProbes :: Text -> Text -> EventId -> Int -> NonEmpty EventId
-deterministicCommandIdProbes managerName correlationId sourceEventId emitIndex =
-  fmap EventId (deterministicIdProbes (commandIdSeed managerName correlationId sourceEventId emitIndex))
 
 commandIdSeed :: Text -> Text -> EventId -> Int -> Text
 commandIdSeed managerName correlationId sourceEventId emitIndex =
@@ -579,14 +555,13 @@ runProcessManagerOnce options manager sourceEvent input = do
   let correlationId = (manager ^. #correlate) input
       action = (manager ^. #handle) input
       managerStream = (manager ^. #streamFor) correlationId
-      managerProbes = deterministicCommandIdProbes (manager ^. #name) correlationId (sourceEvent ^. #eventId) (-1)
-      managerEventId = NonEmpty.head managerProbes
+      managerEventId = deterministicCommandId (manager ^. #name) correlationId (sourceEvent ^. #eventId) (-1)
       managerOptions = managerCommandOptions options managerEventId sourceEvent action (\target -> ((unvalidated (manager ^. #targetEventStream)) ^. #resolveStreamName) (coerce target))
       managerStreamName = ((unvalidated (manager ^. #eventStream)) ^. #resolveStreamName) managerStream
-  existingManagerId <- firstExistingEventId options managerStreamName managerProbes
-  case existingManagerId of
-    Just matchedId -> finish correlationId (PMStateDuplicate matchedId) action
-    Nothing -> do
+  alreadyAppended <- eventAlreadyIn options managerStreamName managerEventId
+  if alreadyAppended
+    then finish correlationId (PMStateDuplicate managerEventId) action
+    else do
       timerRequests <- case options ^. #tracer of
         Nothing -> pure (action ^. #timers)
         configured -> traverse (captureTimerTraceContext configured) (action ^. #timers)
@@ -627,15 +602,14 @@ runProcessManagerOnce options manager sourceEvent input = do
         (zip [0 ..] commands)
 
     dispatchCommand correlationId sourceEventId emitIndex command = do
-      let commandProbes = deterministicCommandIdProbes (manager ^. #name) correlationId sourceEventId emitIndex
-          commandId = NonEmpty.head commandProbes
+      let commandId = deterministicCommandId (manager ^. #name) correlationId sourceEventId emitIndex
           targetOptions = options & #eventIds .~ [commandId]
           targetStream = retarget (command ^. #target)
           targetStreamName = ((unvalidated (manager ^. #targetEventStream)) ^. #resolveStreamName) targetStream
       dispatchDeduplicatedCommand
         options
         targetStreamName
-        commandProbes
+        commandId
         PMCommandDuplicate
         (PMCommandFailed targetStreamName)
         PMCommandAppended
@@ -722,15 +696,14 @@ advanceDomainProcessManager options manager sourceEvent input = do
   let correlationId = (manager ^. #correlate) input
       action = (manager ^. #handle) input
       managerStream = (manager ^. #streamFor) correlationId
-      managerProbes = deterministicCommandIdProbes (manager ^. #name) correlationId (sourceEvent ^. #eventId) (-1)
-      managerEventId = NonEmpty.head managerProbes
+      managerEventId = deterministicCommandId (manager ^. #name) correlationId (sourceEvent ^. #eventId) (-1)
       managerOptions = managerCommandOptions options managerEventId sourceEvent action (\target -> ((unvalidated ((manager ^. #targetHandler) ^. #eventStream)) ^. #resolveStreamName) (coerce target))
       managerStreamName = ((unvalidated (manager ^. #eventStream)) ^. #resolveStreamName) managerStream
       finish managerResult = pure (Right (correlationId, managerResult, action))
-  existingManagerId <- firstExistingEventId options managerStreamName managerProbes
-  case existingManagerId of
-    Just matchedId -> finish (PMStateDuplicate matchedId)
-    Nothing -> do
+  alreadyAppended <- eventAlreadyIn options managerStreamName managerEventId
+  if alreadyAppended
+    then finish (PMStateDuplicate managerEventId)
+    else do
       timerRequests <- case options ^. #tracer of
         Nothing -> pure (action ^. #timers)
         configured -> traverse (captureTimerTraceContext configured) (action ^. #timers)
@@ -818,8 +791,7 @@ dispatchDomainProcessManagerCommand ::
   PMCommand targetCi ->
   Eff es (DomainPMCommandResult (EventStream targetPhi targetRs targetState targetCi targetCo) targetCo rejection noOp)
 dispatchDomainProcessManagerCommand options manager correlationId sourceEventId emitIndex command = do
-  let commandProbes = deterministicCommandIdProbes (manager ^. #name) correlationId sourceEventId emitIndex
-      commandId = NonEmpty.head commandProbes
+  let commandId = deterministicCommandId (manager ^. #name) correlationId sourceEventId emitIndex
       targetOptions = options & #eventIds .~ [commandId]
       handler = manager ^. #targetHandler
       targetEventStream = handler ^. #eventStream
@@ -828,7 +800,7 @@ dispatchDomainProcessManagerCommand options manager correlationId sourceEventId 
   dispatchDeduplicatedCommand
     options
     targetStreamName
-    commandProbes
+    commandId
     DomainPMCommandDuplicate
     (DomainPMCommandFailed targetStreamName)
     DomainPMCommandHandled
@@ -1180,47 +1152,28 @@ eventAlreadyIn ::
 eventAlreadyIn _options streamName eventId =
   eventExistsInStream streamName eventId
 
--- | Return the first candidate id already present in the target stream.
--- Candidate order is significant: callers put the current append id first and
--- immutable historical identities after it.
-firstExistingEventId ::
-  (Store :> es) =>
-  RunCommandOptions ->
-  StoreTypes.StreamName ->
-  NonEmpty EventId ->
-  Eff es (Maybe EventId)
-firstExistingEventId options streamName = go . NonEmpty.toList
-  where
-    go = \case
-      [] -> pure Nothing
-      candidate : rest -> do
-        exists <- eventAlreadyIn options streamName candidate
-        if exists then pure (Just candidate) else go rest
-
--- | Probe deterministic identities in order, dispatch only when none exists,
--- and fold a concurrent append of the primary identity into a duplicate.
+-- | Preflight the current event id and reconcile a concurrent duplicate append.
 dispatchDeduplicatedCommand ::
   (Store :> es) =>
   RunCommandOptions ->
   StoreTypes.StreamName ->
-  NonEmpty EventId ->
+  EventId ->
   (EventId -> result) ->
   (CommandError -> result) ->
   (value -> result) ->
   Eff es (Either CommandError value) ->
   Eff es result
-dispatchDeduplicatedCommand options streamName probes duplicate failure success dispatch = do
-  existing <- firstExistingEventId options streamName probes
-  case existing of
-    Just matchedId -> pure (duplicate matchedId)
-    Nothing -> do
+dispatchDeduplicatedCommand options streamName eventId duplicate failure success dispatch = do
+  alreadyAppended <- eventAlreadyIn options streamName eventId
+  if alreadyAppended
+    then pure (duplicate eventId)
+    else do
       outcome <- dispatch
       case outcome of
         Right value -> pure (success value)
         Left err -> do
-          let primaryId = NonEmpty.head probes
-          benign <- confirmBenignDuplicate streamName primaryId err
-          pure (if benign then duplicate primaryId else failure err)
+          benign <- confirmBenignDuplicate streamName eventId err
+          pure (if benign then duplicate eventId else failure err)
 
 -- | Decide whether a failed append is a benign duplicate of the write just
 -- attempted: whether @ourId@ is genuinely present in @streamName@.
