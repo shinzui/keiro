@@ -1,5 +1,10 @@
 # Keiro Guides Log
 
+## 2026-12-07
+
+* **Update**: Update workflow operators and Jitsurei examples for checked identities and catalog registration.
+
+
 ## 2026-12-06
 
 * **Update**: Document the Language 6 cutoff and the checked workflow identity constructors in DOC-33.

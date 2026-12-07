@@ -7,7 +7,7 @@ tags: [keiro, jitsurei, operations, runbook]
 generated:
   by: human:nadeem
   at: 2026-08-14T07:37:58Z
-timestamp: 2026-11-04T15:14:30Z
+timestamp: 2026-12-07T00:14:01Z
 ---
 
 # Run And Operate Jitsurei
@@ -51,10 +51,10 @@ fail-closed startup contract:
 initializeJitsureiTables :: (Store :> es) => Eff es ()
 ```
 
-The router examples follow the same rule through `initializeOncallRoster` and
-`initializeAreaChapters`: each helper creates its application table and calls
-`registerReadModel` before any query is served. Production startup should do
-the registration after service migrations have succeeded.
+The router examples initialize their application-owned lookup tables through
+`initializeOncallRoster` and `initializeAreaChapters`. Their queries read those
+tables directly. The order read models register through the projection catalog
+after service migrations succeed.
 
 Production services should not depend on those runtime DDL initializers.
 Instead, run `keiro-migrate` before the application starts, then apply your

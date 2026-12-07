@@ -7,7 +7,7 @@ tags: [keiro, dsl, cli, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5
   at: 2026-09-28T00:00:00Z
-timestamp: 2026-12-05T04:48:00Z
+timestamp: 2026-12-07T00:16:30Z
 ---
 
 # Keiro DSL Command Reference
@@ -87,7 +87,7 @@ semantic validation. Canonical output discards comments and formatting.
 cabal run -v0 keiro-dsl -- check service.keiro
 cabal run -v0 keiro-dsl -- check service.keiro --emit
 cabal run -v0 keiro-dsl -- check service.keiro --explain-bindings
-cabal run -v0 keiro-dsl -- check service.keiro --min-language 5
+cabal run -v0 keiro-dsl -- check service.keiro --min-language 6
 cabal run -v0 keiro-dsl -- check service.keiro --deny-warnings
 cabal run -v0 keiro-dsl -- check service.keiro \
   --deny DeprecatedEventReplayHazard,WireSchemaVersionMismatch
@@ -100,8 +100,8 @@ cabal run -v0 keiro-dsl -- check service.keiro \
 
 `--emit` prints canonical source after successful validation.
 `--explain-bindings` lists consumer-owned binding obligations.
-`--min-language N` requires a registered released language version at least
-`N`; `--min-language 5` is the standard stable-contract gate for newly adopted services.
+`--min-language 6` checks the current stable contract. The flag accepts 6.
+Sources from Languages 1–5 and sources without a preamble fail at source selection.
 `--deny-warnings` makes every warning fail this invocation without changing its
 severity. `--deny CODE[,CODE...]` applies the same exit policy selectively; it
 is repeatable, and the spelling is copied exactly from `warning[Code]`. A code
@@ -133,13 +133,13 @@ Both reports spell severity `"error"` or `"warning"`.
 
 ```bash
 cabal run -v0 keiro-dsl -- check service.keiro \
-  --min-language 5 \
+  --min-language 6 \
   --deny-warnings \
   --report-out build/keiro-check-report.json
 ```
 
-A red result means the source did not parse or compose, selected a language
-below 5, emitted an error, or emitted a warning denied by this invocation. The
+A red result indicates a source-selection, parse, composition, or validation
+error, or a warning denied by this invocation. The
 JSON report distinguishes those outcomes whenever a coded diagnostic could be
 produced. The report's parent directory is created if it does not exist.
 

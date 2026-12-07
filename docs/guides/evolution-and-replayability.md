@@ -7,7 +7,7 @@ tags: [keiro, evolution, replay, guide]
 generated:
   by: human:nadeem
   at: 2026-09-18T04:08:09Z
-timestamp: 2026-12-06T21:23:25Z
+timestamp: 2026-12-07T00:15:32Z
 ---
 
 # Evolution And Replayability
@@ -589,7 +589,7 @@ delivery-order contract.
 
 ## Changing typed domain outcomes
 
-Language 5 treats outcome annotations as forward command behavior,
+Language 6 treats outcome annotations as forward command behavior,
 not persisted fold behavior. Changing a declared rejection/no-op type or a
 transition's accepted/rejected/no-op kind or reason produces
 `DomainOutcomeTypesChanged` or `DomainTransitionOutcomeChanged` in semantic
@@ -600,7 +600,7 @@ never stored in history.
 
 To migrate an existing untyped aggregate:
 
-1. Adopt `language keiro-dsl 5` and declare
+1. Adopt `language keiro-dsl 6` and declare
    `domain-outcomes rejection=<Type> no-op=<Type>` before `regs`.
 2. Mark every event-emitting live transition `outcome accepted`.
 3. Inspect every existing epsilon transition. It must already be a write-free

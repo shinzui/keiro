@@ -67,19 +67,37 @@ import "hasql-transaction" Hasql.Transaction qualified as Tx
 import Prelude qualified
 
 -- | A queryable projection with an established default freshness.
-data ReadModel q r = ReadModel !(ReadModelBlueprint q r) !QueryFreshness
+data ReadModel q r = ReadModel
+  { modelName :: !Text,
+    modelTable :: !Text,
+    modelSchema :: !Text,
+    modelVersion :: !Int,
+    modelShapeHash :: !Text,
+    modelCursorAuthority :: !QueryCursorAuthority,
+    modelFreshness :: !QueryFreshness,
+    modelQuery :: !(q -> Tx.Transaction r)
+  }
 
 readModelBlueprint :: ReadModel q r -> ReadModelBlueprint q r
-readModelBlueprint (ReadModel blueprint _) = blueprint
+readModelBlueprint model =
+  ReadModelBlueprint
+    { name = modelName model,
+      tableName = modelTable model,
+      schema = modelSchema model,
+      version = modelVersion model,
+      shapeHash = modelShapeHash model,
+      cursorAuthority = modelCursorAuthority model,
+      query = modelQuery model
+    }
 
 readModelName :: ReadModel q r -> Text
-readModelName (ReadModel ReadModelBlueprint {name} _) = name
+readModelName = modelName
 
 readModelVersion :: ReadModel q r -> Int
-readModelVersion (ReadModel ReadModelBlueprint {version} _) = version
+readModelVersion = modelVersion
 
 readModelShapeHash :: ReadModel q r -> Text
-readModelShapeHash (ReadModel ReadModelBlueprint {shapeHash} _) = shapeHash
+readModelShapeHash = modelShapeHash
 
 -- | The cursor capability available to a read model. Immediate queries need no
 -- cursor. Head and caller-position waits require exactly one durable cursor
@@ -128,7 +146,7 @@ data HeadScope
 -- | Build a read model whose default query executes immediately. The model may
 -- still retain a durable cursor for caller-selected position waits.
 immediateReadModel :: ReadModelBlueprint q r -> ReadModel q r
-immediateReadModel blueprint = ReadModel blueprint Immediate
+immediateReadModel = modelWithFreshness Immediate
 
 -- | Build a read model whose default query waits for a captured visible head.
 -- A durable cursor is required because an inline-only model has nothing that
@@ -152,10 +170,10 @@ positionWaitingReadModel options blueprint =
     Just _ -> requireCursor blueprint (WaitForPosition options)
 
 readModelCursorAuthority :: ReadModel q r -> QueryCursorAuthority
-readModelCursorAuthority (ReadModel ReadModelBlueprint {cursorAuthority} _) = cursorAuthority
+readModelCursorAuthority = modelCursorAuthority
 
 readModelDefaultFreshness :: ReadModel q r -> QueryFreshness
-readModelDefaultFreshness (ReadModel _ freshness) = freshness
+readModelDefaultFreshness = modelFreshness
 
 requireCursor ::
   ReadModelBlueprint q r ->
@@ -165,14 +183,16 @@ requireCursor blueprint freshness =
   case blueprint ^. #cursorAuthority of
     NoQueryCursor ->
       Left (ReadModelDefinitionMissingCursor (blueprint ^. #name) freshness)
-    DurableQueryCursor _ -> Right (ReadModel blueprint freshness)
+    DurableQueryCursor _ -> Right (modelWithFreshness freshness blueprint)
+
+modelWithFreshness :: QueryFreshness -> ReadModelBlueprint q r -> ReadModel q r
+modelWithFreshness freshness ReadModelBlueprint {name, tableName, schema, version, shapeHash, cursorAuthority, query} =
+  ReadModel name tableName schema version shapeHash cursorAuthority freshness query
 
 -- | The read model's fully-qualified, double-quoted table reference
 -- @"schema"."table"@, for interpolation into the application's projection SQL.
 qualifiedTableName :: ReadModel q r -> Text
-qualifiedTableName model =
-  let blueprint = readModelBlueprint model
-   in qualifyTable (blueprint ^. #schema) (blueprint ^. #tableName)
+qualifiedTableName model = qualifyTable (modelSchema model) (modelTable model)
 
 -- | Parameters for a 'WaitForPosition' query.
 --
@@ -257,7 +277,7 @@ runValidatedQuery readModel input waitAction = do
       waitResult <- waitAction
       case waitResult of
         Left err -> pure (Left err)
-        Right () -> Right <$> runTransaction ((readModelBlueprint readModel ^. #query) input)
+        Right () -> Right <$> runTransaction (modelQuery readModel input)
 
 -- | Block until the model's durable cursor has advanced to @targetPosition@,
 -- polling at 'pollMicros' intervals. Returns @Right ()@ once caught up, or

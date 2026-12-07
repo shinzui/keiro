@@ -2,7 +2,7 @@
   "schema": "keiro.compatibility-retirement/v1",
   "phase": "removal",
   "baselineRevision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
-  "candidateRevision": "d4a87494098c8c56919b9ddddd0f40270bf4c113",
+  "candidateRevision": "90a84707",
   "releases": {
     "deprecation": {
       "plannedVersion": "0.27.0.0",
@@ -13,7 +13,9 @@
       "publishedConsumerEvidence": "keiro/bench/results/release-gates/0.27.0.0-publication/published-result.json"
     },
     "removal": {
-      "plannedVersion": "0.28.0.0"
+      "plannedVersion": "0.28.0.0",
+      "registryChecked": "2026-12-07",
+      "availabilityEvidence": "Hackage package indexes for all eight packages list 0.27.0.0 as their newest version. Upstream keiro release tags end at 0.27.0.0."
     }
   },
   "metrics": {
@@ -821,7 +823,11 @@
       "key": "bare-spec-entry-points",
       "symbols": [
         "legacyCheckedService",
+        "checkedCurrentSpec",
         "scaffoldModules",
+        "scaffoldModulesWithGoldens",
+        "executeScaffold",
+        "executeScaffoldWithLanguage",
         "harnessFor",
         "harnessForWithGoldens",
         "harnessReadModel",
@@ -934,17 +940,21 @@
       "coverageMappings": [
         "read-model"
       ],
-      "evidence": "ReadModel still stores deprecated options even when built from a current blueprint."
+      "evidence": "The former ReadModel stored deprecated options even when built from a current blueprint. The candidate stores the cursor authority and freshness directly."
     },
     {
       "key": "unmanaged-read-model-registry",
       "symbols": [
         "registerReadModel",
+        "UnmanagedReadModel",
+        "unmanagedReadModel",
+        "getUnmanagedReadModel",
         "$legacy-unmanaged",
         "startRebuild",
         "finishRebuild"
       ],
       "files": [
+        "keiro/src/Keiro/Projection/Catalog.hs",
         "keiro/src/Keiro/ReadModel/Schema.hs",
         "keiro/src/Keiro/ReadModel/Rebuild.hs",
         "keiro/src/Keiro/ReadModel.hs"

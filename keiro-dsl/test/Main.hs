@@ -15295,7 +15295,7 @@ scaffoldAggregate ctx spec = scaffoldAggregateForService ctx (stableCheckedServi
 planNominalGeneration :: Context -> Spec -> Either (NonEmpty NominalTypeError) [NominalGenerationOwner]
 planNominalGeneration ctx = planNominalGenerationForService ctx . stableCheckedService
 
-mappedSemanticImpact :: Spec -> Spec -> [CheckedDiff.MappedImpactDelta]
+mappedSemanticImpact :: Spec -> Spec -> [MappedImpactDelta]
 mappedSemanticImpact old new = CheckedDiff.mappedSemanticImpactForServices (stableCheckedService old) (stableCheckedService new)
 
 scaffoldModules :: Context -> Spec -> [ScaffoldModule]

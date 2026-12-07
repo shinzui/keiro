@@ -301,7 +301,7 @@ A transition can make every selected command result explicit without turning a
 business rejection into an event:
 
 ```keiro
-language keiro-dsl 5
+language keiro-dsl 6
 context reservations
 
 enum ReservationRejection {

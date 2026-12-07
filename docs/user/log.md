@@ -1,5 +1,10 @@
 # Keiro User Documentation Log
 
+## 2026-12-07
+
+* **Update**: Use current read-model API signatures and update Language 6 examples and workflow topology bindings.
+
+
 ## 2026-12-06
 
 * **Update**: Document Language 6 source selection and retired-source diagnostics in DOC-23.

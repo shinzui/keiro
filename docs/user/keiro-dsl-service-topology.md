@@ -7,7 +7,7 @@ tags: [keiro, dsl, topology, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5-5
   at: 2026-11-18T18:28:55Z
-timestamp: 2026-12-03T23:01:00Z
+timestamp: 2026-12-07T00:14:01Z
 ---
 
 # Keiro DSL Service Topology
@@ -369,7 +369,7 @@ field in this table. Every row names the code that makes the two values equal.
 | --- | --- | --- | --- |
 | `aggregate` | `/aggregate/list?name=`, `/aggregate/show?name=&id=` | `details.category` equals a mounted `name` in `/aggregate/types`; take the instance `id` for `show` from a list row | The generated inspector catalog mounts each aggregate under `categoryText` of its generated `<agg>Category` (`inspectorLine` in `keiro-dsl/src/Keiro/Dsl/Scaffold.hs`), which is built from `aggregateStreamCategory`. The topology node calls the same function (`keiro-dsl/src/Keiro/Dsl/Topology.hs`). `keiro-dsl/test/Keiro/Dsl/TopologySpec.hs` checks every hospital aggregate against the scaffolded catalog. Holds when the host mounts the generated `aggregateInspectorCatalog`. |
 | `process` | `/pm/list?name=`, `/pm/show?name=&correlation=` | `details.saga.category` equals the `category` of an item in `/pm/types`; use that item's `name` only when exactly one item matches | `/pm/types` reports `categoryText` of the category the inspector was built with (`listProcessManagerTypes` in `keiro/src/Keiro/ProcessManager/Inspect.hs`). The generated `<process>Category` is `Stream.categoryUnsafe` of the declared saga category (`keiro-dsl/src/Keiro/Dsl/Scaffold.hs`), the value the topology exports. keiro-dsl does not generate the process-manager catalog, so this holds when the host builds the inspector from that generated category. The lookup `name` is host-chosen. |
-| `workflow` | `/wf/inspect/list?workflow_name=`, `/wf/inspect/counts?workflow_name=` | `details.stableName` | The generated workflow module defines `workflowName = WorkflowName "<stable name>"` (`keiro-dsl/src/Keiro/Dsl/Harness.hs`), and the topology exports the same declared stable name. Holds when the application runs the workflow under that binding. |
+| `workflow` | `/wf/inspect/list?workflow_name=`, `/wf/inspect/counts?workflow_name=` | `details.stableName` | The generated workflow module builds `workflowName` with `mkWorkflowDefinitionName` (`keiro-dsl/src/Keiro/Dsl/Harness.hs`), and the topology exports the same declared stable name. Holds when the application runs the workflow under that binding. |
 | `projection-owner` | `/projection/position?subscription=` | `details.subscription`, when it is not `null` | The generated projection catalog declares `SubscriptionDeclaration` with the owner's subscription text as its durable subscription name (`subscriptionExpr` in `keiro-dsl/src/Keiro/Dsl/Scaffold.hs`). `/projection/position` takes that durable Kiroku subscription name. `null` means inline delivery, which has no subscription. Holds when the host runs the generated catalog. |
 
 Not guaranteed:

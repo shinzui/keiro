@@ -7,7 +7,7 @@ tags: [keiro, dsl, mappings, adoption]
 generated:
   by: openai-codex/gpt-6.1-sol
   at: 2026-10-26T23:15:24Z
-timestamp: 2026-10-27T21:15:00Z
+timestamp: 2026-12-07T00:15:32Z
 ---
 
 # Adopting Mapped Consumer Surfaces
@@ -54,13 +54,13 @@ claiming structural proof.
 Adopt one service at a time:
 
 1. Pin a Keiro revision where both prerequisite master plans are complete.
-2. Change the service or every workspace member to `language keiro-dsl 5`, then
+2. Change the service or every workspace member to `language keiro-dsl 6`, then
    declare the complete queue/query/catalog authority the service actually
    owns. A preamble-only edit is not an adoption.
 3. Run `check` with binding and coverage evidence. Resolve every opaque or
    unsupported boundary deliberately.
 4. Scaffold once. Reconcile the generated Cabal fragment, fill new create-once
-   bindings and holes, and review the Language-5 generated tree. Do not edit
+   bindings and holes, and review the Language 6 generated tree. Do not edit
    generated files to make the corpus check pass.
 5. Compile and run the generated service conformance target. Persist the new
    semantic-impact ledger as the baseline; a legacy ledger correctly reports

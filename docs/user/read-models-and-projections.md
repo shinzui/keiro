@@ -7,7 +7,7 @@ tags: [keiro, read-models, projections, reference]
 generated:
   by: process:codex-cli
   at: 2026-10-11T21:11:39Z
-timestamp: 2026-12-06T21:47:25Z
+timestamp: 2026-12-07T00:15:32Z
 ---
 
 # Read Models And Projections
@@ -139,7 +139,7 @@ source, and query binding. The catalog holds physical and lifecycle authority
 and leaves the read model as a typed query binding:
 
 ```text
-language keiro-dsl 5
+language keiro-dsl 6
 
 target order_summary {
   schema = "sales"
@@ -254,10 +254,9 @@ Registration persists one row per rebuild group and binds each query model to
 that group in one transaction. Each group stores its canonical `slice-v6:`
 fingerprint, so an unrelated additive group leaves existing registrations
 unchanged. Repeating the same slice is idempotent; a changed or pre-canonical
-stored slice is a typed startup error. Existing
-unmanaged read models are migrated into deterministic
-`$legacy-read-model:<name>` singleton groups and a matching live row can be
-adopted by catalog registration.
+stored slice is a typed startup error. A migrated singleton group named
+`$legacy-read-model:<name>` identifies a retired unmanaged registration.
+Migrate or rebuild its read model into the catalog before serving queries.
 
 Catalog evolution is explicit. Call `previewCatalogAdoption validated` to
 classify catalog groups as new, unchanged, changed, or stale-format and to list
@@ -545,8 +544,8 @@ For `append`, projection effects commit with the source append and no independen
 numeric cursor exists. For `checkpoint`, the numeric value is the minimum across every
 persisted member row for every catalog-bound subscription. It remains null until every
 bound subscription has at least one checkpoint row. For `unmanaged`, Keiro makes no
-position promise. Migration-seeded legacy groups use `unmanaged` until catalog
-registration or reviewed adoption reconciles their cursor authority.
+position promise. Migration-seeded legacy groups retain that label until an
+application-owned migration or rebuild replaces their registrations.
 
 The status row is observability, not a two-statement authorization protocol. Reading
 status and then selecting a raw application table on another statement has a race with
@@ -1004,33 +1003,22 @@ cursor capabilities earlier with deterministic validation diagnostics.
 
 ### Migrating the legacy consistency API
 
-The physical `ReadModel` record and legacy vocabulary remain in 0.22.0.0
-because the frozen Language 4 read-model generator still emits them. Their
-removal follows retirement of that generator in a later major release, rather
-than the previously proposed 0.13 deadline. New code should migrate mechanically:
+The 0.28.0.0 API exposes `ReadModel` through checked builders. Move the model's
+identity, table, shape, and SQL into `ReadModelBlueprint`. Choose
+`NoQueryCursor` for inline queries or `DurableQueryCursor subscription` for
+queries supplied by a durable subscription. Translate the old defaults as
+follows.
 
-| Legacy API | Retained behavior | Current replacement |
-|---|---|---|
-| `Eventual` | Execute immediately. | `Immediate` |
-| `Strong` + `EntireLog` | Capture the visible whole-store head and poll the named cursor. | `WaitForHead EntireVisibleLog` |
-| `Strong` + `CategoryHead c` | Capture category `c`'s visible head and poll the named cursor. | `WaitForHead (CategoryVisibleHead c)` |
-| `PositionWait options` | Wait for `target`; historical `Nothing` executes immediately. | `WaitForPosition options` with a concrete target |
-| direct `ReadModel` construction | Existing fields and positional construction compile unchanged. | `ReadModelBlueprint` plus a truthful builder |
-| `runQueryWith` | Override the legacy mode. | `runQueryWithFreshness` |
-| `defaultStrongWaitOptions` | Five-second timeout, 10ms poll. | `defaultHeadWaitOptions` |
+| Former default | Current freshness |
+|---|---|
+| `Eventual` | `Immediate` |
+| `Strong` + `EntireLog` | `WaitForHead EntireVisibleLog` |
+| `Strong` + `CategoryHead c` | `WaitForHead (CategoryVisibleHead c)` |
+| `PositionWait options` | `WaitForPosition options` with a concrete target |
 
-The exact-behavior column applies to models with real durable cursors. A cursorless model
-built with `NoQueryCursor` fails fast with `ReadModelMissingCursor` through `waitFor` and
-deprecated `Strong` or targeted `PositionWait` overrides, exactly as it does through
-`runQueryWithFreshness`; old direct record construction always supplies a named
-subscription rather than the private cursorless representation.
-
-`ConsistencyMode`, `StrongScope`, their constructors, `subscriptionName`,
-`defaultConsistency`, `strongScope`, `defaultStrongWaitOptions`, and `runQueryWith` are
-deprecated and retained until the Language 4 generator retires. To migrate a direct record, move its
-identity/table/query fields into `ReadModelBlueprint`, use `NoQueryCursor` for inline
-models or `DurableQueryCursor subscription` for async models, then choose the builder
-matching the old default. Use `runQueryWithFreshness` for per-call overrides.
+Override the default per call with `runQueryWithFreshness`. Migrate or
+rebuild old unmanaged registrations into the validated catalog before serving
+queries. [Pre-1.0 migration guide](../guides/migrating-keiro-pre-1.0-compatibility.md)
 
 ## Querying
 
@@ -1040,14 +1028,8 @@ runQueryWithFreshness metrics freshness readModel input
 ```
 
 `metrics` is `Maybe KeiroMetrics`; pass `Nothing` when metrics are disabled.
-Register each model once when its projection starts:
-
-```haskell
-registerReadModel
-  (orderSummary ^. #name)
-  (orderSummary ^. #version)
-  (orderSummary ^. #shapeHash)
-```
+Register the validated projection catalog after applying database migrations
+and before starting projection workers or serving queries.
 
 Queries never create registry rows. Before running the query transaction, Keiro
 loads the registered metadata and checks:

@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: API Reference
-timestamp: 2026-12-06T14:22:55Z
+timestamp: 2026-12-07T00:15:32Z
 description: Map Keiro's public modules and their user-facing interfaces.
 docId: DOC-2
 tags: [keiro, api, modules, reference]
@@ -445,13 +445,14 @@ without changing the event-store schema or notification channel.
 
 Types and functions:
 
-- `ReadModel (..)`
+- abstract `ReadModel`
 - `ReadModelBlueprint (..)`
 - `QueryCursorAuthority (..)`
 - `ReadModelDefinitionError (..)`
 - `immediateReadModel`
 - `headWaitingReadModel`
 - `positionWaitingReadModel`
+- `readModelBlueprint`, `readModelName`, `readModelVersion`, and `readModelShapeHash`
 - `readModelCursorAuthority`
 - `readModelDefaultFreshness`
 - `qualifiedTableName`
@@ -469,21 +470,12 @@ Types and functions:
 - `categoryHeadPosition`
 - re-exports from `Keiro.ReadModel.Schema`.
 
-Deprecated compatibility retained for the frozen Language 4 generator; it
-retires with that generator in a later major release:
-
-- `ConsistencyMode (..)`
-- `StrongScope (..)`
-- `defaultStrongWaitOptions`
-- `runQueryWith`
-
 Use `ReadModelBlueprint` and a truthful builder to define typed query wrappers. `Immediate`
 does not poll and needs no cursor. `WaitForHead` captures one visible whole-store or
 category head; `WaitForPosition` waits for a concrete caller position. Both waiting modes
 require `DurableQueryCursor` and return typed missing-cursor/missing-position errors before
-polling when their capabilities are absent. The same fail-fast missing-cursor contract
-applies to `waitFor` and deprecated `Strong` or targeted `PositionWait` overrides on a
-cursorless model; models with real cursors retain their 0.11 behavior.
+polling when their capabilities are absent. `waitFor` also reports a missing
+cursor before polling a cursorless model.
 
 `subscriptionPositionFromInventory` and `readSubscriptionPosition` take the
 minimum durable checkpoint across every member with the exact subscription
@@ -500,14 +492,10 @@ Types and functions:
 
 - `ReadModelMetadata (..)`
 - `ReadModelStatus (..)`
-- `registerReadModel`
 - `lookupReadModel`
-- `markRebuilding`
-- `markLive`
-- `markAbandoned`
-- `transitionReadModelTx`
 
-Use it for metadata initialization and rebuild lifecycle coordination.
+Use `lookupReadModel` to inspect registry metadata. Register and rebuild the
+model through its catalog group.
 
 ## `Keiro.ReadModel.Rebuild`
 
@@ -537,12 +525,6 @@ Types and functions:
 - `resumeCatalogRebuild`
 - `inspectCatalogRebuild`
 - `abandonCatalogRebuild`
-- `RebuildError (..)`
-- `startRebuild`
-- `finishRebuild`
-- `rebuild`
-- `promote`
-- `abandonRebuild`
 
 The catalog group API is the managed rebuild boundary. Preparation derives its
 targets and framework reset identities only from a validated catalog, and
@@ -772,8 +754,8 @@ uses the same `WorkerOptions` as process-manager workers. Re-exported from
 
 The domain router has the same handled/duplicate/failure distinction and
 bounded worker retention as the domain process manager. Target resolution
-order, target-identity deterministic ids, legacy-id duplicate compatibility,
-and one transaction per target are unchanged. Eventless rejection/no-op leaves
+order, target-identity deterministic IDs, and one transaction per target
+follow the standard router contract. Eventless rejection/no-op leaves
 no event id, so redelivery evaluates it again.
 
 `DeclarativeRouter` places a closed selection contract around an

@@ -7,7 +7,7 @@ tags: [keiro, routers, fan-out, tutorial]
 generated:
   by: human:nadeem
   at: 2026-08-14T17:05:11Z
-timestamp: 2026-12-06T21:33:57Z
+timestamp: 2026-12-07T00:15:32Z
 ---
 
 # Routers And Effectful Fan-Out
@@ -93,9 +93,9 @@ analytics, integration publishing, or broad denormalization work into this
 field; inline projections run inside the append transaction, so slow or failing
 projection SQL slows or fails the dispatch itself.
 
-## Declarative selection in Language 5
+## Declarative selection in Language 6
 
-Published stable `language keiro-dsl 5` can generate the common bounded read-model
+Language 6 can generate the common bounded read-model
 selection instead of requiring a `RouterHoles` resolver. The complete fixture is
 [`../../keiro-dsl/test/fixtures/declarative-router/valid.keiro`](../../keiro-dsl/test/fixtures/declarative-router/valid.keiro):
 

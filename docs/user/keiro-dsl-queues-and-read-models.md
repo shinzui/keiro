@@ -216,7 +216,7 @@ Adopt it when the service is ready to declare that whole inventory; until then,
 standalone read models and aggregate-local projections remain valid.
 
 ```keiro
-language keiro-dsl 5
+language keiro-dsl 6
 context catalog-demo
 
 target order_summary {

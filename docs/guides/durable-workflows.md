@@ -7,7 +7,7 @@ tags: [keiro, workflows, durability, tutorial]
 generated:
   by: human:nadeem
   at: 2026-08-14T17:05:11Z
-timestamp: 2026-10-27T21:15:00Z
+timestamp: 2026-12-07T00:14:01Z
 ---
 
 # Durable Workflows
@@ -371,10 +371,9 @@ keiro-ops wf resurrect order-fulfillment order-123 --force
 The command wraps the supported API:
 
 ```haskell
-outcome <-
-  resurrectFailedWorkflow
-    (WorkflowName "order-fulfillment")
-    (WorkflowId "order-123")
+name <- either (fail . show) pure (mkWorkflowDefinitionName "order-fulfillment")
+identifier <- either (fail . show) pure (mkWorkflowId "order-123")
+outcome <- resurrectFailedWorkflow name identifier
 
 case outcome of
   WorkflowResurrected -> pure ()
