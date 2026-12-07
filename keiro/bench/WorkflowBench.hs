@@ -35,7 +35,7 @@ workflowBenchmark acquire =
     checked :: Store.KirokuStore -> Eff '[Store.Store, Error Store.StoreError, IOE] a -> IO a
     checked store action = Store.runStoreIO store action >>= either (fail . show) pure
 
-    name scenario = Workflow.WorkflowName ("bench.workflow." <> Text.pack scenario)
+    name scenario = requireWorkflowName ("bench.workflow." <> Text.pack scenario)
     steps :: (Workflow.Workflow :> es) => Int -> (Int -> Eff es Int) -> Eff es Int
     steps count valueAt = sum <$> forM [1 .. count] (\i -> Workflow.step (Workflow.StepName ("step-" <> Text.pack (show i))) (valueAt i))
 
@@ -64,7 +64,7 @@ workflowBenchmark acquire =
         budget = 100000 `div` eventsPerRun
         measure counter = do
           index <- nextBoundedIteration scenario budget counter
-          run scenario (Workflow.WorkflowId (Text.pack (show index)))
+          run scenario (requireWorkflowId (Text.pack (show index)))
         setup = do
           checkpointBenchmarkStore store
           before <- counts store
@@ -83,7 +83,7 @@ workflowBenchmark acquire =
     replay store = selectedWithCleanup setup check $ \_ -> bench "steps-16" (nfIO replaySteps)
       where
         scenario = "replay"
-        wid = Workflow.WorkflowId "seed"
+        wid = requireWorkflowId "seed"
         setup = do
           checkpointBenchmarkStore store
           runSteps store scenario wid
@@ -107,3 +107,9 @@ workflowBenchmark acquire =
               "SELECT (SELECT count(*) FROM streams), (SELECT count(*) FROM events)"
               E.noParams
               (D.singleRow ((,) <$> D.column (D.nonNullable D.int8) <*> D.column (D.nonNullable D.int8)))
+
+requireWorkflowName :: Text.Text -> Workflow.WorkflowName
+requireWorkflowName = either (error . show) Prelude.id . Workflow.mkWorkflowDefinitionName
+
+requireWorkflowId :: Text.Text -> Workflow.WorkflowId
+requireWorkflowId = either (error . show) Prelude.id . Workflow.mkWorkflowId

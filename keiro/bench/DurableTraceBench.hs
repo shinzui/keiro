@@ -50,7 +50,7 @@ durableTraceBenchmarks store tracer =
           worker = Timer.defaultTimerWorkerOptions & #tracer .~ handle traced & #requeueStuckAfter .~ Nothing
           action = do
             checked store (Store.runTransaction (Tx.sql "TRUNCATE keiro.keiro_timers"))
-            Telemetry.withWorkflowSpan (handle traced) (Workflow.WorkflowName "timerBench") (Workflow.WorkflowId "one") Nothing $ \_ -> do
+            Telemetry.withWorkflowSpan (handle traced) (requireWorkflowName "timerBench") (requireWorkflowId "one") Nothing $ \_ -> do
               requests <- traverse (Timer.captureTimerTraceContext (handle traced) . request) [1 .. 100]
               checked store (Store.runTransaction (mapM_ Timer.scheduleTimerTx requests))
             count <- checked store $ Timer.drainDueTimersWith Nothing worker now 101 (const (pure (Just (EventId UUID.nil))))
@@ -59,8 +59,8 @@ durableTraceBenchmarks store tracer =
        in selected (warm label action) $ \_ -> bench label (nfIO action)
     workflowCell size traced =
       let label = "resume-snapshot-" <> show size <> suffix traced
-          name = Workflow.WorkflowName (Text.pack label)
-          wid = Workflow.WorkflowId "one"
+          name = requireWorkflowName (Text.pack label)
+          wid = requireWorkflowId "one"
           options = Workflow.defaultWorkflowRunOptions & #tracer .~ handle traced
           seed = do
             forM_ [1 .. size] $ \index -> void $ Workflow.step (key index) (pure index)
@@ -124,3 +124,9 @@ originPlan =
     """
     (contrazip3 (E.param (E.nonNullable E.text)) (E.param (E.nonNullable E.int8)) (E.param (E.nonNullable E.int4)))
     (D.rowList (D.column (D.nonNullable D.text)))
+
+requireWorkflowName :: Text.Text -> Workflow.WorkflowName
+requireWorkflowName = either (error . show) Prelude.id . Workflow.mkWorkflowDefinitionName
+
+requireWorkflowId :: Text.Text -> Workflow.WorkflowId
+requireWorkflowId = either (error . show) Prelude.id . Workflow.mkWorkflowId
