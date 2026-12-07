@@ -146,6 +146,8 @@ benchmark inspection-interference
     -rtsopts
     -with-rtsopts=-N8
 
+  if !flag(compose-example)
+    buildable: False
   build-depends:
     aeson >=2.2 && <2.3,
     async >=2.2 && <2.3,
@@ -187,6 +189,9 @@ test-suite keiro-ops-http-test
     Test.TopologySpec
     Test.WebSocketSpec
 
+  if flag(compose-example)
+    cpp-options: -DKEIRO_OPS_HTTP_COMPOSE_EXAMPLE
+    build-depends: jitsurei
   build-tool-depends:
     keiro-ops:keiro-ops,
     keiro-ops-http:keiro-ops-http,
@@ -205,7 +210,6 @@ test-suite keiro-ops-http-test
     hspec >=2.11,
     http-client >=0.7 && <0.8,
     http-types >=0.12 && <0.13,
-    jitsurei,
     keiro ^>=0.28.0.0,
     keiro-migrations ^>=0.28.0.0,
     keiro-ops ^>=0.28.0.0,

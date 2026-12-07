@@ -1,3 +1,5 @@
+{-# LANGUAGE CPP #-}
+
 module Main (main) where
 
 import Control.Concurrent (threadDelay)
@@ -11,6 +13,7 @@ import Data.Aeson qualified as Aeson
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString.Char8 qualified as Char8
 import Data.ByteString.Lazy qualified as LazyByteString
+import Data.Foldable (for_)
 import Data.IORef
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
@@ -28,8 +31,10 @@ import Hasql.Pool qualified as Pool
 import Hasql.Pool.Observation qualified as Observation
 import Hasql.Session qualified as Session
 import Hasql.Statement qualified as Statement
+#ifdef KEIRO_OPS_HTTP_COMPOSE_EXAMPLE
 import Jitsurei.Inspection (jitsureiProcessManagerInspectors)
 import Jitsurei.ReadModels (orderCatalogOperations)
+#endif
 import Keiro.Inspection.Consumers qualified as Consumers
 import Keiro.Ops qualified as Ops
 import Keiro.Ops.Env
@@ -80,6 +85,16 @@ import Test.FeedSpec qualified as FeedSpec
 import Test.Hspec
 import Test.TopologySpec qualified as TopologySpec
 import Test.WebSocketSpec qualified as WebSocketSpec
+
+exampleProjectionCatalog :: Maybe CatalogOperations.ProjectionCatalogOperations
+exampleProcessManagers :: Maybe Ops.ProcessManagerInspectors
+#ifdef KEIRO_OPS_HTTP_COMPOSE_EXAMPLE
+exampleProjectionCatalog = Just orderCatalogOperations
+exampleProcessManagers = Just jitsureiProcessManagerInspectors
+#else
+exampleProjectionCatalog = Nothing
+exampleProcessManagers = Nothing
+#endif
 
 main :: IO ()
 main = do
@@ -211,7 +226,7 @@ spec fixture = do
         runStoreIO store (getStream (StreamName "snapshot-large")) `shouldReturn` Right streamBefore
 
     describe "category consumers HTTP" $ do
-      it "serves the real catalog before checkpoints and agrees with the CLI" $ \store -> do
+      for_ exampleProjectionCatalog $ \orderCatalogOperations -> it "serves the real catalog before checkpoints and agrees with the CLI" $ \store -> do
         let mounted = Ops.emptyAppHooks {Ops.projectionCatalog = Just orderCatalogOperations}
         app <- opsApplication defaultOpsHttpConfig mounted store
         forM_ ["order", "creditLimit", "ir59-unused-category"] $ \category -> do
@@ -279,7 +294,7 @@ spec fixture = do
         changedApp <- opsApplication defaultOpsHttpConfig mounted {Ops.durableConsumers = Just changed} store
         stale <- call changedApp methodGet ("/projection/consumers?category=order&after=" <> cursor) ""
         assertError stale status400 "invalid_cursor"
-      it "orders combined sources and paginates across the source boundary" $ \store -> do
+      for_ exampleProjectionCatalog $ \orderCatalogOperations -> it "orders combined sources and paginates across the source boundary" $ \store -> do
         Right registry <-
           pure
             ( Consumers.durableConsumerRegistry
@@ -308,7 +323,7 @@ spec fixture = do
         drift <- call app methodGet "/projection/consumers?category=order" ""
         assertError drift status409 "schema_drift"
     describe "mounted process-manager discovery" $ do
-      it "serves Jitsurei metadata without journal instances and agrees with the parsed CLI" $ \store -> do
+      for_ exampleProcessManagers $ \jitsureiProcessManagerInspectors -> it "serves Jitsurei metadata without journal instances and agrees with the parsed CLI" $ \store -> do
         let mounted = Ops.emptyAppHooks {Ops.processManagers = Just jitsureiProcessManagerInspectors}
             expected = object ["items" .= [object ["name" .= ("jitsurei-fulfillment" :: Text), "category" .= ("fulfillment" :: Text), "snapshots_configured" .= False, "snapshot_policy" .= ("never" :: Text), "timers_configured" .= Null]]]
         app <- opsApplication defaultOpsHttpConfig mounted store
@@ -324,7 +339,7 @@ spec fixture = do
         assertError refused status405 "method_not_allowed"
         named <- call app methodGet "/pm/types?name=jitsurei-fulfillment" ""
         assertError named status400 "invalid_request"
-      it "distinguishes absent and empty hooks and bounds large catalogs" $ \store -> do
+      it "distinguishes absent and empty process manager hooks" $ \store -> do
         absent <- opsApplication defaultOpsHttpConfig Ops.emptyAppHooks store
         forM_ ["/pm/types", "/pm/list?name=missing"] $ \path -> do
           response <- call absent methodGet path ""
@@ -333,6 +348,7 @@ spec fixture = do
         response <- call empty methodGet "/pm/types" ""
         simpleStatus response `shouldBe` status200
         body response `shouldBe` object ["items" .= ([] :: [Value])]
+      for_ exampleProcessManagers $ \jitsureiProcessManagerInspectors -> it "bounds large mounted process manager catalogs" $ \store -> do
         let descriptor = snd (Map.findMin jitsureiProcessManagerInspectors)
             catalog = Map.fromList [("alias-" <> Text.pack (show n), descriptor) | n <- [1 .. 1000 :: Int]]
             mounted = Ops.emptyAppHooks {Ops.processManagers = Just catalog}
@@ -340,7 +356,7 @@ spec fixture = do
         bounded <- opsApplication config mounted store
         oversized <- call bounded methodGet "/pm/types" ""
         assertError oversized status413 "inspection_result_too_large"
-      it "keeps fresh schema refusal for metadata reads" $ \store -> do
+      for_ exampleProcessManagers $ \jitsureiProcessManagerInspectors -> it "keeps fresh schema refusal for metadata reads" $ \store -> do
         app <- opsApplication defaultOpsHttpConfig Ops.emptyAppHooks {Ops.processManagers = Just jitsureiProcessManagerInspectors} store
         Right () <- Pool.use store.pool (Session.script "ALTER TABLE keiro.keiro_timers ADD COLUMN pm_types_drift text")
         response <- call app methodGet "/pm/types" ""
@@ -777,7 +793,7 @@ spec fixture = do
                 Just (Right bytes) | Char8.null bytes -> pure ()
                 _ -> expectationFailure ("stopped runner retained an idle connection on iteration " <> show iteration)
   around (withFreshDatabase fixture) $ do
-    describe "category consumers database boundary" $ do
+    for_ exampleProjectionCatalog $ \orderCatalogOperations -> describe "category consumers database boundary" $ do
       it "rejects invalid input before borrowing and uses only ordinary schema verification" $ \url ->
         withStore (defaultConnectionSettings url) $ \store -> do
           calls <- newIORef (0 :: Int)
@@ -801,7 +817,7 @@ spec fixture = do
             repeated <- call app methodGet "/projection/consumers?category=order" ""
             body repeated `shouldBe` body consumers
             readIORef calls `shouldReturn` (afterConsumers + 1)
-    describe "process-manager discovery database boundary" $ do
+    for_ exampleProcessManagers $ \jitsureiProcessManagerInspectors -> describe "process-manager discovery database boundary" $ do
       it "performs only aggregate-types verifier work and rejects parsing before borrowing" $ \url ->
         withStore (defaultConnectionSettings url) $ \store -> do
           calls <- newIORef (0 :: Int)
