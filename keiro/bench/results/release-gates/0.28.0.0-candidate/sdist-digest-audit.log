@@ -1,0 +1,11 @@
+Using saved setting for 'extra-substituters = https://shinzui.cachix.org' from ~/.local/share/nix/trusted-settings.json.
+Using saved setting for 'extra-trusted-public-keys = shinzui.cachix.org-1:QEmAoJrA9WwLP0uxfDgktLi2BRrcvQQWdz8NzcMg4/E=' from ~/.local/share/nix/trusted-settings.json.
+7e4fb90d8a13a0d1da0aefe523315ecc078f1b224a29a32c1cefac5dbad45f6d  keiro-0.28.0.0.tar.gz
+88e9247a006ed6c5c16caddbe361c69055928ab8ea47ff415c1fac4f2747dd75  keiro-core-0.28.0.0.tar.gz
+e5c3b6c22d7ef2a3bf5d4cecc912ed1516810c788956ecce13dc5389ef18fdc9  keiro-dsl-0.28.0.0.tar.gz
+da2896839ddc2f8b044d4391703d4cc1ad1699663aab7f6d14099aba9144e89d  keiro-migrations-0.28.0.0.tar.gz
+a4d9024f5e318198d53433010045368c464565e05642ca1a3e6c0d14f7a4e00b  keiro-ops-0.28.0.0.tar.gz
+d7080167131bbe602d8f0d4b4fc24874b96ac979dc2778455ae3bc27caf9f7c0  keiro-ops-http-0.28.0.0.tar.gz
+26ae45655882df95c51cb7389d7e81e7e9cffab9c236e19d21c39dd738ce3e1e  keiro-pgmq-0.28.0.0.tar.gz
+7ca0fdd42082de6aceceef843d7f1a1fd3061671c0ae929d770adf87b490b784  keiro-test-support-0.28.0.0.tar.gz
+All eight source archives match the archives that built with standalone tests enabled.

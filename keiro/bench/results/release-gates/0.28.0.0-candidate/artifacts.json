@@ -1,0 +1,22 @@
+{
+  "sha256": {
+    "keiro-0.28.0.0-docs.tar.gz": "31e19e712ddab16e3d2834c9a2619ff86f7dd764187133d008339d9707c1693c",
+    "keiro-0.28.0.0.tar.gz": "7e4fb90d8a13a0d1da0aefe523315ecc078f1b224a29a32c1cefac5dbad45f6d",
+    "keiro-core-0.28.0.0-docs.tar.gz": "eede71ebd299ea857034d2d7e8c3f158a278d5bcbdc6d46fc25db2b81ce1998e",
+    "keiro-core-0.28.0.0.tar.gz": "88e9247a006ed6c5c16caddbe361c69055928ab8ea47ff415c1fac4f2747dd75",
+    "keiro-dsl-0.28.0.0-docs.tar.gz": "e52da77602e7debac4c6cec81eeb2fd88f20d70cc05a2bc4fd89de68d8cfddac",
+    "keiro-dsl-0.28.0.0.tar.gz": "e5c3b6c22d7ef2a3bf5d4cecc912ed1516810c788956ecce13dc5389ef18fdc9",
+    "keiro-migrations-0.28.0.0-docs.tar.gz": "7510fc1fe110cde3b96efc6ab5b67162547f8f4602993e336b948057628a2b39",
+    "keiro-migrations-0.28.0.0.tar.gz": "da2896839ddc2f8b044d4391703d4cc1ad1699663aab7f6d14099aba9144e89d",
+    "keiro-ops-0.28.0.0-docs.tar.gz": "c29f559fd6d1666d30c45bcf4cc11c2694bbe0cdd3de5192b13e2ec4b965a329",
+    "keiro-ops-0.28.0.0.tar.gz": "a4d9024f5e318198d53433010045368c464565e05642ca1a3e6c0d14f7a4e00b",
+    "keiro-ops-http-0.28.0.0-docs.tar.gz": "3006fa58417760caf39f0bad67406622fbe7d53ddc7b379e917fb7b476375deb",
+    "keiro-ops-http-0.28.0.0.tar.gz": "d7080167131bbe602d8f0d4b4fc24874b96ac979dc2778455ae3bc27caf9f7c0",
+    "keiro-pgmq-0.28.0.0-docs.tar.gz": "619e4ce25fe413db20eb0e39a2a5949c972faafcce15967f4032e6bec591898f",
+    "keiro-pgmq-0.28.0.0.tar.gz": "26ae45655882df95c51cb7389d7e81e7e9cffab9c236e19d21c39dd738ce3e1e",
+    "keiro-test-support-0.28.0.0-docs.tar.gz": "886baa06ce47deb8417fd3169ffe127728d8af7929c47ac0a798194f74bf577e",
+    "keiro-test-support-0.28.0.0.tar.gz": "7ca0fdd42082de6aceceef843d7f1a1fd3061671c0ae929d770adf87b490b784"
+  },
+  "source": "1ce1a4d28a8ca37d362c707e677a10ae38b1b5bcf7c2fa69b1446f8c6c33fd1b",
+  "version": "0.28.0.0"
+}

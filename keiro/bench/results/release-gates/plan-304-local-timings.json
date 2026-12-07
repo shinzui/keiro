@@ -1,0 +1,2916 @@
+{
+  "awakeableSql": {
+    "haskellHarness": "{-# LANGUAGE DataKinds #-}\n{-# LANGUAGE OverloadedStrings #-}\n\nmodule Main (main) where\n\nimport Data.Text qualified as Text\nimport Effectful (Eff, IOE)\nimport Effectful.Error.Static (Error)\nimport Keiro.Workflow\nimport Keiro.Workflow.Awakeable\nimport Kiroku.Store qualified as Store\nimport System.Environment (getArgs)\n\ntype WorkflowEffects = '[Workflow, Store.Store, Error Store.StoreError, IOE]\n\nallocate :: Eff WorkflowEffects ()\nallocate = do\n  _ <- awakeableNamed (StepName \"承認\") :: Eff WorkflowEffects (AwakeableId, Eff WorkflowEffects ())\n  pure ()\n\nmain :: IO ()\nmain = do\n  [connection] <- getArgs\n  name <- either (fail . show) pure (mkWorkflowName \"awakeableProbe\")\n  identifier <- either (fail . show) pure (mkWorkflowId \"trial\")\n  Store.withStore (Store.defaultConnectionSettings (Text.pack connection)) $ \\store -> do\n    result <- Store.runStoreIO store (runWorkflow name identifier allocate)\n    case result of\n      Right (Completed ()) -> pure ()\n      other -> fail (show other)\n",
+    "statements": {
+      "0.27.0.0": {
+        "lookups": 2,
+        "registrations": 1
+      },
+      "0.28.0.0": {
+        "lookups": 0,
+        "registrations": 1
+      }
+    }
+  },
+  "componentInventory": {
+    "baseline": {
+      "dslTestSuites": 67,
+      "generatedTestHaskellFiles": 1020,
+      "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176"
+    },
+    "candidate": {
+      "dslTestSuites": 34,
+      "generatedTestHaskellFiles": 792,
+      "revision": "483764fa17377368b1ed94b50ce87bf51617bbbd"
+    }
+  },
+  "environment": [
+    "Darwin 27.2.0 arm64",
+    "Apple M5 Ultra",
+    "36",
+    "36",
+    "274877906944",
+    "ProductName:\t\tmacOS",
+    "ProductVersion:\t\t27.2.1",
+    "BuildVersion:\t\t26B131",
+    "The Glorious Glasgow Haskell Compilation System, version 9.12.4",
+    "cabal-install version 3.16.1.0 ",
+    "compiled using version 3.16.1.0 of the Cabal library (in-tree)",
+    "Z3 version 4.16.0 - 64 bit",
+    "postgres (PostgreSQL) 18.6",
+    "just 1.58.0",
+    "Python 3.14.7",
+    "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+    "483764fa17377368b1ed94b50ce87bf51617bbbd",
+    "4cafc8295b6cf95389dfe42acec98afd3fe57176 docs(conformance): record build reuse and Buck2 pilot results",
+    "483764fa17377368b1ed94b50ce87bf51617bbbd docs(plan): add removal verification evidence locations"
+  ],
+  "externalDependencies": [
+    [
+      "Cabal",
+      "3.14.2.0"
+    ],
+    [
+      "Cabal-syntax",
+      "3.14.2.0"
+    ],
+    [
+      "Glob",
+      "0.10.2"
+    ],
+    [
+      "HUnit",
+      "1.6.2.0"
+    ],
+    [
+      "OneTuple",
+      "0.4.3"
+    ],
+    [
+      "QuickCheck",
+      "2.18.0.0"
+    ],
+    [
+      "SHA",
+      "1.6.4.4"
+    ],
+    [
+      "StateVar",
+      "1.2.2"
+    ],
+    [
+      "abstract-deque",
+      "0.3"
+    ],
+    [
+      "adjunctions",
+      "4.4.4"
+    ],
+    [
+      "aeson",
+      "2.2.5.1"
+    ],
+    [
+      "aeson-casing",
+      "0.2.0.0"
+    ],
+    [
+      "ansi-terminal",
+      "1.1.5"
+    ],
+    [
+      "ansi-terminal-types",
+      "1.1.3"
+    ],
+    [
+      "appar",
+      "0.1.8"
+    ],
+    [
+      "array",
+      "0.5.8.0"
+    ],
+    [
+      "assoc",
+      "1.1.1"
+    ],
+    [
+      "async",
+      "2.2.6"
+    ],
+    [
+      "atomic-primops",
+      "0.8.8"
+    ],
+    [
+      "attoparsec",
+      "0.14.4"
+    ],
+    [
+      "attoparsec-aeson",
+      "2.2.2.0"
+    ],
+    [
+      "auto-update",
+      "0.2.8"
+    ],
+    [
+      "base",
+      "4.21.2.0"
+    ],
+    [
+      "base-orphans",
+      "0.9.4"
+    ],
+    [
+      "base16",
+      "2.0"
+    ],
+    [
+      "base16-bytestring",
+      "1.0.2.0"
+    ],
+    [
+      "base64",
+      "2.1"
+    ],
+    [
+      "base64-bytestring",
+      "1.2.1.0"
+    ],
+    [
+      "bifunctors",
+      "5.6.3"
+    ],
+    [
+      "binary",
+      "0.8.9.3"
+    ],
+    [
+      "binary-parser",
+      "0.5.7.7"
+    ],
+    [
+      "bitvec",
+      "1.1.6.0"
+    ],
+    [
+      "blaze-builder",
+      "0.4.4.1"
+    ],
+    [
+      "blaze-html",
+      "0.9.2.0"
+    ],
+    [
+      "blaze-markup",
+      "0.8.3.0"
+    ],
+    [
+      "bsb-http-chunked",
+      "0.0.0.4"
+    ],
+    [
+      "byteorder",
+      "1.0.4"
+    ],
+    [
+      "bytestring",
+      "0.12.2.0"
+    ],
+    [
+      "bytestring-strict-builder",
+      "0.4.5.8"
+    ],
+    [
+      "bytestring-tree-builder",
+      "0.2.7.13"
+    ],
+    [
+      "call-stack",
+      "0.4.0"
+    ],
+    [
+      "case-insensitive",
+      "1.2.2.0"
+    ],
+    [
+      "cborg",
+      "0.2.10.0"
+    ],
+    [
+      "cereal",
+      "0.5.8.3"
+    ],
+    [
+      "character-ps",
+      "0.1"
+    ],
+    [
+      "charset",
+      "0.3.12"
+    ],
+    [
+      "clock",
+      "0.8.4"
+    ],
+    [
+      "colour",
+      "2.3.7"
+    ],
+    [
+      "comonad",
+      "5.0.10"
+    ],
+    [
+      "conduit",
+      "1.3.6.1"
+    ],
+    [
+      "conduit-extra",
+      "1.3.8"
+    ],
+    [
+      "containers",
+      "0.7"
+    ],
+    [
+      "contravariant",
+      "1.5.6"
+    ],
+    [
+      "contravariant-extras",
+      "0.3.5.4"
+    ],
+    [
+      "cookie",
+      "0.5.1"
+    ],
+    [
+      "cryptohash-md5",
+      "0.11.101.0"
+    ],
+    [
+      "cryptohash-sha1",
+      "0.11.101.0"
+    ],
+    [
+      "cryptohash-sha256",
+      "0.11.102.1"
+    ],
+    [
+      "cryptohash-sha512",
+      "0.11.103.0"
+    ],
+    [
+      "crypton",
+      "1.1.5"
+    ],
+    [
+      "crypton-asn1-encoding",
+      "0.10.0"
+    ],
+    [
+      "crypton-asn1-parse",
+      "0.10.0"
+    ],
+    [
+      "crypton-asn1-types",
+      "0.4.1"
+    ],
+    [
+      "crypton-connection",
+      "0.4.6"
+    ],
+    [
+      "crypton-pem",
+      "0.3.0"
+    ],
+    [
+      "crypton-socks",
+      "0.6.2"
+    ],
+    [
+      "crypton-x509",
+      "1.9.1"
+    ],
+    [
+      "crypton-x509-store",
+      "1.9.0"
+    ],
+    [
+      "crypton-x509-system",
+      "1.9.0"
+    ],
+    [
+      "crypton-x509-validation",
+      "1.9.1"
+    ],
+    [
+      "data-default",
+      "0.8.0.2"
+    ],
+    [
+      "data-default-class",
+      "0.2.0.0"
+    ],
+    [
+      "data-fix",
+      "0.3.4"
+    ],
+    [
+      "deepseq",
+      "1.5.1.0"
+    ],
+    [
+      "directory",
+      "1.3.10.1"
+    ],
+    [
+      "distributive",
+      "0.6.3"
+    ],
+    [
+      "dlist",
+      "1.0"
+    ],
+    [
+      "easy-file",
+      "0.2.6"
+    ],
+    [
+      "ech-config",
+      "0.0.2"
+    ],
+    [
+      "effectful",
+      "2.7.1.0"
+    ],
+    [
+      "effectful-core",
+      "2.7.1.2"
+    ],
+    [
+      "entropy",
+      "0.4.1.11"
+    ],
+    [
+      "ephemeral-pg",
+      "0.3.1.0"
+    ],
+    [
+      "exceptions",
+      "0.10.12"
+    ],
+    [
+      "fast-logger",
+      "3.3.0"
+    ],
+    [
+      "file-embed",
+      "0.0.16.0"
+    ],
+    [
+      "file-io",
+      "0.1.6"
+    ],
+    [
+      "filelock",
+      "0.1.1.9"
+    ],
+    [
+      "filepath",
+      "1.5.5.0"
+    ],
+    [
+      "free",
+      "5.2"
+    ],
+    [
+      "fusion-plugin-types",
+      "0.1.0"
+    ],
+    [
+      "generic-lens",
+      "2.3.0.0"
+    ],
+    [
+      "generic-lens-core",
+      "2.3.0.0"
+    ],
+    [
+      "ghc",
+      "9.12.4"
+    ],
+    [
+      "ghc-bignum",
+      "1.3"
+    ],
+    [
+      "ghc-boot",
+      "9.12.4"
+    ],
+    [
+      "ghc-boot-th",
+      "9.12.4"
+    ],
+    [
+      "ghc-heap",
+      "9.12.4"
+    ],
+    [
+      "ghc-internal",
+      "9.1204.0"
+    ],
+    [
+      "ghc-platform",
+      "0.1.0.0"
+    ],
+    [
+      "ghc-prim",
+      "0.13.0"
+    ],
+    [
+      "ghci",
+      "9.12.4"
+    ],
+    [
+      "half",
+      "0.3.3"
+    ],
+    [
+      "happy",
+      "2.2"
+    ],
+    [
+      "happy-lib",
+      "2.2"
+    ],
+    [
+      "hashable",
+      "1.5.1.0"
+    ],
+    [
+      "haskell-lexer",
+      "1.2.1"
+    ],
+    [
+      "haskell-src-exts",
+      "1.24.0"
+    ],
+    [
+      "haskell-src-meta",
+      "0.8.16"
+    ],
+    [
+      "hasql",
+      "1.10.3.7"
+    ],
+    [
+      "hasql-notifications",
+      "0.2.5.0"
+    ],
+    [
+      "hasql-pool",
+      "1.4.2.3"
+    ],
+    [
+      "hasql-transaction",
+      "1.2.3.3"
+    ],
+    [
+      "heaps",
+      "0.4.1"
+    ],
+    [
+      "hpc",
+      "0.7.0.2"
+    ],
+    [
+      "hpke",
+      "0.2.0"
+    ],
+    [
+      "hs-opentelemetry-api",
+      "1.0.0.0"
+    ],
+    [
+      "hs-opentelemetry-api-types",
+      "1.0.0.0"
+    ],
+    [
+      "hs-opentelemetry-exporter-handle",
+      "1.0.0.0"
+    ],
+    [
+      "hs-opentelemetry-exporter-in-memory",
+      "1.0.0.0"
+    ],
+    [
+      "hs-opentelemetry-exporter-otlp",
+      "1.0.0.0"
+    ],
+    [
+      "hs-opentelemetry-otlp",
+      "1.0.0.0"
+    ],
+    [
+      "hs-opentelemetry-propagator-b3",
+      "1.0.0.0"
+    ],
+    [
+      "hs-opentelemetry-propagator-datadog",
+      "1.0.0.0"
+    ],
+    [
+      "hs-opentelemetry-propagator-jaeger",
+      "1.0.0.0"
+    ],
+    [
+      "hs-opentelemetry-propagator-w3c",
+      "1.0.0.0"
+    ],
+    [
+      "hs-opentelemetry-propagator-xray",
+      "1.0.0.0"
+    ],
+    [
+      "hs-opentelemetry-sdk",
+      "1.0.0.0"
+    ],
+    [
+      "hs-opentelemetry-semantic-conventions",
+      "1.40.0.0"
+    ],
+    [
+      "hsc2hs",
+      "0.68.10"
+    ],
+    [
+      "hspec",
+      "2.11.18"
+    ],
+    [
+      "hspec-core",
+      "2.11.18"
+    ],
+    [
+      "hspec-discover",
+      "2.11.18"
+    ],
+    [
+      "hspec-expectations",
+      "0.8.4"
+    ],
+    [
+      "http-client",
+      "0.7.19"
+    ],
+    [
+      "http-client-tls",
+      "0.4.0"
+    ],
+    [
+      "http-conduit",
+      "2.3.9.1"
+    ],
+    [
+      "http-date",
+      "0.0.13"
+    ],
+    [
+      "http-semantics",
+      "0.4.2"
+    ],
+    [
+      "http-types",
+      "0.12.6"
+    ],
+    [
+      "http2",
+      "5.4.14"
+    ],
+    [
+      "indexed-profunctors",
+      "0.1.1.1"
+    ],
+    [
+      "indexed-traversable",
+      "0.1.5"
+    ],
+    [
+      "indexed-traversable-instances",
+      "0.1.2.1"
+    ],
+    [
+      "integer-conversion",
+      "0.1.1"
+    ],
+    [
+      "integer-gmp",
+      "1.1"
+    ],
+    [
+      "integer-logarithms",
+      "1.0.5"
+    ],
+    [
+      "invariant",
+      "0.6.5"
+    ],
+    [
+      "iproute",
+      "1.7.15"
+    ],
+    [
+      "kan-extensions",
+      "5.2.8"
+    ],
+    [
+      "keiki",
+      "0.9.1.0"
+    ],
+    [
+      "keiki-codec-json",
+      "0.9.1.0"
+    ],
+    [
+      "kiroku-cli",
+      "0.3.0.1"
+    ],
+    [
+      "kiroku-metrics",
+      "0.4.0.1"
+    ],
+    [
+      "kiroku-store",
+      "0.13.0.2"
+    ],
+    [
+      "kiroku-store-migrations",
+      "0.7.3.0"
+    ],
+    [
+      "lens",
+      "5.3.6"
+    ],
+    [
+      "lens-family",
+      "2.1.3"
+    ],
+    [
+      "lens-family-core",
+      "2.1.3"
+    ],
+    [
+      "libBF",
+      "0.6.9"
+    ],
+    [
+      "libyaml",
+      "0.1.4"
+    ],
+    [
+      "libyaml-clib",
+      "0.2.5"
+    ],
+    [
+      "lockfree-queue",
+      "0.2.4"
+    ],
+    [
+      "megaparsec",
+      "9.8.3"
+    ],
+    [
+      "microlens",
+      "0.5.0.0"
+    ],
+    [
+      "mime-types",
+      "0.1.2.2"
+    ],
+    [
+      "mlkem",
+      "0.2.3.0"
+    ],
+    [
+      "mmzk-typeid",
+      "0.7.1.2"
+    ],
+    [
+      "monad-control",
+      "1.0.3.1"
+    ],
+    [
+      "mono-traversable",
+      "1.0.21.0"
+    ],
+    [
+      "mtl",
+      "2.3.2"
+    ],
+    [
+      "network",
+      "3.2.16.0"
+    ],
+    [
+      "network-bsd",
+      "2.8.1.0"
+    ],
+    [
+      "network-byte-order",
+      "0.1.10"
+    ],
+    [
+      "network-control",
+      "0.1.7"
+    ],
+    [
+      "network-info",
+      "0.2.1"
+    ],
+    [
+      "network-uri",
+      "2.6.4.2"
+    ],
+    [
+      "nothunks",
+      "0.3.2"
+    ],
+    [
+      "nqe",
+      "0.6.9"
+    ],
+    [
+      "old-locale",
+      "1.0.0.7"
+    ],
+    [
+      "optparse-applicative",
+      "0.19.0.0"
+    ],
+    [
+      "os-string",
+      "2.0.10"
+    ],
+    [
+      "parallel",
+      "3.3.0.0"
+    ],
+    [
+      "parsec",
+      "3.1.18.0"
+    ],
+    [
+      "parser-combinators",
+      "1.3.1"
+    ],
+    [
+      "pg-migrate",
+      "1.2.0.0"
+    ],
+    [
+      "pg-migrate-cli",
+      "1.2.0.0"
+    ],
+    [
+      "pg-migrate-embed",
+      "1.2.0.0"
+    ],
+    [
+      "pg-migrate-import-codd",
+      "1.2.0.0"
+    ],
+    [
+      "pg-migrate-import-hasql-migration",
+      "1.2.0.0"
+    ],
+    [
+      "pg-migrate-test-support",
+      "1.2.0.0"
+    ],
+    [
+      "pgmq-config",
+      "0.7.0.0"
+    ],
+    [
+      "pgmq-core",
+      "0.7.0.0"
+    ],
+    [
+      "pgmq-effectful",
+      "0.7.0.0"
+    ],
+    [
+      "pgmq-hasql",
+      "0.7.0.0"
+    ],
+    [
+      "pgmq-migration",
+      "0.7.0.0"
+    ],
+    [
+      "postgresql-binary",
+      "0.15.0.1"
+    ],
+    [
+      "postgresql-connection-string",
+      "0.1.0.6"
+    ],
+    [
+      "postgresql-libpq",
+      "0.11.0.0"
+    ],
+    [
+      "postgresql-libpq-configure",
+      "0.11"
+    ],
+    [
+      "pretty",
+      "1.1.3.6"
+    ],
+    [
+      "prettyprinter",
+      "1.7.2"
+    ],
+    [
+      "prettyprinter-ansi-terminal",
+      "1.1.4"
+    ],
+    [
+      "primitive",
+      "0.9.1.0"
+    ],
+    [
+      "process",
+      "1.6.26.1"
+    ],
+    [
+      "profunctors",
+      "5.6.3"
+    ],
+    [
+      "proto-lens",
+      "0.7.1.7"
+    ],
+    [
+      "proto-lens-runtime",
+      "0.7.0.8"
+    ],
+    [
+      "psqueues",
+      "0.2.8.3"
+    ],
+    [
+      "quickcheck-io",
+      "0.2.0"
+    ],
+    [
+      "ram",
+      "0.22.1"
+    ],
+    [
+      "random",
+      "1.3.1"
+    ],
+    [
+      "recv",
+      "0.1.3"
+    ],
+    [
+      "reflection",
+      "2.1.9"
+    ],
+    [
+      "resourcet",
+      "1.3.0"
+    ],
+    [
+      "rts",
+      "1.0.3"
+    ],
+    [
+      "safe",
+      "0.3.21"
+    ],
+    [
+      "safe-exceptions",
+      "0.1.7.4"
+    ],
+    [
+      "sbv",
+      "14.9"
+    ],
+    [
+      "scientific",
+      "0.3.10.0"
+    ],
+    [
+      "semaphore-compat",
+      "1.0.0"
+    ],
+    [
+      "semialign",
+      "1.4"
+    ],
+    [
+      "semigroupoids",
+      "6.0.2"
+    ],
+    [
+      "serialise",
+      "0.2.6.1"
+    ],
+    [
+      "shibuya-core",
+      "0.13.0.1"
+    ],
+    [
+      "shibuya-kiroku-adapter",
+      "0.8.0.0"
+    ],
+    [
+      "shibuya-pgmq-adapter",
+      "0.19.0.0"
+    ],
+    [
+      "simple-sendfile",
+      "0.2.34"
+    ],
+    [
+      "split",
+      "0.2.5.1"
+    ],
+    [
+      "splitmix",
+      "0.1.3.2"
+    ],
+    [
+      "stm",
+      "2.5.3.1"
+    ],
+    [
+      "streaming-commons",
+      "0.2.3.1"
+    ],
+    [
+      "streamly",
+      "0.11.1"
+    ],
+    [
+      "streamly-core",
+      "0.3.3"
+    ],
+    [
+      "strict",
+      "0.5.1"
+    ],
+    [
+      "strict-mutable-base",
+      "2.0.0.0"
+    ],
+    [
+      "syb",
+      "0.7.4"
+    ],
+    [
+      "tagged",
+      "0.8.11"
+    ],
+    [
+      "tasty",
+      "1.5.5"
+    ],
+    [
+      "tasty-bench",
+      "0.5.1"
+    ],
+    [
+      "template-haskell",
+      "2.23.0.0"
+    ],
+    [
+      "template-haskell-compat-v0208",
+      "0.1.9.6"
+    ],
+    [
+      "temporary",
+      "1.3"
+    ],
+    [
+      "terminal-size",
+      "0.3.4"
+    ],
+    [
+      "text",
+      "2.1.4"
+    ],
+    [
+      "text-builder",
+      "1.0.0.6"
+    ],
+    [
+      "text-builder-core",
+      "0.1.1.3"
+    ],
+    [
+      "text-iso8601",
+      "0.1.1.2"
+    ],
+    [
+      "text-short",
+      "0.1.6.1"
+    ],
+    [
+      "th-abstraction",
+      "0.7.2.0"
+    ],
+    [
+      "th-compat",
+      "0.1.7"
+    ],
+    [
+      "th-expand-syns",
+      "0.4.12.0"
+    ],
+    [
+      "th-lift",
+      "0.8.7"
+    ],
+    [
+      "th-orphans",
+      "0.13.17"
+    ],
+    [
+      "th-reify-many",
+      "0.1.10"
+    ],
+    [
+      "these",
+      "1.2.1"
+    ],
+    [
+      "thread-utils-context",
+      "0.4.1.1"
+    ],
+    [
+      "thread-utils-finalizers",
+      "0.1.1.0"
+    ],
+    [
+      "time",
+      "1.14"
+    ],
+    [
+      "time-compat",
+      "1.9.9"
+    ],
+    [
+      "time-hourglass",
+      "0.3.0"
+    ],
+    [
+      "time-manager",
+      "0.5.2"
+    ],
+    [
+      "tls",
+      "2.4.6"
+    ],
+    [
+      "transformers",
+      "0.6.3.0"
+    ],
+    [
+      "transformers-base",
+      "0.4.6.1"
+    ],
+    [
+      "transformers-compat",
+      "0.7.2"
+    ],
+    [
+      "tree-view",
+      "0.5.1"
+    ],
+    [
+      "typed-process",
+      "0.2.13.0"
+    ],
+    [
+      "unagi-chan",
+      "0.4.1.4"
+    ],
+    [
+      "unicode-data",
+      "0.9.0"
+    ],
+    [
+      "uniplate",
+      "1.6.13"
+    ],
+    [
+      "unique",
+      "0.0.2"
+    ],
+    [
+      "unix",
+      "2.8.8.0"
+    ],
+    [
+      "unix-compat",
+      "0.7.4.1"
+    ],
+    [
+      "unix-time",
+      "0.5.1"
+    ],
+    [
+      "unliftio",
+      "0.2.25.1"
+    ],
+    [
+      "unliftio-core",
+      "0.2.1.0"
+    ],
+    [
+      "unordered-containers",
+      "0.2.21.1"
+    ],
+    [
+      "utf8-string",
+      "1.0.2"
+    ],
+    [
+      "uuid",
+      "1.3.16.1"
+    ],
+    [
+      "uuid-types",
+      "1.0.6.1"
+    ],
+    [
+      "vault",
+      "0.3.2.0"
+    ],
+    [
+      "vector",
+      "0.13.2.0"
+    ],
+    [
+      "vector-algorithms",
+      "0.9.1.1"
+    ],
+    [
+      "vector-builder",
+      "0.3.8.7"
+    ],
+    [
+      "vector-stream",
+      "0.1.0.1"
+    ],
+    [
+      "wai",
+      "3.2.5"
+    ],
+    [
+      "wai-app-static",
+      "3.2.1"
+    ],
+    [
+      "wai-extra",
+      "3.1.18"
+    ],
+    [
+      "wai-logger",
+      "2.5.1"
+    ],
+    [
+      "wai-websockets",
+      "3.0.1.2"
+    ],
+    [
+      "warp",
+      "3.4.22"
+    ],
+    [
+      "websockets",
+      "0.13.0.0"
+    ],
+    [
+      "wherefrom-compat",
+      "0.2.0.0"
+    ],
+    [
+      "witherable",
+      "0.5"
+    ],
+    [
+      "word8",
+      "0.1.4"
+    ],
+    [
+      "yaml",
+      "0.11.11.2"
+    ],
+    [
+      "zlib",
+      "0.7.1.1"
+    ]
+  ],
+  "failedSamples": [
+    {
+      "commands": [
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 1492,
+          "label": "local-cold-build",
+          "linked": 94,
+          "load_after": [
+            8.333984375,
+            10.8720703125,
+            8.51806640625
+          ],
+          "load_before": [
+            5.1220703125,
+            4.791015625,
+            5.7529296875
+          ],
+          "logSha256": "2bdc95d895155da786430c6105280c2b66a5f6c792813f851d7fb0803a11fa88",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 323.41,
+            "sys": 513.81,
+            "user": 2129.75
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 0,
+          "label": "warm-build",
+          "linked": 0,
+          "load_after": [
+            8.14697265625,
+            10.791015625,
+            8.5029296875
+          ],
+          "load_before": [
+            8.333984375,
+            10.8720703125,
+            8.51806640625
+          ],
+          "logSha256": "c543e47587e217200e6e13afbe2afa32ab4c83924017922bdf5ec02c6c0ff57d",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 2.06,
+            "sys": 0.3,
+            "user": 1.73
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 1,
+          "label": "dsl-edit",
+          "linked": 21,
+          "load_after": [
+            12.03857421875,
+            11.59130859375,
+            8.84716796875
+          ],
+          "load_before": [
+            8.14697265625,
+            10.791015625,
+            8.5029296875
+          ],
+          "logSha256": "f93319c01c11927cccc31be5a2bd3fee70f291ff8888d7fd8c6f6131ff3047d1",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 22.99,
+            "sys": 69.94,
+            "user": 143.95
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 183,
+          "label": "runtime-edit",
+          "linked": 65,
+          "load_after": [
+            7.068359375,
+            10.681640625,
+            9.14453125
+          ],
+          "load_before": [
+            17.23193359375,
+            12.91015625,
+            9.404296875
+          ],
+          "logSha256": "790f694e273e881e33584bdd33e526c65ce35754d90cc555a4a4339490c7fbd3",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 175.83,
+            "sys": 208.02,
+            "user": 571.04
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "test",
+            "keiro-dsl:tests",
+            "--enable-benchmarks",
+            "--offline",
+            "--test-show-details=direct"
+          ],
+          "compiled": 1,
+          "label": "warm-dsl-tests",
+          "linked": 0,
+          "load_after": [
+            3.91796875,
+            7.05224609375,
+            8.6513671875
+          ],
+          "load_before": [
+            7.2734375,
+            9.9501953125,
+            9.1513671875
+          ],
+          "logSha256": "c54459cdfd20408093a0154d9c3d1691b7ad23f7417f858bf69706b0bff7758c",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 498.54,
+            "sys": 351.27,
+            "user": 1754.44
+          }
+        },
+        {
+          "command": [
+            "just",
+            "verify"
+          ],
+          "compiled": 0,
+          "failureExcerpt": "Failures:\n\n  test/Main.hs:753:36: \n  1) HTTP boundary terminates a backpressured Warp delivery and recovers admission\n       expected: Status {\n                   statusCode = 200,\n                   statusMessage = \"OK\"\n                 }\n        but got: Status {\n                   statusCode = 503,\n                   statusMessage = \"Service Unavailable\"\n                 }\n\n  To rerun use: --match \"/HTTP boundary/terminates a backpressured Warp delivery and recovers admission/\" --seed 331624876\n\nRandomized with seed 331624876\n\nFinished in 34.4722 seconds\n71 examples, 1 failure\nTest suite keiro-ops-http-test: FAIL\nTest suite logged to:\n/private/tmp/keiro-304-S.3XWzR3/b3/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-ops-http-0.26.0.0/t/keiro-ops-http-test/test/keiro-ops-http-0.26.0.0-keiro-ops-http-test.log\n0 of 1 test suites (0 of 1 test cases) passed.\nError: [Cabal-7125]\nTests failed for test:keiro-ops-http-test from keiro-ops-http-0.26.0.0.\n\nerror: recipe `haskell-test` failed on line 190 with exit code 1\nrelease: Command '['just', '_verify']' returned non-zero exit status 1.\nerror: recipe `verify` failed on line 16 with exit code 1\nreal 767.68\nuser 574.78\nsys 302.96\n",
+          "label": "verify",
+          "linked": 0,
+          "load_after": [
+            5.11865234375,
+            5.50634765625,
+            6.59228515625
+          ],
+          "load_before": [
+            3.91796875,
+            7.05224609375,
+            8.6513671875
+          ],
+          "logSha256": "bb4797203c98cd0ac8dac2130a5d5f625143e7cb8df986cd196caed4af849309",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 1,
+          "times": {
+            "real": 767.68,
+            "sys": 302.96,
+            "user": 574.78
+          }
+        }
+      ],
+      "edition": "baseline",
+      "sample": "b3"
+    }
+  ],
+  "method": {
+    "awakeableSqlProbe": "First generation-zero allocation using the label 承認, then workflow completion. Each edition used an independent freshly migrated local PostgreSQL database with statements logged. Counts match explicit awakeable_id lookups and awakeable registration inserts.",
+    "buildCountScope": "Counts compiler and linker invocations printed by the measured command. Parallel writers can interleave progress messages, so these are observed lower bounds. Counts exclude output captured internally by a test or helper and never emitted to the log. Elapsed time includes that work.",
+    "clock": "real/user/sys from /usr/bin/time -p inside the common Nix development shell",
+    "concurrency": "Cabal host default jobs=$ncpus for both revisions, one measured command at a time.",
+    "dslEdit": {
+      "after": "\"context measurement-service\",",
+      "before": "\"context my-service\",",
+      "path": "keiro-dsl/src/Keiro/Dsl/Skeleton.hs"
+    },
+    "editRecovery": "Restore the previous content and rebuild after each single edit.",
+    "endToEnd": "The verify sample is the complete correctness gate, excluding the independent serial ADR-58 benchmark guards. Its elapsed time comes from one invocation, inclusive of all its children.",
+    "isolation": "One detached source checkout, empty local dist-newstyle before cold build, shared dependency store, and a fresh local PostgreSQL socket and databases per sample. Shell, checkout, database setup and restored-edit builds outside timed commands.",
+    "runtimeEdit": {
+      "after": "storeHeadPosition = GlobalPosition . max 0 . coercePosition <$> visibleGlobalHeadPosition\n  where\n    coercePosition (GlobalPosition position) = position",
+      "before": "storeHeadPosition = visibleGlobalHeadPosition",
+      "path": "keiro/src/Keiro/ReadModel.hs"
+    }
+  },
+  "plan": "docs/plans/304-retire-legacy-language-and-runtime-compatibility-before-keiro-1-0.md",
+  "releaseGateReceipt": "keiro/bench/results/release-gates/20261207T014230Z-af373dff-manifest.json",
+  "samples": [
+    {
+      "commands": [
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 1486,
+          "label": "local-cold-build",
+          "linked": 94,
+          "load_after": [
+            8.16357421875,
+            10.56103515625,
+            7.669921875
+          ],
+          "load_before": [
+            3.75537109375,
+            4.30908203125,
+            4.6552734375
+          ],
+          "logSha256": "9a835341c0d53f31f0ecf438c13d754103d72b5d84f6e1c13c9ea60c3050fdc5",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 324.78,
+            "sys": 510.37,
+            "user": 2130.93
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 0,
+          "label": "warm-build",
+          "linked": 0,
+          "load_after": [
+            7.75,
+            10.43505859375,
+            7.64208984375
+          ],
+          "load_before": [
+            8.16357421875,
+            10.56103515625,
+            7.669921875
+          ],
+          "logSha256": "5e7ed43595044672349e0fa468819f839886213c56268178d56e3797befce711",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 2.08,
+            "sys": 0.31,
+            "user": 1.75
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 1,
+          "label": "dsl-edit",
+          "linked": 21,
+          "load_after": [
+            9.283203125,
+            10.6279296875,
+            7.77685546875
+          ],
+          "load_before": [
+            7.75,
+            10.43505859375,
+            7.64208984375
+          ],
+          "logSha256": "cb00904bf6759688dec620cf351627345504ba32415d1ed14d387eb90f80adc3",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 21.43,
+            "sys": 64.34,
+            "user": 143.0
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 183,
+          "label": "runtime-edit",
+          "linked": 65,
+          "load_after": [
+            7.76806640625,
+            9.982421875,
+            8.14404296875
+          ],
+          "load_before": [
+            11.00048828125,
+            10.98046875,
+            7.98876953125
+          ],
+          "logSha256": "0afa55273dc9146a5125b3dc2c85d38de3557a682cf30e759c7dc0e4454cf489",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 175.53,
+            "sys": 208.12,
+            "user": 568.82
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "test",
+            "keiro-dsl:tests",
+            "--enable-benchmarks",
+            "--offline",
+            "--test-show-details=direct"
+          ],
+          "compiled": 1,
+          "label": "warm-dsl-tests",
+          "linked": 0,
+          "load_after": [
+            4.240234375,
+            6.67236328125,
+            7.93896484375
+          ],
+          "load_before": [
+            8.6787109375,
+            10.09716796875,
+            8.55615234375
+          ],
+          "logSha256": "2130f7afee744482fea89d09f4789159b4aba12e0dddc85a747a5ce1413f57cf",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 498.36,
+            "sys": 358.34,
+            "user": 1758.81
+          }
+        },
+        {
+          "command": [
+            "just",
+            "verify"
+          ],
+          "compiled": 9,
+          "label": "verify",
+          "linked": 1,
+          "load_after": [
+            4.1552734375,
+            4.3017578125,
+            5.44580078125
+          ],
+          "load_before": [
+            4.240234375,
+            6.67236328125,
+            7.93896484375
+          ],
+          "logSha256": "49c7950f603f890644c6ba591711affa047604783b2f97742ffd865a22c9843a",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 1955.14,
+            "sys": 790.72,
+            "user": 3077.61
+          }
+        }
+      ],
+      "edition": "baseline",
+      "sample": "b1"
+    },
+    {
+      "commands": [
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 1280,
+          "label": "local-cold-build",
+          "linked": 56,
+          "load_after": [
+            8.05029296875,
+            8.32177734375,
+            7.01220703125
+          ],
+          "load_before": [
+            4.1552734375,
+            4.3017578125,
+            5.44580078125
+          ],
+          "logSha256": "a44de6d45b2b831c743c6f15b6962c405bf76e67f7161a3d7899e6a42e4604f3",
+          "revision": "483764fa17377368b1ed94b50ce87bf51617bbbd",
+          "status": 0,
+          "times": {
+            "real": 281.36,
+            "sys": 260.4,
+            "user": 1538.74
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 0,
+          "label": "warm-build",
+          "linked": 0,
+          "load_after": [
+            7.6455078125,
+            8.2333984375,
+            6.98828125
+          ],
+          "load_before": [
+            8.05029296875,
+            8.32177734375,
+            7.01220703125
+          ],
+          "logSha256": "e049e1eee947507b92dc121ce967c415d84eb06594a244e6b071102652b82c16",
+          "revision": "483764fa17377368b1ed94b50ce87bf51617bbbd",
+          "status": 0,
+          "times": {
+            "real": 1.51,
+            "sys": 0.21,
+            "user": 1.29
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 1,
+          "label": "dsl-edit",
+          "linked": 11,
+          "load_after": [
+            7.88525390625,
+            8.28076171875,
+            7.02783203125
+          ],
+          "load_before": [
+            7.6455078125,
+            8.2333984375,
+            6.98828125
+          ],
+          "logSha256": "254829e450ff417d39eb8746b293bb26599ba369c087a15dc32da62d02912d86",
+          "revision": "483764fa17377368b1ed94b50ce87bf51617bbbd",
+          "status": 0,
+          "times": {
+            "real": 15.05,
+            "sys": 23.95,
+            "user": 92.94
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 173,
+          "label": "runtime-edit",
+          "linked": 43,
+          "load_after": [
+            5.841796875,
+            7.5703125,
+            6.96923828125
+          ],
+          "load_before": [
+            8.1572265625,
+            8.34228515625,
+            7.072265625
+          ],
+          "logSha256": "0e8a062ebb36bd867fd0a128e8f6fc96497b044167a457f538f80e6c128aa72a",
+          "revision": "483764fa17377368b1ed94b50ce87bf51617bbbd",
+          "status": 0,
+          "times": {
+            "real": 153.36,
+            "sys": 148.5,
+            "user": 455.32
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "test",
+            "keiro-dsl:tests",
+            "--enable-benchmarks",
+            "--offline",
+            "--test-show-details=direct"
+          ],
+          "compiled": 1,
+          "label": "warm-dsl-tests",
+          "linked": 0,
+          "load_after": [
+            6.2568359375,
+            7.19482421875,
+            7.48046875
+          ],
+          "load_before": [
+            8.84375,
+            8.474609375,
+            7.44482421875
+          ],
+          "logSha256": "6064ff506d20f97615fc5e896d07e6e41bec675093b6c3225919ecd444f9fac5",
+          "revision": "483764fa17377368b1ed94b50ce87bf51617bbbd",
+          "status": 0,
+          "times": {
+            "real": 475.8,
+            "sys": 189.82,
+            "user": 1072.45
+          }
+        },
+        {
+          "command": [
+            "python3",
+            "scripts/check-compatibility-retirement.py",
+            "docs/maintenance/pre-1.0-compatibility-retirement.json",
+            "--phase",
+            "removal"
+          ],
+          "compiled": 0,
+          "label": "retirement-checker",
+          "linked": 0,
+          "load_after": [
+            6.2568359375,
+            7.19482421875,
+            7.48046875
+          ],
+          "load_before": [
+            6.2568359375,
+            7.19482421875,
+            7.48046875
+          ],
+          "logSha256": "af68ad381ccf66d386ebe487bd3753f0249481c60dce0091f3bcd69daa319ce0",
+          "revision": "483764fa17377368b1ed94b50ce87bf51617bbbd",
+          "status": 0,
+          "times": {
+            "real": 0.45,
+            "sys": 0.1,
+            "user": 0.29
+          }
+        },
+        {
+          "command": [
+            "just",
+            "verify"
+          ],
+          "compiled": 9,
+          "label": "verify",
+          "linked": 1,
+          "load_after": [
+            4.580078125,
+            4.7451171875,
+            5.43212890625
+          ],
+          "load_before": [
+            6.2568359375,
+            7.19482421875,
+            7.48046875
+          ],
+          "logSha256": "94047ce021a81801c9664a1176eeb5c234a67c42b1c550aca2190079c7b4d1f1",
+          "revision": "483764fa17377368b1ed94b50ce87bf51617bbbd",
+          "status": 0,
+          "times": {
+            "real": 1876.9,
+            "sys": 464.03,
+            "user": 2093.63
+          }
+        }
+      ],
+      "edition": "candidate",
+      "sample": "r1"
+    },
+    {
+      "commands": [
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 1285,
+          "label": "local-cold-build",
+          "linked": 56,
+          "load_after": [
+            7.31396484375,
+            8.06298828125,
+            6.80029296875
+          ],
+          "load_before": [
+            4.453125,
+            4.7158203125,
+            5.41748046875
+          ],
+          "logSha256": "cabc3b80511931da4ab1015deb5e00f4b51e2ce6e51256595b0b270fec71274c",
+          "revision": "483764fa17377368b1ed94b50ce87bf51617bbbd",
+          "status": 0,
+          "times": {
+            "real": 279.18,
+            "sys": 261.77,
+            "user": 1525.0
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 0,
+          "label": "warm-build",
+          "linked": 0,
+          "load_after": [
+            9.53076171875,
+            8.509765625,
+            6.96533203125
+          ],
+          "load_before": [
+            7.31396484375,
+            8.06298828125,
+            6.80029296875
+          ],
+          "logSha256": "ca31e685de076deba7698a30552d17f39c2ac3d0ad4b4074058ca3faf868e323",
+          "revision": "483764fa17377368b1ed94b50ce87bf51617bbbd",
+          "status": 0,
+          "times": {
+            "real": 1.53,
+            "sys": 0.21,
+            "user": 1.31
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 1,
+          "label": "dsl-edit",
+          "linked": 11,
+          "load_after": [
+            10.89013671875,
+            8.8857421875,
+            7.12744140625
+          ],
+          "load_before": [
+            9.53076171875,
+            8.509765625,
+            6.96533203125
+          ],
+          "logSha256": "c17022f571962d55e7700d2c2da6ccc32e7f38d252992eafbd7880fbbec92350",
+          "revision": "483764fa17377368b1ed94b50ce87bf51617bbbd",
+          "status": 0,
+          "times": {
+            "real": 15.71,
+            "sys": 24.15,
+            "user": 92.96
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 173,
+          "label": "runtime-edit",
+          "linked": 43,
+          "load_after": [
+            7.02978515625,
+            8.826171875,
+            7.4755859375
+          ],
+          "load_before": [
+            13.43408203125,
+            9.54443359375,
+            7.392578125
+          ],
+          "logSha256": "91375da8a582ffa92289d17b3b29bf72e4ca62ebad69059b6cc1038d125b2cd5",
+          "revision": "483764fa17377368b1ed94b50ce87bf51617bbbd",
+          "status": 0,
+          "times": {
+            "real": 154.19,
+            "sys": 137.17,
+            "user": 453.91
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "test",
+            "keiro-dsl:tests",
+            "--enable-benchmarks",
+            "--offline",
+            "--test-show-details=direct"
+          ],
+          "compiled": 1,
+          "label": "warm-dsl-tests",
+          "linked": 0,
+          "load_after": [
+            4.232421875,
+            6.07958984375,
+            6.8974609375
+          ],
+          "load_before": [
+            6.21826171875,
+            8.2119140625,
+            7.46240234375
+          ],
+          "logSha256": "117b625733318a06149cebd4f5de8c2d99f3aa5ee95339cc1cca42db856e52d6",
+          "revision": "483764fa17377368b1ed94b50ce87bf51617bbbd",
+          "status": 0,
+          "times": {
+            "real": 464.95,
+            "sys": 185.44,
+            "user": 1057.47
+          }
+        },
+        {
+          "command": [
+            "python3",
+            "scripts/check-compatibility-retirement.py",
+            "docs/maintenance/pre-1.0-compatibility-retirement.json",
+            "--phase",
+            "removal"
+          ],
+          "compiled": 0,
+          "label": "retirement-checker",
+          "linked": 0,
+          "load_after": [
+            4.13330078125,
+            6.0283203125,
+            6.87451171875
+          ],
+          "load_before": [
+            4.232421875,
+            6.07958984375,
+            6.8974609375
+          ],
+          "logSha256": "eaf0101b588615111963965272673b1c93cf304fbbcee8d1067a77b02d5bbf63",
+          "revision": "483764fa17377368b1ed94b50ce87bf51617bbbd",
+          "status": 0,
+          "times": {
+            "real": 0.42,
+            "sys": 0.09,
+            "user": 0.28
+          }
+        },
+        {
+          "command": [
+            "just",
+            "verify"
+          ],
+          "compiled": 9,
+          "label": "verify",
+          "linked": 1,
+          "load_after": [
+            3.66845703125,
+            4.45849609375,
+            5.1376953125
+          ],
+          "load_before": [
+            4.13330078125,
+            6.0283203125,
+            6.87451171875
+          ],
+          "logSha256": "d434832494aa36f705c5514b65fb9b999c662c9ed17f870ece91fba614f25d29",
+          "revision": "483764fa17377368b1ed94b50ce87bf51617bbbd",
+          "status": 0,
+          "times": {
+            "real": 1866.16,
+            "sys": 466.73,
+            "user": 2091.28
+          }
+        }
+      ],
+      "edition": "candidate",
+      "sample": "r2"
+    },
+    {
+      "commands": [
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 1495,
+          "label": "local-cold-build",
+          "linked": 94,
+          "load_after": [
+            8.7421875,
+            9.8955078125,
+            7.60693359375
+          ],
+          "load_before": [
+            3.66845703125,
+            4.45849609375,
+            5.1376953125
+          ],
+          "logSha256": "b1f0fb3845655d3c6e3c0f337eeee680d8ee2db9d1b9243b5da3fe0a62d5f43f",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 322.2,
+            "sys": 502.25,
+            "user": 2128.98
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 0,
+          "label": "warm-build",
+          "linked": 0,
+          "load_after": [
+            8.1220703125,
+            9.74755859375,
+            7.56787109375
+          ],
+          "load_before": [
+            8.7421875,
+            9.8955078125,
+            7.60693359375
+          ],
+          "logSha256": "280a83615b94c58f18c834269d2e3612a76eba04ed0e22f25961ca37b0c4f494",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 2.05,
+            "sys": 0.3,
+            "user": 1.74
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 1,
+          "label": "dsl-edit",
+          "linked": 20,
+          "load_after": [
+            8.0224609375,
+            9.63037109375,
+            7.57666015625
+          ],
+          "load_before": [
+            8.1220703125,
+            9.74755859375,
+            7.56787109375
+          ],
+          "logSha256": "8344d4a5cc11635c71d1a11f709384064dc55f711281c3855a861c1e29acc9ad",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 21.96,
+            "sys": 63.92,
+            "user": 142.47
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 183,
+          "label": "runtime-edit",
+          "linked": 64,
+          "load_after": [
+            6.6328125,
+            9.41748046875,
+            8.0166015625
+          ],
+          "load_before": [
+            13.32421875,
+            10.84130859375,
+            8.0771484375
+          ],
+          "logSha256": "c6d164693e8fc55a6bfa1e46af47e41e09f6ca56ef165f7596e10858e5431152",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 177.85,
+            "sys": 193.83,
+            "user": 565.13
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "test",
+            "keiro-dsl:tests",
+            "--enable-benchmarks",
+            "--offline",
+            "--test-show-details=direct"
+          ],
+          "compiled": 1,
+          "label": "warm-dsl-tests",
+          "linked": 0,
+          "load_after": [
+            3.6171875,
+            7.474609375,
+            8.517578125
+          ],
+          "load_before": [
+            6.81787109375,
+            9.220703125,
+            8.2412109375
+          ],
+          "logSha256": "935d61de385dc36278cd1d5c8f09a60a4ac28dd26be520e4fde7ecba4bd38a97",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 498.13,
+            "sys": 362.84,
+            "user": 1756.09
+          }
+        },
+        {
+          "command": [
+            "just",
+            "verify"
+          ],
+          "compiled": 9,
+          "label": "verify",
+          "linked": 1,
+          "load_after": [
+            4.69775390625,
+            4.703125,
+            5.72802734375
+          ],
+          "load_before": [
+            3.6171875,
+            7.474609375,
+            8.517578125
+          ],
+          "logSha256": "bf2a80a951a5e9415c2b4586d0dfb20dc902bcccae82282471ad7d8208a30db7",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 1953.23,
+            "sys": 799.34,
+            "user": 3083.55
+          }
+        }
+      ],
+      "edition": "baseline",
+      "sample": "b2"
+    },
+    {
+      "commands": [
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 1492,
+          "label": "local-cold-build",
+          "linked": 94,
+          "load_after": [
+            10.36328125,
+            10.7529296875,
+            8.66064453125
+          ],
+          "load_before": [
+            3.61962890625,
+            5.02734375,
+            6.35107421875
+          ],
+          "logSha256": "c4eaf745c0ef671ce403572f89aaa4913347936f5fe3bf9551ae0de02f1df64f",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 322.38,
+            "sys": 509.82,
+            "user": 2125.64
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 0,
+          "label": "warm-build",
+          "linked": 0,
+          "load_after": [
+            10.36328125,
+            10.7529296875,
+            8.66064453125
+          ],
+          "load_before": [
+            10.36328125,
+            10.7529296875,
+            8.66064453125
+          ],
+          "logSha256": "141e2a03237a8a417e436191aeaf876689274d76e87131ae12b6d80234ab2c1d",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 2.07,
+            "sys": 0.3,
+            "user": 1.76
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 1,
+          "label": "dsl-edit",
+          "linked": 21,
+          "load_after": [
+            11.32861328125,
+            10.9619140625,
+            8.79638671875
+          ],
+          "load_before": [
+            10.36328125,
+            10.7529296875,
+            8.66064453125
+          ],
+          "logSha256": "a69ee1b35c3131ca6ddfda931c3a8055b0c4eb638cbbaada307d8568401846f6",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 22.21,
+            "sys": 64.58,
+            "user": 143.93
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 183,
+          "label": "runtime-edit",
+          "linked": 64,
+          "load_after": [
+            6.7099609375,
+            9.908203125,
+            8.84814453125
+          ],
+          "load_before": [
+            12.515625,
+            11.306640625,
+            8.97265625
+          ],
+          "logSha256": "acbf26d6a2338f7b772767d27b3e737902dc7234882d700c255e8ea42d1d23dd",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 176.28,
+            "sys": 207.04,
+            "user": 565.68
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "test",
+            "keiro-dsl:tests",
+            "--enable-benchmarks",
+            "--offline",
+            "--test-show-details=direct"
+          ],
+          "compiled": 1,
+          "label": "warm-dsl-tests",
+          "linked": 0,
+          "load_after": [
+            4.806640625,
+            6.78759765625,
+            8.154296875
+          ],
+          "load_before": [
+            6.6962890625,
+            9.076171875,
+            8.72265625
+          ],
+          "logSha256": "3fa07b41001b83756222dea18ba9d25707a5e1a272edb13a2f1ce62a34f7b93a",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 502.84,
+            "sys": 367.86,
+            "user": 1775.36
+          }
+        },
+        {
+          "command": [
+            "just",
+            "verify"
+          ],
+          "compiled": 9,
+          "label": "verify",
+          "linked": 1,
+          "load_after": [
+            4.34814453125,
+            4.43896484375,
+            5.69873046875
+          ],
+          "load_before": [
+            4.806640625,
+            6.78759765625,
+            8.154296875
+          ],
+          "logSha256": "5122b9372312f8e14a6cdb78968126421b91be285be306f2722e639320dc56fa",
+          "revision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
+          "status": 0,
+          "times": {
+            "real": 1988.37,
+            "sys": 798.64,
+            "user": 3070.45
+          }
+        }
+      ],
+      "edition": "baseline",
+      "sample": "b4"
+    },
+    {
+      "commands": [
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 1287,
+          "label": "local-cold-build",
+          "linked": 56,
+          "load_after": [
+            8.54345703125,
+            8.0634765625,
+            6.99658203125
+          ],
+          "load_before": [
+            4.34814453125,
+            4.43896484375,
+            5.69873046875
+          ],
+          "logSha256": "82e41071b34e6a8b9208c1dafa55c8cb87f4b8afcab0660d894d49ce0048e078",
+          "revision": "483764fa17377368b1ed94b50ce87bf51617bbbd",
+          "status": 0,
+          "times": {
+            "real": 279.35,
+            "sys": 257.27,
+            "user": 1526.22
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 0,
+          "label": "warm-build",
+          "linked": 0,
+          "load_after": [
+            8.54345703125,
+            8.0634765625,
+            6.99658203125
+          ],
+          "load_before": [
+            8.54345703125,
+            8.0634765625,
+            6.99658203125
+          ],
+          "logSha256": "9b919eb53e7b2371bfa5437b3180bd2d6a5dbcebcdc9965a5e9c4820c021507c",
+          "revision": "483764fa17377368b1ed94b50ce87bf51617bbbd",
+          "status": 0,
+          "times": {
+            "real": 1.53,
+            "sys": 0.22,
+            "user": 1.3
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 1,
+          "label": "dsl-edit",
+          "linked": 11,
+          "load_after": [
+            9.43359375,
+            8.28759765625,
+            7.09521484375
+          ],
+          "load_before": [
+            8.54345703125,
+            8.0634765625,
+            6.99658203125
+          ],
+          "logSha256": "4dce1e3216d2f148e05677dd80ee4ef8478a081b4a68bd72205349aec9ad2ca6",
+          "revision": "483764fa17377368b1ed94b50ce87bf51617bbbd",
+          "status": 0,
+          "times": {
+            "real": 15.65,
+            "sys": 26.18,
+            "user": 93.05
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "build",
+            "all",
+            "--enable-tests",
+            "--enable-benchmarks",
+            "--offline"
+          ],
+          "compiled": 173,
+          "label": "runtime-edit",
+          "linked": 42,
+          "load_after": [
+            7.57958984375,
+            8.63330078125,
+            7.482421875
+          ],
+          "load_before": [
+            9.84912109375,
+            8.4365234375,
+            7.16845703125
+          ],
+          "logSha256": "36943ac689f4950c92fd72b01b21c1779d86388db6d4a6fdb871ea457cec7cd9",
+          "revision": "483764fa17377368b1ed94b50ce87bf51617bbbd",
+          "status": 0,
+          "times": {
+            "real": 153.46,
+            "sys": 154.18,
+            "user": 458.5
+          }
+        },
+        {
+          "command": [
+            "cabal",
+            "test",
+            "keiro-dsl:tests",
+            "--enable-benchmarks",
+            "--offline",
+            "--test-show-details=direct"
+          ],
+          "compiled": 1,
+          "label": "warm-dsl-tests",
+          "linked": 0,
+          "load_after": [
+            4.76416015625,
+            5.8349609375,
+            6.87353515625
+          ],
+          "load_before": [
+            7.55029296875,
+            8.78369140625,
+            7.7578125
+          ],
+          "logSha256": "efcfcffe83327d6cd47914abd33e229f9c7b7ba56759c6efeda7eb9c9bfd8bbb",
+          "revision": "483764fa17377368b1ed94b50ce87bf51617bbbd",
+          "status": 0,
+          "times": {
+            "real": 465.23,
+            "sys": 185.24,
+            "user": 1055.56
+          }
+        },
+        {
+          "command": [
+            "python3",
+            "scripts/check-compatibility-retirement.py",
+            "docs/maintenance/pre-1.0-compatibility-retirement.json",
+            "--phase",
+            "removal"
+          ],
+          "compiled": 0,
+          "label": "retirement-checker",
+          "linked": 0,
+          "load_after": [
+            4.76416015625,
+            5.8349609375,
+            6.87353515625
+          ],
+          "load_before": [
+            4.76416015625,
+            5.8349609375,
+            6.87353515625
+          ],
+          "logSha256": "e5255da097ca581adf8c6eeec31778ab8b45c538c8f9e79a772a5f7fb14a5144",
+          "revision": "483764fa17377368b1ed94b50ce87bf51617bbbd",
+          "status": 0,
+          "times": {
+            "real": 0.44,
+            "sys": 0.09,
+            "user": 0.28
+          }
+        },
+        {
+          "command": [
+            "just",
+            "verify"
+          ],
+          "compiled": 9,
+          "label": "verify",
+          "linked": 1,
+          "load_after": [
+            6.16650390625,
+            5.52294921875,
+            5.70166015625
+          ],
+          "load_before": [
+            4.76416015625,
+            5.8349609375,
+            6.87353515625
+          ],
+          "logSha256": "09368f222aca332fe2223d8ec8ff0e7c0b92f1dc58fabd265030c3b97162465a",
+          "revision": "483764fa17377368b1ed94b50ce87bf51617bbbd",
+          "status": 0,
+          "times": {
+            "real": 1878.12,
+            "sys": 456.79,
+            "user": 2091.18
+          }
+        }
+      ],
+      "edition": "candidate",
+      "sample": "r3"
+    }
+  ],
+  "schemaVersion": 1,
+  "summary": {
+    "baseline": {
+      "dsl-edit": {
+        "compilationInvocations": {
+          "max": 1,
+          "median": 1,
+          "min": 1
+        },
+        "elapsedSeconds": {
+          "max": 22.21,
+          "median": 21.96,
+          "min": 21.43
+        },
+        "linkInvocations": {
+          "max": 21,
+          "median": 21,
+          "min": 20
+        },
+        "samples": 3
+      },
+      "local-cold-build": {
+        "compilationInvocations": {
+          "max": 1495,
+          "median": 1492,
+          "min": 1486
+        },
+        "elapsedSeconds": {
+          "max": 324.78,
+          "median": 322.38,
+          "min": 322.2
+        },
+        "linkInvocations": {
+          "max": 94,
+          "median": 94,
+          "min": 94
+        },
+        "samples": 3
+      },
+      "runtime-edit": {
+        "compilationInvocations": {
+          "max": 183,
+          "median": 183,
+          "min": 183
+        },
+        "elapsedSeconds": {
+          "max": 177.85,
+          "median": 176.28,
+          "min": 175.53
+        },
+        "linkInvocations": {
+          "max": 65,
+          "median": 64,
+          "min": 64
+        },
+        "samples": 3
+      },
+      "verify": {
+        "compilationInvocations": {
+          "max": 9,
+          "median": 9,
+          "min": 9
+        },
+        "elapsedSeconds": {
+          "max": 1988.37,
+          "median": 1955.14,
+          "min": 1953.23
+        },
+        "linkInvocations": {
+          "max": 1,
+          "median": 1,
+          "min": 1
+        },
+        "samples": 3
+      },
+      "warm-build": {
+        "compilationInvocations": {
+          "max": 0,
+          "median": 0,
+          "min": 0
+        },
+        "elapsedSeconds": {
+          "max": 2.08,
+          "median": 2.07,
+          "min": 2.05
+        },
+        "linkInvocations": {
+          "max": 0,
+          "median": 0,
+          "min": 0
+        },
+        "samples": 3
+      },
+      "warm-dsl-tests": {
+        "compilationInvocations": {
+          "max": 1,
+          "median": 1,
+          "min": 1
+        },
+        "elapsedSeconds": {
+          "max": 502.84,
+          "median": 498.36,
+          "min": 498.13
+        },
+        "linkInvocations": {
+          "max": 0,
+          "median": 0,
+          "min": 0
+        },
+        "samples": 3
+      }
+    },
+    "candidate": {
+      "dsl-edit": {
+        "compilationInvocations": {
+          "max": 1,
+          "median": 1,
+          "min": 1
+        },
+        "elapsedSeconds": {
+          "max": 15.71,
+          "median": 15.65,
+          "min": 15.05
+        },
+        "linkInvocations": {
+          "max": 11,
+          "median": 11,
+          "min": 11
+        },
+        "samples": 3
+      },
+      "local-cold-build": {
+        "compilationInvocations": {
+          "max": 1287,
+          "median": 1285,
+          "min": 1280
+        },
+        "elapsedSeconds": {
+          "max": 281.36,
+          "median": 279.35,
+          "min": 279.18
+        },
+        "linkInvocations": {
+          "max": 56,
+          "median": 56,
+          "min": 56
+        },
+        "samples": 3
+      },
+      "retirement-checker": {
+        "compilationInvocations": {
+          "max": 0,
+          "median": 0,
+          "min": 0
+        },
+        "elapsedSeconds": {
+          "max": 0.45,
+          "median": 0.44,
+          "min": 0.42
+        },
+        "linkInvocations": {
+          "max": 0,
+          "median": 0,
+          "min": 0
+        },
+        "samples": 3
+      },
+      "runtime-edit": {
+        "compilationInvocations": {
+          "max": 173,
+          "median": 173,
+          "min": 173
+        },
+        "elapsedSeconds": {
+          "max": 154.19,
+          "median": 153.46,
+          "min": 153.36
+        },
+        "linkInvocations": {
+          "max": 43,
+          "median": 43,
+          "min": 42
+        },
+        "samples": 3
+      },
+      "verify": {
+        "compilationInvocations": {
+          "max": 9,
+          "median": 9,
+          "min": 9
+        },
+        "elapsedSeconds": {
+          "max": 1878.12,
+          "median": 1876.9,
+          "min": 1866.16
+        },
+        "linkInvocations": {
+          "max": 1,
+          "median": 1,
+          "min": 1
+        },
+        "samples": 3
+      },
+      "warm-build": {
+        "compilationInvocations": {
+          "max": 0,
+          "median": 0,
+          "min": 0
+        },
+        "elapsedSeconds": {
+          "max": 1.53,
+          "median": 1.53,
+          "min": 1.51
+        },
+        "linkInvocations": {
+          "max": 0,
+          "median": 0,
+          "min": 0
+        },
+        "samples": 3
+      },
+      "warm-dsl-tests": {
+        "compilationInvocations": {
+          "max": 1,
+          "median": 1,
+          "min": 1
+        },
+        "elapsedSeconds": {
+          "max": 475.8,
+          "median": 465.23,
+          "min": 464.95
+        },
+        "linkInvocations": {
+          "max": 0,
+          "median": 0,
+          "min": 0
+        },
+        "samples": 3
+      }
+    }
+  },
+  "toolchainLockIdentical": true
+}
