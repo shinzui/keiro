@@ -38,7 +38,7 @@ import Hasql.Decoders qualified as D
 import Hasql.Encoders qualified as E
 import Hasql.Statement (Statement, preparable)
 import Keiro.Prelude
-import Keiro.Workflow.Identity (parseWorkflowIdentity)
+import Keiro.Workflow.Identity (mkWorkflowIdentity)
 import Keiro.Workflow.Schema (currentGeneration)
 import Keiro.Workflow.Types (workflowGenerationStreamName)
 import Kiroku.Store.Effect (Store)
@@ -172,7 +172,7 @@ deleteWorkflowIsolated pair =
     `catchSync` (\_ -> pure False)
 
 deleteWorkflow :: (Store :> es) => (Text, Text) -> Eff es Bool
-deleteWorkflow (widText, nameText) = case parseWorkflowIdentity nameText widText of
+deleteWorkflow (widText, nameText) = case mkWorkflowIdentity nameText widText of
   Left _ -> pure False
   Right (name, wid) -> do
     gen <- currentGeneration name wid

@@ -140,7 +140,7 @@ import Keiro.Workflow
     unWorkflowId,
     unWorkflowName,
   )
-import Keiro.Workflow.Identity (parseWorkflowIdentity)
+import Keiro.Workflow.Identity (mkWorkflowIdentity)
 import Keiro.Workflow.Instance qualified as Instance
 import Keiro.Workflow.Journal (journalTraceMetadata, prepareJournalAppendWithMetadata)
 import Kiroku.Store.Effect (Store)
@@ -318,7 +318,7 @@ workflowSleepFireActionTraced tracer row =
         either
           (throwIO . WorkflowStepDecodeError "workflow-sleep timer owner" . Text.pack . show)
           pure
-          (parseWorkflowIdentity (row ^. #processManagerName) (row ^. #correlationId))
+          (mkWorkflowIdentity (row ^. #processManagerName) (row ^. #correlationId))
       Instance.lookupInstance name wid >>= \case
         Just instanceRow
           | instanceRow ^. #status

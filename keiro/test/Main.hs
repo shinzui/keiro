@@ -13153,6 +13153,10 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       workflowGenerationStreamName hospital identifier 2 `shouldBe` StreamName "wf:hospital#transfer-case-1#2"
       workflowGenerationStreamName order identifier 0 `shouldBe` StreamName "wf:order-fulfillment-case-1"
       Identity.mkWorkflowDefinitionName "$all" `shouldBe` Left (WorkflowNameReserved "$all")
+      Right (handWritten, _) <- pure (Identity.mkWorkflowIdentity "order fulfillment" "case-1")
+      workflowGenerationStreamName handWritten identifier 2 `shouldBe` StreamName "wf:order fulfillment-case-1#2"
+      Right (reservedInDsl, _) <- pure (Identity.mkWorkflowIdentity "$all" "case-1")
+      workflowGenerationStreamName reservedInDsl identifier 0 `shouldBe` StreamName "wf:$all-case-1"
 
   describe "Keiro deterministic id derivation" $ do
     -- Deterministic ids are replay identity: the same seed must yield the same

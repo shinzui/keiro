@@ -27,6 +27,7 @@ module Keiro.Workflow.Types
     WorkflowIdentityError (..),
     mkWorkflowName,
     mkWorkflowDefinitionName,
+    mkWorkflowIdentity,
     mkWorkflowId,
     StepName (..),
     PatchId (..),

@@ -109,7 +109,7 @@ import Keiro.Workflow.Awakeable.Schema
     lookupAwakeableStatusTx,
     registerAwakeableTx,
   )
-import Keiro.Workflow.Identity (parseWorkflowIdentity)
+import Keiro.Workflow.Identity (mkWorkflowIdentity)
 import Keiro.Workflow.Instance (WorkflowStatus (..), upsertInstanceTx)
 import Keiro.Workflow.Journal (decodeWorkflowIdentity, journalTraceMetadata, prepareJournalAppendWithMetadata)
 import Keiro.Workflow.Schema (lockWorkflowStepTx, workflowStepLockKey)
@@ -385,7 +385,7 @@ cancelAwakeable aid =
   lookupAwakeable (awakeableIdToUuid aid) >>= \case
     Nothing -> pure False
     Just row ->
-      case parseWorkflowIdentity (row ^. #ownerWorkflowName) (row ^. #ownerWorkflowId) of
+      case mkWorkflowIdentity (row ^. #ownerWorkflowName) (row ^. #ownerWorkflowId) of
         Left _ -> pure False
         Right (ownerName, ownerId) -> do
           gen <- currentGeneration ownerName ownerId

@@ -219,6 +219,8 @@ spec fixture = do
       OpsWorkflow.validateCommand (OpsWorkflow.Cancel retired)
         `shouldBe` Left ("invalid_workflow_identity", "WorkflowIdInvalidChar '#' \"order#2\"")
       OpsWorkflow.validateCommand (OpsWorkflow.Inspect (OpsWorkflow.InspectHeader declared)) `shouldBe` Right ()
+      let runtimeOnly = OpsWorkflow.WorkflowRef "billing dispatch" "order-2"
+      OpsWorkflow.validateCommand (OpsWorkflow.Inspect (OpsWorkflow.InspectHeader runtimeOnly)) `shouldBe` Right ()
 
   describe "workflow counts command" $ around (withFreshStore fixture) $ do
     it "parses only the exact-name filter and remains read-only" $ \_ -> do

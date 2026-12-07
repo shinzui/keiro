@@ -53,8 +53,7 @@ import Keiro.Workflow.Schema qualified as WorkflowSchema
 import Keiro.Workflow.Types
   ( WorkflowId,
     WorkflowName,
-    mkWorkflowDefinitionName,
-    mkWorkflowId,
+    mkWorkflowIdentity,
   )
 import Kiroku.Store.Effect (Store, runStoreIO)
 import Kiroku.Store.Error (StoreError)
@@ -386,7 +385,7 @@ validateCommand = \case
 validateWorkflowRef :: WorkflowRef -> Either (Text, Text) (WorkflowName, WorkflowId)
 validateWorkflowRef ref =
   either (Left . ("invalid_workflow_identity",) . Text.pack . show) Right $
-    (,) <$> mkWorkflowDefinitionName ref.workflowName <*> mkWorkflowId ref.workflowId
+    mkWorkflowIdentity ref.workflowName ref.workflowId
 
 withWorkflowRef :: WorkflowRef -> (WorkflowName -> WorkflowId -> IO OpsOutcome) -> IO OpsOutcome
 withWorkflowRef ref action =

@@ -8,7 +8,7 @@ module Keiro.Workflow.Identity
     mkWorkflowDefinitionName,
     mkWorkflowName,
     mkWorkflowId,
-    parseWorkflowIdentity,
+    mkWorkflowIdentity,
   )
 where
 
@@ -44,9 +44,10 @@ data WorkflowIdentityError
 -- names such as @"orderFulfillment"@.
 mkWorkflowName :: Text -> Either WorkflowIdentityError WorkflowName
 mkWorkflowName raw
+  | Text.null raw = Left WorkflowNameEmpty
   | Just c <- Text.find (`elem` ([':', '-', '#'] :: [Char])) raw =
       Left (WorkflowNameInvalidChar c raw)
-  | otherwise = mkWorkflowDefinitionName raw
+  | otherwise = Right (WorkflowName raw)
 
 -- | Check a stable name from a workflow declaration. Published declarations
 -- admit hyphens and hashes. Keeping those characters intact preserves the
@@ -71,6 +72,12 @@ mkWorkflowId raw
       Left (WorkflowIdInvalidChar c raw)
   | otherwise = Right (WorkflowId raw)
 
-parseWorkflowIdentity :: Text -> Text -> Either WorkflowIdentityError (WorkflowName, WorkflowId)
-parseWorkflowIdentity name identifier =
-  (,) <$> mkWorkflowDefinitionName name <*> mkWorkflowId identifier
+-- | Check a pair of coordinates from a workflow row or an operator request.
+-- Names admitted by either workflow-name constructor are valid here.
+mkWorkflowIdentity :: Text -> Text -> Either WorkflowIdentityError (WorkflowName, WorkflowId)
+mkWorkflowIdentity name identifier =
+  (,) <$> checkedName <*> mkWorkflowId identifier
+  where
+    checkedName = case mkWorkflowName name of
+      Right checked -> Right checked
+      Left _ -> mkWorkflowDefinitionName name

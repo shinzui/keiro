@@ -33,7 +33,7 @@ import Keiro.Codec (encodeForAppendWithMetadata)
 import Keiro.DeterministicId (identitySeedBytes)
 import Keiro.Prelude
 import Keiro.Telemetry (Tracer, stampTraceContext)
-import Keiro.Workflow.Identity (WorkflowId (WorkflowId), WorkflowName (WorkflowName), parseWorkflowIdentity)
+import Keiro.Workflow.Identity (WorkflowId (WorkflowId), WorkflowName (WorkflowName), mkWorkflowIdentity)
 import Keiro.Workflow.Instance.Schema (WorkflowStatus (..), upsertInstanceTx)
 import Keiro.Workflow.Schema
   ( WorkflowStepRow (..),
@@ -240,7 +240,7 @@ journalRow name wid gen = \case
 -- | Decode workflow coordinates from a persisted wake source.
 decodeWorkflowIdentity :: (IOE :> es) => Text -> Text -> Eff es (WorkflowName, WorkflowId)
 decodeWorkflowIdentity name identifier =
-  either (throwIO . WorkflowJournalDecodeError . Text.pack . show) pure (parseWorkflowIdentity name identifier)
+  either (throwIO . WorkflowJournalDecodeError . Text.pack . show) pure (mkWorkflowIdentity name identifier)
 
 -- | A stable journal-event id derived from the workflow identity, generation,
 -- and reserved step key.

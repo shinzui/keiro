@@ -138,7 +138,7 @@ import Keiro.Workflow
 import Keiro.Workflow.Awakeable.Schema (countPendingAwakeables)
 import Keiro.Workflow.Child (runChildWorkflow)
 import Keiro.Workflow.Child.Schema (ChildRow, lookupChild, markChildFailedTx)
-import Keiro.Workflow.Identity (parseWorkflowIdentity)
+import Keiro.Workflow.Identity (mkWorkflowIdentity)
 import Keiro.Workflow.Instance
   ( ClaimOutcome (..),
     WorkflowStatus (..),
@@ -469,7 +469,7 @@ resumeWorkflowsOnceUpTo limit opts registry = do
               pairs
     advance :: Text -> (Text, Text) -> Eff es ResumeSummary
     advance owner (widText, wnameText) =
-      case parseWorkflowIdentity wnameText widText of
+      case mkWorkflowIdentity wnameText widText of
         Left problem -> do
           liftIO $ logEvent opts (ResumeRetiredIdentity wnameText widText (Text.pack (show problem)))
           pure emptyResumeSummary
