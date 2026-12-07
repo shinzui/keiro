@@ -34,7 +34,6 @@ module Keiro.Dsl.Scaffold
     behaviorSourceMapModule,
     NominalUseSite (..),
     NominalGenerationOwner (..),
-    planNominalGeneration,
     planNominalGenerationForService,
     generatedNominalsInTypes,
     generatedNominalTypeImports,
@@ -43,16 +42,11 @@ module Keiro.Dsl.Scaffold
     scaffoldReplayAudit,
     scaffoldInspection,
     aggregateStreamCategory,
-    scaffoldStructural,
     scaffoldStructuralForService,
-    scaffoldStructuralOwners,
     scaffoldStructuralOwnersForService,
     codecComparisonModule,
     codecComparisonBanner,
-    bindingSkeletonModules,
-    bindingSkeletonOwners,
     scaffoldAggregateForService,
-    scaffoldAggregate,
     aggregateHasBehaviorContract,
     obsoleteGeneratedOutputHooks,
     obsoleteGeneratedOutputHooksForService,
@@ -88,7 +82,6 @@ module Keiro.Dsl.Scaffold
     ResolvedCtor (..),
     StructuralProjection (..),
     resolveAggForService,
-    resolveAgg,
     nominalEqualityUsedInGeneratedExpressions,
     nominalEqualityWitnessName,
     projectionSpecs,
@@ -131,7 +124,7 @@ import Keiro.Dsl.BehaviorSourceMap qualified as BehaviorSource
 import Keiro.Dsl.CodecCompare (BranchArm (..), BranchField (..), BranchSchema (..))
 import Keiro.Dsl.ConsumerTypePlan
 import Keiro.Dsl.EventOutput
-import Keiro.Dsl.ExplainBindings (BindingObligation (..), BindingObligationKind (..), bindingObligations, bindingObligationsForService)
+import Keiro.Dsl.ExplainBindings (BindingObligation (..), BindingObligationKind (..), bindingObligationsForService)
 import Keiro.Dsl.Expression
 import Keiro.Dsl.FieldIdentity
 import Keiro.Dsl.FoldFingerprint (aggregateFoldFingerprintForService, renderFoldSurfaceError)
@@ -149,7 +142,7 @@ import Keiro.Dsl.ProjectionMappedImpact (projectionAggregateSourceFingerprint, p
 import Keiro.Dsl.ProjectionSupply
 import Keiro.Dsl.ReadModelShape (fnv1a64, registryNameFor)
 import Keiro.Dsl.RouterSelection
-import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..), checkedCurrentSpec, checkedLanguageContract, checkedProjectionSupplies, checkedSpec, checkedTypeGraph, effectiveLanguageContract)
+import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract, checkedLanguageContract, checkedProjectionSupplies, checkedSpec, checkedTypeGraph, contractLanguageVersion, effectiveLanguageContract)
 import Keiro.Dsl.SourceIndex qualified as SourceIndex
 import Keiro.Dsl.TypeGraph
 import Keiro.Dsl.Validate (sagaCategoryError)
@@ -562,9 +555,6 @@ data ResolvedCtor = ResolvedCtor
 defaultWire :: WireSpec
 defaultWire = WireSpec {kind = "ctorName", fields = "camelCase", schemaVersion = 1}
 
-resolveAgg :: Context -> Spec -> Aggregate -> Agg
-resolveAgg ctx spec = resolveAggForService ctx (checkedCurrentSpec spec)
-
 -- | Resolve one aggregate under the service's effective runtime semantics.
 resolveAggForService :: Context -> CheckedService -> Aggregate -> Agg
 resolveAggForService ctx service agg =
@@ -667,9 +657,6 @@ generatedNominalsInTypes resolvedTypes =
 -- | Plan declaration ownership and use closure without emitting text. Parsing
 -- and validation already reject malformed declarations; retaining the checked
 -- error here keeps this function total for direct library callers.
-planNominalGeneration :: Context -> Spec -> Either (NonEmpty NominalTypeError) [NominalGenerationOwner]
-planNominalGeneration ctx spec = planNominalGenerationForService ctx (checkedCurrentSpec spec)
-
 planNominalGenerationForService :: Context -> CheckedService -> Either (NonEmpty NominalTypeError) [NominalGenerationOwner]
 planNominalGenerationForService ctx service = do
   registry <- resolveNominalTypes spec
@@ -734,9 +721,6 @@ aggregateUseKinds nominal aggregate =
 -- | Emit the context-level private structural stratum. Shape modules contain
 -- only generated wire representations. The projection facade contains only
 -- schema-derived Keiki field witnesses; neither layer owns consumer behavior.
-scaffoldStructural :: Context -> Spec -> [ScaffoldModule]
-scaffoldStructural ctx spec = scaffoldStructuralForService ctx (checkedCurrentSpec spec)
-
 scaffoldStructuralForService :: Context -> CheckedService -> [ScaffoldModule]
 scaffoldStructuralForService ctx service = map fst (scaffoldStructuralOwnersForService ctx service)
 
@@ -750,9 +734,6 @@ scaffoldStructuralForService ctx service = map fst (scaffoldStructuralOwnersForS
 -- emits from one merged spec, and this list says which declaration — and therefore
 -- which member file — produced each structural module, without parsing the
 -- human-readable 'origin' string.
-scaffoldStructuralOwners :: Context -> Spec -> [(ScaffoldModule, [Name])]
-scaffoldStructuralOwners ctx spec = scaffoldStructuralOwnersForService ctx (checkedCurrentSpec spec)
-
 scaffoldStructuralOwnersForService :: Context -> CheckedService -> [(ScaffoldModule, [Name])]
 scaffoldStructuralOwnersForService ctx service = case checkedTypeGraph service of
   Left _ -> []
@@ -784,12 +765,12 @@ scaffoldStructuralOwnersForService ctx service = case checkedTypeGraph service o
 
 -- | Plan one opt-in, non-production historical-codec comparison module.
 --
--- The module is intentionally absent from 'scaffoldStructural' and therefore
+-- The module is intentionally absent from 'scaffoldStructuralForService' and therefore
 -- from production manifests and scaffold records. It must be requested by name
 -- and is compiled only by consumer-owned test/tool components.
-codecComparisonModule :: Context -> Spec -> Name -> Either Text ScaffoldModule
-codecComparisonModule ctx spec requestedName = do
-  graph <- either (Left . ("mapped type graph did not resolve: " <>) . T.pack . show) Right (resolveTypeGraph spec)
+codecComparisonModule :: Context -> CheckedService -> Name -> Either Text ScaffoldModule
+codecComparisonModule ctx service requestedName = do
+  graph <- either (Left . ("mapped type graph did not resolve: " <>) . T.pack . show) Right (checkedTypeGraph service)
   (declaration, shape) <- case Map.lookup (MappedKey requestedName) ((.declarations) graph) of
     Nothing -> Left ("codec comparison target is not a mapped declaration: " <> requestedName)
     Just (ResolvedOpaque _) ->
@@ -816,10 +797,11 @@ codecComparisonModule ctx spec requestedName = do
         origin = "non-production codec comparison " <> requestedName
       }
   where
+    spec = checkedSpec service
     comparisonOwners declaration =
       [ aggregate
       | NAggregate aggregate <- (.nodes) spec,
-        let resolved = resolveAgg ctx spec aggregate,
+        let resolved = resolveAggForService ctx service aggregate,
         any ((== (.name) declaration) . mappedName) (codecMappedDeclarations resolved)
       ]
       where
@@ -1010,20 +992,7 @@ renderBranchSchema schema = case schema of
         ]
       <> "]"
 
--- | Emit one create-once consumer module per distinct qualified obligation
--- owner. Multiple mapped declarations may intentionally share a leaf binding
--- module, so grouping happens by module rather than by declaration.
-bindingSkeletonModules :: Context -> Spec -> TypeGraph -> [ScaffoldModule]
-bindingSkeletonModules ctx spec graph = map fst (bindingSkeletonOwners ctx spec graph)
-
--- | 'bindingSkeletonModules' paired with the mapped declarations whose
--- obligations each skeleton carries, in first-appearance order. A skeleton shared
--- by declarations from different member files therefore names all of them, which
--- is what lets whole-workspace scaffolding treat it as context-level rather than
--- attributing it to an arbitrary member.
-bindingSkeletonOwners :: Context -> Spec -> TypeGraph -> [(ScaffoldModule, [Name])]
-bindingSkeletonOwners ctx spec graph = bindingSkeletonOwnersWithObligations ctx spec graph (bindingObligations spec)
-
+-- | Group mapped binding obligations by the consumer-owned Haskell module.
 bindingSkeletonOwnersForService :: Context -> CheckedService -> TypeGraph -> [(ScaffoldModule, [Name])]
 bindingSkeletonOwnersForService ctx service graph =
   bindingSkeletonOwnersWithObligations ctx (checkedSpec service) graph (bindingObligationsForService service)
@@ -3239,8 +3208,6 @@ lastSegment = snd . T.breakOnEnd "."
 
 -- | Emit all modules for one aggregate. The 'Spec' is needed for the shared
 -- id\/enum declarations.
-scaffoldAggregate :: Context -> Spec -> Aggregate -> [ScaffoldModule]
-scaffoldAggregate ctx spec = scaffoldAggregateForService ctx (checkedCurrentSpec spec)
 
 -- | Emit all modules for one aggregate after selecting the effective semantic
 -- contract. This is the normal source/workspace generation entry point.
@@ -5266,7 +5233,6 @@ resolveCatalogReadModel spec readModel = case (.group) readModel of
                 version = readModel.version,
                 shape = readModel.shape,
                 freshness = readModel.freshness,
-                supply = readModel.supply,
                 group = readModel.group,
                 observedTargets = readModel.observedTargets,
                 backingTarget = readModel.backingTarget,
@@ -8448,7 +8414,7 @@ aggregateHasBehaviorContract :: Aggregate -> Bool
 aggregateHasBehaviorContract = transitionsHaveVersion2Ownership . (.transitions)
 
 transitionsHaveVersion2Ownership :: [Transition] -> Bool
-transitionsHaveVersion2Ownership = any ((/= LegacyHoleImplementation) . (.implementation))
+transitionsHaveVersion2Ownership = not . null
 
 transitionEntries :: Agg -> [(Int, Transition)]
 transitionEntries aggregate =
@@ -9419,7 +9385,6 @@ renderVerificationList aggregate =
     let ownership = case (.implementation) transition of
           GeneratedImplementation -> "GeneratedOwned"
           HoleImplementation -> "HoleOwned"
-          LegacyHoleImplementation -> error "legacy transition reached version-2 verification generation"
   ]
     <> ["  ]"]
   where
@@ -9478,7 +9443,7 @@ generatedOnCmdBlock importPlan aggregate resolvedTransitions index transition =
              | (registerName, expression) <- (.writes) resolved
              ]
       HoleImplementation -> ["        Holes." <> holeFunctionName index transition <> " d"]
-      LegacyHoleImplementation -> error "legacy transition reached version-2 transducer generation"
+
     resolved =
       fromMaybe
         (error ("resolved generated transition disappeared: " <> show index))
@@ -9508,7 +9473,7 @@ generatedOnCmdBlock importPlan aggregate resolvedTransitions index transition =
             any readsPayloadBinder (maybe [] pure ((.guard) resolved) <> map snd ((.writes) resolved))
               || any outputUsesPayload (zip [1 ..] ((.emits) transition))
       HoleImplementation -> True
-      LegacyHoleImplementation -> True
+
     isConstruction expression = case expression.node of
       TypedMappedInitial {} -> True
       TypedMappedLift {} -> True
@@ -10409,7 +10374,7 @@ generatedBannerFor languageContract sourceOrigin =
   "-- @generated by keiro-dsl "
     <> T.pack (showVersion Package.version)
     <> " (language keiro-dsl "
-    <> languageVersionText ((.contractLanguageVersion) languageContract)
+    <> languageVersionText (contractLanguageVersion languageContract)
     <> ") from "
     <> stableBannerOrigin sourceOrigin
     <> "; do not edit."

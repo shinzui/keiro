@@ -17,11 +17,11 @@ import Data.Text (Text)
 import Effectful (Eff, IOE, (:>))
 import Keiro.Workflow (StepName (..), Workflow, WorkflowRunOptions (..))
 import Keiro.Workflow.Awakeable (AwakeableId, awakeableNamed)
-import Keiro.Workflow.Types (PatchId (..), WorkflowName (..), patchStepName)
+import Keiro.Workflow.Types (PatchId (..), WorkflowName, mkWorkflowDefinitionName, patchStepName)
 import Kiroku.Store.Effect (Store)
 
 workflowName :: WorkflowName
-workflowName = WorkflowName "hospital-transfer-reservation"
+workflowName = either (error . show) id (mkWorkflowDefinitionName "hospital-transfer-reservation")
 
 -- | A declared await label. The constructor stays private so consumers
 -- can allocate only labels that exist in the source workflow.

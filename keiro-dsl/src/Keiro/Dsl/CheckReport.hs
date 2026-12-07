@@ -37,7 +37,7 @@ import Data.Text (Text)
 import Keiro.Dsl.Grammar (Loc (..), Node (..), ProcessBody (..), ProcessNode (..), Spec (..))
 import Keiro.Dsl.LanguageVersion (LanguageSupport (..), LanguageVersion, SourceLanguage, SourceLanguageDiagnostic (..), declaredLanguageVersionMaybe, languageSupportText, sourceFormText, sourceLanguageDiagnosticMessage, sourceLanguageErrorCodeText)
 import Keiro.Dsl.ProcessReaction (CheckedProcessReaction (..), checkProcessReaction)
-import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..), checkedLanguageContract, checkedSpec, checkedTypeGraph, effectiveLanguageSupport, effectiveRuntimeSemantics)
+import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract, checkedLanguageContract, checkedSpec, checkedTypeGraph, contractLanguageVersion, effectiveLanguageSupport, effectiveRuntimeSemantics)
 import Keiro.Dsl.Validate (Diagnostic (..), DiagnosticCode, Severity (..), diagnosticCodeText)
 import Keiro.Dsl.Workspace (WorkspaceDiagnostic (..), WorkspaceLocation (..), WorkspaceMember (..), WorkspaceSpec (..), workspaceDisplayPath)
 import Numeric.Natural (Natural)
@@ -263,7 +263,7 @@ languageValue sourceForm declared contract =
   CheckReportLanguage
     { sourceForm = sourceForm,
       declaredLanguageVersion = declared,
-      effectiveLanguageVersion = (.contractLanguageVersion) contract,
+      effectiveLanguageVersion = contractLanguageVersion contract,
       runtimeSemantics = effectiveRuntimeSemantics contract,
       languageSupport = support,
       stable = support == Stable

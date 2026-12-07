@@ -1,3 +1,5 @@
+{-# LANGUAGE MultilineStrings #-}
+
 module Test.WebSocketSpec (spec) where
 
 import Control.Monad (forM_, void)
@@ -8,6 +10,7 @@ import Data.ByteString qualified as Bytes
 import Data.ByteString.Char8 qualified as Char8
 import Data.ByteString.Lazy qualified as Lazy
 import Data.Text (Text)
+import Data.Text qualified as Text
 import Data.Time (UTCTime, addUTCTime, getCurrentTime)
 import Data.UUID qualified as UUID
 import Effectful (Eff, IOE)
@@ -17,11 +20,11 @@ import Hasql.Session qualified as Session
 import Keiro.Ops (emptyAppHooks)
 import Keiro.Ops.Http hiding (subscribe)
 import Keiro.Ops.Projection (projectionGroupStatusRowJson)
-import Keiro.ReadModel (registerReadModel)
 import Keiro.ReadModel.Rebuild
 import Keiro.Test.Postgres (Fixture, withFreshStore)
 import Keiro.Timer qualified as Timer
-import Keiro.Workflow (WorkflowId (..), WorkflowJournalEvent (..), WorkflowName (..), appendJournalEntry)
+import Keiro.Workflow (WorkflowId, WorkflowJournalEvent (..), WorkflowName, appendJournalEntry)
+import Keiro.Workflow.Types qualified as Identity
 import Kiroku.Store.Connection (KirokuStore (..))
 import Kiroku.Store.Effect (Store, runStoreIO)
 import Kiroku.Store.Error (StoreError)
@@ -39,7 +42,7 @@ spec :: Fixture -> Spec
 spec fixture = describe "inspection sockets" $ around (withFreshStore fixture) $ do
   it "shares workflow truth, retains a subscription on refusal, and releases each sent frame" $ \store -> do
     now <- getCurrentTime
-    void (stored store (appendJournalEntry (WorkflowName "approval") (WorkflowId "one") (StepRecorded "start" Null now)))
+    void (stored store (appendJournalEntry (requireWorkflowName "approval") (requireWorkflowId "one") (StepRecorded "start" Null now)))
     serve store defaultOpsHttpConfig socketConfig {maxViews = 1} $ \handle app port ->
       within $ WS.runClient "127.0.0.1" port "/ws?client=one" $ \one ->
         WS.runClient "127.0.0.1" port "/ws" $ \two -> do
@@ -63,7 +66,7 @@ spec fixture = describe "inspection sockets" $ around (withFreshStore fixture) $
           malformed <- receive one
           field "code" malformed `shouldBe` Just (String "invalid_frame")
 
-          void (stored store (appendJournalEntry (WorkflowName "approval") (WorkflowId "one") (WorkflowCompleted now)))
+          void (stored store (appendJournalEntry (requireWorkflowName "approval") (requireWorkflowId "one") (WorkflowCompleted now)))
           update <- receive one
           receive two `shouldReturn` update
           assertType "update" update
@@ -93,12 +96,25 @@ spec fixture = describe "inspection sockets" $ around (withFreshStore fixture) $
         stored store (Timer.markTimerFired timer.timerId (EventId UUID.nil)) `shouldReturn` True
         removed <- receive connection
         field "removed" removed `shouldBe` Just (Aeson.toJSON [object ["timer_id" .= UUID.toText UUID.nil]])
-        _ <- stored store (registerReadModel "socket-model" 1 "shape")
+        _ <-
+          Pool.use
+            store.pool
+            ( Session.script
+                """
+                INSERT INTO keiro.keiro_projection_rebuild_groups(group_id,slice_fingerprint,status)
+                VALUES ('socket-model-group','fixture','live');
+                INSERT INTO keiro.keiro_projection_group_cursors(group_id,position_basis,subscription_names)
+                VALUES ('socket-model-group','append',ARRAY[]::text[]);
+                INSERT INTO keiro.keiro_read_models(name,version,shape_hash,status,rebuild_group_id)
+                VALUES ('socket-model',1,'shape','live','socket-model-group');
+                """
+            )
+            >>= either (fail . show) pure
         projection <- receive connection
         field "feed" projection `shouldBe` Just (String "projection_groups")
         Right page <- stored store (listProjectionGroupStatusesPage (ProjectionStatusPageRequest 100 Nothing))
         field "changed" projection `shouldBe` Just (Aeson.toJSON (map projectionGroupStatusRowJson page.items))
-        void (stored store (appendJournalEntry (WorkflowName "head") (WorkflowId "one") (StepRecorded "head" Null now)))
+        void (stored store (appendJournalEntry (requireWorkflowName "head") (requireWorkflowId "one") (StepRecorded "head" Null now)))
         headOnly <- receive connection
         field "feed" headOnly `shouldBe` Just (String "projection_groups")
         field "changed" headOnly `shouldBe` Just (Aeson.toJSON ([] :: [Value]))
@@ -165,3 +181,9 @@ upgrade manager port headers = do
 
 fromStringBytes :: String -> Bytes.ByteString
 fromStringBytes = Char8.pack
+
+requireWorkflowName :: Text.Text -> Identity.WorkflowName
+requireWorkflowName = either (error . show) (\checked -> checked) . Identity.mkWorkflowDefinitionName
+
+requireWorkflowId :: Text.Text -> Identity.WorkflowId
+requireWorkflowId = either (error . show) (\checked -> checked) . Identity.mkWorkflowId

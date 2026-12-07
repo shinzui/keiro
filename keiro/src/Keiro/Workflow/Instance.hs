@@ -77,6 +77,7 @@ import Keiro.Workflow.Child.Schema
     lookupChild,
     reviveFailedChildTx,
   )
+import Keiro.Workflow.Identity (WorkflowId (WorkflowId), WorkflowName (WorkflowName))
 import Keiro.Workflow.Inspection.Query
 import Keiro.Workflow.Instance.Schema
   ( WorkflowStatus (..),
@@ -99,9 +100,9 @@ import Keiro.Workflow.Schema
   )
 import Keiro.Workflow.Types
   ( WorkflowError (..),
-    WorkflowId (..),
+    WorkflowId,
     WorkflowJournalEvent (..),
-    WorkflowName (..),
+    WorkflowName,
     awakeableStepPrefix,
     cancelledStepName,
     completedStepName,

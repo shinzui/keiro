@@ -226,9 +226,9 @@ main = withJitsureiSuite $ \fixture -> hspec $ do
       publishedIds <- newIORef []
       crashBeforeFirstPublicationAppend <- newIORef True
       let orderId = OrderId "workflow-regression"
-          parentId = workflowIdFor orderId
-          childId = shipChildId orderId
-          parentStream = workflowStreamName orderFulfillmentWorkflowName parentId
+      parentId <- either (fail . show) pure (workflowIdFor orderId)
+      childId <- either (fail . show) pure (shipChildId orderId)
+      let parentStream = workflowStreamName orderFulfillmentWorkflowName parentId
           childStream = workflowStreamName shipOrderWorkflowName childId
           expectedTracking = "TRK-workflow-regression-ship"
           publishAwakeable :: PublishPaymentAwakeable JitsureiTestEffects

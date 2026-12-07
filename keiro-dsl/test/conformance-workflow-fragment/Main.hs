@@ -2,6 +2,7 @@
 
 module Main (main) where
 
+import Keiro.Workflow.Types qualified as Identity
 import Control.Monad (when)
 import Data.Aeson qualified as Aeson
 import Data.Map.Strict qualified as Map
@@ -36,7 +37,7 @@ main = hspec $ describe "workflow fragment conformance" $ do
 
 options :: RecordingOptions
 options =
-  (defaultRecordingOptions (Workflow.WorkflowName "fixture.agent-run") (Workflow.WorkflowId "test"))
+  (defaultRecordingOptions (requireWorkflowName "fixture.agent-run") (requireWorkflowId "test"))
     { journal = Map.singleton "examples-review" (Aeson.toJSON ()),
       activePatches = Set.singleton (Workflow.PatchId "examples-audit-v1")
     }
@@ -63,3 +64,9 @@ declaredEncounters = traverse parseTag tags
       ("await", key) -> Right (RecordedAwait, Text.drop 1 key)
       ("patch", _) -> Right (RecordedPatch, tag)
       _ -> Left tag
+
+requireWorkflowName :: Text.Text -> Identity.WorkflowName
+requireWorkflowName = either (error . show) (\checked -> checked) . Identity.mkWorkflowDefinitionName
+
+requireWorkflowId :: Text.Text -> Identity.WorkflowId
+requireWorkflowId = either (error . show) (\checked -> checked) . Identity.mkWorkflowId

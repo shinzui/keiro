@@ -8,10 +8,8 @@ module Keiro.Dsl.ExplainBindings
     BindingObligationKind (..),
     BindingObligation (..),
     BindingHole (..),
-    bindingObligations,
     bindingObligationsForService,
     structuralEnumEqualityIdentitiesForService,
-    bindingHoles,
     bindingHolesForService,
     renderBindingObligations,
   )
@@ -31,7 +29,7 @@ import Keiro.Dsl.HaskellName qualified as HaskellName
 import Keiro.Dsl.IdDomain (idDomainContractForDeclaration, idDomainVersion)
 import Keiro.Dsl.LanguageVersion (RuntimeCapability (StructuralEnumEqualityGuards), runtimeProfileHasCapability)
 import Keiro.Dsl.NominalType
-import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..), checkedCurrentSpec, checkedLanguageContract, checkedSpec, checkedTypeGraph)
+import Keiro.Dsl.SemanticContract (CheckedService, checkedLanguageContract, checkedSpec, checkedTypeGraph, runtimeProfile)
 import Keiro.Dsl.TypeGraph
 
 data BindingResolutionError
@@ -145,7 +143,7 @@ instance FromJSON BindingHole where
 -- separate qualification evidence; checking cannot execute consumer functions.
 structuralEnumEqualityIdentitiesForService :: CheckedService -> [Text]
 structuralEnumEqualityIdentitiesForService service
-  | runtimeProfileHasCapability (checkedLanguageContract service).runtimeProfile StructuralEnumEqualityGuards =
+  | runtimeProfileHasCapability (runtimeProfile (checkedLanguageContract service)) StructuralEnumEqualityGuards =
       case checkedTypeGraph service of
         Left _ -> []
         Right graph ->
@@ -154,9 +152,6 @@ structuralEnumEqualityIdentitiesForService service
             Right (AggregateStructuralEnum evidence) <- [resolveAggregateType (aggregateSymbolsFromGraph graph (checkedSpec service)) declaration.loc EqualityGuardUse (TRef declaration.name)]
           ]
   | otherwise = []
-
-bindingObligations :: Spec -> Either (NonEmpty BindingResolutionError) [BindingObligation]
-bindingObligations = bindingObligationsForService . checkedCurrentSpec
 
 bindingObligationsForService :: CheckedService -> Either (NonEmpty BindingResolutionError) [BindingObligation]
 bindingObligationsForService service = do
@@ -174,11 +169,8 @@ bindingObligationsForService service = do
     withEquality graph declaration obligation =
       case resolveAggregateType (aggregateSymbolsFromGraph graph spec) declaration.loc EqualityGuardUse (TRef declaration.name) of
         Right (AggregateStructuralEnum evidence)
-          | runtimeProfileHasCapability (checkedLanguageContract service).runtimeProfile StructuralEnumEqualityGuards -> obligation {equalityContract = Just (structuralEnumEqualityIdentity evidence)}
+          | runtimeProfileHasCapability (runtimeProfile (checkedLanguageContract service)) StructuralEnumEqualityGuards -> obligation {equalityContract = Just (structuralEnumEqualityIdentity evidence)}
         _ -> obligation
-
-bindingHoles :: Spec -> Either (NonEmpty BindingResolutionError) [BindingHole]
-bindingHoles = bindingHolesForService . checkedCurrentSpec
 
 bindingHolesForService :: CheckedService -> Either (NonEmpty BindingResolutionError) [BindingHole]
 bindingHolesForService service = do

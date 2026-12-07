@@ -348,8 +348,7 @@ pTransition context = do
           command = cmd,
           implementation = case holeOffsets of
             _ : _ -> HoleImplementation
-            [] | frontendSupportsFeature context TypedAggregateExpressionSyntax -> GeneratedImplementation
-            [] -> LegacyHoleImplementation,
+            [] -> GeneratedImplementation,
           guard = case guards of [] -> Nothing; es -> Just (foldr1 EAnd es),
           writes = [(r, e) | CWrite r e <- clauses],
           emits = [n | CEmit n <- clauses],

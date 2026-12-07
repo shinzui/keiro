@@ -8,6 +8,13 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
 
 ### Breaking Changes
 
+- Language 6 is the sole source contract. The CLI reports
+  `RetiredLanguageVersion` for versions 1–5 and `MissingLanguageDeclaration`
+  for a missing preamble. Use 0.27.0.0 to compare and migrate older sources
+  and workspace members before upgrading.
+- Library entry points for validation and generation require checked source or
+  workspace provenance. Process generation uses reactions and read-model
+  generation uses checked projection catalogs.
 - Scaffold ledgers require explicit source-language, semantic-contract, and
   naming-edition rows. Migrate older ledgers with 0.27.0.0 before rerunning
   scaffold. Use the same release to migrate a historical context record before

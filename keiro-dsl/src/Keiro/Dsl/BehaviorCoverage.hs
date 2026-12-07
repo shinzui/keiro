@@ -454,13 +454,12 @@ outputEvidence mapping = case mapping of
 
 transitionEvidence :: Transition -> EvidenceLevel
 transitionEvidence transition = case (.implementation) transition of
-  LegacyHoleImplementation -> LegacyRuntimeWitness
   GeneratedImplementation -> GeneratedAuthoritative
   HoleImplementation -> HoleWitnessed
 
 aggregateEvidence :: Aggregate -> EvidenceLevel
 aggregateEvidence aggregate
-  | any ((/= LegacyHoleImplementation) . (.implementation)) ((.transitions) aggregate) = GeneratedAuthoritative
+  | not (null ((.transitions) aggregate)) = GeneratedAuthoritative
   | otherwise = LegacyRuntimeWitness
 
 cellGuardCoverage :: [Transition] -> GuardCoverage
@@ -603,7 +602,6 @@ transitionModeText mode = case mode of
 
 implementationText :: TransitionImplementation -> Text
 implementationText implementation = case implementation of
-  LegacyHoleImplementation -> "legacy-hole"
   GeneratedImplementation -> "generated"
   HoleImplementation -> "hole"
 

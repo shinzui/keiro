@@ -10,6 +10,7 @@ import Data.Aeson qualified as Aeson
 import Data.IORef (IORef, readIORef)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Data.Text qualified as Text
 import Data.Time (UTCTime (..), fromGregorian, getCurrentTime)
 import Data.UUID qualified as UUID
 import Data.Vector qualified as Vector
@@ -31,6 +32,7 @@ import Keiro.Workflow.Child qualified as Child
 import Keiro.Workflow.Instance qualified as Instance
 import Keiro.Workflow.Sleep qualified as Sleep
 import Keiro.Workflow.Snapshot (writeWorkflowSnapshot)
+import Keiro.Workflow.Types qualified as Identity
 import Kiroku.Store qualified as Store
 import Kiroku.Store.Subscription.Types (SubscriptionName (..), SubscriptionTarget (..))
 import Kiroku.Store.Types (CategoryName (..), ExpectedVersion (..), RecordedEvent, StreamName (..), StreamVersion (..))
@@ -48,8 +50,8 @@ spec :: Fixture -> Spec
 spec fixture = describe "durable tracing" $ around (withFreshResourceStore fixture) do
   it "links exact sleep wake and origin beyond a snapshot, ignoring a later event and preserving replay" $ \(store, StoreRunner runStore) ->
     withRecorder $ \tracer exported -> do
-      let name = WorkflowName "traceSleep"
-          wid = WorkflowId "one"
+      let name = requireWorkflowName "traceSleep"
+          wid = requireWorkflowId "one"
           options = defaultWorkflowRunOptions & #tracer .~ Just tracer
           flow = do
             value <- step (StepName "origin") (pure (7 :: Int))
@@ -140,8 +142,8 @@ spec fixture = describe "durable tracing" $ around (withFreshResourceStore fixtu
 
   it "deduplicates first-event sleep as wake and leaves legacy timers unlinked" $ \(_, StoreRunner runStore) ->
     withRecorder $ \tracer exported -> do
-      let name = WorkflowName "firstSleep"
-          wid = WorkflowId "one"
+      let name = requireWorkflowName "firstSleep"
+          wid = requireWorkflowId "one"
           options = defaultWorkflowRunOptions & #tracer .~ Just tracer
           flow = Sleep.sleepNamed (StepName "pause") (-1)
       runStore (runWorkflowWith options name wid flow) `shouldReturn` Right Suspended
@@ -201,8 +203,8 @@ spec fixture = describe "durable tracing" $ around (withFreshResourceStore fixtu
 
   it "stamps explicitly traced signals, preserves first metadata on retry, and ignores ambient-only enablement" $ \(_, StoreRunner runStore) ->
     withRecorder $ \tracer exported -> do
-      let name = WorkflowName "signalTrace"
-          wid = WorkflowId "one"
+      let name = requireWorkflowName "signalTrace"
+          wid = requireWorkflowId "one"
           options = defaultWorkflowRunOptions & #tracer .~ Just tracer
           flow = do
             (_, wait) <- Awakeable.awakeableNamed (StepName "reply")
@@ -227,16 +229,16 @@ spec fixture = describe "durable tracing" $ around (withFreshResourceStore fixtu
       links <- linksOf resumed
       [spanId (frozenLinkContext link) | link <- links, roleOf link == Just "wake"] `shouldBe` [spanId (spanContext signal)]
       inSpan' tracer "ambient-only" defaultSpanArguments $ \_ ->
-        runStore (runWorkflow (WorkflowName "plain") wid (step (StepName "x") (pure (1 :: Int)))) `shouldReturn` Right (Completed 1)
-      Right plain <- runStore $ Store.readStreamForward (workflowGenerationStreamName (WorkflowName "plain") wid 0) (StreamVersion 0) 10
+        runStore (runWorkflow (requireWorkflowName "plain") wid (step (StepName "x") (pure (1 :: Int)))) `shouldReturn` Right (Completed 1)
+      Right plain <- runStore $ Store.readStreamForward (workflowGenerationStreamName (requireWorkflowName "plain") wid 0) (StreamVersion 0) 10
       map (Telemetry.traceContextFromMetadata . (^. #metadata)) (Vector.toList plain) `shouldBe` [Nothing, Nothing]
 
   it "propagates the finished child context to the parent's exact wake" $ \(_, StoreRunner runStore) ->
     withRecorder $ \tracer exported -> do
-      let parentName = WorkflowName "parentTrace"
-          parentId = WorkflowId "one"
-          childName = WorkflowName "childTrace"
-          childId = WorkflowId "two"
+      let parentName = requireWorkflowName "parentTrace"
+          parentId = requireWorkflowId "one"
+          childName = requireWorkflowName "childTrace"
+          childId = requireWorkflowId "two"
           options = defaultWorkflowRunOptions & #tracer .~ Just tracer
           parent = Child.spawnChild childName childId traceChild >>= Child.awaitChild
       runStore (runWorkflowWith options parentName parentId parent) `shouldReturn` Right Suspended
@@ -250,8 +252,8 @@ spec fixture = describe "durable tracing" $ around (withFreshResourceStore fixtu
 
   it "records wake-before-suspend hints, clears on rotation, and omits missing or legacy evidence" $ \(_, StoreRunner runStore) ->
     withRecorder $ \tracer exported -> do
-      let name = WorkflowName "hintTrace"
-          wid = WorkflowId "one"
+      let name = requireWorkflowName "hintTrace"
+          wid = requireWorkflowId "one"
           options = defaultWorkflowRunOptions & #tracer .~ Just tracer
       now <- getCurrentTime
       -- A real wake commits before suspension takes the same per-step lock.
@@ -267,7 +269,7 @@ spec fixture = describe "durable tracing" $ around (withFreshResourceStore fixtu
       runStore (runWorkflowWith options name wid (continueAsNew (1 :: Int))) `shouldReturn` Right (ContinuedAsNew :: WorkflowOutcome ())
       runStore (Instance.lookupTraceAwaitedStep name wid 1) `shouldReturn` Right Nothing
       -- No first event means a cancellation-only wake cannot invent a link.
-      let emptyName = WorkflowName "missingTrace"
+      let emptyName = requireWorkflowName "missingTrace"
       runStore (Instance.markInstanceSuspendedAwaitingTraced True emptyName wid 0 "awk:missing") `shouldReturn` Right ()
       runStore (runWorkflowWith options emptyName wid (awaitValue (StepName "hold"))) `shouldReturn` Right Suspended
       emptySpan <- named "workflow missingTrace" =<< readIORef exported
@@ -276,8 +278,8 @@ spec fixture = describe "durable tracing" $ around (withFreshResourceStore fixtu
   it "omits malformed, foreign-stream, and mismatched-step wake evidence" $ \(_, StoreRunner runStore) ->
     withRecorder $ \tracer exported ->
       forM_ ["malformed", "wrong-stream", "wrong-step"] $ \scenario -> do
-        let name = WorkflowName scenario
-            wid = WorkflowId "one"
+        let name = requireWorkflowName scenario
+            wid = requireWorkflowId "one"
             options = defaultWorkflowRunOptions & #tracer .~ Just tracer
             flow = do
               _ <- step (StepName "origin") (pure (7 :: Int))
@@ -389,3 +391,9 @@ asInt = id
 
 traceChild :: (Workflow :> es) => Eff es Int
 traceChild = step (StepName "result") (pure 9)
+
+requireWorkflowName :: Text.Text -> Identity.WorkflowName
+requireWorkflowName = either (error . show) (\checked -> checked) . Identity.mkWorkflowDefinitionName
+
+requireWorkflowId :: Text.Text -> Identity.WorkflowId
+requireWorkflowId = either (error . show) (\checked -> checked) . Identity.mkWorkflowId

@@ -172,7 +172,7 @@ checkCompositionUnits :: Composition -> [CompositionDiagnostic]
 checkCompositionUnits comp =
   [ diagnostic {locations = fmap qualify diagnostic.locations}
   | (unit, workspace) <- units comp,
-    diagnostic <- deprecatedWorkspaceLanguageDiagnostics workspace <> checkWorkspace workspace,
+    diagnostic <- checkWorkspace workspace,
     let qualify location = location {file = WorkspaceMemberFile (unitFile unit location.file)}
   ]
 

@@ -11,7 +11,7 @@
 -- @
 -- parent :: ('Workflow' ':>' es, 'Store' ':>' es, 'IOE' ':>' es) => Eff es Text
 -- parent = do
---   h      <- 'spawnChild' (WorkflowName \"ship-order\") (WorkflowId \"ord-7\") shipWorkflow
+--   h      <- 'spawnChild' shipOrderName orderWorkflowId shipWorkflow
 --   result <- 'awaitChild' h                  -- SUSPEND until the child completes
 --   _      <- 'Keiro.Workflow.step' (StepName \"notify\") (pure (\"shipped: \" <> result))
 --   pure result
@@ -95,9 +95,9 @@ import Keiro.Workflow
     StepName (..),
     Workflow,
     WorkflowError (..),
-    WorkflowId (..),
+    WorkflowId,
     WorkflowJournalEvent (..),
-    WorkflowName (..),
+    WorkflowName,
     WorkflowOutcome (..),
     WorkflowRunOptions,
     appendJournalEntryTraced,
@@ -108,6 +108,8 @@ import Keiro.Workflow
     currentWorkflowTracer,
     runWorkflowWith,
     step,
+    unWorkflowId,
+    unWorkflowName,
   )
 import Keiro.Workflow.Child.Cancel (ensureChildCancelled)
 import Keiro.Workflow.Child.Schema
@@ -117,7 +119,7 @@ import Keiro.Workflow.Child.Schema
     registerChildTx,
   )
 import Keiro.Workflow.Instance (WorkflowStatus (..), lookupInstance, upsertInstanceTx)
-import Keiro.Workflow.Journal (appendJournalWithMetadata, journalTraceMetadata, prepareJournalAppendWithMetadata)
+import Keiro.Workflow.Journal (appendJournalWithMetadata, decodeWorkflowIdentity, journalTraceMetadata, prepareJournalAppendWithMetadata)
 import Kiroku.Store.Effect (Store)
 import Kiroku.Store.Error (StoreError)
 import Kiroku.Store.Transaction (runTransaction)
@@ -141,12 +143,12 @@ data ChildHandle a = ChildHandle
 -- | The reserved /spawn/ step name a child is recorded under in its parent's
 -- journal: @child:\<childId\>@ (uses EP-38's 'childStepPrefix').
 childSpawnStepName :: WorkflowId -> Text
-childSpawnStepName (WorkflowId wid) = childStepPrefix <> wid
+childSpawnStepName wid = childStepPrefix <> unWorkflowId wid
 
 -- | The reserved /result/ step name the parent awaits and the child's
 -- completion is propagated under: @child:\<childId\>:result@.
 childResultStepName :: WorkflowId -> Text
-childResultStepName (WorkflowId wid) = childStepPrefix <> wid <> ":result"
+childResultStepName wid = childStepPrefix <> unWorkflowId wid <> ":result"
 
 -- ---------------------------------------------------------------------------
 -- Errors
@@ -252,10 +254,11 @@ awaitChild (ChildHandle childNm childWid) = do
             | (row ^. #status) == ChildCompleted,
               Just resultValue <- row ^. #result -> do
                 tracer <- currentWorkflowTracer
+                (parentName, parentId) <- decodeWorkflowIdentity (row ^. #parentName) (row ^. #parentId)
                 appendJournalEntryTraced
                   tracer
-                  (WorkflowName (row ^. #parentName))
-                  (WorkflowId (row ^. #parentId))
+                  parentName
+                  parentId
                   StepRecorded
                     { stepName = row ^. #awaitStep,
                       result = childOkEnvelope resultValue,
@@ -366,8 +369,7 @@ childCompletionHookWithMetadata metadata childNm childWid resultValue = do
   for_ mrow $ \row -> case row ^. #status of
     Running -> do
       now <- liftIO getCurrentTime
-      let parentName = WorkflowName (row ^. #parentName)
-          parentId = WorkflowId (row ^. #parentId)
+      (parentName, parentId) <- decodeWorkflowIdentity (row ^. #parentName) (row ^. #parentId)
       gen <- currentGeneration parentName parentId
       appendTx <-
         prepareJournalAppendWithMetadata
@@ -391,10 +393,11 @@ childCompletionHookWithMetadata metadata childNm childWid resultValue = do
             else pure (JournalAlreadyPresent resultValue)
       throwOnAppendConflict appendOutcome
     ChildCompleted ->
-      for_ (row ^. #result) $ \stored ->
+      for_ (row ^. #result) $ \stored -> do
+        (parentName, parentId) <- decodeWorkflowIdentity (row ^. #parentName) (row ^. #parentId)
         appendJournalEntryWithMetadata
-          (WorkflowName (row ^. #parentName))
-          (WorkflowId (row ^. #parentId))
+          parentName
+          parentId
           StepRecorded
             { stepName = row ^. #awaitStep,
               result = childOkEnvelope stored,

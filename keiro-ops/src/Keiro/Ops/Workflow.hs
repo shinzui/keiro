@@ -11,6 +11,7 @@ module Keiro.Ops.Workflow
     WorkflowRef (..),
     commandParser,
     validateCommand,
+    validateWorkflowRef,
     commandParserWithResume,
     isMutation,
     runCommand,
@@ -50,8 +51,10 @@ import Keiro.Workflow.Resume
   )
 import Keiro.Workflow.Schema qualified as WorkflowSchema
 import Keiro.Workflow.Types
-  ( WorkflowId (..),
-    WorkflowName (..),
+  ( WorkflowId,
+    WorkflowName,
+    mkWorkflowDefinitionName,
+    mkWorkflowId,
   )
 import Kiroku.Store.Effect (Store, runStoreIO)
 import Kiroku.Store.Error (StoreError)
@@ -302,13 +305,13 @@ runCommandWithResume :: Maybe ResumeHook -> OpsEnv -> Command -> IO OpsOutcome
 runCommandWithResume resumeHook env = \case
   Inspect inspection -> runInspection env inspection
   List options -> runList env options
-  Show ref -> runShow env ref
-  Steps options -> runSteps env options
-  Journal options -> runJournal env options
+  Show ref -> withWorkflowRef ref (runShow env ref)
+  Steps options -> withWorkflowRef options.target (runSteps env options)
+  Journal options -> withWorkflowRef options.target (runJournal env options)
   Awakeable awakeableCommand -> runAwakeable env awakeableCommand
-  Cancel ref -> runCancel env ref
-  Resurrect ref -> runResurrect env ref
-  ReleaseLease ref -> runReleaseLease env ref
+  Cancel ref -> withWorkflowRef ref (runCancel env ref)
+  Resurrect ref -> withWorkflowRef ref (runResurrect env ref)
+  ReleaseLease ref -> withWorkflowRef ref (runReleaseLease env ref)
   GcRunOnce options -> runGc env options
   ResumeOnce options -> runResumeOnce resumeHook env options
 
@@ -316,11 +319,16 @@ runInspection :: OpsEnv -> InspectionCommand -> IO OpsOutcome
 runInspection env = \case
   InspectList query -> page (Inspection.listWorkflowInstancesPage query)
   InspectCounts query -> runAction env (Inspection.countWorkflowInstancesByStatus query) (Succeeded . jsonResult . Aeson.toJSON)
-  InspectHeader ref -> runAction env (Instance.lookupInstance (refName ref) (refId ref)) (headerOutcome ref)
-  InspectJournal ref query -> page (Inspection.readWorkflowJournalPage (refName ref) (refId ref) query)
-  InspectSteps ref query -> page (Inspection.loadStepIndexPage (refName ref) (refId ref) query)
-  InspectChildren ref query -> page (Inspection.listWorkflowChildrenPage (refName ref) (refId ref) query)
-  InspectAwakeables ref query -> page (Inspection.listWorkflowAwakeablesPage (refName ref) (refId ref) query)
+  InspectHeader ref -> withWorkflowRef ref $ \name identifier ->
+    runAction env (Instance.lookupInstance name identifier) (headerOutcome ref)
+  InspectJournal ref query -> withWorkflowRef ref $ \name identifier ->
+    page (Inspection.readWorkflowJournalPage name identifier query)
+  InspectSteps ref query -> withWorkflowRef ref $ \name identifier ->
+    page (Inspection.loadStepIndexPage name identifier query)
+  InspectChildren ref query -> withWorkflowRef ref $ \name identifier ->
+    page (Inspection.listWorkflowChildrenPage name identifier query)
+  InspectAwakeables ref query -> withWorkflowRef ref $ \name identifier ->
+    page (Inspection.listWorkflowAwakeablesPage name identifier query)
   where
     page :: (Aeson.ToJSON a) => Eff '[Store, Error StoreError, IOE] (Either Inspection.InspectionError a) -> IO OpsOutcome
     page action = runAction env action (either inspectionFailure (Succeeded . jsonResult . Aeson.toJSON))
@@ -351,15 +359,38 @@ inspectionError err = (code, message)
 
 -- | Validate the owning library's inspection grammar without any SQL.
 validateCommand :: Command -> Either (Text, Text) ()
-validateCommand (Inspect command) = either (Left . inspectionError) Right $ case command of
-  InspectList query -> Inspection.validateWorkflowListQuery query
-  InspectCounts _ -> Right ()
-  InspectHeader _ -> Right ()
-  InspectJournal ref query -> Inspection.validateJournalQuery (refName ref) (refId ref) query
-  InspectSteps ref query -> Inspection.validateStepQuery (refName ref) (refId ref) query
-  InspectChildren ref query -> Inspection.validateChildQuery (refName ref) (refId ref) query
-  InspectAwakeables ref query -> Inspection.validateAwakeableQuery (refName ref) (refId ref) query
-validateCommand _ = Right ()
+validateCommand = \case
+  Inspect command -> case command of
+    InspectList query -> checked (Inspection.validateWorkflowListQuery query)
+    InspectCounts _ -> Right ()
+    InspectHeader ref -> validateRef ref
+    InspectJournal ref query -> checkedPage ref (\name identifier -> Inspection.validateJournalQuery name identifier query)
+    InspectSteps ref query -> checkedPage ref (\name identifier -> Inspection.validateStepQuery name identifier query)
+    InspectChildren ref query -> checkedPage ref (\name identifier -> Inspection.validateChildQuery name identifier query)
+    InspectAwakeables ref query -> checkedPage ref (\name identifier -> Inspection.validateAwakeableQuery name identifier query)
+  Show ref -> validateRef ref
+  Steps options -> validateRef options.target
+  Journal options -> validateRef options.target
+  Cancel ref -> validateRef ref
+  Resurrect ref -> validateRef ref
+  ReleaseLease ref -> validateRef ref
+  _ -> Right ()
+  where
+    checked = either (Left . inspectionError) Right
+    validateRef = fmap (const ()) . validateWorkflowRef
+    checkedPage ref validate = do
+      (name, identifier) <- validateWorkflowRef ref
+      checked (validate name identifier)
+
+-- | Validate identities at the user input boundary before any store access.
+validateWorkflowRef :: WorkflowRef -> Either (Text, Text) (WorkflowName, WorkflowId)
+validateWorkflowRef ref =
+  either (Left . ("invalid_workflow_identity",) . Text.pack . show) Right $
+    (,) <$> mkWorkflowDefinitionName ref.workflowName <*> mkWorkflowId ref.workflowId
+
+withWorkflowRef :: WorkflowRef -> (WorkflowName -> WorkflowId -> IO OpsOutcome) -> IO OpsOutcome
+withWorkflowRef ref action =
+  either (pure . uncurry InspectionFailed) (uncurry action) (validateWorkflowRef ref)
 
 runResumeOnce :: Maybe ResumeHook -> OpsEnv -> ResumeOptions -> IO OpsOutcome
 runResumeOnce Nothing _ _ =
@@ -446,35 +477,35 @@ runList env options =
         options.afterKey
         options.limit
 
-runShow :: OpsEnv -> WorkflowRef -> IO OpsOutcome
-runShow env ref = runAction env action $ \case
+runShow :: OpsEnv -> WorkflowRef -> WorkflowName -> WorkflowId -> IO OpsOutcome
+runShow env ref name identifier = runAction env action $ \case
   Left err -> inspectionFailure err
   Right Nothing -> Failed (workflowLabel ref <> " was not found")
   Right (Just details) -> Succeeded (workflowDetailsResult details)
   where
     action = do
-      instanceRow <- Instance.lookupInstance (refName ref) (refId ref)
+      instanceRow <- Instance.lookupInstance name identifier
       case instanceRow of
         Nothing -> pure (Right Nothing)
         Just row -> do
-          children <- drainPages (\cursor -> Inspection.listWorkflowChildrenPage (refName ref) (refId ref) (Inspection.OwnerPageQuery 500 cursor)) (.items) (.nextCursor)
-          awakeables <- drainPages (\cursor -> Inspection.listWorkflowAwakeablesPage (refName ref) (refId ref) (Inspection.OwnerPageQuery 500 cursor)) (.items) (.nextCursor)
+          children <- drainPages (\cursor -> Inspection.listWorkflowChildrenPage name identifier (Inspection.OwnerPageQuery 500 cursor)) (.items) (.nextCursor)
+          awakeables <- drainPages (\cursor -> Inspection.listWorkflowAwakeablesPage name identifier (Inspection.OwnerPageQuery 500 cursor)) (.items) (.nextCursor)
           pure ((\cs as -> Just (row, cs, as)) <$> children <*> awakeables)
 
-runSteps :: OpsEnv -> InspectOptions -> IO OpsOutcome
-runSteps env options = runAction env action $ \(gen, rows) -> either inspectionFailure (Succeeded . stepsResult gen) rows
+runSteps :: OpsEnv -> InspectOptions -> WorkflowName -> WorkflowId -> IO OpsOutcome
+runSteps env options name identifier = runAction env action $ \(gen, rows) -> either inspectionFailure (Succeeded . stepsResult gen) rows
   where
     action = do
-      gen <- resolveGeneration options
-      rows <- drainPages (\cursor -> Inspection.loadStepIndexPage (refName options.target) (refId options.target) (Inspection.DetailPageQuery (Just gen) 500 cursor)) (.items) (.nextCursor)
+      gen <- resolveGeneration options name identifier
+      rows <- drainPages (\cursor -> Inspection.loadStepIndexPage name identifier (Inspection.DetailPageQuery (Just gen) 500 cursor)) (.items) (.nextCursor)
       pure (gen, rows)
 
-runJournal :: OpsEnv -> InspectOptions -> IO OpsOutcome
-runJournal env options = runAction env action $ \(gen, rows) -> either inspectionFailure (Succeeded . journalResult gen) rows
+runJournal :: OpsEnv -> InspectOptions -> WorkflowName -> WorkflowId -> IO OpsOutcome
+runJournal env options name identifier = runAction env action $ \(gen, rows) -> either inspectionFailure (Succeeded . journalResult gen) rows
   where
     action = do
-      gen <- resolveGeneration options
-      rows <- drainPages (\cursor -> Inspection.readWorkflowJournalPage (refName options.target) (refId options.target) (Inspection.DetailPageQuery (Just gen) 500 cursor)) (.items) (.nextCursor)
+      gen <- resolveGeneration options name identifier
+      rows <- drainPages (\cursor -> Inspection.readWorkflowJournalPage name identifier (Inspection.DetailPageQuery (Just gen) 500 cursor)) (.items) (.nextCursor)
       pure (gen, rows)
 
 -- Compatibility commands intentionally drain pages. Bounded inspect commands
@@ -525,46 +556,46 @@ runAwakeable env = \case
         row <- Awakeable.lookupAwakeable awakeableId
         pure (transitioned, row)
 
-runCancel :: OpsEnv -> WorkflowRef -> IO OpsOutcome
-runCancel env ref
+runCancel :: OpsEnv -> WorkflowRef -> WorkflowName -> WorkflowId -> IO OpsOutcome
+runCancel env ref name identifier
   | not env.force =
       runAction env preview $ \(row, journalExists) ->
         PreviewRequired
           (instancePreviewResult "cancel" ref (cancelPreviewDisposition row journalExists) row)
           (forceInvocation env ["wf", "cancel", ref.workflowName, ref.workflowId])
   | otherwise =
-      runAction env (Instance.cancelWorkflow (refName ref) (refId ref)) $ \outcome ->
+      runAction env (Instance.cancelWorkflow name identifier) $ \outcome ->
         Succeeded (workflowMutationResult "cancel" ref (cancelOutcomeText outcome))
   where
     preview = do
-      row <- Instance.lookupInstance (refName ref) (refId ref)
+      row <- Instance.lookupInstance name identifier
       journalExists <- case row of
         Just _ -> pure True
         Nothing -> do
-          generation <- WorkflowSchema.currentGeneration (refName ref) (refId ref)
-          not . Map.null <$> WorkflowSchema.loadStepIndex (refName ref) (refId ref) generation
+          generation <- WorkflowSchema.currentGeneration name identifier
+          not . Map.null <$> WorkflowSchema.loadStepIndex name identifier generation
       pure (row, journalExists)
 
-runResurrect :: OpsEnv -> WorkflowRef -> IO OpsOutcome
-runResurrect env ref
+runResurrect :: OpsEnv -> WorkflowRef -> WorkflowName -> WorkflowId -> IO OpsOutcome
+runResurrect env ref name identifier
   | not env.force =
-      runAction env (Instance.lookupInstance (refName ref) (refId ref)) $ \row ->
+      runAction env (Instance.lookupInstance name identifier) $ \row ->
         PreviewRequired
           (instancePreviewResult "resurrect" ref (resurrectPreviewDisposition row) row)
           (forceInvocation env ["wf", "resurrect", ref.workflowName, ref.workflowId])
   | otherwise =
-      runAction env (Instance.resurrectFailedWorkflow (refName ref) (refId ref)) $ \outcome ->
+      runAction env (Instance.resurrectFailedWorkflow name identifier) $ \outcome ->
         Succeeded (workflowMutationResult "resurrect" ref (resurrectOutcomeText outcome))
 
-runReleaseLease :: OpsEnv -> WorkflowRef -> IO OpsOutcome
-runReleaseLease env ref
+runReleaseLease :: OpsEnv -> WorkflowRef -> WorkflowName -> WorkflowId -> IO OpsOutcome
+runReleaseLease env ref name identifier
   | not env.force =
-      runAction env (Instance.lookupInstance (refName ref) (refId ref)) $ \row ->
+      runAction env (Instance.lookupInstance name identifier) $ \row ->
         PreviewRequired
           (instancePreviewResult "lease release" ref (leasePreviewDisposition row) row)
           (forceInvocation env ["wf", "lease", "release", ref.workflowName, ref.workflowId])
   | otherwise =
-      runAction env (Instance.forceReleaseInstanceLease (refName ref) (refId ref)) $ \released ->
+      runAction env (Instance.forceReleaseInstanceLease name identifier) $ \released ->
         Succeeded (workflowMutationResult "lease release" ref (if released then "released" else "no_lease_released"))
 
 runGc :: OpsEnv -> GcOptions -> IO OpsOutcome
@@ -602,10 +633,10 @@ runAction env action onSuccess = do
     Left storeError -> Failed (Text.pack (show storeError))
     Right value -> onSuccess value
 
-resolveGeneration :: (Store :> es) => InspectOptions -> Eff es Int
-resolveGeneration options =
+resolveGeneration :: (Store :> es) => InspectOptions -> WorkflowName -> WorkflowId -> Eff es Int
+resolveGeneration options name identifier =
   maybe
-    (WorkflowSchema.currentGeneration (refName options.target) (refId options.target))
+    (WorkflowSchema.currentGeneration name identifier)
     pure
     options.generation
 
@@ -821,12 +852,6 @@ resurrectOutcomeText = \case
   Instance.WorkflowResurrected -> "resurrected"
   Instance.WorkflowNotFailed -> "not_failed"
   Instance.WorkflowNotFound -> "not_found"
-
-refName :: WorkflowRef -> WorkflowName
-refName = WorkflowName . (.workflowName)
-
-refId :: WorkflowRef -> WorkflowId
-refId = WorkflowId . (.workflowId)
 
 workflowLabel :: WorkflowRef -> Text
 workflowLabel ref = ref.workflowName <> "/" <> ref.workflowId

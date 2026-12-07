@@ -4,6 +4,7 @@
 -- Preliminary owner-index storage diagnostic, not the complete worker matrix.
 -- The named step calls public child/awakeable storage operations, rather than
 -- simulating an entire spawned-child worker or external callback delivery.
+
 import Control.Concurrent (threadDelay)
 import Control.Exception (bracket)
 import Control.Monad (forM, forM_, unless, when)
@@ -31,6 +32,7 @@ import Keiro.Workflow
 import Keiro.Workflow.Awakeable.Schema qualified as Awakeable
 import Keiro.Workflow.Child.Schema qualified as Child
 import Keiro.Workflow.Instance qualified as Instance
+import Keiro.Workflow.Types qualified as Identity
 import Kiroku.Store.Connection
 import Kiroku.Store.Effect (Store, runStoreIO)
 import Kiroku.Store.Error (StoreError)
@@ -81,8 +83,8 @@ main = do
 operation :: KirokuStore -> Int -> IO (Double, Double, Double)
 operation store ident = do
   let wid = "measured-" <> Text.pack (show ident)
-      name = WorkflowName "owner-index-evidence"
-      identity = WorkflowId wid
+      name = requireWorkflowName "owner-index-evidence"
+      identity = requireWorkflowId wid
       awakeable = UUID.fromWords 0 0 1 (fromIntegral ident)
       checked :: Eff '[Store, Error StoreError, IOE] a -> IO a
       checked action = runStoreIO store action >>= right
@@ -122,3 +124,9 @@ right = either (fail . show) pure
 execute :: Text -> Text -> IO ()
 execute url sql = bracket (Connection.acquire (Settings.connectionString url) >>= right) Connection.release $ \connection ->
   Connection.use connection (Session.script sql) >>= right
+
+requireWorkflowName :: Text.Text -> Identity.WorkflowName
+requireWorkflowName = either (error . show) (\checked -> checked) . Identity.mkWorkflowDefinitionName
+
+requireWorkflowId :: Text.Text -> Identity.WorkflowId
+requireWorkflowId = either (error . show) (\checked -> checked) . Identity.mkWorkflowId

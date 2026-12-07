@@ -85,9 +85,9 @@ import Keiro.Workflow
     StepName (..),
     Workflow,
     WorkflowError (..),
-    WorkflowId (..),
+    WorkflowId,
     WorkflowJournalEvent (..),
-    WorkflowName (..),
+    WorkflowName,
     appendJournalEntryTraced,
     awaitStep,
     awakeableAllocStepPrefix,
@@ -97,6 +97,8 @@ import Keiro.Workflow
     currentWorkflowTracer,
     freshOrdinal,
     step,
+    unWorkflowId,
+    unWorkflowName,
   )
 import Keiro.Workflow.Awakeable.Schema
   ( AwakeableRow,
@@ -107,8 +109,9 @@ import Keiro.Workflow.Awakeable.Schema
     lookupAwakeableStatusTx,
     registerAwakeableTx,
   )
+import Keiro.Workflow.Identity (parseWorkflowIdentity)
 import Keiro.Workflow.Instance (WorkflowStatus (..), upsertInstanceTx)
-import Keiro.Workflow.Journal (journalTraceMetadata, prepareJournalAppendWithMetadata)
+import Keiro.Workflow.Journal (decodeWorkflowIdentity, journalTraceMetadata, prepareJournalAppendWithMetadata)
 import Keiro.Workflow.Schema (lockWorkflowStepTx, workflowStepLockKey)
 import Kiroku.Store.Effect (Store)
 import Kiroku.Store.Transaction (runTransaction)
@@ -303,8 +306,7 @@ signalAwakeableFromTraced tracer row result
       case payload of
         Nothing -> pure False
         Just payloadValue -> do
-          let ownerName = WorkflowName (row ^. #ownerWorkflowName)
-              ownerId = WorkflowId (row ^. #ownerWorkflowId)
+          (ownerName, ownerId) <- decodeWorkflowIdentity (row ^. #ownerWorkflowName) (row ^. #ownerWorkflowId)
           gen <- currentGeneration ownerName ownerId
           metadata <- journalTraceMetadata tracer
           appendTx <-
@@ -382,20 +384,21 @@ cancelAwakeable :: (Store :> es) => AwakeableId -> Eff es Bool
 cancelAwakeable aid =
   lookupAwakeable (awakeableIdToUuid aid) >>= \case
     Nothing -> pure False
-    Just row -> do
-      let ownerName = WorkflowName (row ^. #ownerWorkflowName)
-          ownerId = WorkflowId (row ^. #ownerWorkflowId)
-      gen <- currentGeneration ownerName ownerId
-      runTransaction $ do
-        lockWorkflowStepTx
-          ( workflowStepLockKey
-              (unWorkflowId ownerId)
-              (unWorkflowName ownerName)
-              gen
-              (awakeableStepPrefix <> awakeableIdText aid)
-          )
-        cancelAwakeableTx (awakeableIdToUuid aid) >>= \case
-          Nothing -> pure False
-          Just (ownerNameText, ownerIdText) -> do
-            upsertInstanceTx ownerIdText ownerNameText 0 WfRunning Nothing
-            pure True
+    Just row ->
+      case parseWorkflowIdentity (row ^. #ownerWorkflowName) (row ^. #ownerWorkflowId) of
+        Left _ -> pure False
+        Right (ownerName, ownerId) -> do
+          gen <- currentGeneration ownerName ownerId
+          runTransaction $ do
+            lockWorkflowStepTx
+              ( workflowStepLockKey
+                  (unWorkflowId ownerId)
+                  (unWorkflowName ownerName)
+                  gen
+                  (awakeableStepPrefix <> awakeableIdText aid)
+              )
+            cancelAwakeableTx (awakeableIdToUuid aid) >>= \case
+              Nothing -> pure False
+              Just (ownerNameText, ownerIdText) -> do
+                upsertInstanceTx ownerIdText ownerNameText 0 WfRunning Nothing
+                pure True

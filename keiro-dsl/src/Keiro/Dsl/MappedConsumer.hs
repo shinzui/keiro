@@ -6,7 +6,6 @@ module Keiro.Dsl.MappedConsumer
   ( ConsumerPlan (..),
     MappingIdentity (..),
     WriteLiftIdentity (..),
-    consumerPlan,
     consumerPlanForService,
   )
 where
@@ -20,7 +19,7 @@ import Data.Text qualified as T
 import Keiro.Codec.IdDomain (v5OrV7IdDomainVersion)
 import Keiro.Dsl.Grammar (HaskellSource (..), IdAdmission (..), Spec)
 import Keiro.Dsl.NominalType
-import Keiro.Dsl.SemanticContract (CheckedService, checkedCurrentSpec, checkedSpec, checkedTypeGraph)
+import Keiro.Dsl.SemanticContract (CheckedService, checkedSpec, checkedTypeGraph)
 import Keiro.Dsl.TypeGraph
 
 data ConsumerPlan = ConsumerPlan
@@ -170,9 +169,6 @@ instance FromJSON MappingIdentity where
               <*> value .: "fixtureSymbol"
               <*> value .: "initialSymbol"
           _ -> fail "unknown mapping identity mode"
-
-consumerPlan :: Spec -> ConsumerPlan
-consumerPlan = consumerPlanForService . checkedCurrentSpec
 
 consumerPlanForService :: CheckedService -> ConsumerPlan
 consumerPlanForService service = case (checkedTypeGraph service, resolveNominalTypes spec) of

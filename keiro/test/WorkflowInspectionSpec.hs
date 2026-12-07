@@ -24,6 +24,7 @@ import Keiro.Workflow.Inspection
 import Keiro.Workflow.Instance qualified as Instance
 import Keiro.Workflow.Schema qualified as Schema
 import Keiro.Workflow.Types
+import Keiro.Workflow.Types qualified as Identity
 import Kiroku.Store.Append (appendToStream)
 import Kiroku.Store.Connection (KirokuStore (..))
 import Kiroku.Store.Effect (Store, runStoreIO)
@@ -93,14 +94,14 @@ spec fixture = describe "Keiro.Workflow.Inspection" $ do
               ("completed_at", "'-infinity'")
             ]
           readHeader known name wid =
-            Pool.use store.pool (Instance.lookupInstanceConditionalSession 4096 known (WorkflowName name) (WorkflowId wid)) >>= either (fail . show) pure
+            Pool.use store.pool (Instance.lookupInstanceConditionalSession 4096 known (requireWorkflowName name) (requireWorkflowId wid)) >>= either (fail . show) pure
       forM_ fields $ \(field, value) -> do
         sql store "DELETE FROM keiro.keiro_workflows; INSERT INTO keiro.keiro_workflows(workflow_id,workflow_name,status,attempts,last_error,next_attempt_at,wake_after,leased_by,lease_expires_at,created_at,updated_at,completed_at) VALUES ('one','header','running',2,'問題','1910-01-01 01:02:03.123456+00','2050-01-01+00','worker','2070-01-01+00','0001-01-01 00:00:00 BC','1970-01-01 00:00:00.123456+00','2026-01-01+00')"
         initial <- readHeader Nothing "header" "one"
         (key, original) <- case initial of
           Just (Instance.HeaderChanged key row) -> pure (key, row)
           other -> fail (show other)
-        shouldBe (Just original) =<< expectStore store (Instance.lookupInstance (WorkflowName "header") (WorkflowId "one"))
+        shouldBe (Just original) =<< expectStore store (Instance.lookupInstance (requireWorkflowName "header") (requireWorkflowId "one"))
         shouldReturn (readHeader (Just key) "header" "one") (Just Instance.HeaderUnchanged)
         sql store ("UPDATE keiro.keiro_workflows SET " <> field <> "=" <> value)
         let name = if field == "workflow_name" then "other" else "header"
@@ -108,7 +109,7 @@ spec fixture = describe "Keiro.Workflow.Inspection" $ do
         changed <- readHeader (Just key) name wid
         case changed of
           Just (Instance.HeaderChanged next row) -> do
-            shouldBe (Just row) =<< expectStore store (Instance.lookupInstance (WorkflowName name) (WorkflowId wid))
+            shouldBe (Just row) =<< expectStore store (Instance.lookupInstance (requireWorkflowName name) (requireWorkflowId wid))
             shouldReturn (readHeader (Just next) name wid) (Just Instance.HeaderUnchanged)
           other -> fail ("did not observe changed " <> Text.unpack field <> ": " <> show other)
         shouldReturn (readHeader (Just key) "absent" "one") Nothing
@@ -116,19 +117,19 @@ spec fixture = describe "Keiro.Workflow.Inspection" $ do
         shouldReturn (readHeader (Just key) name wid) Nothing
     it "rejects header images before returning oversized text or escaped JSON" $ \store -> do
       sql store "INSERT INTO keiro.keiro_workflows(workflow_id,workflow_name,status,last_error) VALUES ('one','header','running',repeat('x',5000))"
-      let readHeader = Pool.use store.pool (Instance.lookupInstanceConditionalSession 512 Nothing (WorkflowName "header") (WorkflowId "one"))
+      let readHeader = Pool.use store.pool (Instance.lookupInstanceConditionalSession 512 Nothing (requireWorkflowName "header") (requireWorkflowId "one"))
       shouldReturn readHeader (Right (Just Instance.HeaderImageTooLarge))
       sql store "UPDATE keiro.keiro_workflows SET last_error=repeat(chr(1),100)"
       shouldReturn readHeader (Right (Just Instance.HeaderImageTooLarge))
     it "reads fresh, owner-scoped headers through a reused session action" $ \store -> do
       sql store "INSERT INTO keiro.keiro_workflows(workflow_id,workflow_name,status) VALUES ('one','header','running')"
-      let readHeader = Pool.use store.pool (Instance.lookupInstanceSession (WorkflowName "header") (WorkflowId "one")) >>= either (fail . show) pure
+      let readHeader = Pool.use store.pool (Instance.lookupInstanceSession (requireWorkflowName "header") (requireWorkflowId "one")) >>= either (fail . show) pure
       initial <- readHeader
-      shouldBe initial =<< expectStore store (Instance.lookupInstance (WorkflowName "header") (WorkflowId "one"))
+      shouldBe initial =<< expectStore store (Instance.lookupInstance (requireWorkflowName "header") (requireWorkflowId "one"))
       sql store "UPDATE keiro.keiro_workflows SET generation=1,status='failed',last_error='new' WHERE workflow_id='one' AND workflow_name='header'"
       refreshed <- readHeader
       shouldBe (fmap (\row -> (row.generation, row.status, row.lastError)) refreshed) (Just (1, Instance.WfFailed, Just "new"))
-      shouldReturn (Pool.use store.pool (Instance.lookupInstanceSession (WorkflowName "other") (WorkflowId "one"))) (Right Nothing)
+      shouldReturn (Pool.use store.pool (Instance.lookupInstanceSession (requireWorkflowName "other") (requireWorkflowId "one"))) (Right Nothing)
     it "rejects an outgoing cursor that clients could not resume within the cursor limit" $ \store -> do
       sql store "INSERT INTO keiro.keiro_workflows(workflow_id,workflow_name,status) VALUES ('a',repeat('界',2000),'running'),('b',repeat('界',2000),'running')"
       result <- expectStore store (listWorkflowInstancesPage defaultWorkflowListQuery {pageSize = 1})
@@ -166,7 +167,7 @@ spec fixture = describe "Keiro.Workflow.Inspection" $ do
     it "classifies every stored row identically in Haskell and SQL without modifying rows" $ \store -> do
       sql store "INSERT INTO keiro.keiro_workflows(workflow_id, workflow_name, status, attempts, wake_after) VALUES ('running','test','running',0,NULL),('retrying','test','running',2,NULL),('sleeping','test','suspended',0,now()+interval '1 hour'),('awaiting','test','suspended',0,NULL),('completed','test','completed',0,NULL),('cancelled','test','cancelled',0,NULL),('failed','test','failed',0,NULL)"
       sql store "UPDATE keiro.keiro_workflows SET status='running' WHERE workflow_id='failed'"
-      _ <- expectStore store (Instance.claimInstance "stuck-worker" 30 (WorkflowName "test") (WorkflowId "failed"))
+      _ <- expectStore store (Instance.claimInstance "stuck-worker" 30 (requireWorkflowName "test") (requireWorkflowId "failed"))
       expectStore store (runTransaction (Instance.upsertInstanceTx "failed" "test" 0 Instance.WfFailed (Just "exhausted")))
       original <- expectStore store (Instance.listWorkflowInstances Instance.defaultWorkflowInstanceFilter)
       pages <- forM [minBound .. maxBound] $ \status -> do
@@ -228,21 +229,21 @@ spec fixture = describe "Keiro.Workflow.Inspection" $ do
       map (.workflowId) second.items `shouldSatisfy` not . elem "a"
     it "independently pages journal and steps and rejects cross-owner and rotated generation cursors" $ \store -> do
       clock <- expectStore store Schema.inspectionObservedAt
-      forM_ ["a", "b", "c"] $ \step -> expectStore store (appendJournalEntry (WorkflowName "test") (WorkflowId "owner") (StepRecorded step Null clock))
-      first <- expectStore store (readWorkflowJournalPage (WorkflowName "test") (WorkflowId "owner") (DetailPageQuery Nothing 2 Nothing)) >>= right
+      forM_ ["a", "b", "c"] $ \step -> expectStore store (appendJournalEntry (requireWorkflowName "test") (requireWorkflowId "owner") (StepRecorded step Null clock))
+      first <- expectStore store (readWorkflowJournalPage (requireWorkflowName "test") (requireWorkflowId "owner") (DetailPageQuery Nothing 2 Nothing)) >>= right
       length first.items `shouldBe` 2
-      second <- expectStore store (readWorkflowJournalPage (WorkflowName "test") (WorkflowId "owner") (DetailPageQuery Nothing 2 first.nextCursor)) >>= right
+      second <- expectStore store (readWorkflowJournalPage (requireWorkflowName "test") (requireWorkflowId "owner") (DetailPageQuery Nothing 2 first.nextCursor)) >>= right
       length second.items `shouldBe` 1
       second.nextCursor `shouldBe` Nothing
-      steps <- expectStore store (loadStepIndexPage (WorkflowName "test") (WorkflowId "owner") (DetailPageQuery Nothing 2 Nothing)) >>= right
+      steps <- expectStore store (loadStepIndexPage (requireWorkflowName "test") (requireWorkflowId "owner") (DetailPageQuery Nothing 2 Nothing)) >>= right
       length steps.items `shouldBe` 2
-      other <- expectStore store (loadStepIndexPage (WorkflowName "test") (WorkflowId "different") (DetailPageQuery Nothing 2 steps.nextCursor))
+      other <- expectStore store (loadStepIndexPage (requireWorkflowName "test") (requireWorkflowId "different") (DetailPageQuery Nothing 2 steps.nextCursor))
       other `shouldSatisfy` (\case Left (InvalidCursor _) -> True; _ -> False)
       beforeRotation <- expectStore store (countWorkflowInstancesByStatus (WorkflowCountsQuery Nothing))
-      _ <- expectStore store (runWorkflow (WorkflowName "test") (WorkflowId "owner") (continueAsNew () >> pure ()))
+      _ <- expectStore store (runWorkflow (requireWorkflowName "test") (requireWorkflowId "owner") (continueAsNew () >> pure ()))
       afterRotation <- expectStore store (countWorkflowInstancesByStatus (WorkflowCountsQuery Nothing))
       afterRotation.counts `shouldBe` beforeRotation.counts
-      rotated <- expectStore store (loadStepIndexPage (WorkflowName "test") (WorkflowId "owner") (DetailPageQuery Nothing 2 steps.nextCursor))
+      rotated <- expectStore store (loadStepIndexPage (requireWorkflowName "test") (requireWorkflowId "owner") (DetailPageQuery Nothing 2 steps.nextCursor))
       rotated `shouldBe` Left (CursorGenerationMismatch 1 0)
     it "pages children and directly allocated awakeables through their owning tables" $ \store -> do
       expectStore store $ runTransaction $ do
@@ -250,19 +251,19 @@ spec fixture = describe "Keiro.Workflow.Inspection" $ do
         Child.registerChildTx "child-b" "child" "owner" "test" "await-b"
         Awakeable.registerAwakeableTx UUID.nil "test" "owner"
         Awakeable.registerAwakeableTx (maybe (error "UUID fixture") (\x -> x) (UUID.fromString "00000000-0000-0000-0000-000000000001")) "test" "owner"
-      first <- expectStore store (listWorkflowChildrenPage (WorkflowName "test") (WorkflowId "owner") (OwnerPageQuery 1 Nothing)) >>= right
-      second <- expectStore store (listWorkflowChildrenPage (WorkflowName "test") (WorkflowId "owner") (OwnerPageQuery 1 first.nextCursor)) >>= right
+      first <- expectStore store (listWorkflowChildrenPage (requireWorkflowName "test") (requireWorkflowId "owner") (OwnerPageQuery 1 Nothing)) >>= right
+      second <- expectStore store (listWorkflowChildrenPage (requireWorkflowName "test") (requireWorkflowId "owner") (OwnerPageQuery 1 first.nextCursor)) >>= right
       map (.childId) (first.items <> second.items) `shouldBe` ["child-a", "child-b"]
       second.nextCursor `shouldBe` Nothing
-      awake <- expectStore store (listWorkflowAwakeablesPage (WorkflowName "test") (WorkflowId "owner") (OwnerPageQuery 1 Nothing)) >>= right
-      following <- expectStore store (listWorkflowAwakeablesPage (WorkflowName "test") (WorkflowId "owner") (OwnerPageQuery 1 awake.nextCursor)) >>= right
+      awake <- expectStore store (listWorkflowAwakeablesPage (requireWorkflowName "test") (requireWorkflowId "owner") (OwnerPageQuery 1 Nothing)) >>= right
+      following <- expectStore store (listWorkflowAwakeablesPage (requireWorkflowName "test") (requireWorkflowId "owner") (OwnerPageQuery 1 awake.nextCursor)) >>= right
       length (awake.items <> following.items) `shouldBe` 2
       following.nextCursor `shouldBe` Nothing
-      foreignPage <- expectStore store (listWorkflowAwakeablesPage (WorkflowName "test") (WorkflowId "different") (OwnerPageQuery 1 awake.nextCursor))
+      foreignPage <- expectStore store (listWorkflowAwakeablesPage (requireWorkflowName "test") (requireWorkflowId "different") (OwnerPageQuery 1 awake.nextCursor))
       foreignPage `shouldSatisfy` (\case Left (InvalidCursor _) -> True; _ -> False)
     it "raises the runtime's decode error instead of returning a partial corrupt journal" $ \store -> do
-      _ <- expectStore store (appendToStream (workflowGenerationStreamName (WorkflowName "corrupt") (WorkflowId "owner") 0) AnyVersion [EventData Nothing (EventType "StepRecorded") (String "invalid") Nothing Nothing Nothing])
-      expectStore store (readWorkflowJournalPage (WorkflowName "corrupt") (WorkflowId "owner") (DetailPageQuery Nothing 2 Nothing))
+      _ <- expectStore store (appendToStream (workflowGenerationStreamName (requireWorkflowName "corrupt") (requireWorkflowId "owner") 0) AnyVersion [EventData Nothing (EventType "StepRecorded") (String "invalid") Nothing Nothing Nothing])
+      expectStore store (readWorkflowJournalPage (requireWorkflowName "corrupt") (requireWorkflowId "owner") (DetailPageQuery Nothing 2 Nothing))
         `shouldThrow` (\case WorkflowJournalDecodeError _ -> True; _ -> False)
 
 seed :: KirokuStore -> Int -> IO ()
@@ -285,3 +286,9 @@ drain store query = do
   page <- inspect store query
   rest <- maybe (pure []) (\token -> drain store query {cursor = Just token}) page.nextCursor
   pure (page : rest)
+
+requireWorkflowName :: Text.Text -> Identity.WorkflowName
+requireWorkflowName = either (error . show) (\checked -> checked) . Identity.mkWorkflowDefinitionName
+
+requireWorkflowId :: Text.Text -> Identity.WorkflowId
+requireWorkflowId = either (error . show) (\checked -> checked) . Identity.mkWorkflowId

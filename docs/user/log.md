@@ -2,6 +2,12 @@
 
 ## 2026-12-06
 
+* **Update**: Document Language 6 source selection and retired-source diagnostics in DOC-23.
+
+* **Update**: Document current diagnostics, the language floor, and diff migration guidance.
+
+* **Update**: Document Language 6 member declarations and workspace refusal before scaffold writes.
+
 * **Update**: Document the ledger prerequisites for workspace adoption and older conformance packages.
 
 * **Update**: Point the generated projection example to the Language 6 catalog proof.

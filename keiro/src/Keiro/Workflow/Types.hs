@@ -20,10 +20,13 @@
 -- @sleep:@\/@awk:@\/@child:@ prefixes).
 module Keiro.Workflow.Types
   ( -- * Identity
-    WorkflowName (..),
-    WorkflowId (..),
+    WorkflowName,
+    WorkflowId,
+    unWorkflowName,
+    unWorkflowId,
     WorkflowIdentityError (..),
     mkWorkflowName,
+    mkWorkflowDefinitionName,
     mkWorkflowId,
     StepName (..),
     PatchId (..),
@@ -65,6 +68,7 @@ import Data.Map.Strict (Map)
 import Data.Text qualified as Text
 import Keiro.Codec (Codec (..))
 import Keiro.Prelude
+import Keiro.Workflow.Identity
 import Kiroku.Store.Types (EventType (..), StreamName (..))
 
 -- | Errors raised while encoding, appending, loading, or decoding a workflow
@@ -77,57 +81,6 @@ data WorkflowError
   deriving stock (Eq, Show)
 
 instance Exception WorkflowError
-
--- | The stable name of a workflow /definition/ (for example
--- @"orderFulfillment"@). Part of the journal stream name and of every
--- deterministic journal-event id, so it must not change for a given definition
--- across deploys. Prefer 'mkWorkflowName' for new code; the raw constructor is
--- kept for compatibility and can create ambiguous journal stream names if the
--- text contains structural separators such as @-@, @:@, or @#@.
-newtype WorkflowName = WorkflowName {unWorkflowName :: Text}
-  deriving stock (Eq, Ord, Show, Generic)
-{-# DEPRECATED data WorkflowName "Use mkWorkflowName when constructing workflow names in application code." #-}
-
--- | The id of a single workflow /instance/ (a UUID-as-text or any stable
--- caller-supplied string). Combined with the 'WorkflowName' it identifies the
--- instance's journal stream. Prefer 'mkWorkflowId' for new code; the raw
--- constructor is kept for compatibility and can create ambiguous journal stream
--- names if the text contains structural separators such as @:@ or @#@.
-newtype WorkflowId = WorkflowId {unWorkflowId :: Text}
-  deriving stock (Eq, Ord, Show, Generic)
-{-# DEPRECATED data WorkflowId "Use mkWorkflowId when constructing workflow IDs in application code." #-}
-
-data WorkflowIdentityError
-  = WorkflowNameEmpty
-  | WorkflowNameInvalidChar !Char !Text
-  | WorkflowIdEmpty
-  | WorkflowIdInvalidChar !Char !Text
-  deriving stock (Eq, Show, Generic)
-
--- | Validated constructor for workflow names.
---
--- Rejects empty names and the structural separators @:@ (stream prefix), @-@
--- (name/id boundary), and @#@ (generation suffix). Prefer camelCase compound
--- names such as @"orderFulfillment"@; the raw 'WorkflowName' constructor remains
--- available for compatibility.
-mkWorkflowName :: Text -> Either WorkflowIdentityError WorkflowName
-mkWorkflowName raw
-  | Text.null raw = Left WorkflowNameEmpty
-  | Just c <- Text.find (`elem` ([':', '-', '#'] :: [Char])) raw =
-      Left (WorkflowNameInvalidChar c raw)
-  | otherwise = Right (WorkflowName raw)
-
--- | Validated constructor for workflow ids.
---
--- Rejects empty ids and the structural separators @:@ and @#@. The @-@ character
--- is permitted so UUID-style ids remain valid; with a validated, hyphen-free
--- workflow name, the @wf:\<name\>-\<id\>@ boundary is the first @-@.
-mkWorkflowId :: Text -> Either WorkflowIdentityError WorkflowId
-mkWorkflowId raw
-  | Text.null raw = Left WorkflowIdEmpty
-  | Just c <- Text.find (`elem` ([':', '#'] :: [Char])) raw =
-      Left (WorkflowIdInvalidChar c raw)
-  | otherwise = Right (WorkflowId raw)
 
 -- | The label identifying a step within a workflow. Replay matches on this
 -- label, not on source position, so reordering code between deploys does not
@@ -147,8 +100,8 @@ newtype PatchId = PatchId {unPatchId :: Text}
 -- @wf:\<name\>-\<id\>@.
 --
 -- The @:@ and @-@ characters are structural, and generation streams reserve @#@.
--- Use 'mkWorkflowName' and 'mkWorkflowId' for separator-safe identities. Raw
--- unvalidated names containing @-@ can make two distinct @(name, id)@ pairs share
+-- Use 'mkWorkflowName' and 'mkWorkflowId' for separator-safe identities. A
+-- declaration name containing @-@ can make two distinct @(name, id)@ pairs share
 -- one journal stream (the v1 process-manager @pm:\<name\>-\<correlationId\>@
 -- convention carries the same caveat).
 workflowStreamName :: WorkflowName -> WorkflowId -> StreamName

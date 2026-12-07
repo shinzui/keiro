@@ -7,7 +7,7 @@ tags: [keiro, dsl, workspaces, scaffold, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5
   at: 2026-10-13T23:30:33Z
-timestamp: 2026-12-05T04:13:00Z
+timestamp: 2026-12-06T23:59:55Z
 ---
 
 # Keiro DSL Workspaces and Generated Code
@@ -35,9 +35,9 @@ spec domain/project.keiro
 spec domain/shared.keiro
 ```
 
-Each newly authored member remains a complete source beginning with `language keiro-dsl 5`
-and declaring the same `context`. The workspace manifest itself has no language
-preamble.
+Each workspace member is a complete source beginning with `language keiro-dsl 6`
+and declaring the same `context`. The language preambles belong to the member
+sources.
 
 `service` is the stable workspace identity. Optional `runtime-package` names the
 consumer Cabal library that compiles the generated service modules; it is build
@@ -149,10 +149,10 @@ fixtures by canonical key rather than declaration order.
 
 The [DSL changelog](../../keiro-dsl/CHANGELOG.md) and
 [upgrade edges](../../blueprints/keiro-upgrade/README.md) carry the complete
-source API changes. Update every member to Language 6 and reconcile its ledger
-with the deprecation release before the later cutoff. Follow the
-[pre-1.0 migration guide](../guides/migrating-keiro-pre-1.0-compatibility.md)
-for generated code, retained data and in-flight work.
+source API changes. Use Keiro 0.27.0.0 to update every retired workspace
+member to Language 6 and reconcile its ledger. A workspace with one retired
+or unversioned member fails before scaffold writes.
+[Pre-1.0 migration guide](../guides/migrating-keiro-pre-1.0-compatibility.md)
 
 ### Generated Haskell imports
 

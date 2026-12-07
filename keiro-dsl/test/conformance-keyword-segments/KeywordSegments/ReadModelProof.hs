@@ -9,12 +9,12 @@ import Hasql.Encoders qualified as Encoders
 import Hasql.Statement (preparable)
 import Hasql.Transaction qualified as Tx
 import Keiro.Projection.Catalog qualified as Catalog
+import Keiro.ReadModel qualified as ReadModel
 import Keiro.ReadModel
   ( HeadScope (..),
     PositionWaitOptions (..),
     QueryCursorAuthority (..),
     QueryFreshness (..),
-    ReadModel (..),
     ReadModelError (..),
     qualifiedTableName,
     readModelCursorAuthority,
@@ -57,11 +57,11 @@ readModelAssertions = withMigratedSuite $ \fixture ->
     report <- expectRight rebuild
     rebuilt <- expectRight =<< runStore (query Immediate)
     pure
-      [ ("grouped read model exposes its qualified table and schema identity", qualifiedTableName model == validateCustomTypeQualifiedTable && validateCustomTypeQualifiedTable == "\"billing\".\"validate_custom_type\"" && model.version == 1 && model.shapeHash == "fnv1a:3c07a19c552c3547"),
+      [ ("grouped read model exposes its qualified table and schema identity", qualifiedTableName model == validateCustomTypeQualifiedTable && validateCustomTypeQualifiedTable == "\"billing\".\"validate_custom_type\"" && ReadModel.readModelVersion model == 1 && ReadModel.readModelShapeHash model == "fnv1a:3c07a19c552c3547"),
         ("grouped read model uses its catalog-owned durable cursor and head wait", readModelCursorAuthority model == DurableQueryCursor "validate-custom-type-writer" && readModelDefaultFreshness model == WaitForHead EntireVisibleLog && asyncIdentityMatches),
-        ("catalog registration makes the typed query live", unregistered == Left (ReadModelUnregistered model.name) && length groups == 1 && immediate == Right [subscription] && absentResult == Right []),
+        ("catalog registration makes the typed query live", unregistered == Left (ReadModelUnregistered (ReadModel.readModelName model)) && length groups == 1 && immediate == Right [subscription] && absentResult == Right []),
         ("captured-head query executes at the visible head", atHead == Right [subscription]),
-        ("position waits require a concrete target and report an unreached position", missingPosition == Left (ReadModelMissingPosition model.name) && pendingPosition == Left (ReadModelWaitTimeout model.name (GlobalPosition 1) (GlobalPosition 0)) && atPosition == Right [subscription]),
+        ("position waits require a concrete target and report an unreached position", missingPosition == Left (ReadModelMissingPosition (ReadModel.readModelName model)) && pendingPosition == Left (ReadModelWaitTimeout (ReadModel.readModelName model) (GlobalPosition 1) (GlobalPosition 0)) && atPosition == Right [subscription]),
         ("catalog group rebuild requires its declared subscription checkpoint", missingCheckpointMatches cursor missingCheckpoint),
         ("catalog group rebuild clears its target and leaves the query live", report.rebuildGroupId == Generated.validateCustomTypeRebuildRebuildGroupId && report.runStatus == Rebuild.RebuildRunPromoted && rebuilt == Right [])
       ]

@@ -474,7 +474,7 @@ docReadModel readModel =
       ++ [ indent 2 ("version =" <+> pretty ((.version) readModel)),
            indent 2 ("shape =" <+> dquoted ((.shape) readModel))
          ]
-      ++ policyLines
+      ++ [indent 2 ("freshness =" <+> docFreshness ((.freshness) readModel))]
       ++ maybe [] (pure . indent 2 . ("group =" <+>) . pretty) ((.group) readModel)
       ++ [indent 2 ("targets =" <+> bracketed (map pretty ((.observedTargets) readModel))) | (.group) readModel /= Nothing]
       ++ maybe [] (pure . indent 2 . ("backing =" <+>) . pretty) ((.backingTarget) readModel)
@@ -486,16 +486,6 @@ docReadModel readModel =
         <> if (.rmcRequired) columnDecl then " required" else mempty
     docScope RmEntireLog = "entire-log"
     docScope (RmCategory categoryName) = "category" <+> dquoted categoryName
-    docFeed RmInline = "inline"
-    docFeed RmSubscription = "subscription"
-    policyLines = case (.supply) readModel of
-      LegacyReadModelSupply {legacyConsistency, legacyScope, legacyFeed, legacySubscription} ->
-        [indent 2 ("consistency =" <+> docConsistency legacyConsistency)]
-          ++ maybe [] (pure . indent 2 . ("scope =" <+>) . docScope) legacyScope
-          ++ [indent 2 ("feed =" <+> docFeed legacyFeed)]
-          ++ maybe [] (pure . indent 2 . ("subscription =" <+>) . dquoted) legacySubscription
-      OwnerDerivedSupply ->
-        [indent 2 ("freshness =" <+> docFreshness ((.freshness) readModel))]
     docFreshness FreshnessImmediate = "immediate"
     docFreshness (FreshnessWaitForHead scope) = "wait-for-head" <+> docScope scope
     docQueryTypes ReadModelQueryTypes {input, result} =

@@ -68,7 +68,7 @@ import Keiro.Dsl.Diff (Change (..), ChangeKind (..), CompatibilitySurface (..), 
 import Keiro.Dsl.Diff qualified as CheckedDiff
 import Keiro.Dsl.DiffReport (Remedy (..), diffReport, diffReportWithImpacts, diffReportWithSemanticImpact, parseSurfaceName, remediationFor, renderExplainBlock, renderFinding, renderSemanticImpact)
 import Keiro.Dsl.EventOutput
-import Keiro.Dsl.ExplainBindings (BindingHole (..), BindingObligation (..), BindingObligationKind (..), bindingHoles, bindingObligations, bindingObligationsForService, renderBindingObligations)
+import Keiro.Dsl.ExplainBindings (BindingHole (..), BindingObligation (..), BindingObligationKind (..), BindingResolutionError, bindingHolesForService, bindingObligationsForService, renderBindingObligations)
 import Keiro.Dsl.Expression
 import Keiro.Dsl.FoldFingerprint (FoldSurfaceError (..))
 import Keiro.Dsl.FoldFingerprint qualified as CheckedFold
@@ -78,15 +78,15 @@ import Keiro.Dsl.FrontendSurface (frontendSurfaceSpec)
 import Keiro.Dsl.GeneratedHaskellLanguage (RewriteState (..), modernizeGeneratedHaskellSourceWithState)
 import Keiro.Dsl.Goldens (GoldenEvidence (..), GoldenPayload (..), emitGoldenPayloads, goldenRelativePath, goldensForDiff)
 import Keiro.Dsl.Grammar
-import Keiro.Dsl.Harness (harnessFor, harnessForService, harnessForWithGoldens, harnessRouter, harnessWorkflow)
+import Keiro.Dsl.Harness (harnessForService, harnessForServiceWithGoldens, harnessRouter, harnessWorkflow)
 import Keiro.Dsl.HaskellImport
 import Keiro.Dsl.HaskellSourceMove
 import Keiro.Dsl.IdDomain (IdDomainContract (..), contractIdDomainContractFor, idDomainContractFor, idDomainIdentitiesForService)
 import Keiro.Dsl.InputSourceSpec (inputSourceSpec)
 import Keiro.Dsl.LanguageVersion
-import Keiro.Dsl.Manifest (manifestDependencies, manifestDependenciesForService, moduleNameOf, renderManifest, renderManifestForService, renderManifestForServiceWithFacade)
+import Keiro.Dsl.Manifest (manifestDependenciesForService, moduleNameOf, renderManifestForService, renderManifestForServiceWithFacade)
 import Keiro.Dsl.MappedCodecPlan
-import Keiro.Dsl.MappedConsumer (ConsumerPlan (..), MappingIdentity (..), consumerPlan)
+import Keiro.Dsl.MappedConsumer (ConsumerPlan (..), MappingIdentity (..), consumerPlanForService)
 import Keiro.Dsl.MappedDiff (MappedFinding (..), diffMapped)
 import Keiro.Dsl.MappedRegisterConstruction (mappedRegisterConstructionSpec)
 import Keiro.Dsl.MappedStructuralEnumEquality (mappedStructuralEnumEqualitySpec)
@@ -96,14 +96,14 @@ import Keiro.Dsl.PrettyPrint (renderSource, renderSpec, renderTransition)
 import Keiro.Dsl.ProcessReaction (processReactionFingerprintFrom)
 import Keiro.Dsl.ProjectionMappedImpact qualified as ProjectionImpact
 import Keiro.Dsl.ProjectionSupply
-import Keiro.Dsl.ReadModelQueryContract (QueryContractDrift (..), QueryContractIdentity (..), QueryContractPosition (..), queryContractIdentities)
-import Keiro.Dsl.ReadModelShape (canonicalShape, deriveShapeHash, registryNameFor, subscriptionNameFor)
+import Keiro.Dsl.ReadModelQueryContract (QueryContractDrift (..), QueryContractIdentity (..), QueryContractPosition (..), queryContractIdentitiesForService)
+import Keiro.Dsl.ReadModelShape (canonicalShape, deriveShapeHash, registryNameFor)
 import Keiro.Dsl.ReplayImpact (AggregateImpact (..), CatalogReplayImpact (..), ReplayImpact (..))
 import Keiro.Dsl.ReplayImpact qualified as ReplayImpact
 import Keiro.Dsl.RouterSelection qualified as RouterSelection
-import Keiro.Dsl.Scaffold (Context (..), ModuleKind (..), ModuleRole (..), NominalGenerationOwner (..), NominalUseSite (..), ScaffoldModule (..), StructuralProjection (..), codecComparisonBanner, codecComparisonModule, defaultContext, firewallBreaches, genPrefixFor, generatedBanner, generatedBannerFor, generatedNominalModule, holePrefixFor, isGeneratedBannerLine, moduleRole, obsoleteGeneratedOutputHooks, pascal, planNominalGeneration, projectionSpecs, scaffoldAggregate, scaffoldAggregateForService, scaffoldContract, scaffoldContractForService, scaffoldInspection, scaffoldIntake, scaffoldProjectionCatalog, scaffoldPublisher, scaffoldReadModelForService, scaffoldRefusals, scaffoldReplayAudit, scaffoldRouter, scaffoldStructural, scaffoldWorkqueue, scaffoldWorkqueueForService, windowSeconds)
+import Keiro.Dsl.Scaffold (Context (..), ModuleKind (..), ModuleRole (..), NominalGenerationOwner (..), NominalUseSite (..), ScaffoldModule (..), StructuralProjection (..), codecComparisonBanner, codecComparisonModule, defaultContext, firewallBreaches, genPrefixFor, generatedBanner, generatedBannerFor, generatedNominalModule, holePrefixFor, isGeneratedBannerLine, moduleRole, obsoleteGeneratedOutputHooks, pascal, planNominalGenerationForService, projectionSpecs, scaffoldAggregateForService, scaffoldContract, scaffoldContractForService, scaffoldInspection, scaffoldIntake, scaffoldProjectionCatalog, scaffoldPublisher, scaffoldReadModelForService, scaffoldRefusals, scaffoldReplayAudit, scaffoldRouter, scaffoldStructuralForService, scaffoldWorkqueue, scaffoldWorkqueueForService, windowSeconds)
 import Keiro.Dsl.ScaffoldRecord (GeneratedHaskellNamingEdition (..), ScaffoldModuleRoleRow (..), ScaffoldRecord (..), parseRecord, projectionCatalogFacts, projectionCatalogFactsForService, recordFileName, renderRecord)
-import Keiro.Dsl.ScaffoldRun (GeneratedArtifactCategory (..), GeneratedArtifactImpact (..), GeneratedHaskellEditionImpact (..), GeneratedHaskellEditionUse (..), HoleUseForm (..), MappingDrift (..), QueryContractMigration (..), Refusal (..), ScaffoldReport (..), SourceLanguageDrift (..), StaleGeneratedEvidence (..), StaleModule (..), WriteDisposition (..), auditGeneratedHaskell, checkIndexedServiceDiagnostics, executeScaffoldWithLanguage, executeServiceScaffold, executeServiceScaffoldWithRuntimePackage, executeServiceScaffoldWithRuntimePackageAndMigrations, executeServiceScaffoldWithRuntimePackageAndNameMigrations, generatedImportResolutionViolations, planIndexedServiceScaffold, planIndexedServiceScaffoldWithRuntimePackage, planningRefusalDiagnostics, pureRefusalsForService, renderRefusals, renderScaffoldReport, renderSemanticImpactReport, scaffoldServiceModules)
+import Keiro.Dsl.ScaffoldRun (GeneratedArtifactCategory (..), GeneratedArtifactImpact (..), GeneratedHaskellEditionImpact (..), GeneratedHaskellEditionUse (..), HoleUseForm (..), MappingDrift (..), QueryContractMigration (..), Refusal (..), ScaffoldReport (..), SourceLanguageDrift (..), StaleGeneratedEvidence (..), StaleModule (..), WriteDisposition (..), auditGeneratedHaskell, checkIndexedServiceDiagnostics, executeServiceScaffold, executeServiceScaffoldWithRuntimePackage, executeServiceScaffoldWithRuntimePackageAndMigrations, executeServiceScaffoldWithRuntimePackageAndNameMigrations, generatedImportResolutionViolations, planIndexedServiceScaffold, planIndexedServiceScaffoldWithRuntimePackage, planningRefusalDiagnostics, pureRefusalsForService, renderRefusals, renderScaffoldReport, renderSemanticImpactReport, scaffoldServiceModules)
 import Keiro.Dsl.SemanticContract
 import Keiro.Dsl.SemanticImpact
 import Keiro.Dsl.ServiceHarness
@@ -114,7 +114,7 @@ import Keiro.Dsl.Source (SourcePoint (..), SourceSpan (..))
 import Keiro.Dsl.SourceIndex
 import Keiro.Dsl.TopologySpec (topologySpec)
 import Keiro.Dsl.TypeGraph
-import Keiro.Dsl.Validate (Diagnostic (..), DiagnosticCode (..), Severity (..), derivedQueueTrio, diagnosticCodeText, parseDiagnosticCode, renderDiagnostic, validateService, validateSpec)
+import Keiro.Dsl.Validate (Diagnostic (..), DiagnosticCode (..), Severity (..), derivedQueueTrio, diagnosticCodeText, parseDiagnosticCode, renderDiagnostic, validateService)
 import Keiro.Dsl.WorkflowFragmentSpec (workflowFragmentSpec)
 import Keiro.Dsl.Workspace
 import Keiro.Dsl.WorkspaceAdoption
@@ -200,11 +200,11 @@ aggregateFoldFingerprint spec aggregate = aggregateFoldFingerprintForService (st
 aggregateFoldSurface :: Spec -> Aggregate -> T.Text
 aggregateFoldSurface spec aggregate = aggregateFoldSurfaceForService (stableCheckedService spec) aggregate
 
-legacyAggregateFoldFingerprint :: Spec -> Aggregate -> T.Text
-legacyAggregateFoldFingerprint spec aggregate = aggregateFoldFingerprintForService (checkedCurrentSpec spec) aggregate
+currentAggregateFoldFingerprint :: Spec -> Aggregate -> T.Text
+currentAggregateFoldFingerprint spec aggregate = aggregateFoldFingerprintForService (stableCheckedService spec) aggregate
 
-legacyAggregateFoldSurface :: Spec -> Aggregate -> T.Text
-legacyAggregateFoldSurface spec aggregate = aggregateFoldSurfaceForService (checkedCurrentSpec spec) aggregate
+currentAggregateFoldSurface :: Spec -> Aggregate -> T.Text
+currentAggregateFoldSurface spec aggregate = aggregateFoldSurfaceForService (stableCheckedService spec) aggregate
 
 diffServices :: CheckedService -> CheckedService -> [Change]
 diffServices old new = resolvedFold (CheckedDiff.diffServices old new)
@@ -215,19 +215,12 @@ diffSources old new = resolvedFold (CheckedDiff.diffSources old new)
 diffSpecs :: Spec -> Spec -> [Change]
 diffSpecs old new = diffServices (stableCheckedService old) (stableCheckedService new)
 
-legacyDiffSpecs :: Spec -> Spec -> [Change]
-legacyDiffSpecs old new = diffServices (checkedCurrentSpec old) (checkedCurrentSpec new)
-
 diffWorkspaces :: WorkspaceSpec -> WorkspaceSpec -> [WorkspaceChange]
 diffWorkspaces old new = resolvedFold (CheckedWorkspaceDiff.diffWorkspaces old new)
 
 replayImpactSpecs :: Spec -> Spec -> ReplayImpact
 replayImpactSpecs old new =
   resolvedFold (ReplayImpact.replayImpactServices (stableCheckedService old) (stableCheckedService new))
-
-legacyReplayImpactSpecs :: Spec -> Spec -> ReplayImpact
-legacyReplayImpactSpecs old new =
-  resolvedFold (ReplayImpact.replayImpactServices (checkedCurrentSpec old) (checkedCurrentSpec new))
 
 nominalEqualityIdentities :: Spec -> [T.Text]
 nominalEqualityIdentities = nominalEqualityIdentitiesForService . stableCheckedService
@@ -461,7 +454,6 @@ main = hspec $ do
                   version = 1,
                   shape = "fixture",
                   freshness = FreshnessImmediate,
-                  supply = LegacyReadModelSupply Eventual Nothing RmSubscription (Just "disjoint-lookup"),
                   group = Just "disjoint_group",
                   observedTargets = ["disjoint_target"],
                   backingTarget = Nothing,
@@ -862,8 +854,8 @@ main = hspec $ do
             other -> other
           liveOnly = specWithNodes (map makeLiveOnly projectionSpec.nodes) projectionSpec
           observerMoved = specWithNodes (map moveObserver projectionSpec.nodes) projectionSpec
-          liveDeltas = CheckedDiff.mappedSemanticImpact projectionSpec liveOnly
-          observerDeltas = CheckedDiff.mappedSemanticImpact projectionSpec observerMoved
+          liveDeltas = mappedSemanticImpact projectionSpec liveOnly
+          observerDeltas = mappedSemanticImpact projectionSpec observerMoved
       map (.declaration) liveDeltas `shouldBe` [MappedKey "OrderPayload", MappedKey "SharedReference"]
       map (.currentConsequences) liveDeltas
         `shouldSatisfy` all (maybe False (not . any (\case MappedProjectionRebuild (CatalogProjectionConsumer "order_summary_writer" "Orders") _ -> True; _ -> False) . Set.toList))
@@ -1577,7 +1569,7 @@ main = hspec $ do
       sameVersion <- loadWorkspace (sourceWith currentBody) "service.keiro-workspace"
       case sameVersion of
         Right workspace -> do
-          Just ((.contractLanguageVersion) (checkedLanguageContract (checkedWorkspace workspace))) `shouldBe` languageVersion 6
+          Just (contractLanguageVersion (checkedLanguageContract (checkedWorkspace workspace))) `shouldBe` languageVersion 6
           validateService (checkedWorkspace workspace) `shouldBe` []
         Left failure -> expectationFailure (show failure)
       mixed <- loadWorkspace mixedSource "service.keiro-workspace"
@@ -4267,7 +4259,7 @@ main = hspec $ do
       service <- checkedServiceOf "test/fixtures/structural-conformance-language6.keiro"
       let spec = checkedSpec service
           ctx = defaultContext (spec.context)
-          planned = codecComparisonModule ctx spec "ArtifactInfo"
+          planned = codecComparisonModule ctx (stableCheckedService spec) "ArtifactInfo"
           ordinary = scaffoldServiceModules ctx service
       case planned of
         Left err -> expectationFailure (T.unpack err)
@@ -4280,7 +4272,7 @@ main = hspec $ do
           map (.path) ordinary `shouldNotContain` [(.path) comparisonModule]
     it "refuses opaque selections rather than upgrading their claim" $ do
       spec <- specOf "test/fixtures/structural-conformance-language6.keiro"
-      codecComparisonModule (defaultContext (spec.context)) spec "VendorGeometry"
+      codecComparisonModule (defaultContext (spec.context)) (stableCheckedService spec) "VendorGeometry"
         `shouldSatisfy` either (T.isInfixOf "is opaque") (const False)
 
   describe "structural/opaque coverage reporting" $ do
@@ -4373,7 +4365,7 @@ main = hspec $ do
         `shouldBe` [Warning, Error]
     it "diffs named opaque boundaries and fails only an explicitly gated increase" $ do
       newSpec <- specOf "test/fixtures/structural-conformance.keiro"
-      report <- case Coverage.coverageDiffReport "structural-conformance.keiro" "HEAD" (withoutVendorGeometry newSpec) newSpec of
+      report <- case Coverage.coverageDiffReport "structural-conformance.keiro" "HEAD" (stableCheckedService (withoutVendorGeometry newSpec)) (stableCheckedService newSpec) of
         Left err -> expectationFailure (show err) >> fail "unreachable"
         Right value -> pure value
       fmap (.opaqueBoundaryDelta) ((.delta) report) `shouldBe` Just 1
@@ -4471,7 +4463,7 @@ main = hspec $ do
       let spec = checkedSpec service
           bareShapes = [(name, shape) | MappedStructural {msName = name, msShape = shape@ShapeBare {}} <- (.mapped) spec]
       bareShapes `shouldContain` [("LocalDay", ShapeBare TDay), ("MaybeLocalDay", ShapeBare (TOptional TDay))]
-      runtimeProfileHasCapability ((.runtimeProfile) (checkedLanguageContract service)) CalendarDayMappings `shouldBe` True
+      runtimeProfileHasCapability (runtimeProfile (checkedLanguageContract service)) CalendarDayMappings `shouldBe` True
       capabilityFoldSegment CalendarDayMappings `shouldBe` Nothing
       graph <- shouldResolveTypeGraph spec
       wireFingerprintForCalendarDayPolicy calendarDayCodecPolicyIdentity graph "LocalDay"
@@ -4511,7 +4503,7 @@ main = hspec $ do
           refined = [(name, policy) | MappedRefined {mrName = name, mrPolicy = policy} <- (.mapped) spec]
       refined `shouldContain` [("ContentHash", Base16BytesV1)]
       parseSource "<refined-base16-roundtrip>" (renderSource parsed) `shouldBe` Right parsed
-      runtimeProfileHasCapability ((.runtimeProfile) (checkedLanguageContract service)) RefinedBase16Mappings `shouldBe` True
+      runtimeProfileHasCapability (runtimeProfile (checkedLanguageContract service)) RefinedBase16Mappings `shouldBe` True
       capabilityFoldSegment RefinedBase16Mappings `shouldBe` Nothing
       graph <- shouldResolveTypeGraph spec
       wireFingerprintForBase16BytesPolicy base16BytesCodecPolicyIdentity graph "ContentHash"
@@ -4613,7 +4605,7 @@ main = hspec $ do
         `shouldContain` [ ("TextLabels", ShapeBare TTextSet),
                           ("MaybeTextLabels", ShapeBare (TOptional TTextSet))
                         ]
-      runtimeProfileHasCapability ((.runtimeProfile) (checkedLanguageContract service)) TextSetMappings `shouldBe` True
+      runtimeProfileHasCapability (runtimeProfile (checkedLanguageContract service)) TextSetMappings `shouldBe` True
       capabilityFoldSegment TextSetMappings `shouldBe` Nothing
       graph <- shouldResolveTypeGraph spec
       wireFingerprintForTextSetPolicy textSetCodecPolicyIdentity graph "TextLabels"
@@ -5056,11 +5048,11 @@ main = hspec $ do
       canonical <- parseInlineSpec "<time>" source
       alias <- parseInlineSpec "<utctime>" (T.replace ":Time" ":UTCTime" (T.replace " Time =" " UTCTime =" source))
       renderSpec alias `shouldBe` renderSpec canonical
-      legacyDiffSpecs canonical alias `shouldBe` []
-      legacyAggregateFoldFingerprint canonical (onlyAggregate canonical)
-        `shouldBe` legacyAggregateFoldFingerprint alias (onlyAggregate alias)
-      legacyAggregateFoldSurface canonical (onlyAggregate canonical)
-        `shouldBe` legacyAggregateFoldSurface alias (onlyAggregate alias)
+      diffSpecs canonical alias `shouldBe` []
+      currentAggregateFoldFingerprint canonical (onlyAggregate canonical)
+        `shouldBe` currentAggregateFoldFingerprint alias (onlyAggregate alias)
+      currentAggregateFoldSurface canonical (onlyAggregate canonical)
+        `shouldBe` currentAggregateFoldSurface alias (onlyAggregate alias)
     it "keeps the committed scalar conformance generated tree fresh" $ do
       modules <- scaffoldFixture "test/fixtures/aggregate-scalars-language6.keiro"
       forM_ [generatedModule | generatedModule <- modules, (.kind) generatedModule == Generated] $ \generatedModule -> do
@@ -5633,7 +5625,7 @@ main = hspec $ do
   describe "Haskell.name-audit" $ do
     it "inventories every declaration in a fresh compound-name scaffold" $ do
       spec <- specOf "test/fixtures/incident-paging/incident-paging.keiro"
-      let service = checkedCurrentSpec spec
+      let service = stableCheckedService spec
           ctx = defaultContext (spec.context)
           modules = scaffoldServiceModules ctx service
       concatMap auditGeneratedHaskell modules `shouldBe` []
@@ -5724,11 +5716,11 @@ main = hspec $ do
 
     it "imports the read-model value actually exported by its definition" $ do
       spec <- specOf fixturePath
-      assertHarnessImport (modulesFor (checkedCurrentSpec spec))
+      assertHarnessImport (modulesFor (stableCheckedService spec))
 
     it "emits whole-name spellings for read models and workqueues" $ do
       spec <- specOf fixturePath
-      let modules = modulesFor (checkedCurrentSpec spec)
+      let modules = modulesFor (stableCheckedService spec)
           output = T.concat (map (.text) modules)
       forM_ ["Customtype", "customtype", "Jobtype", "jobtype"] $ \bad ->
         output `shouldSatisfy` (not . T.isInfixOf bad)
@@ -5813,7 +5805,7 @@ main = hspec $ do
       violations namedDefinition missing
         `shouldBe` ["Generated/KeywordSegments/Importing.hs:2: imports 'fooReadmodel' from " <> definitionName <> ", which exports no such name"]
       spec <- specOf "test/fixtures/keyword-segments.keiro"
-      let service = checkedCurrentSpec spec
+      let service = stableCheckedService spec
           ctx = defaultContext (spec.context)
       pureRefusalsForService ctx service [namedDefinition, importer missing]
         `shouldSatisfy` any (\case GeneratedNameInvariantViolation messages -> any (T.isInfixOf "fooReadmodel") messages; _ -> False)
@@ -5856,7 +5848,7 @@ main = hspec $ do
     it "accepts current Language 6 and existing generated module sets" $ do
       forM_ ["test/fixtures/keyword-segments.keiro", "test/fixtures/incident-paging/incident-paging.keiro"] $ \fixture -> do
         spec <- specOf fixture
-        generatedImportResolutionViolations (scaffoldServiceModules (defaultContext (spec.context)) (checkedCurrentSpec spec))
+        generatedImportResolutionViolations (scaffoldServiceModules (defaultContext (spec.context)) (stableCheckedService spec))
           `shouldBe` []
 
   describe "Haskell.name-migration" $ do
@@ -6514,8 +6506,8 @@ main = hspec $ do
           (.subject) (kindOfChange finding) `shouldSatisfy` T.isInfixOf "artifactKey"
         values -> expectationFailure ("expected one selector-name finding, got " <> show (length values))
       replayImpactSpecs base renamed `shouldBe` ReplayNeutral
-      legacyAggregateFoldFingerprint base (onlyAggregate base)
-        `shouldBe` legacyAggregateFoldFingerprint renamed (onlyAggregate renamed)
+      currentAggregateFoldFingerprint base (onlyAggregate base)
+        `shouldBe` currentAggregateFoldFingerprint renamed (onlyAggregate renamed)
     it "pairs a workqueue module rename by unchanged explicit runtime facts" $ do
       base <- specOf "test/fixtures/reservation-work.keiro"
       let queueOnly = specWithNodes [node | node@NWorkqueue {} <- base.nodes] base
@@ -6574,7 +6566,7 @@ main = hspec $ do
               planningCodes = [GeneratedPathCollision, GeneratedImportCycle, BehaviorDerivationInvalid, ConformanceFactKeyCollision, GeneratedPlanningInvariantViolation]
               expectedMessage =
                 "aggregate 'Reservation' declares no commands, no events, and no transitions; scaffold cannot lower an empty aggregate -- declare at least one command, one event, and one transition"
-          forM_ [checkedCurrentSpec emptySpec, stableCheckedService emptySpec] $ \service -> do
+          forM_ [stableCheckedService emptySpec] $ \service -> do
             let diagnostics = checkTestServiceDiagnostics Nothing (defaultContext (emptySpec.context)) service
             [ ((.severity) diagnostic, (.line) diagnostic, (.message) diagnostic)
               | diagnostic <- diagnostics,
@@ -6594,7 +6586,7 @@ main = hspec $ do
               planningCodes = [GeneratedPathCollision, GeneratedImportCycle, BehaviorDerivationInvalid, ConformanceFactKeyCollision, GeneratedPlanningInvariantViolation]
               expectedMessage =
                 "contract 'emergency' declares no events; scaffold cannot lower an empty contract -- declare at least one event"
-          forM_ [checkedCurrentSpec emptySpec, stableCheckedService emptySpec] $ \service -> do
+          forM_ [stableCheckedService emptySpec] $ \service -> do
             let diagnostics = checkTestServiceDiagnostics Nothing (defaultContext (emptySpec.context)) service
             [ ((.severity) diagnostic, (.line) diagnostic, (.message) diagnostic)
               | diagnostic <- diagnostics,
@@ -9469,7 +9461,7 @@ main = hspec $ do
       old <- specOf "test/fixtures/semantic-impact.keiro"
       let new = mapMappedStructural "NestedPayload" changeMappedCanonical old
           changes = diffSpecs old new
-          impact = CheckedDiff.mappedSemanticImpact old new
+          impact = mappedSemanticImpact old new
           rendered = T.unlines (renderSemanticImpact impact)
           encoded = LazyText.toStrict (LazyTextEncoding.decodeUtf8 (Aeson.encode (diffReportWithSemanticImpact defaultGate changes impact)))
       map (.declaration) impact `shouldBe` [MappedKey "NestedPayload"]
@@ -9480,14 +9472,14 @@ main = hspec $ do
       encoded `shouldSatisfy` T.isInfixOf "\"semanticImpact\""
       encoded `shouldSatisfy` T.isInfixOf "\"previousConsumers\":[\"Alpha\"]"
       let reordered = old {mapped = reverse ((.mapped) old), nodes = reverse ((.nodes) old)}
-      CheckedDiff.mappedSemanticImpact old reordered `shouldBe` []
+      mappedSemanticImpact old reordered `shouldBe` []
     it "reports added, removed, and unused mapped declarations without inventing aggregate consumers" $ do
       let declarationA = completeStructural "A" (recordShape [TText])
           declarationB = completeStructural "B" (recordShape [TInt])
           onlyA = mappedSpec [declarationA]
           withB = mappedSpec [declarationA, declarationB]
-          added = CheckedDiff.mappedSemanticImpact onlyA withB
-          removed = CheckedDiff.mappedSemanticImpact withB onlyA
+          added = mappedSemanticImpact onlyA withB
+          removed = mappedSemanticImpact withB onlyA
           expectedB = MappedKey "B"
       map (.declaration) added `shouldBe` [expectedB]
       map (.previousConsumers) added `shouldBe` [Set.empty]
@@ -9500,7 +9492,7 @@ main = hspec $ do
 
       old <- specOf "test/fixtures/semantic-impact.keiro"
       let changed = mapMappedStructural "UnusedPayload" changeMappedCanonical old
-          unusedImpact = CheckedDiff.mappedSemanticImpact old changed
+          unusedImpact = mappedSemanticImpact old changed
       map (.declaration) unusedImpact `shouldBe` [MappedKey "UnusedPayload"]
       map (.previousConsumers) unusedImpact `shouldBe` [Set.empty]
       map (.currentConsumers) unusedImpact `shouldBe` [Set.empty]
@@ -10844,7 +10836,7 @@ main = hspec $ do
                 | generatedModule <- changedModules,
                   (.path) generatedModule `Set.member` expectedPaths
                 ]
-            impact = CheckedDiff.mappedSemanticImpact ((.mergedSpec) workspace) ((.mergedSpec) changedWorkspace)
+            impact = mappedSemanticImpact ((.mergedSpec) workspace) ((.mergedSpec) changedWorkspace)
             renderedImpact = T.unlines (renderSemanticImpact impact)
             encodedReport = LazyText.toStrict (LazyTextEncoding.decodeUtf8 (Aeson.encode (diffReportWithSemanticImpact defaultGate (diffSpecs ((.mergedSpec) workspace) ((.mergedSpec) changedWorkspace)) impact)))
         (.changedPaths) delta `shouldBe` expectedPaths
@@ -10903,7 +10895,7 @@ main = hspec $ do
             snapshot = semanticImpactSnapshotForSpec ((.mergedSpec) workspace)
         (.changedPaths) nestedDelta `shouldSatisfy` Set.null . Set.intersection betaPaths
         (.changedPaths) fixtureDelta `shouldSatisfy` Set.null . Set.intersection betaPaths
-        map (.declaration) (CheckedDiff.mappedSemanticImpact ((.mergedSpec) workspace) (addNestedPayloadOptionalField ((.mergedSpec) workspace)))
+        map (.declaration) (mappedSemanticImpact ((.mergedSpec) workspace) (addNestedPayloadOptionalField ((.mergedSpec) workspace)))
           `shouldBe` [MappedKey "AlphaPayload", MappedKey "NestedPayload"]
         mappedDeclarationConsumers (semanticImpactForSpec ((.mergedSpec) workspace)) (MappedKey "SharedPayload")
           `shouldBe` [AggregateConsumer "Alpha", AggregateConsumer "Beta"]
@@ -11838,7 +11830,7 @@ main = hspec $ do
                 checkTestServiceDiagnostics
                   Nothing
                   (defaultContext (caseVariant.context))
-                  (checkedCurrentSpec caseVariant)
+                  (stableCheckedService caseVariant)
           map (.code) diagnostics `shouldContain` [GeneratedPathCollision]
           case [ diagnostic
                | diagnostic <- diagnostics,
@@ -12138,7 +12130,7 @@ main = hspec $ do
         `shouldBe` planIndexedServiceScaffold sourceIndex ctx service
 
       newSpec <- parseInlineSpec "aggregate-field-alias-v2.keiro" (T.replace "event FieldsCopied =" "event FieldsCopied v2 =" source)
-      case goldensForDiff spec newSpec of
+      case goldensForDiff (stableCheckedService spec) (stableCheckedService newSpec) of
         [golden] -> do
           (.json) golden `shouldSatisfy` T.isInfixOf "\"family\":\"sample\""
           (.json) golden `shouldSatisfy` T.isInfixOf "\"type\":\"sample\""
@@ -12177,7 +12169,7 @@ main = hspec $ do
     it "synthesizes the exact old wire shape and embeds it in the harness" $ do
       oldSpec <- specOf "test/fixtures/reservation.keiro"
       newSpec <- specOf "test/fixtures/reservation-v2.keiro"
-      case goldensForDiff oldSpec newSpec of
+      case goldensForDiff (stableCheckedService oldSpec) (stableCheckedService newSpec) of
         [golden] -> do
           goldenRelativePath golden
             `shouldBe` "hospital-capacity/Reservation/TransferReservationCreated.v1.json"
@@ -12199,7 +12191,7 @@ main = hspec $ do
     it "synthesizes complete nested mapped old shapes deterministically and never overwrites captured evidence" $ do
       oldSpec <- specOf "test/fixtures/consumer-types.keiro"
       newSpec <- specOf "test/fixtures/consumer-types-v2.keiro"
-      case goldensForDiff oldSpec newSpec of
+      case goldensForDiff (stableCheckedService oldSpec) (stableCheckedService newSpec) of
         [golden] -> do
           (.evidence) golden `shouldBe` SynthesizedWeakStandIn
           (.json) golden `shouldSatisfy` T.isInfixOf "\"artifact\":{"
@@ -12207,16 +12199,16 @@ main = hspec $ do
           (.json) golden `shouldSatisfy` T.isInfixOf "\"labels\":[\"sample\"]"
           (.json) golden `shouldSatisfy` T.isInfixOf "\"revision\":1"
           (.json) golden `shouldSatisfy` T.isInfixOf "\"observedAt\":\"2026-01-01T00:00:00Z\""
-          goldensForDiff oldSpec newSpec `shouldBe` [golden]
+          goldensForDiff (stableCheckedService oldSpec) (stableCheckedService newSpec) `shouldBe` [golden]
           withTempDirectory "keiro-golden-preserve" $ \root -> do
             let target = root </> goldenRelativePath golden
             createDirectoryIfMissing True (takeDirectory target)
             TIO.writeFile target "hand captured\n"
-            emitGoldenPayloads root oldSpec newSpec `shouldReturn` []
+            emitGoldenPayloads root (stableCheckedService oldSpec) (stableCheckedService newSpec) `shouldReturn` []
             TIO.readFile target `shouldReturn` "hand captured\n"
           withTempDirectory "keiro-golden-write" $ \root -> do
             let target = root </> goldenRelativePath golden
-            emitGoldenPayloads root oldSpec newSpec `shouldReturn` [target]
+            emitGoldenPayloads root (stableCheckedService oldSpec) (stableCheckedService newSpec) `shouldReturn` [target]
             TIO.readFile target `shouldReturn` (.json) golden
         goldens -> expectationFailure ("expected one nested synthesized golden, got " <> show goldens)
     it "dispatches shared-version upcasters by wire event type and passes foreign kinds through" $ do
@@ -13808,7 +13800,7 @@ planTestServiceScaffoldWithRuntimePackage runtimePackage ctx service =
   planIndexedServiceScaffoldWithRuntimePackage runtimePackage (syntheticExactSourceIndex (checkedSpec service)) ctx service
 
 planTestScaffold :: Context -> Spec -> Either [Refusal] [ScaffoldModule]
-planTestScaffold ctx spec = planTestServiceScaffold ctx (checkedCurrentSpec spec)
+planTestScaffold ctx spec = planTestServiceScaffold ctx (stableCheckedService spec)
 
 checkTestServiceDiagnostics :: Maybe RuntimePackageName -> Context -> CheckedService -> [Diagnostic]
 checkTestServiceDiagnostics runtimePackage ctx service =
@@ -13883,7 +13875,7 @@ renderExprText e =
         Transition
           { source = "S",
             command = "C",
-            implementation = LegacyHoleImplementation,
+            implementation = GeneratedImplementation,
             guard = Just e,
             writes = [],
             emits = [],
@@ -14000,26 +13992,6 @@ modifyReadModel target update spec =
     | node <- spec.nodes
     ]
     spec
-
-setLegacySubscription :: Maybe T.Text -> ReadModelSupply -> ReadModelSupply
-setLegacySubscription subscription supply = case supply of
-  legacy@LegacyReadModelSupply {} -> legacy {legacySubscription = subscription}
-  OwnerDerivedSupply -> OwnerDerivedSupply
-
-setLegacyScope :: Maybe RmScope -> ReadModelSupply -> ReadModelSupply
-setLegacyScope scope supply = case supply of
-  legacy@LegacyReadModelSupply {} -> legacy {legacyScope = scope}
-  OwnerDerivedSupply -> OwnerDerivedSupply
-
-setLegacyFeed :: RmFeed -> ReadModelSupply -> ReadModelSupply
-setLegacyFeed feed supply = case supply of
-  legacy@LegacyReadModelSupply {} -> legacy {legacyFeed = feed}
-  OwnerDerivedSupply -> OwnerDerivedSupply
-
-setLegacyConsistency :: Consistency -> ReadModelSupply -> ReadModelSupply
-setLegacyConsistency consistency supply = case supply of
-  legacy@LegacyReadModelSupply {} -> legacy {legacyConsistency = consistency}
-  OwnerDerivedSupply -> OwnerDerivedSupply
 
 mapContract :: (ContractNode -> ContractNode) -> Spec -> Spec
 mapContract update spec =
@@ -14154,7 +14126,7 @@ assertSkeletonUsesStableLanguage kind = case skeletonFor kind of
     Left failure -> expectationFailure (T.unpack (renderParseFailure failure))
     Right parsed -> do
       let service = checkedSource parsed
-      (.contractLanguageVersion) (checkedLanguageContract service) `shouldBe` currentStableLanguageVersion
+      contractLanguageVersion (checkedLanguageContract service) `shouldBe` currentStableLanguageVersion
       effectiveLanguageSupport (checkedLanguageContract service) `shouldBe` Stable
       [(.code) diagnostic | diagnostic <- validateService service, (.severity) diagnostic == Error]
         `shouldBe` ([] :: [DiagnosticCode])
@@ -15296,15 +15268,57 @@ projectionEventWithoutGeometry candidate =
     explicitArtifactEvent _ event = event
     stripGeometryWrite transition = transition {writes = filter ((/= "currentGeometry") . fst) ((.writes) transition)}
 
+bindingObligations :: Spec -> Either (NonEmpty BindingResolutionError) [BindingObligation]
+bindingObligations = bindingObligationsForService . stableCheckedService
+
+bindingHoles :: Spec -> Either (NonEmpty BindingResolutionError) [BindingHole]
+bindingHoles = bindingHolesForService . stableCheckedService
+
+renderManifest :: T.Text -> [ScaffoldModule] -> Spec -> T.Text
+renderManifest path modules = renderManifestForService path modules . stableCheckedService
+
+manifestDependencies :: Spec -> [T.Text]
+manifestDependencies = manifestDependenciesForService . stableCheckedService
+
+consumerPlan :: Spec -> ConsumerPlan
+consumerPlan = consumerPlanForService . stableCheckedService
+
+queryContractIdentities :: Spec -> Either (NonEmpty TypeGraphError) [QueryContractIdentity]
+queryContractIdentities = queryContractIdentitiesForService . stableCheckedService
+
+scaffoldStructural :: Context -> Spec -> [ScaffoldModule]
+scaffoldStructural ctx = scaffoldStructuralForService ctx . stableCheckedService
+
+scaffoldAggregate :: Context -> Spec -> Aggregate -> [ScaffoldModule]
+scaffoldAggregate ctx spec = scaffoldAggregateForService ctx (stableCheckedService spec)
+
+planNominalGeneration :: Context -> Spec -> Either (NonEmpty NominalTypeError) [NominalGenerationOwner]
+planNominalGeneration ctx = planNominalGenerationForService ctx . stableCheckedService
+
+mappedSemanticImpact :: Spec -> Spec -> [CheckedDiff.MappedImpactDelta]
+mappedSemanticImpact old new = CheckedDiff.mappedSemanticImpactForServices (stableCheckedService old) (stableCheckedService new)
+
 scaffoldModules :: Context -> Spec -> [ScaffoldModule]
 scaffoldModules ctx spec = scaffoldServiceModules ctx (checkedService currentTestLanguage spec)
+
+harnessFor :: Context -> Spec -> Aggregate -> [ScaffoldModule]
+harnessFor ctx spec = harnessForService ctx (stableCheckedService spec)
+
+harnessForWithGoldens :: [GoldenPayload] -> Context -> Spec -> Aggregate -> [ScaffoldModule]
+harnessForWithGoldens goldens ctx spec = harnessForServiceWithGoldens goldens ctx (stableCheckedService spec)
+
+oneMemberWorkspace :: FilePath -> Spec -> WorkspaceSpec
+oneMemberWorkspace path = oneMemberParsedWorkspace path . ParsedSource currentTestLanguage
+
+validateSpec :: Spec -> [Diagnostic]
+validateSpec = validateService . stableCheckedService
 
 currentTestLanguage :: SourceLanguage
 currentTestLanguage = DeclaredLanguage noLoc
 
 executeCurrentScaffold :: FilePath -> Bool -> FilePath -> Context -> Spec -> [ScaffoldModule] -> IO (Either [Refusal] ScaffoldReport)
-executeCurrentScaffold out overwrite path =
-  executeScaffoldWithLanguage out overwrite path currentTestLanguage
+executeCurrentScaffold out overwrite path ctx spec =
+  executeServiceScaffold out overwrite path currentTestLanguage ctx (stableCheckedService spec)
 
 parseInlineCurrentSpec :: FilePath -> T.Text -> Either T.Text Spec
 parseInlineCurrentSpec sourceName source = parseSpec sourceName (withLanguage6Preamble source)
@@ -15358,7 +15372,7 @@ shouldResolveTypeGraph spec = case resolveTypeGraph spec of
   Right graph -> pure graph
 
 shouldResolveCoverage :: FilePath -> Spec -> IO Coverage.CoverageReport
-shouldResolveCoverage path spec = case Coverage.coverageReport path spec of
+shouldResolveCoverage path spec = case Coverage.coverageReportForService path (stableCheckedService spec) of
   Left errors -> expectationFailure ("coverage graph failed: " <> show errors) >> error "unreachable"
   Right report -> pure report
 
@@ -16419,7 +16433,6 @@ genReadModel =
     <*> choose (0, 5)
     <*> genAdversarialText
     <*> oneof [pure FreshnessImmediate, FreshnessWaitForHead <$> oneof [pure RmEntireLog, RmCategory <$> genAdversarialText]]
-    <*> pure OwnerDerivedSupply
     <*> (Just <$> genName)
     <*> smallList genName
     <*> genMaybe genName
@@ -16936,16 +16949,16 @@ projectionOwnerWithReplay replay (ProjectionOwnerNode name sources delivery grou
   ProjectionOwnerNode name sources delivery group targets order subscription dedup checkpointOnMissing replay loc
 
 readModelWithObservedTargets :: [Name] -> ReadModelNode -> ReadModelNode
-readModelWithObservedTargets observedTargets (ReadModelNode name table schema columns version shape freshness supply group _ backingTarget queryTypes loc) =
-  ReadModelNode name table schema columns version shape freshness supply group observedTargets backingTarget queryTypes loc
+readModelWithObservedTargets observedTargets (ReadModelNode name table schema columns version shape freshness group _ backingTarget queryTypes loc) =
+  ReadModelNode name table schema columns version shape freshness group observedTargets backingTarget queryTypes loc
 
 readModelWithGroupAndObservedTargets :: Maybe Name -> [Name] -> ReadModelNode -> ReadModelNode
-readModelWithGroupAndObservedTargets group observedTargets (ReadModelNode name table schema columns version shape freshness supply _ _ backingTarget queryTypes loc) =
-  ReadModelNode name table schema columns version shape freshness supply group observedTargets backingTarget queryTypes loc
+readModelWithGroupAndObservedTargets group observedTargets (ReadModelNode name table schema columns version shape freshness _ _ backingTarget queryTypes loc) =
+  ReadModelNode name table schema columns version shape freshness group observedTargets backingTarget queryTypes loc
 
 readModelWithQueryTypes :: Maybe ReadModelQueryTypes -> ReadModelNode -> ReadModelNode
-readModelWithQueryTypes queryTypes (ReadModelNode name table schema columns version shape freshness supply group observedTargets backingTarget _ loc) =
-  ReadModelNode name table schema columns version shape freshness supply group observedTargets backingTarget queryTypes loc
+readModelWithQueryTypes queryTypes (ReadModelNode name table schema columns version shape freshness group observedTargets backingTarget _ loc) =
+  ReadModelNode name table schema columns version shape freshness group observedTargets backingTarget queryTypes loc
 
 workqueueWithPayload :: [WqField] -> WorkqueueNode -> WorkqueueNode
 workqueueWithPayload payload (WorkqueueNode name logical physical dlq table ordering groupKey provision payloadName _ maxRetries delay dlqOn disposition loc) =
@@ -17078,20 +17091,20 @@ routerWithName name (RouterNode nodeId _ input key resolve target projections di
   RouterNode nodeId name input key resolve target projections dispatch rejected poison loc
 
 readModelWithVersion :: Int -> ReadModelNode -> ReadModelNode
-readModelWithVersion version (ReadModelNode name table schema columns _ shape freshness supply group observedTargets backingTarget queryTypes loc) =
-  ReadModelNode name table schema columns version shape freshness supply group observedTargets backingTarget queryTypes loc
+readModelWithVersion version (ReadModelNode name table schema columns _ shape freshness group observedTargets backingTarget queryTypes loc) =
+  ReadModelNode name table schema columns version shape freshness group observedTargets backingTarget queryTypes loc
 
 readModelWithName :: Name -> ReadModelNode -> ReadModelNode
-readModelWithName name (ReadModelNode _ table schema columns version shape freshness supply group observedTargets backingTarget queryTypes loc) =
-  ReadModelNode name table schema columns version shape freshness supply group observedTargets backingTarget queryTypes loc
+readModelWithName name (ReadModelNode _ table schema columns version shape freshness group observedTargets backingTarget queryTypes loc) =
+  ReadModelNode name table schema columns version shape freshness group observedTargets backingTarget queryTypes loc
 
 readModelWithTable :: T.Text -> ReadModelNode -> ReadModelNode
-readModelWithTable table (ReadModelNode name _ schema columns version shape freshness supply group observedTargets backingTarget queryTypes loc) =
-  ReadModelNode name table schema columns version shape freshness supply group observedTargets backingTarget queryTypes loc
+readModelWithTable table (ReadModelNode name _ schema columns version shape freshness group observedTargets backingTarget queryTypes loc) =
+  ReadModelNode name table schema columns version shape freshness group observedTargets backingTarget queryTypes loc
 
 readModelWithColumns :: [RmColumn] -> ReadModelNode -> ReadModelNode
-readModelWithColumns columns (ReadModelNode name table schema _ version shape freshness supply group observedTargets backingTarget queryTypes loc) =
-  ReadModelNode name table schema columns version shape freshness supply group observedTargets backingTarget queryTypes loc
+readModelWithColumns columns (ReadModelNode name table schema _ version shape freshness group observedTargets backingTarget queryTypes loc) =
+  ReadModelNode name table schema columns version shape freshness group observedTargets backingTarget queryTypes loc
 
 readModelQueryTypesWithInput :: TypeExpr -> ReadModelQueryTypes -> ReadModelQueryTypes
 readModelQueryTypesWithInput input (ReadModelQueryTypes _ result inputLoc resultLoc) =
@@ -17224,10 +17237,6 @@ pgmqDispatchWithDedupKey dedupKey (PgmqDispatchNode name sourceReadModel sourceK
 pgmqDispatchWithEnqueueTo :: Name -> PgmqDispatchNode -> PgmqDispatchNode
 pgmqDispatchWithEnqueueTo enqueueTo (PgmqDispatchNode name sourceReadModel sourceKey fanoutBody dedupKey dedupReadModel dedupReadModelField dedupQueue dedupQueueField _ loc) =
   PgmqDispatchNode name sourceReadModel sourceKey fanoutBody dedupKey dedupReadModel dedupReadModelField dedupQueue dedupQueueField enqueueTo loc
-
-readModelWithSupply :: ReadModelSupply -> ReadModelNode -> ReadModelNode
-readModelWithSupply supply (ReadModelNode name table schema columns version shape freshness _ group observedTargets backingTarget queryTypes loc) =
-  ReadModelNode name table schema columns version shape freshness supply group observedTargets backingTarget queryTypes loc
 
 operationWithShape :: OperationShape -> OperationNode -> OperationNode
 operationWithShape shape (OperationNode name _ loc) = OperationNode name shape loc

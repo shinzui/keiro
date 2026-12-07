@@ -14,12 +14,14 @@ import Control.Exception (Exception, throwIO, try)
 import Data.Aeson qualified as Aeson
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import Data.Set qualified as Set
+import Data.Text qualified as Text
 import Data.Time (getCurrentTime)
 import Effectful (Eff, IOE, (:>))
 import Effectful.Error.Static (Error)
 import Keiro.Prelude (liftIO)
 import Keiro.Test.Postgres (Fixture, withFreshStore)
 import Keiro.Workflow
+import Keiro.Workflow.Types qualified as Identity
 import Kiroku.Store qualified as Store
 import Test.Hspec
 
@@ -28,8 +30,8 @@ spec fixture = describe "current workflow continuation" $ around (withFreshStore
   it "continues a captured prefix under a source-only refactor without repeating its effect" $ \store -> do
     baselineEffects <- newIORef (0 :: Int)
     candidateEffects <- newIORef (0 :: Int)
-    let name = WorkflowName "compatibleRefactor"
-        wid = WorkflowId "instance-1"
+    let name = requireWorkflowName "compatibleRefactor"
+        wid = requireWorkflowId "instance-1"
     captureCrashedPrefix store name wid (stableBaseline baselineEffects)
     candidate <- Store.runStoreIO store $ runWorkflow name wid (stableCandidate candidateEffects)
     candidate `shouldBe` Right (Completed 1)
@@ -39,8 +41,8 @@ spec fixture = describe "current workflow continuation" $ around (withFreshStore
   it "fails closed when candidate code cannot decode a captured result" $ \store -> do
     baselineEffects <- newIORef (0 :: Int)
     candidateEffects <- newIORef (0 :: Int)
-    let name = WorkflowName "decoderBreak"
-        wid = WorkflowId "instance-1"
+    let name = requireWorkflowName "decoderBreak"
+        wid = requireWorkflowId "instance-1"
     captureCrashedPrefix store name wid (stableBaseline baselineEffects)
     candidate <-
       try (Store.runStoreIO store $ runWorkflow name wid (incompatibleCandidate candidateEffects)) ::
@@ -53,8 +55,8 @@ spec fixture = describe "current workflow continuation" $ around (withFreshStore
   it "exposes a decoder that succeeds with changed meaning at the first stable key" $ \store -> do
     baselineEffects <- newIORef (0 :: Int)
     candidateEffects <- newIORef (0 :: Int)
-    let name = WorkflowName "semanticDrift"
-        wid = WorkflowId "instance-1"
+    let name = requireWorkflowName "semanticDrift"
+        wid = requireWorkflowId "instance-1"
     captureCrashedPrefix store name wid (semanticBaseline baselineEffects)
     candidate <- Store.runStoreIO store $ runWorkflow name wid (semanticCandidate candidateEffects)
     candidate `shouldBe` Right (Completed (CandidateAmount 6))
@@ -64,8 +66,8 @@ spec fixture = describe "current workflow continuation" $ around (withFreshStore
   it "treats a renamed step as new work and therefore rejects it as a pure refactor" $ \store -> do
     baselineEffects <- newIORef (0 :: Int)
     candidateEffects <- newIORef (0 :: Int)
-    let name = WorkflowName "renamedStep"
-        wid = WorkflowId "instance-1"
+    let name = requireWorkflowName "renamedStep"
+        wid = requireWorkflowId "instance-1"
     captureCrashedPrefix store name wid (stableBaseline baselineEffects)
     candidate <- Store.runStoreIO store $ runWorkflow name wid (renamedCandidate candidateEffects)
     candidate `shouldBe` Right (Completed 1)
@@ -74,8 +76,8 @@ spec fixture = describe "current workflow continuation" $ around (withFreshStore
   it "keeps an in-flight instance on its recorded patch branch" $ \store -> do
     baselineEffects <- newIORef (0 :: Int)
     candidateEffects <- newIORef (0 :: Int)
-    let name = WorkflowName "patchedContinuation"
-        wid = WorkflowId "instance-1"
+    let name = requireWorkflowName "patchedContinuation"
+        wid = requireWorkflowId "instance-1"
         options = defaultWorkflowRunOptions {activePatches = Set.singleton compatibilityPatch}
     baseline <- Store.runStoreIO store $ runWorkflow name wid (prePatchWorkflow baselineEffects)
     baseline `shouldBe` Right Suspended
@@ -87,8 +89,8 @@ spec fixture = describe "current workflow continuation" $ around (withFreshStore
   it "reuses an indexed await result without rearming under candidate code" $ \store -> do
     baselineArms <- newIORef (0 :: Int)
     candidateArms <- newIORef (0 :: Int)
-    let name = WorkflowName "awaitContinuation"
-        wid = WorkflowId "instance-1"
+    let name = requireWorkflowName "awaitContinuation"
+        wid = requireWorkflowId "instance-1"
     baseline <- Store.runStoreIO store $ runWorkflow name wid (awaitingWorkflow baselineArms)
     baseline `shouldBe` Right Suspended
     now <- getCurrentTime
@@ -101,8 +103,8 @@ spec fixture = describe "current workflow continuation" $ around (withFreshStore
     readIORef candidateArms `shouldReturn` 0
 
   it "continues from a baseline-carried seed after continueAsNew" $ \store -> do
-    let name = WorkflowName "rotatedContinuation"
-        wid = WorkflowId "instance-1"
+    let name = requireWorkflowName "rotatedContinuation"
+        wid = requireWorkflowId "instance-1"
     baseline <- Store.runStoreIO store $ runWorkflow name wid baselineRotation
     baseline `shouldBe` Right ContinuedAsNew
     candidate <- Store.runStoreIO store $ runWorkflow name wid candidateRotation
@@ -195,3 +197,9 @@ baselineRotation = continueAsNew (41 :: Int)
 
 candidateRotation :: (Workflow :> es) => Eff es Int
 candidateRotation = restoreSeed (0 :: Int)
+
+requireWorkflowName :: Text.Text -> Identity.WorkflowName
+requireWorkflowName = either (error . show) (\checked -> checked) . Identity.mkWorkflowDefinitionName
+
+requireWorkflowId :: Text.Text -> Identity.WorkflowId
+requireWorkflowId = either (error . show) (\checked -> checked) . Identity.mkWorkflowId

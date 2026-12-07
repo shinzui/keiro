@@ -47,7 +47,6 @@ pReadModel context = do
         version = version,
         shape = shape,
         freshness = freshness,
-        supply = OwnerDerivedSupply,
         group = Just group,
         observedTargets = observedTargets,
         backingTarget = backingTarget,

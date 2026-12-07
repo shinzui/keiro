@@ -1,22 +1,22 @@
 ---
 type: Guide
 title: Migrate to Keiro Language 6 before 1.0
-description: Update Keiro source and runtime APIs during deprecation and prepare stored data for the later compatibility cutoff.
+description: Use Keiro 0.27.0.0 to migrate source, runtime APIs, and stored data for the Language 6 cutoff.
 docId: DOC-33
 tags: [keiro, dsl, language-6, migration]
 generated:
   by: openai-codex/gpt-6.2-sol
   at: 2026-12-06T14:19:05Z
-timestamp: 2026-12-06T14:19:05Z
+timestamp: 2026-12-06T23:59:55Z
 ---
 
 # Migrate to Keiro Language 6 before 1.0
 
 The published deprecation release, 0.27.0.0 (D), made Language 6 stable.
 Languages 1–5 and source without a language declaration still run in D.
-`keiro-dsl check` emits `DeprecatedLanguageVersion` for those inputs. The
-later breaking release (R, targeted for 0.28.0.0) ends their execution and
-support for the retired data formats below.
+`keiro-dsl check` emits `DeprecatedLanguageVersion` for those inputs. The 0.28.0.0 removal
+candidate (R) executes Language 6 only and ends support for the retired data
+formats below.
 
 ## Migrate source and generated code on D
 
@@ -53,6 +53,8 @@ idempotent.
   Use `freshIntegrationEvent` for intentionally fresh envelopes.
   Record projection distance with `recordProjectionGlobalPositionDistance`.
 - Construct workflow identities with `mkWorkflowName` and `mkWorkflowId`.
+  Use `mkWorkflowDefinitionName` for stable declaration names containing hyphens
+  or hashes. Read the original text through `unWorkflowName` and `unWorkflowId`.
   Hand-written positional managers can continue using
   `runProcessManagerOnce` and `runProcessManagerWorker`. Generated DSL
   managers use reactions and target-keyed dispatch.
@@ -66,7 +68,7 @@ generations and operator replay sources separately. Finish, migrate, rebuild,
 or isolate unsupported work under D before routing it to R. Include old
 payloads that could reappear through retry, redrive or operator replay.
 
-The planned cutoff covers pre-UTF-8 deterministic IDs, the router's former
+The cutoff covers pre-UTF-8 deterministic IDs, the router's former
 positional identity probe, deterministic generation-0 awakeable adoption,
 gen-less sleep payloads, raw child successes, unmanaged projection registration
 and obsolete ledger defaults. The current generation-0 workflow stream and
@@ -90,7 +92,7 @@ A sleep timer missing `gen` fails decoding before it can append a completion.
 A raw child result fails when the parent resumes. Finish those workflows on D
 or migrate their stored data before starting them under R.
 
-Keep the published D package set and its matching `keiro-dsl-0.27.0.0` Git tag.
+Keep the published D package set and its matching `keiro-0.27.0.0` Git tag.
 From that tag, `nix develop -c cabal build all` builds the
 matching source tree. Keep D isolated with old data until the application's
 adoption rehearsal passes. Record source and API readiness separately from the

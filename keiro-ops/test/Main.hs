@@ -59,13 +59,14 @@ import Keiro.Snapshot.Schema
 import Keiro.Subscription.Shard qualified as Shard
 import Keiro.Test.Postgres (Fixture, withFreshDatabase, withFreshStore, withMigratedSuiteWith)
 import Keiro.Timer qualified as Timer
-import Keiro.Workflow (StepName (..), WorkflowId (..), WorkflowJournalEvent (..), WorkflowName (..), appendJournalEntry)
+import Keiro.Workflow (StepName (..), WorkflowId, WorkflowJournalEvent (..), WorkflowName, appendJournalEntry)
 import Keiro.Workflow.Awakeable (AwakeableId (..))
 import Keiro.Workflow.Awakeable.Schema qualified as Awakeable
 import Keiro.Workflow.Inspection qualified as Inspection
 import Keiro.Workflow.Instance qualified as Instance
 import Keiro.Workflow.Resume (WorkflowDef (..), defaultWorkflowResumeOptions)
 import Keiro.Workflow.Sleep (sleepNamed)
+import Keiro.Workflow.Types qualified as Identity
 import Kiroku.Store.Append (appendToStream)
 import Kiroku.Store.Connection (KirokuStore (..))
 import Kiroku.Store.Effect (Store, runStoreIO)
@@ -211,6 +212,13 @@ spec fixture = do
           workflow generation = ["wf", "steps", "orders", "1", "--generation", generation]
       mapM_ (\args -> isParseFailure (parseOps embeddedHooks args) `shouldBe` True) [rebuild "-1", snapshot "-1", stream "-1", workflow "-1"]
       mapM_ (\args -> isParseSuccess (parseOps embeddedHooks args) `shouldBe` True) [rebuild "0", snapshot "0", stream "0", workflow "0"]
+
+    it "checks workflow references before inspection or mutation" $ do
+      let retired = OpsWorkflow.WorkflowRef "billing" "order#2"
+          declared = OpsWorkflow.WorkflowRef "billing#dispatch-v2" "order-2"
+      OpsWorkflow.validateCommand (OpsWorkflow.Cancel retired)
+        `shouldBe` Left ("invalid_workflow_identity", "WorkflowIdInvalidChar '#' \"order#2\"")
+      OpsWorkflow.validateCommand (OpsWorkflow.Inspect (OpsWorkflow.InspectHeader declared)) `shouldBe` Right ()
 
   describe "workflow counts command" $ around (withFreshStore fixture) $ do
     it "parses only the exact-name filter and remains read-only" $ \_ -> do
@@ -839,7 +847,7 @@ spec fixture = do
   describe "workflow handlers" $ around (withFreshStore fixture) do
     it "previews and runs one bounded application-registry resume pass" $ \store -> do
       let ref = OpsWorkflow.WorkflowRef "approval" "wf-resume"
-          registry = Map.singleton (WorkflowName "approval") (WorkflowDef (\_ -> pure ("done" :: Text)))
+          registry = Map.singleton (requireWorkflowName "approval") (WorkflowDef (\_ -> pure ("done" :: Text)))
           hook = Just (registry, defaultWorkflowResumeOptions)
           command = OpsWorkflow.ResumeOnce (OpsWorkflow.ResumeOptions 1)
       seedStep store ref "received" Aeson.Null
@@ -858,7 +866,7 @@ spec fixture = do
     it "reports advanced work and the exact unregistered workflow names" $ \store -> do
       let registered = OpsWorkflow.WorkflowRef "approval" "wf-resume-registered"
           unregistered = OpsWorkflow.WorkflowRef "retired-approval" "wf-resume-unregistered"
-          registry = Map.singleton (WorkflowName "approval") (WorkflowDef (\_ -> pure ("done" :: Text)))
+          registry = Map.singleton (requireWorkflowName "approval") (WorkflowDef (\_ -> pure ("done" :: Text)))
           hook = Just (registry, defaultWorkflowResumeOptions)
           command = OpsWorkflow.ResumeOnce (OpsWorkflow.ResumeOptions 2)
       seedStep store registered "received" Aeson.Null
@@ -877,7 +885,7 @@ spec fixture = do
       let ref = OpsWorkflow.WorkflowRef "approval" "wf-resume-due-sleep"
           registry =
             Map.singleton
-              (WorkflowName "approval")
+              (requireWorkflowName "approval")
               (WorkflowDef (\_ -> sleepNamed (StepName "wait") (-1) *> pure ("done" :: Text)))
           hook = Just (registry, defaultWorkflowResumeOptions)
           command = OpsWorkflow.ResumeOnce (OpsWorkflow.ResumeOptions 1)
@@ -915,7 +923,7 @@ spec fixture = do
           (OpsWorkflow.Journal (OpsWorkflow.InspectOptions ref Nothing))
       journalEventCount journal `shouldBe` Just 1
 
-      row <- runStoreIO store (Instance.lookupInstance (WorkflowName "approval") (WorkflowId "wf-1"))
+      row <- runStoreIO store (Instance.lookupInstance (requireWorkflowName "approval") (requireWorkflowId "wf-1"))
       fmap (fmap (.wakeAfter)) row `shouldBe` Right (Just Nothing)
 
     it "applies exact name/status filters and keyset cursors" $ \store -> do
@@ -957,8 +965,8 @@ spec fixture = do
       now <- getCurrentTime
       expectStore store $
         appendJournalEntry
-          (WorkflowName ref.workflowName)
-          (WorkflowId ref.workflowId)
+          (requireWorkflowName ref.workflowName)
+          (requireWorkflowId ref.workflowId)
           WorkflowFailed {reason = "exhausted", recordedAt = now}
 
       resurrectPreview <- OpsWorkflow.runCommand (opsEnv False store) (OpsWorkflow.Resurrect ref)
@@ -974,8 +982,8 @@ spec fixture = do
           Instance.claimInstance
             "wedged-worker"
             300
-            (WorkflowName ref.workflowName)
-            (WorkflowId ref.workflowId)
+            (requireWorkflowName ref.workflowName)
+            (requireWorkflowId ref.workflowId)
       claimed `shouldBe` Instance.ClaimAcquired
 
       releasePreview <- OpsWorkflow.runCommand (opsEnv False store) (OpsWorkflow.ReleaseLease ref)
@@ -1867,8 +1875,8 @@ seedStep store ref stepName payload = do
   now <- getCurrentTime
   expectStore store $
     appendJournalEntry
-      (WorkflowName ref.workflowName)
-      (WorkflowId ref.workflowId)
+      (requireWorkflowName ref.workflowName)
+      (requireWorkflowId ref.workflowId)
       StepRecorded {stepName, result = payload, recordedAt = now}
 
 expectStore :: KirokuStore -> Eff '[Store, Error StoreError, IOE] a -> IO a
@@ -1876,12 +1884,12 @@ expectStore store action = runStoreIO store action >>= either (fail . show) pure
 
 workflowStatus :: KirokuStore -> OpsWorkflow.WorkflowRef -> IO (Maybe Instance.WorkflowStatus)
 workflowStatus store ref = do
-  result <- runStoreIO store (Instance.lookupInstance (WorkflowName ref.workflowName) (WorkflowId ref.workflowId))
+  result <- runStoreIO store (Instance.lookupInstance (requireWorkflowName ref.workflowName) (requireWorkflowId ref.workflowId))
   either (fail . show) (pure . fmap (.status)) result
 
 workflowLeaseOwner :: KirokuStore -> OpsWorkflow.WorkflowRef -> IO (Maybe Text)
 workflowLeaseOwner store ref = do
-  result <- runStoreIO store (Instance.lookupInstance (WorkflowName ref.workflowName) (WorkflowId ref.workflowId))
+  result <- runStoreIO store (Instance.lookupInstance (requireWorkflowName ref.workflowName) (requireWorkflowId ref.workflowId))
   either (fail . show) (pure . (>>= (.leasedBy))) result
 
 awakeableStatus :: KirokuStore -> UUID.UUID -> IO (Maybe Awakeable.AwakeableStatus)
@@ -2013,3 +2021,9 @@ executeSql connectionString sql =
     acquire = do
       result <- Hasql.acquire (HasqlSettings.connectionString connectionString)
       either (fail . show) pure result
+
+requireWorkflowName :: Text.Text -> Identity.WorkflowName
+requireWorkflowName = either (error . show) (\checked -> checked) . Identity.mkWorkflowDefinitionName
+
+requireWorkflowId :: Text.Text -> Identity.WorkflowId
+requireWorkflowId = either (error . show) (\checked -> checked) . Identity.mkWorkflowId

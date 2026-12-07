@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Language 6 is the sole pre-1.0 coverage and data-support baseline
 description: A staged pre-1.0 breaking release ends retired source and data contracts, migrates supported functionality tests to Language 6, and deletes historical compatibility coverage and implementations.
-timestamp: 2026-12-05T04:47:00Z
+timestamp: 2026-12-06T23:59:55Z
 docId: ADR-49
 status: Accepted
 date: 2026-10-05
@@ -34,10 +34,10 @@ consumer will be asked to migrate soon to facilitate the breaking release before
 Use two distinct release boundaries. After Language 6 finalization, deprecation
 release D still supports old source/data contracts while announcing their end.
 A later breaking release R below `1.0.0.0` executes only Language 6 source and
-supports an explicitly enumerated current runtime/data baseline. Actual versions
-and policy identities are recorded during implementation, not guessed here.
-This decision approves that transition; it does not claim the current working
-tree already implements it.
+supports an explicitly enumerated current runtime and data baseline. Keiro
+0.27.0.0 is D and 0.28.0.0 is the removal candidate. The runtime contract and
+application adoption requirements are documented in the migration guide.
+[Pre-1.0 migration guide](../guides/migrating-keiro-pre-1.0-compatibility.md)
 
 D marks Language 6 stable and records deprecation separately from publication
 maturity. Languages 1–5 and unversioned source produce
@@ -48,7 +48,7 @@ generator or unmanaged read-model storage. Hand-written positional managers
 still write UTF-8 positional identities and retain their bounded inspection
 provenance.
 
-At R, remove implementations, readers, probes, fixtures, compiled old corpora,
+At R, remove predecessor execution, readers, probes, fixtures, compiled old corpora,
 cross-version comparison programs, and recurring release/adoption gates whose
 sole purpose is a retired contract. Do not preserve them as frozen components,
 internal legacy modes, or mandatory old-build jobs. Their immutable archive is

@@ -105,6 +105,7 @@ conformance-corpus-policy:
 compatibility-retirement-policy:
     python3 scripts/check-compatibility-retirement.py docs/maintenance/pre-1.0-compatibility-retirement.json
     python3 -m unittest discover -s scripts/tests -p test_compatibility_retirement.py
+    bash keiro-dsl/test/compatibility-retirement-test.sh removal
 
 [group('meta')]
 initial-hole-proof:

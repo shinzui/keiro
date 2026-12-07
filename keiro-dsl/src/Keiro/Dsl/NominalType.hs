@@ -38,7 +38,7 @@ import GHC.Generics (Generic)
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.IdDomain (enforcedIdDomainVersion, v5OrV7IdDomainVersion)
 import Keiro.Dsl.LanguageVersion (RuntimeCapability (..), runtimeProfileHasCapability)
-import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..), checkedLanguageContract, checkedSpec)
+import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract, checkedLanguageContract, checkedSpec, runtimeProfile)
 import Keiro.Dsl.TypeGraph
 
 data NominalRepresentation
@@ -128,7 +128,7 @@ nominalEqualityContractForService languageContract nominal = case (.representati
   ScalarRepresentation {} -> Nothing
   where
     enforcesNominalEqualityV2 =
-      runtimeProfileHasCapability ((.runtimeProfile) languageContract) NominalEqualityV2
+      runtimeProfileHasCapability (runtimeProfile languageContract) NominalEqualityV2
 
 -- | Stable, checked identity used by generated projection tags, fingerprints,
 -- scaffold history, and explain output. It includes the existing binding

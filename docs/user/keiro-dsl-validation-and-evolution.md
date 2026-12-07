@@ -7,7 +7,7 @@ tags: [keiro, dsl, validation, evolution, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5-5
   at: 2026-11-18T21:30:13Z
-timestamp: 2026-12-05T04:13:00Z
+timestamp: 2026-12-06T23:59:55Z
 ---
 
 # Keiro DSL Validation and Evolution
@@ -46,18 +46,16 @@ re-runs the shared gates after applying `--module-root`, `--collocate`,
 before a write set exists. These checks are defense in depth, not a second
 semantic vocabulary.
 
-Declare `language keiro-dsl 6` for new and migrated sources. The deprecation
-release still checks and scaffolds Languages 1–5 and unversioned input. The
-`DeprecatedLanguageVersion` warning names the source or workspace member and
-also appears in the check report. Use `--deny DeprecatedLanguageVersion` or
-`--min-language 6` to enforce the migration in CI. The stable Language 6
-contract reports `"languageSupport": "stable"` and runtime semantics
-`keiro-dsl/runtime-semantics/5`.
+Declare `language keiro-dsl 6` in every source and workspace member. The
+check report names `RetiredLanguageVersion` for a declared version 1–5 and
+`MissingLanguageDeclaration` for a missing declaration. The only
+`--min-language` value is 6. A valid Language 6 source reports
+`"languageSupport": "stable"` and runtime semantics `keiro-dsl/runtime-semantics/5`.
 
-Check and diff every affected input with D and review the resulting generated
-and replay surfaces before moving an environment to R. The
-[pre-1.0 migration guide](../guides/migrating-keiro-pre-1.0-compatibility.md)
-covers source, runtime API and stored-data preparation.
+Use Keiro 0.27.0.0 to check and diff affected inputs against retired
+revisions before upgrading. Review the resulting generation and replay
+surfaces and prepare retained data.
+[Pre-1.0 migration guide](../guides/migrating-keiro-pre-1.0-compatibility.md)
 
 The warning policy follows the evidence boundary. Three warnings depend on
 operational history and therefore remain warnings: `DeprecatedEventReplayHazard`,
@@ -184,7 +182,7 @@ changing the host path, gives an advisory `CompositionMembershipChanged`.
 
 Before committing a new or changed service specification:
 
-- The first non-comment line is exactly `language keiro-dsl 5` for a new or migrated service,
+- The first non-comment line is exactly `language keiro-dsl 6` for each source and workspace member,
   or `language keiro-dsl 6` only when the service intentionally adopts candidate features.
 - `check` exits zero for the whole source or workspace.
 - Every public/persisted field has an intentional type and wire spelling.

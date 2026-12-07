@@ -42,6 +42,7 @@ import Keiro.Telemetry qualified as Telemetry
 import Keiro.Test.Postgres (StoreRunner (..))
 import Keiro.Timer qualified as Timer
 import Keiro.Workflow qualified as Workflow
+import Keiro.Workflow.Types qualified as Identity
 import Kiroku.Store qualified as Store
 import Kiroku.Store.Subscription qualified as Subscription
 import Kiroku.Store.Subscription.Stream (AckItem (..), defaultStreamBufferSize, subscriptionAckStream)
@@ -495,7 +496,7 @@ timerFireTracer tracer config (_, StoreRunner runStore) = do
   let now = UTCTime (ModifiedJulianDay 61000) 0
       options = Timer.defaultTimerWorkerOptions {Timer.tracer = Just tracer, Timer.requeueStuckAfter = Nothing}
       request index = Timer.TimerRequest (Timer.TimerId (UUID.fromWords64 0 (fromIntegral index))) "retention" "one" now (object ["body" .= Text.replicate 1024 "x"]) Nothing
-  Telemetry.withWorkflowSpan (Just tracer) (Workflow.WorkflowName "timerRetention") (Workflow.WorkflowId "one") Nothing $ \_ -> do
+  Telemetry.withWorkflowSpan (Just tracer) (requireWorkflowName "timerRetention") (requireWorkflowId "one") Nothing $ \_ -> do
     requests <- traverse (Timer.captureTimerTraceContext (Just tracer) . request) [1 .. operationCount config]
     expectRight =<< runStore (StoreTx.runTransaction (mapM_ Timer.scheduleTimerTx requests))
   measured <- measureLeg config "timer-fire-tracer" $ \_ -> do
@@ -508,8 +509,8 @@ timerFireTracer tracer config (_, StoreRunner runStore) = do
 
 workflowSnapshotResumeTracer :: Tracer -> GateConfig -> (Store.KirokuStore, StoreRunner) -> IO (Verdict, [HeapSample])
 workflowSnapshotResumeTracer tracer config (_, StoreRunner runStore) = do
-  let name = Workflow.WorkflowName "retention"
-      wid = Workflow.WorkflowId "one"
+  let name = requireWorkflowName "retention"
+      wid = requireWorkflowId "one"
       options = Workflow.defaultWorkflowRunOptions {Workflow.tracer = Just tracer, Workflow.snapshotPolicy = Every 1000}
   seeded <- expectRight =<< runStore (Workflow.runWorkflowWith options name wid seedWorkflow)
   unless (seeded == Workflow.Suspended) (fail "workflow retention did not seed")
@@ -526,3 +527,9 @@ seedWorkflow = do
 
 holdWorkflow :: (Workflow.Workflow :> es) => Eff es Value
 holdWorkflow = Workflow.awaitStep (Workflow.StepName "hold") (pure ())
+
+requireWorkflowName :: Text.Text -> Identity.WorkflowName
+requireWorkflowName = either (error . show) (\checked -> checked) . Identity.mkWorkflowDefinitionName
+
+requireWorkflowId :: Text.Text -> Identity.WorkflowId
+requireWorkflowId = either (error . show) (\checked -> checked) . Identity.mkWorkflowId

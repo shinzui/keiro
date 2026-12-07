@@ -125,9 +125,9 @@ import Keiro.Workflow
     StepName (..),
     Workflow,
     WorkflowError (..),
-    WorkflowId (..),
+    WorkflowId,
     WorkflowJournalEvent (..),
-    WorkflowName (..),
+    WorkflowName,
     awaitStep,
     clearWorkflowWakeAfterTx,
     currentRunGeneration,
@@ -137,7 +137,10 @@ import Keiro.Workflow
     freshOrdinal,
     setWorkflowWakeAfterTx,
     sleepStepPrefix,
+    unWorkflowId,
+    unWorkflowName,
   )
+import Keiro.Workflow.Identity (parseWorkflowIdentity)
 import Keiro.Workflow.Instance qualified as Instance
 import Keiro.Workflow.Journal (journalTraceMetadata, prepareJournalAppendWithMetadata)
 import Kiroku.Store.Effect (Store)
@@ -311,8 +314,11 @@ workflowSleepFireActionTraced tracer row =
     Left problem -> throwIO (WorkflowStepDecodeError "workflow-sleep timer payload" problem)
     Right Nothing -> pure Nothing
     Right (Just (full, targetGen)) -> do
-      let name = WorkflowName (row ^. #processManagerName)
-          wid = WorkflowId (row ^. #correlationId)
+      (name, wid) <-
+        either
+          (throwIO . WorkflowStepDecodeError "workflow-sleep timer owner" . Text.pack . show)
+          pure
+          (parseWorkflowIdentity (row ^. #processManagerName) (row ^. #correlationId))
       Instance.lookupInstance name wid >>= \case
         Just instanceRow
           | instanceRow ^. #status

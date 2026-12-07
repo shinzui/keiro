@@ -1,6 +1,6 @@
 -- | Starter @.keiro@ skeletons for the @new \<kind\>@ subcommand. Each skeleton
 -- is a minimal, __valid__ spec for one node kind: it parses and passes
--- @validateSpec@ with zero error diagnostics (a test enumerates them), so the
+-- @validateService@ with zero error diagnostics (a test enumerates them), so the
 -- skeletons double as living, guaranteed-valid notation examples.
 --
 -- Kinds whose validator couples to other nodes (a @publisher@ needs an @emit@; an

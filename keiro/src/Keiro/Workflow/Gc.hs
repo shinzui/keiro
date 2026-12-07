@@ -38,8 +38,9 @@ import Hasql.Decoders qualified as D
 import Hasql.Encoders qualified as E
 import Hasql.Statement (Statement, preparable)
 import Keiro.Prelude
+import Keiro.Workflow.Identity (parseWorkflowIdentity)
 import Keiro.Workflow.Schema (currentGeneration)
-import Keiro.Workflow.Types (WorkflowId (..), WorkflowName (..), workflowGenerationStreamName)
+import Keiro.Workflow.Types (workflowGenerationStreamName)
 import Kiroku.Store.Effect (Store)
 import Kiroku.Store.Error (StoreError)
 import Kiroku.Store.Lifecycle (hardDeleteStream)
@@ -166,30 +167,31 @@ deleteWorkflowIsolated ::
   (Text, Text) ->
   Eff es Bool
 deleteWorkflowIsolated pair =
-  (deleteWorkflow pair >> pure True)
+  deleteWorkflow pair
     `Error.catchError` (\_ (_ :: StoreError) -> pure False)
     `catchSync` (\_ -> pure False)
 
-deleteWorkflow :: (Store :> es) => (Text, Text) -> Eff es ()
-deleteWorkflow (widText, nameText) = do
-  let name = WorkflowName nameText
-      wid = WorkflowId widText
-  gen <- currentGeneration name wid
-  for_ [0 .. gen] $ \generation -> do
-    let streamName = workflowGenerationStreamName name wid generation
-    mStreamId <- lookupStreamId streamName
-    for_ mStreamId $ \(StreamId sid) ->
-      runTransaction (Tx.statement sid deleteSnapshotStmt)
-    void (hardDeleteStream streamName)
-  runTransaction $ do
-    Tx.statement (widText, nameText) deleteStepsStmt
-    Tx.statement (nameText, widText) deleteAwakeablesStmt
-    Tx.statement (widText, nameText, widText, nameText) deleteChildrenStmt
-    -- Eligibility is already terminal, so remove every owned sleep timer:
-    -- a scheduled survivor could otherwise recreate this workflow later.
-    -- Keep this literal in sync with Keiro.Workflow.Sleep.workflowSleepKind.
-    Tx.statement (widText, nameText, workflowSleepKindLiteral) deleteSleepTimersStmt
-    Tx.statement (widText, nameText) deleteWorkflowStmt
+deleteWorkflow :: (Store :> es) => (Text, Text) -> Eff es Bool
+deleteWorkflow (widText, nameText) = case parseWorkflowIdentity nameText widText of
+  Left _ -> pure False
+  Right (name, wid) -> do
+    gen <- currentGeneration name wid
+    for_ [0 .. gen] $ \generation -> do
+      let streamName = workflowGenerationStreamName name wid generation
+      mStreamId <- lookupStreamId streamName
+      for_ mStreamId $ \(StreamId sid) ->
+        runTransaction (Tx.statement sid deleteSnapshotStmt)
+      void (hardDeleteStream streamName)
+    runTransaction $ do
+      Tx.statement (widText, nameText) deleteStepsStmt
+      Tx.statement (nameText, widText) deleteAwakeablesStmt
+      Tx.statement (widText, nameText, widText, nameText) deleteChildrenStmt
+      -- Eligibility is already terminal, so remove every owned sleep timer:
+      -- a scheduled survivor could otherwise recreate this workflow later.
+      -- Keep this literal in sync with Keiro.Workflow.Sleep.workflowSleepKind.
+      Tx.statement (widText, nameText, workflowSleepKindLiteral) deleteSleepTimersStmt
+      Tx.statement (widText, nameText) deleteWorkflowStmt
+    pure True
 
 workflowSleepKindLiteral :: Text
 workflowSleepKindLiteral = "keiro.workflow.sleep"

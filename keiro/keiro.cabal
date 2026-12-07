@@ -133,6 +133,7 @@ library
     Keiro.ReplayDigest
     Keiro.Workflow.Child.Cancel
     Keiro.Workflow.Effect
+    Keiro.Workflow.Identity
     Keiro.Workflow.Inspection.Query
     Keiro.Workflow.Instance.Schema
     Keiro.Workflow.Journal

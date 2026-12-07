@@ -33,7 +33,7 @@ import Keiro.Dsl.Expression
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.LanguageVersion (RuntimeCapability (NominalEqualityV2), runtimeProfileHasCapability)
 import Keiro.Dsl.NominalType
-import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..), checkedLanguageContract, checkedSpec, checkedTypeGraph, runtimeSemanticsFingerprintSegments)
+import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract, checkedLanguageContract, checkedSpec, checkedTypeGraph, runtimeProfile, runtimeSemanticsFingerprintSegments)
 import Keiro.Dsl.TransitionFamily (ReplayBodyKey, TransitionFamilyKey (..), replayBodyKey)
 import Keiro.Dsl.TypeGraph
 
@@ -164,7 +164,7 @@ aggregateFoldEvidenceForService service aggregate = do
         Just syntax -> case resolveGuardExpr (expressionEnvironmentFromGraph graph spec aggregate transition) syntax of
           Right expression -> Right (equalitySites (checkedLanguageContract service) syntax expression)
           Left detail
-            | runtimeProfileHasCapability ((.runtimeProfile) (checkedLanguageContract service)) NominalEqualityV2 ->
+            | runtimeProfileHasCapability (runtimeProfile (checkedLanguageContract service)) NominalEqualityV2 ->
                 Left (FoldGuardResolutionFailed aggregate.name transition.command (showText detail))
             | otherwise -> Right Map.empty
       pure
@@ -252,7 +252,7 @@ nominalLeafRepresentationSegment = \case
 -- retain the old fold fingerprint.
 nominalEqualityUses :: TypeGraph -> CheckedService -> Aggregate -> [Transition] -> Either FoldSurfaceError [(Name, Text)]
 nominalEqualityUses graph service aggregate transitions =
-  if runtimeProfileHasCapability ((.runtimeProfile) (checkedLanguageContract service)) NominalEqualityV2
+  if runtimeProfileHasCapability (runtimeProfile (checkedLanguageContract service)) NominalEqualityV2
     then fmap concat (traverse transitionIdentities transitions)
     else
       Right
@@ -482,14 +482,12 @@ transitionSegment graph spec aggregate transition = do
   where
     renderWrite (registerName, expression) = registerName <> ":=" <> canonicalExpr expression
     implementationSegment = case (.implementation) transition of
-      LegacyHoleImplementation -> []
       GeneratedImplementation -> ["implementation=generated"]
       HoleImplementation -> ["implementation=hole"]
 
 -- Shared by the frozen renderer and comparison evidence. No second output resolver.
 transitionOutputSegments :: TypeGraph -> Spec -> Aggregate -> Transition -> Either FoldSurfaceError [Text]
 transitionOutputSegments graph spec aggregate transition = case (.implementation) transition of
-  LegacyHoleImplementation -> Right []
   GeneratedImplementation -> renderOutputs
   HoleImplementation -> renderOutputs
   where
@@ -500,7 +498,6 @@ transitionOutputSegments graph spec aggregate transition = case (.implementation
 -- provenance: guard coverage is already compared by the replay-body analysis.
 transitionOutputs :: TypeGraph -> Spec -> Aggregate -> Transition -> Either FoldSurfaceError [(Name, EventOutputMapping)]
 transitionOutputs graph spec aggregate transition = case transition.implementation of
-  LegacyHoleImplementation -> Right []
   _ -> traverse (uncurry output) (zip [1 ..] transition.emits)
   where
     output emitIndex eventName = do

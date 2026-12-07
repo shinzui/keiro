@@ -7,6 +7,7 @@
 -- interference and allocation experiment. Supply OUTPUT_DIRECTORY
 -- [creation|class|stored-class] [nominal|crash-counter]. The crash-counter profile is a
 -- storage diagnostic with a progress reset every twenty crashes.
+
 import Control.Concurrent (threadDelay)
 import Control.Exception (bracket)
 import Control.Monad (forM, forM_, unless, when)
@@ -29,6 +30,7 @@ import Hasql.Statement qualified as Statement
 import Keiro.Test.Postgres
 import Keiro.Workflow
 import Keiro.Workflow.Instance qualified as Instance
+import Keiro.Workflow.Types qualified as Identity
 import Kiroku.Store.Connection
 import Kiroku.Store.Effect (Store, runStoreIO)
 import Kiroku.Store.Error (StoreError)
@@ -59,7 +61,7 @@ main = do
           unless durable (fail "index experiment requires normal durable settings")
           let run prefix n = if profile == "crash-counter" then crashCounterOperation store n else operation store (prefix <> number n)
           forM_ [1 .. 50] $ \n -> run "warm-" n >> pure ()
-          when (profile == "crash-counter") (runStoreIO store (Instance.resetInstanceAttempts (WorkflowName "index-evidence") (WorkflowId "counter")) >>= right)
+          when (profile == "crash-counter") (runStoreIO store (Instance.resetInstanceAttempts (requireWorkflowName "index-evidence") (requireWorkflowId "counter")) >>= right)
           flush store
           before <- counters store
           started <- getMonotonicTimeNSec
@@ -87,7 +89,7 @@ crashCounterOperation store iteration = do
   started <- getMonotonicTimeNSec
   count <- runStoreIO store (runTransaction (Instance.recordCrashTx "counter" "index-evidence" "same failure")) >>= right
   case count of Just _ -> pure (); Nothing -> fail "crash diagnostic row became terminal"
-  when (iteration `mod` 20 == 0) (runStoreIO store (Instance.resetInstanceAttempts (WorkflowName "index-evidence") (WorkflowId "counter")) >>= right)
+  when (iteration `mod` 20 == 0) (runStoreIO store (Instance.resetInstanceAttempts (requireWorkflowName "index-evidence") (requireWorkflowId "counter")) >>= right)
   finished <- getMonotonicTimeNSec
   pure (0, 0, fromIntegral (finished - started) / 1000)
 
@@ -95,8 +97,8 @@ crashCounterOperation store iteration = do
 -- named step and completion, then releases its advance lease.
 operation :: KirokuStore -> Text -> IO (Double, Double, Double)
 operation store wid = do
-  let name = WorkflowName "index-evidence"
-      identity = WorkflowId wid
+  let name = requireWorkflowName "index-evidence"
+      identity = requireWorkflowId wid
       checked :: Eff '[Store, Error StoreError, IOE] a -> IO a
       checked action = runStoreIO store action >>= right
   a <- getMonotonicTimeNSec
@@ -131,3 +133,9 @@ right = either (fail . show) pure
 execute :: Text -> Text -> IO ()
 execute url sql = bracket (Connection.acquire (Settings.connectionString url) >>= right) Connection.release $ \connection ->
   Connection.use connection (Session.script sql) >>= right
+
+requireWorkflowName :: Text.Text -> Identity.WorkflowName
+requireWorkflowName = either (error . show) (\checked -> checked) . Identity.mkWorkflowDefinitionName
+
+requireWorkflowId :: Text.Text -> Identity.WorkflowId
+requireWorkflowId = either (error . show) (\checked -> checked) . Identity.mkWorkflowId

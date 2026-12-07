@@ -62,6 +62,7 @@ import Keiro.Codec (decodeRecorded)
 import Keiro.Inspection.Cursor
 import Keiro.Workflow.Awakeable.Schema qualified as Awakeable
 import Keiro.Workflow.Child.Schema qualified as Child
+import Keiro.Workflow.Identity (WorkflowId (WorkflowId), WorkflowName (WorkflowName))
 import Keiro.Workflow.Inspection.Query
 import Keiro.Workflow.Instance (WorkflowInstanceRow, WorkflowStatus (..))
 import Keiro.Workflow.Instance qualified as Instance

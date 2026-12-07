@@ -21,7 +21,6 @@ module Keiro.Dsl.Coverage
     CoveragePrevious (..),
     CoverageDelta (..),
     CoverageReport (..),
-    coverageReport,
     coverageReportForService,
     coverageDiffReport,
     failOnOpaque,
@@ -44,7 +43,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Keiro.Codec.IdDomain (enforcedIdDomainVersion, v5OrV7IdDomainVersion)
 import Keiro.Dsl.Grammar
-import Keiro.Dsl.SemanticContract (CheckedService, checkedCurrentSpec, checkedSpec, checkedTypeGraph)
+import Keiro.Dsl.SemanticContract (CheckedService, checkedSpec, checkedTypeGraph)
 import Keiro.Dsl.SemanticImpact
 import Keiro.Dsl.TypeGraph
 import Keiro.Dsl.Validate (DiagnosticCode (..), Severity (..))
@@ -199,9 +198,6 @@ data CoverageReport = CoverageReport
   }
   deriving stock (Eq, Show)
 
-coverageReport :: FilePath -> Spec -> Either (NonEmpty TypeGraphError) CoverageReport
-coverageReport specPath = coverageReportForService specPath . checkedCurrentSpec
-
 coverageReportForService :: FilePath -> CheckedService -> Either (NonEmpty TypeGraphError) CoverageReport
 coverageReportForService specPath service = do
   graph <- checkedTypeGraph service
@@ -234,10 +230,10 @@ coverageReportForService specPath service = do
         delta = Nothing
       }
 
-coverageDiffReport :: FilePath -> Text -> Spec -> Spec -> Either (NonEmpty TypeGraphError) CoverageReport
-coverageDiffReport specPath reference oldSpec newSpec = do
-  oldReport <- coverageReport (T.unpack reference <> ":" <> specPath) oldSpec
-  newReport <- coverageReport specPath newSpec
+coverageDiffReport :: FilePath -> Text -> CheckedService -> CheckedService -> Either (NonEmpty TypeGraphError) CoverageReport
+coverageDiffReport specPath reference oldService newService = do
+  oldReport <- coverageReportForService (T.unpack reference <> ":" <> specPath) oldService
+  newReport <- coverageReportForService specPath newService
   let oldOpaque = Set.fromList ((.opaqueBoundaries) oldReport)
       newOpaque = Set.fromList ((.opaqueBoundaries) newReport)
       added = Set.toAscList (newOpaque `Set.difference` oldOpaque)

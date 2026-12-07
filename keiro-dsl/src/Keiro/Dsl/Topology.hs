@@ -191,8 +191,8 @@ relationText = \case
 -- | Whether keiro generates the aggregate's keiki transducer from the
 -- specification ('MachineGenerated', including per-transition Hole bodies,
 -- whose edges are still generated) or the frozen Language 1 form leaves the
--- whole transducer hand-written ('MachineLegacyHole').
-data MachineOwnership = MachineGenerated | MachineLegacyHole
+-- with any explicit transition Holes.
+data MachineOwnership = MachineGenerated
   deriving stock (Eq, Show)
 
 data MachineState = MachineState
@@ -235,10 +235,7 @@ data MachineTopology = MachineTopology
 aggregateMachine :: Aggregate -> MachineTopology
 aggregateMachine aggregate =
   MachineTopology
-    { ownership =
-        if any ((== LegacyHoleImplementation) . (.implementation)) aggregate.transitions
-          then MachineLegacyHole
-          else MachineGenerated,
+    { ownership = MachineGenerated,
       initial = case aggregate.states of
         first : _ -> first.name
         [] -> "",
@@ -265,7 +262,7 @@ aggregateMachine aggregate =
 machineValue :: MachineTopology -> Value
 machineValue machine =
   object
-    [ "ownership" .= (case machine.ownership of MachineGenerated -> "generated" :: Text; MachineLegacyHole -> "legacy-hole"),
+    [ "ownership" .= (case machine.ownership of MachineGenerated -> "generated" :: Text),
       "initial" .= machine.initial,
       "states" .= [object ["name" .= state.name, "terminal" .= state.terminal] | state <- machine.states],
       "edges"

@@ -122,20 +122,23 @@ import Keiro.Workflow
     LeaseHeartbeat (..),
     Workflow,
     WorkflowError (..),
-    WorkflowId (..),
+    WorkflowId,
     WorkflowJournalEvent (..),
     WorkflowLeaseLost (..),
-    WorkflowName (..),
+    WorkflowName,
     WorkflowOutcome (..),
     WorkflowRunOptions,
     currentGeneration,
     defaultWorkflowRunOptions,
     findUnfinishedWorkflowIds,
     runWorkflowWith,
+    unWorkflowId,
+    unWorkflowName,
   )
 import Keiro.Workflow.Awakeable.Schema (countPendingAwakeables)
 import Keiro.Workflow.Child (runChildWorkflow)
 import Keiro.Workflow.Child.Schema (ChildRow, lookupChild, markChildFailedTx)
+import Keiro.Workflow.Identity (parseWorkflowIdentity)
 import Keiro.Workflow.Instance
   ( ClaimOutcome (..),
     WorkflowStatus (..),
@@ -144,7 +147,7 @@ import Keiro.Workflow.Instance
     recordCrashTx,
     releaseInstance,
   )
-import Keiro.Workflow.Journal (appendJournalEntryTraced, journalTraceMetadata, prepareJournalAppendWithMetadata)
+import Keiro.Workflow.Journal (appendJournalEntryTraced, decodeWorkflowIdentity, journalTraceMetadata, prepareJournalAppendWithMetadata)
 import Kiroku.Store.Connection (KirokuStore)
 import Kiroku.Store.Effect (Store, runStoreIO)
 import Kiroku.Store.Error (StoreError)
@@ -214,6 +217,7 @@ data WorkflowResumeOptions = WorkflowResumeOptions
 
 data ResumeLogEvent
   = ResumeUnknownName !Text !Text
+  | ResumeRetiredIdentity !Text !Text !Text
   | ResumeTransientError !Text !Text !Text
   | ResumeWorkflowCrashed !Text !Text !Int !Int !Text
   | -- | @name@, @id@: the workflow reached a terminal status between crashing
@@ -245,6 +249,8 @@ defaultResumeLogEvent event =
         <> " (id "
         <> Text.unpack wid
         <> "); skipping"
+    ResumeRetiredIdentity name wid reason ->
+      "keiro resume worker: skipping retired workflow identity " <> show (name, wid) <> ": " <> Text.unpack reason
     ResumeTransientError name wid err ->
       "keiro resume worker: transient store error while advancing "
         <> Text.unpack name
@@ -463,50 +469,55 @@ resumeWorkflowsOnceUpTo limit opts registry = do
               pairs
     advance :: Text -> (Text, Text) -> Eff es ResumeSummary
     advance owner (widText, wnameText) =
-      case Map.lookup (WorkflowName wnameText) registry of
-        Nothing -> do
-          liftIO $ logEvent opts (ResumeUnknownName wnameText widText)
-          pure
-            emptyResumeSummary
-              { unknownName = 1,
-                unregisteredNames = Set.singleton wnameText
-              }
-        Just (WorkflowDef runDef) -> do
-          let wid = WorkflowId widText
-              name = WorkflowName wnameText
-          claimed <- claimInstance owner (leaseTtl opts) name wid
-          case claimed of
-            ClaimLeaseHeld -> do
-              recordWorkflowLeaseSkipped mMetrics 1
-              pure emptyResumeSummary {leaseSkipped = 1}
-            ClaimPaced -> do
-              recordWorkflowLeaseSkipped mMetrics 1
-              pure emptyResumeSummary {paced = 1}
-            ClaimUnavailable -> do
-              recordWorkflowLeaseSkipped mMetrics 1
-              pure emptyResumeSummary {leaseSkipped = 1}
-            ClaimAcquired -> do
-              progressedRef <- liftIO (newIORef False)
-              appendedRef <- liftIO (newIORef False)
-              ( do
-                  attempt <-
-                    Error.catchError
-                      @StoreError
-                      (AdvOk <$> driveInstance appendedRef owner name wid runDef)
-                      (\_ e -> pure (AdvTransient e))
-                      `catch` (\WorkflowLeaseLost -> pure AdvLeaseLost)
-                      `catchSync` (pure . AdvCrashed)
-                  recordWorkflowResumed mMetrics 1
-                  appended <- liftIO (readIORef appendedRef)
-                  (delta, progressed) <- handleAttempt appended emptyResumeSummary name wid attempt
-                  liftIO (writeIORef progressedRef progressed)
-                  pure delta
-                )
-                `finally` do
-                  progressed <- liftIO (readIORef progressedRef)
-                  releaseInstance owner progressed name wid
+      case parseWorkflowIdentity wnameText widText of
+        Left problem -> do
+          liftIO $ logEvent opts (ResumeRetiredIdentity wnameText widText (Text.pack (show problem)))
+          pure emptyResumeSummary
+        Right (name, wid) ->
+          case Map.lookup name registry of
+            Nothing -> do
+              liftIO $ logEvent opts (ResumeUnknownName wnameText widText)
+              pure
+                emptyResumeSummary
+                  { unknownName = 1,
+                    unregisteredNames = Set.singleton wnameText
+                  }
+            Just (WorkflowDef runDef) -> do
+              claimed <- claimInstance owner (leaseTtl opts) name wid
+              case claimed of
+                ClaimLeaseHeld -> do
+                  recordWorkflowLeaseSkipped mMetrics 1
+                  pure emptyResumeSummary {leaseSkipped = 1}
+                ClaimPaced -> do
+                  recordWorkflowLeaseSkipped mMetrics 1
+                  pure emptyResumeSummary {paced = 1}
+                ClaimUnavailable -> do
+                  recordWorkflowLeaseSkipped mMetrics 1
+                  pure emptyResumeSummary {leaseSkipped = 1}
+                ClaimAcquired -> do
+                  progressedRef <- liftIO (newIORef False)
+                  appendedRef <- liftIO (newIORef False)
+                  ( do
+                      attempt <-
+                        Error.catchError
+                          @StoreError
+                          (AdvOk <$> driveInstance appendedRef owner name wid runDef)
+                          (\_ e -> pure (AdvTransient e))
+                          `catch` (\WorkflowLeaseLost -> pure AdvLeaseLost)
+                          `catchSync` (pure . AdvCrashed)
+                      recordWorkflowResumed mMetrics 1
+                      appended <- liftIO (readIORef appendedRef)
+                      (delta, progressed) <- handleAttempt appended emptyResumeSummary name wid attempt
+                      liftIO (writeIORef progressedRef progressed)
+                      pure delta
+                    )
+                    `finally` do
+                      progressed <- liftIO (readIORef progressedRef)
+                      releaseInstance owner progressed name wid
     driveInstance :: (Aeson.ToJSON a) => IORef Bool -> Text -> WorkflowName -> WorkflowId -> (WorkflowId -> Eff (Workflow : es) a) -> Eff es (WorkflowOutcome a)
-    driveInstance appendedRef owner name@(WorkflowName wnameText) wid@(WorkflowId widText) runDef = do
+    driveInstance appendedRef owner name wid runDef = do
+      let wnameText = unWorkflowName name
+          widText = unWorkflowId wid
       mChild <- lookupChild widText wnameText
       let runOpts =
             runOptions opts
@@ -518,7 +529,7 @@ resumeWorkflowsOnceUpTo limit opts registry = do
         Just _ -> runChildWorkflow runOpts name wid (runDef wid)
         Nothing -> runWorkflowWith runOpts name wid (runDef wid)
     handleAttempt :: Bool -> ResumeSummary -> WorkflowName -> WorkflowId -> AdvanceResult a -> Eff es (ResumeSummary, Bool)
-    handleAttempt appended acc name@(WorkflowName wnameText) wid@(WorkflowId widText) = \case
+    handleAttempt appended acc name wid = \case
       AdvOk outcome -> do
         delta <- classifyOutcome appended name wid outcome acc
         pure (delta, True)
@@ -567,6 +578,9 @@ resumeWorkflowsOnceUpTo limit opts registry = do
                     False
                   )
               else pure (acc {resumed = resumed acc + 1}, False)
+      where
+        wnameText = unWorkflowName name
+        widText = unWorkflowId wid
 
 data AdvanceResult a
   = AdvOk !(WorkflowOutcome a)
@@ -585,8 +599,7 @@ appendFailedChildAndWakeParent ::
   Eff es ()
 appendFailedChildAndWakeParent metadata childNm childWid reason now childRow = do
   childGen <- currentGeneration childNm childWid
-  let parentNm = WorkflowName (childRow ^. #parentName)
-      parentWid = WorkflowId (childRow ^. #parentId)
+  (parentNm, parentWid) <- decodeWorkflowIdentity (childRow ^. #parentName) (childRow ^. #parentId)
   parentGen <- currentGeneration parentNm parentWid
   childFailTx <- prepareJournalAppendWithMetadata metadata childNm childWid childGen (WorkflowFailed reason now)
   parentWakeTx <-

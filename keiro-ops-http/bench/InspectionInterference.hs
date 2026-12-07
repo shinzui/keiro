@@ -1,5 +1,6 @@
 {-# LANGUAGE CPP #-}
 {-# LANGUAGE DuplicateRecordFields #-}
+{-# LANGUAGE MultilineStrings #-}
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
 
@@ -7,6 +8,7 @@
 -- against pre-inspection packages without requiring the new HTTP package.
 -- Supply OUTPUT_DIRECTORY [saturation|OPS_PER_SECOND] [TRIALS] [MODE].
 -- Run with +RTS -N2 -T -RTS; this is not the full domain workload matrix.
+
 import Control.Concurrent (threadDelay)
 import Control.Exception (bracket)
 import Control.Monad (forM, forM_, unless, void, when)
@@ -14,6 +16,7 @@ import Data.Aeson (Value, object, (.=))
 import Data.Aeson qualified as Aeson
 import Data.ByteString.Lazy qualified as Lazy
 import Data.ByteString.Lazy.Char8 qualified as LazyChar8Portable
+import Keiro.Workflow.Types qualified as Identity
 #ifndef KEIRO_INSPECTION_BASELINE
 import InspectionClients (runClients)
 import Data.Map.Strict qualified as Map
@@ -43,7 +46,6 @@ import Hasql.Statement qualified as Statement
 import Keiro.Ops qualified as Ops
 import Keiro.Ops.Http
 #endif
-import Keiro.ReadModel (registerReadModel)
 import Keiro.Test.Postgres
 import Keiro.Timer qualified as Timer
 import Keiro.Workflow
@@ -138,7 +140,18 @@ benchmark = do
           execute url "INSERT INTO keiro.keiro_projection_group_cursors(group_id,position_basis,subscription_names) SELECT group_id,CASE WHEN right(group_id,1)='0' THEN 'checkpoint' ELSE 'append' END,CASE WHEN right(group_id,1)='0' THEN ARRAY[group_id||'-sub'] ELSE ARRAY[]::text[] END FROM keiro.keiro_projection_rebuild_groups"
           execute url "INSERT INTO keiro.keiro_read_models(name,version,shape_hash,status,rebuild_group_id) SELECT group_id||'-model-'||n,1,'shape','live',group_id FROM keiro.keiro_projection_rebuild_groups CROSS JOIN generate_series(1,3) n; ANALYZE keiro.keiro_projection_rebuild_groups; ANALYZE keiro.keiro_projection_group_cursors; ANALYZE keiro.keiro_read_models"
         withStore (defaultConnectionSettings url) {poolSize = 1} $ \store -> withMount store url mode $ \app -> do
-          _ <- runStoreIO store (registerReadModel "inspection-benchmark" 1 "shape") >>= right
+          use
+            store
+            ( Session.script
+                """
+                INSERT INTO keiro.keiro_projection_rebuild_groups(group_id,slice_fingerprint,status)
+                VALUES ('inspection-benchmark-group','fixture','live');
+                INSERT INTO keiro.keiro_projection_group_cursors(group_id,position_basis,subscription_names)
+                VALUES ('inspection-benchmark-group','append',ARRAY[]::text[]);
+                INSERT INTO keiro.keiro_read_models(name,version,shape_hash,status,rebuild_group_id)
+                VALUES ('inspection-benchmark',1,'shape','live','inspection-benchmark-group');
+                """
+            )
           settings <- use store (Session.statement () (Statement.preparable "SELECT jsonb_build_object('fsync',current_setting('fsync'),'synchronous_commit',current_setting('synchronous_commit'),'full_page_writes',current_setting('full_page_writes'),'autovacuum',current_setting('autovacuum'),'server_version',current_setting('server_version'))" E.noParams (D.singleRow (D.column (D.nonNullable D.jsonb)))))
           durable <- use store (Session.statement () (Statement.preparable "SELECT current_setting('fsync')='on' AND current_setting('synchronous_commit')='on' AND current_setting('full_page_writes')='on' AND current_setting('autovacuum')='on'" E.noParams (D.singleRow (D.column (D.nonNullable D.bool)))))
           unless durable (fail "index experiment requires normal durable settings")
@@ -235,8 +248,8 @@ heapSample phase completed = do
 -- named step and completion, then releases its advance lease.
 operation :: Bool -> KirokuStore -> Text -> IO (Double, Double, Double, Double, Double)
 operation countsWorkload store wid = do
-  let name = WorkflowName "index-evidence"
-      identity = WorkflowId wid
+  let name = requireWorkflowName "index-evidence"
+      identity = requireWorkflowId wid
       checked :: Eff '[Store, Error StoreError, IOE] a -> IO a
       checked action = runStoreIO store action >>= right
   allocationBefore <- getAllocationCounter
@@ -372,3 +385,9 @@ pollingShape = \case
   "slow-reader" -> (32, 256)
   "churn" -> (32, 32)
   _ -> (0, 0)
+
+requireWorkflowName :: Text.Text -> Identity.WorkflowName
+requireWorkflowName = either (error . show) (\checked -> checked) . Identity.mkWorkflowDefinitionName
+
+requireWorkflowId :: Text.Text -> Identity.WorkflowId
+requireWorkflowId = either (error . show) (\checked -> checked) . Identity.mkWorkflowId

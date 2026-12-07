@@ -21,10 +21,10 @@ class CompatibilityRetirementTest(unittest.TestCase):
     def setUp(self):
         self.manifest = json.loads(MANIFEST.read_text())
 
-    def errors(self, phase="deprecation"):
-        return CHECKER.validate(self.manifest, ROOT, phase)
+    def errors(self):
+        return CHECKER.validate(self.manifest, ROOT)
 
-    def test_deprecation_inventory_matches_working_tree(self):
+    def test_removal_inventory_matches_working_tree(self):
         self.assertEqual(self.errors(), [])
 
     def test_old_source_without_mapping_is_refused(self):
@@ -47,13 +47,24 @@ class CompatibilityRetirementTest(unittest.TestCase):
         self.assertIn(f"replacement assertion missing: {key}", errors)
         self.assertTrue(any("replacement source does not select Language 6" in error for error in errors))
 
+    def test_numeric_predecessor_cannot_be_classified_as_a_header_template(self):
+        path = "keiro-dsl/test/Main.hs"
+        literal = "language keiro-dsl 1"
+        self.manifest["embeddedInventory"][path]["classifications"][literal] = "language-header-template"
+        self.assertIn(f"non-6 or unclassified positive input at removal: {path} ({literal})", self.errors())
+
+    def test_positive_retired_fixture_is_refused(self):
+        path = "keiro-dsl/test/fixtures/language-v1.keiro"
+        self.manifest["sourceInventory"][path]["classification"] = "positive"
+        self.assertIn(f"non-6 or unclassified positive input at removal: {path}", self.errors())
+
     def test_clearing_prior_retention_disposition_is_refused(self):
         for entry in self.manifest["implementations"]:
             entry.pop("checkedMapping", None)
         self.assertEqual(sum(error.startswith("unclassified checked-mapping reader:") for error in self.errors()), 8)
 
     def test_removal_refuses_residual_old_invocations_and_unpublished_deprecation(self):
-        self.manifest["phase"] = "removal"
+        self.manifest["coverageMappings"]["frontend"]["status"] = "planned"
         publication = self.manifest["releases"]["deprecation"]
         self.manifest["releases"]["deprecation"] = {"plannedVersion": publication["plannedVersion"]}
         with tempfile.TemporaryDirectory(prefix="keiro-retirement-test-") as directory:
@@ -68,7 +79,7 @@ class CompatibilityRetirementTest(unittest.TestCase):
             current = retired + "-language6"
             (root / "Justfile").write_text(f"verify:\n    {command}\n    cabal test {retired}\n    cabal test {current}\n")
             with patch.object(CHECKER, "repository_files", return_value=["Justfile"]):
-                errors = CHECKER.validate(self.manifest, root, "removal")
+                errors = CHECKER.validate(self.manifest, root)
         self.assertIn(f"retired invocation {command} remains in Justfile", errors)
         self.assertIn(f"retired invocation {retired} remains in Justfile", errors)
         self.assertNotIn(f"retired invocation {current} remains in Justfile", errors)

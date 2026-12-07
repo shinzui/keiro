@@ -7,6 +7,7 @@ import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString.Builder qualified as Builder
 import Data.ByteString.Lazy qualified as Lazy
 import Data.Text (Text)
+import Data.Text qualified as Text
 import Data.Time (getCurrentTime)
 import Effectful (Eff, IOE)
 import Effectful.Error.Static (Error)
@@ -16,7 +17,8 @@ import Keiro.Ops.Http.Application (opsApplicationWithBudget)
 import Keiro.Ops.Http.Config qualified as Config
 import Keiro.Ops.Http.WebSocket (feedsMiddleware)
 import Keiro.Test.Postgres (Fixture, withFreshStore)
-import Keiro.Workflow (WorkflowId (..), WorkflowJournalEvent (..), WorkflowName (..), appendJournalEntry)
+import Keiro.Workflow (WorkflowId, WorkflowJournalEvent (..), WorkflowName, appendJournalEntry)
+import Keiro.Workflow.Types qualified as Identity
 import Kiroku.Metrics qualified as Metrics
 import Kiroku.Store.Connection (KirokuStore)
 import Kiroku.Store.Effect (Store, runStoreIO)
@@ -75,7 +77,7 @@ spec fixture = describe "Compose" $ do
       lookup "Access-Control-Allow-Origin" (Wai.simpleHeaders denied) `shouldBe` Nothing
   around (withFreshStore fixture) $ it "mounts real Keiro and Kiroku applications and both socket protocols on one port" $ \store -> do
     now <- getCurrentTime
-    void (stored store (appendJournalEntry (WorkflowName "compose") (WorkflowId "one") (StepRecorded "start" Null now)))
+    void (stored store (appendJournalEntry (requireWorkflowName "compose") (requireWorkflowId "one") (StepRecorded "start" Null now)))
     let config = defaultOpsHttpConfig {Config.allowedOrigins = ["http://ui.test"], mutations = MutationsEnabled}
         metricsConfig = Metrics.defaultConfig {Metrics.wsPushIntervalUs = 30000000}
     metrics <- Metrics.newKirokuMetrics store
@@ -103,7 +105,7 @@ spec fixture = describe "Compose" $ do
         WS.runClient "127.0.0.1" server.serverPort "/keiro/ws?from=3" $ \connection -> do
           WS.sendTextData connection (encode (object ["type" .= ("subscribe" :: Text), "feed" .= ("workflows" :: Text)]))
           receive connection >>= hasType "snapshot"
-          void (stored store (appendJournalEntry (WorkflowName "compose") (WorkflowId "one") (WorkflowCompleted now)))
+          void (stored store (appendJournalEntry (requireWorkflowName "compose") (requireWorkflowId "one") (WorkflowCompleted now)))
           receive connection >>= hasType "update"
           closeFeedHandle handle
           receive connection >>= hasType "goodbye"
@@ -135,3 +137,9 @@ within action = timeout 15000000 action >>= maybe (fail "composed socket deadlin
 
 stored :: KirokuStore -> Eff '[Store, Error StoreError, IOE] a -> IO a
 stored store action = runStoreIO store action >>= either (fail . show) pure
+
+requireWorkflowName :: Text.Text -> Identity.WorkflowName
+requireWorkflowName = either (error . show) (\checked -> checked) . Identity.mkWorkflowDefinitionName
+
+requireWorkflowId :: Text.Text -> Identity.WorkflowId
+requireWorkflowId = either (error . show) (\checked -> checked) . Identity.mkWorkflowId

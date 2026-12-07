@@ -81,10 +81,9 @@ eventOutputMappingFromGraph graph = eventOutputMappingFromGraphResult (Right gra
 eventOutputMappingFromGraphResult :: Either (NonEmpty TypeGraphError) TypeGraph -> Spec -> Aggregate -> Transition -> Int -> Name -> Either EventOutputError EventOutputMapping
 eventOutputMappingFromGraphResult typeGraphResult spec aggregate transition emitIndex eventName = do
   event <- maybe (Left (OutputEventMissing eventName)) Right (find ((== eventName) . (.name)) ((.events) aggregate))
-  case ((.implementation) transition, (.body) event) of
-    (LegacyHoleImplementation, _) -> pure handOwned
-    (_, EventFields _) -> pure handOwned
-    (_, EventFromCommand sourceCommand)
+  case (.body) event of
+    EventFields _ -> pure handOwned
+    EventFromCommand sourceCommand
       | sourceCommand /= (.command) transition ->
           Left
             OutputCommandMismatch

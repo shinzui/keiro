@@ -43,7 +43,6 @@ module Keiro.Dsl.Diff
     diffSources,
     sourceLanguageChange,
     diffServices,
-    mappedSemanticImpact,
     mappedSemanticImpactForServices,
     DiffEnv (..),
     NodeFamily (..),
@@ -95,8 +94,8 @@ import Keiro.Dsl.PrettyPrint
 import Keiro.Dsl.ProcessReaction (processReactionFingerprintFrom)
 import Keiro.Dsl.ProjectionMappedImpact qualified as ProjectionImpact
 import Keiro.Dsl.ProjectionSupply
-import Keiro.Dsl.ReadModelShape (registryNameFor, subscriptionNameFor)
-import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..), checkedCurrentSpec, checkedLanguageContract, checkedServiceWithSpec, checkedSource, checkedSpec, effectiveLanguageContract, effectiveRuntimeSemantics)
+import Keiro.Dsl.ReadModelShape (registryNameFor)
+import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract, checkedLanguageContract, checkedServiceWithSpec, checkedSource, checkedSpec, checkedTypeGraph, effectiveLanguageContract, effectiveRuntimeSemantics)
 import Keiro.Dsl.SemanticImpact (MappedConsequence (..), MappedConsumer (..), MappedImpactDelta (..), MappedQueryPosition (..), diffSemanticImpact, mappedConsumerIdentity, mappedImpactForDeclarations, semanticImpact, semanticImpactForService, semanticImpactSnapshot)
 import Keiro.Dsl.TransitionFamily (ReplayBodyDelta (..), ReplayBodyKey, ReplayBodyStatus (..), TransitionFamilyKey (..), guardAlternatives, guardImplies, guardUnion, replayBodyDeltas, replayBodyKey)
 import Keiro.Dsl.TypeGraph (DerivedMappedConsumer (..), MappedKey (..), PathSeg (..), RootRef (..), UsePath (..), nominalUsePaths, renderUsePath, resolveTypeGraph)
@@ -848,8 +847,7 @@ diffServices :: CheckedService -> CheckedService -> Either FoldSurfaceError [Cha
 diffServices oldService newService = do
   traverse_ (aggregateFoldSurfaceForService oldService . snd) oldAggregates
   traverse_ (aggregateFoldSurfaceForService newService . snd) newAggregates
-  semanticContractFoldChanges <- fmap concat (traverse semanticContractFoldChange oldAggregates)
-  pure (diffCheckedSpecs oldService newService <> idDomainContractChanges <> contractTypeIdDomainChanges <> semanticContractFoldChanges)
+  pure (diffCheckedSpecs oldService newService <> idDomainContractChanges <> contractTypeIdDomainChanges)
   where
     oldSpec = checkedSpec oldService
     newSpec = checkedSpec newService
@@ -899,23 +897,6 @@ diffServices oldService newService = do
         let newContract' = contractFieldIdDomain newSpec (checkedLanguageContract newService) newField,
         oldContract /= newContract'
       ]
-    semanticContractFoldChange (name, oldAggregate) = case lookup name newAggregates of
-      Nothing -> pure []
-      Just newAggregate -> do
-        oldLegacySurface <- aggregateFoldSurfaceForService (checkedCurrentSpec oldSpec) oldAggregate
-        newLegacySurface <- aggregateFoldSurfaceForService (checkedCurrentSpec newSpec) newAggregate
-        oldSurface <- aggregateFoldSurfaceForService oldService oldAggregate
-        newSurface <- aggregateFoldSurfaceForService newService newAggregate
-        pure
-          [ advisory
-              name
-              "semantic-contract"
-              name
-              AggFoldSurfaceChanged
-              "effective runtime semantics changed the aggregate fold surface even though the normalized graph is unchanged; re-scaffold, redeploy, and audit replay under the candidate contract"
-          | oldLegacySurface == newLegacySurface,
-            oldSurface /= newSurface
-          ]
 
 renderIdDomainContract :: Maybe IdDomainContract -> Text
 renderIdDomainContract Nothing = "legacy-unchecked"
@@ -1045,7 +1026,7 @@ mappedProjectionFindingChanges env finding
   | otherwise = inheritedProjectionFindingChanges env finding
 
 inheritedProjectionFindingChanges :: DiffEnv -> MappedFinding -> [Change]
-inheritedProjectionFindingChanges env finding = case (projectionImpactFor ((.old) env), projectionImpactFor ((.new) env)) of
+inheritedProjectionFindingChanges env finding = case (projectionImpactFor env.oldService, projectionImpactFor env.newService) of
   (Nothing, Nothing) -> []
   (oldImpact, newImpact) ->
     let derivedConsumers =
@@ -1071,9 +1052,9 @@ inheritedProjectionFindingChanges env finding = case (projectionImpactFor ((.old
         ]
   where
     declarationKey = MappedKey ((.declaration) finding)
-    projectionImpactFor spec = case resolveTypeGraph spec of
+    projectionImpactFor service = case checkedTypeGraph service of
       Left _ -> Nothing
-      Right graph -> Just (ProjectionImpact.projectionMappedImpact (checkedCurrentSpec spec) (semanticImpact graph))
+      Right graph -> Just (ProjectionImpact.projectionMappedImpact service (semanticImpact graph))
     operationFor key derived impact =
       find
         (\(ProjectionImpact.ProjectionOperationalImpact candidate _ _ _ _ _) -> candidate == derived)
@@ -1123,8 +1104,6 @@ inheritedProjectionFindingChanges env finding = case (projectionImpactFor ((.old
 -- | Explain only declarations for which the authoritative mapped differ emits
 -- a finding. The compatibility findings remain unchanged; this projection adds
 -- the checked before/after aggregate consumer sets and service-conformance role.
-mappedSemanticImpact :: Spec -> Spec -> [MappedImpactDelta]
-mappedSemanticImpact oldSpec newSpec = mappedSemanticImpactForServices (checkedCurrentSpec oldSpec) (checkedCurrentSpec newSpec)
 
 -- | Service-aware mapped impact adds checked declarative selection consumers;
 -- the legacy Spec-only entry point retains its historical language contract.
@@ -1396,8 +1375,6 @@ readModelPairDiff env oldSupplies newSupplies oldReadModel newReadModel =
       ]
     oldRegistry = registryNameFor ((.context) ((.old) env)) oldReadModel
     newRegistry = registryNameFor ((.context) ((.new) env)) newReadModel
-    oldSubscription = subscriptionNameFor ((.context) ((.old) env)) oldReadModel
-    newSubscription = subscriptionNameFor ((.context) ((.new) env)) newReadModel
     identityChanges =
       [ breaking nodeName "read-model-identity" nodeName DerivedIdentityChanged ("registry name changed '" <> oldRegistry <> "' -> '" <> newRegistry <> "'; the old registration row is orphaned")
       | oldRegistry /= newRegistry
@@ -1405,58 +1382,10 @@ readModelPairDiff env oldSupplies newSupplies oldReadModel newReadModel =
         ++ [ breaking nodeName "read-model-table" nodeName DerivedIdentityChanged ("qualified table changed '" <> qualifiedIdentity oldReadModel <> "' -> '" <> qualifiedIdentity newReadModel <> "'; existing data remains under the old identity")
            | ((.schema) oldReadModel, (.table) oldReadModel) /= ((.schema) newReadModel, (.table) newReadModel)
            ]
-        ++ [ breaking nodeName "read-model-subscription" nodeName DerivedIdentityChanged ("subscription changed '" <> oldSubscription <> "' -> '" <> newSubscription <> "'; the worker cursor remains under the old identity")
-           | oldSubscription /= newSubscription
-           ]
-    -- There are three policy comparison shapes: catalog-owned on both sides,
-    -- legacy on both sides, or a migration between them. The mixed case uses
-    -- the normalized freshness matrix in docs/plans/250-report-legacy-strong-consistency-weakening-across-the-language-4-to-5-migration-in-diff.md;
-    -- unlike two catalog-owned revisions, a migration strengthening is additive.
-    policyChanges = case ((.supply) oldReadModel, (.supply) newReadModel) of
-      (OwnerDerivedSupply, OwnerDerivedSupply) ->
-        [ breaking nodeName "query-freshness" nodeName QueryFreshnessChanged ("query freshness changed " <> renderFreshness ((.freshness) oldReadModel) <> " -> " <> renderFreshness ((.freshness) newReadModel) <> "; catalog and owning-group query policy identity changed")
-        | (.freshness) oldReadModel /= (.freshness) newReadModel
-        ]
-      (LegacyReadModelSupply {}, LegacyReadModelSupply {}) ->
-        legacyFeedChanges <> legacyConsistencyChanges <> legacyScopeChanges
-      _ -> migrationFreshnessChanges
-    migrationFreshnessChanges = case ((.freshness) oldReadModel, (.freshness) newReadModel) of
-      (oldFreshness, newFreshness)
-        | oldFreshness == newFreshness -> []
-      (FreshnessWaitForHead _, FreshnessImmediate) ->
-        [ breaking nodeName "query-freshness" nodeName QueryFreshnessChanged ("query freshness weakened " <> renderFreshness ((.freshness) oldReadModel) <> " -> immediate across the legacy consistency migration; callers lose the cursor-wait guarantee")
-        ]
-      (FreshnessImmediate, FreshnessWaitForHead _) ->
-        [ additive nodeName "query-freshness" nodeName CompatibilityStrengthened ("query freshness strengthened immediate -> " <> renderFreshness ((.freshness) newReadModel) <> " across the legacy consistency migration; callers gain a cursor-wait guarantee")
-        ]
-      (FreshnessWaitForHead oldWaitScope, FreshnessWaitForHead newWaitScope)
-        | scopeStrengthened oldWaitScope newWaitScope ->
-            [ additive nodeName "query-freshness" nodeName CompatibilityStrengthened ("query freshness head scope widened " <> renderScope oldWaitScope <> " -> " <> renderScope newWaitScope <> " across the legacy consistency migration")
-            ]
-        | otherwise ->
-            [ breaking nodeName "query-freshness" nodeName QueryFreshnessChanged ("query freshness head scope changed " <> renderScope oldWaitScope <> " -> " <> renderScope newWaitScope <> " across the legacy consistency migration; callers no longer wait on the same event surface")
-            ]
-      (FreshnessImmediate, FreshnessImmediate) -> []
-    legacyFeedChanges =
-      [ breaking nodeName "read-model-feed" nodeName ReadModelFeedChanged ("feed changed " <> renderFeed oldFeed <> " -> " <> renderFeed newFeed <> "; projection wiring and rebuild identities changed")
-      | Just oldFeed <- [legacyReadModelFeed oldReadModel],
-        Just newFeed <- [legacyReadModelFeed newReadModel],
-        oldFeed /= newFeed
+    policyChanges =
+      [ breaking nodeName "query-freshness" nodeName QueryFreshnessChanged ("query freshness changed " <> renderFreshness ((.freshness) oldReadModel) <> " -> " <> renderFreshness ((.freshness) newReadModel) <> "; catalog and owning-group query policy identity changed")
+      | (.freshness) oldReadModel /= (.freshness) newReadModel
       ]
-    legacyConsistencyChanges = case (legacyReadModelConsistency oldReadModel, legacyReadModelConsistency newReadModel) of
-      (Just Strong, Just Eventual) ->
-        [breaking nodeName "read-model-consistency" nodeName ReadModelConsistencyWeakened "default consistency changed Strong -> Eventual; callers lose the cursor-wait guarantee"]
-      (Just Eventual, Just Strong) ->
-        [additive nodeName "read-model-consistency" nodeName CompatibilityStrengthened "default consistency changed Eventual -> Strong; callers gain a cursor-wait guarantee"]
-      _ -> []
-    oldScope = effectiveScope (legacyReadModelScope oldReadModel)
-    newScope = effectiveScope (legacyReadModelScope newReadModel)
-    legacyScopeChanges
-      | oldScope == newScope = []
-      | scopeStrengthened oldScope newScope =
-          [additive nodeName "read-model-scope" nodeName CompatibilityStrengthened ("Strong scope widened " <> renderScope oldScope <> " -> " <> renderScope newScope)]
-      | otherwise =
-          [breaking nodeName "read-model-scope" nodeName ReadModelConsistencyWeakened ("Strong scope changed " <> renderScope oldScope <> " -> " <> renderScope newScope <> "; callers no longer wait on the same event surface")]
     bindingChanges =
       [ breaking nodeName "read-model-catalog-binding" nodeName CatalogQueryBindingChanged "query-model rebuild group, observed target set, resolved projection supplier, or backing target changed; persisted lifecycle identity and rebuild completeness changed"
       | bindingIdentity oldSupplies oldReadModel /= bindingIdentity newSupplies newReadModel
@@ -1731,21 +1660,9 @@ removedReadModelDiff readModel =
 qualifiedIdentity :: ReadModelNode -> Text
 qualifiedIdentity readModel = (.schema) readModel <> "." <> (.table) readModel
 
-renderFeed :: RmFeed -> Text
-renderFeed RmInline = "inline"
-renderFeed RmSubscription = "subscription"
-
 renderFreshness :: QueryFreshnessNode -> Text
 renderFreshness FreshnessImmediate = "immediate"
 renderFreshness (FreshnessWaitForHead scope) = "wait-for-head " <> renderScope scope
-
-effectiveScope :: Maybe RmScope -> RmScope
-effectiveScope Nothing = RmEntireLog
-effectiveScope (Just scope) = scope
-
-scopeStrengthened :: RmScope -> RmScope -> Bool
-scopeStrengthened (RmCategory _) RmEntireLog = True
-scopeStrengthened _ _ = False
 
 renderScope :: RmScope -> Text
 renderScope RmEntireLog = "entire-log"
@@ -1770,7 +1687,7 @@ aggregatePairDiff env oldAgg newAgg =
     ++ projectionDiff oldAgg newAgg
     ++ guardTighteningDiff env oldAgg newAgg
     ++ domainOutcomeDiff oldAgg newAgg
-    ++ transitionSurfaceDiff ((.old) env) ((.new) env) oldAgg newAgg
+    ++ transitionSurfaceDiff env.oldService env.newService oldAgg newAgg
 
 -- | Typed outcomes are forward command behavior, not persisted fold behavior.
 -- Pair transitions by their frozen fold canonical form so a reason-only change
@@ -1817,9 +1734,9 @@ domainOutcomeDiff oldAggregate newAggregate = declarationChange ++ transitionCha
 
 -- | Report replay-fold evolution. Regenerated scaffold code carries the new
 -- fingerprint and invalidates old snapshots, so this remains advisory.
-transitionSurfaceDiff :: Spec -> Spec -> Aggregate -> Aggregate -> [Change]
-transitionSurfaceDiff oldSpec newSpec oldAgg newAgg
-  | aggregateFoldSurfaceForService (checkedCurrentSpec oldSpec) oldAgg == aggregateFoldSurfaceForService (checkedCurrentSpec newSpec) newAgg = []
+transitionSurfaceDiff :: CheckedService -> CheckedService -> Aggregate -> Aggregate -> [Change]
+transitionSurfaceDiff oldService newService oldAgg newAgg
+  | aggregateFoldSurfaceForService oldService oldAgg == aggregateFoldSurfaceForService newService newAgg = []
   | otherwise =
       [ advisory
           ((.name) newAgg)

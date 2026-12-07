@@ -49,9 +49,10 @@ import Hasql.Decoders qualified as D
 import Hasql.Encoders qualified as E
 import Hasql.Statement (Statement, preparable)
 import Keiro.Prelude
+import Keiro.Workflow.Identity (WorkflowId (WorkflowId), WorkflowName (WorkflowName))
 import Keiro.Workflow.Types
-  ( WorkflowId (..),
-    WorkflowName (..),
+  ( WorkflowId,
+    WorkflowName,
     cancelledStepName,
     completedStepName,
     continuedAsNewStepName,

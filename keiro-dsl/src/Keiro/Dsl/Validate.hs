@@ -17,7 +17,6 @@ module Keiro.Dsl.Validate
     parseDiagnosticCode,
     renderDiagnostic,
     minimumLanguageDiagnostics,
-    deprecatedLanguageDiagnostics,
     runtimeTimerStatuses,
     canonicalEnvelopeHeaders,
     validateService,
@@ -25,7 +24,6 @@ module Keiro.Dsl.Validate
     FragmentDiagnostic (..),
     validateFragmentNames,
     validateFragmentsAgainstHost,
-    validateSpec,
     derivedQueueTrio,
     sagaCategoryError,
     nodeIdentity,
@@ -60,7 +58,7 @@ import Keiro.Dsl.ProjectionSupply
 import Keiro.Dsl.ReadModelShape (deriveShapeHash)
 import Keiro.Dsl.RouterSelection qualified as RouterSelection
 import Keiro.Dsl.RuntimePackage (isCabalPackageName)
-import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..), checkedCurrentSpec, checkedLanguageContract, checkedProjectionSupplies, checkedSpec, checkedTypeGraph, languageDeprecationNotice)
+import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract, checkedLanguageContract, checkedProjectionSupplies, checkedSpec, checkedTypeGraph, runtimeProfile)
 import Keiro.Dsl.TypeGraph
 import Keiro.Integration.Event qualified as Event
 import Numeric (showHex)
@@ -327,7 +325,7 @@ data DiagnosticCode
   | AmbiguousFollowsRejectedPolicy
   | RouterStableNameChanged
   | -- Plan 143 (first-class replay-only transitions for guard evolution).
-    -- The first two fire in single-spec @validateSpec@; the third is the
+    -- The first two fire in single-source @validateService@; the third is the
     -- diff-path guard-tightening advisory that prints the computed
     -- replay-only twin.
     ReplayOnlyEmitsNothing
@@ -867,18 +865,6 @@ minimumLanguageDiagnostics floorVersion sourceLanguage
   where
     effectiveVersion = effectiveLanguageVersion sourceLanguage
 
-deprecatedLanguageDiagnostics :: SourceLanguage -> [Diagnostic]
-deprecatedLanguageDiagnostics sourceLanguage =
-  [ Diagnostic
-      { line = sourceLanguageLine sourceLanguage,
-        severity = Warning,
-        code = DeprecatedLanguageVersion,
-        message,
-        relatedLocations = []
-      }
-  | Just message <- [languageDeprecationNotice sourceLanguage]
-  ]
-
 sourceLanguageLine :: SourceLanguage -> Int
 sourceLanguageLine DeclaredLanguage {languageVersionLoc = Loc lineNumber} = lineNumber
 
@@ -898,13 +884,6 @@ validateService service =
     (checkedProjectionSupplies service)
     (checkedSpec service)
 
--- | Compatibility wrapper for callers that have only a normalized graph. It
--- explicitly selects legacy/version-1 semantics; production source/workspace
--- routes use 'validateService'.
-{-# DEPRECATED validateSpec "Use validateService with a checked service." #-}
-validateSpec :: Spec -> [Diagnostic]
-validateSpec = validateService . checkedCurrentSpec
-
 validateCheckedSpec :: EffectiveLanguageContract -> Either (NE.NonEmpty TypeGraphError) TypeGraph -> ProjectionSupplyAnalysis -> Spec -> [Diagnostic]
 validateCheckedSpec languageContract typeGraphResult supplyAnalysis spec =
   sortOn (.line) (validateNames languageContract typeGraphResult spec ++ validateMapped languageContract typeGraphResult spec ++ validateNominal languageContract spec ++ validateAggregateTypes languageContract typeGraphResult spec ++ specLevelRules languageContract supplyAnalysis spec ++ validateSpecFragments spec ++ concatMap (validateNode languageContract typeGraphResult supplyAnalysis spec) ((.nodes) spec))
@@ -914,15 +893,15 @@ validateCheckedSpec languageContract typeGraphResult supplyAnalysis spec =
 -- released acceptance; runtime semantics 3 is the unreleased tightening gate.
 enforcesSpecSurfaceClosures :: EffectiveLanguageContract -> Bool
 enforcesSpecSurfaceClosures languageContract =
-  runtimeProfileHasCapability ((.runtimeProfile) languageContract) StrictSpecSurfaceValidation
+  runtimeProfileHasCapability (runtimeProfile languageContract) StrictSpecSurfaceValidation
 
 hasProjectionCatalog :: EffectiveLanguageContract -> Bool
 hasProjectionCatalog languageContract =
-  runtimeProfileHasCapability ((.runtimeProfile) languageContract) ProjectionCatalogRuntime
+  runtimeProfileHasCapability (runtimeProfile languageContract) ProjectionCatalogRuntime
 
 hasSeparatedProjectionQueryPolicy :: EffectiveLanguageContract -> Bool
 hasSeparatedProjectionQueryPolicy languageContract =
-  runtimeProfileHasCapability ((.runtimeProfile) languageContract) SeparatedProjectionQueryPolicy
+  runtimeProfileHasCapability (runtimeProfile languageContract) SeparatedProjectionQueryPolicy
 
 validateNominal :: EffectiveLanguageContract -> Spec -> [Diagnostic]
 validateNominal languageContract spec = domainErrors <> resolutionErrors
@@ -1010,7 +989,7 @@ validateAggregateTypes languageContract typeGraphResult spec = case Nominal.reso
     transitionRules aggregate transition = capabilityRules ++ ownershipRules ++ outcomeExpressionRules
       where
         capabilityRules
-          | runtimeProfileHasCapability languageContract.runtimeProfile StructuralEnumEqualityGuards = []
+          | runtimeProfileHasCapability (runtimeProfile languageContract) StructuralEnumEqualityGuards = []
           | otherwise =
               [ mkErr (locLine expression.loc) AggregateGuardCapabilityUnsupported "mapped structural enum equality and constructors require Language 6"
               | Right expression <- maybe [] (pure . resolveGuardExpr environment) transition.guard <> map (uncurry (resolveWriteExpr environment)) transition.writes,
@@ -1028,8 +1007,6 @@ validateAggregateTypes languageContract typeGraphResult spec = case Nominal.reso
         isStructuralEnum _ = False
         environment = expressionEnvironmentFromGraphResult typeGraphResult spec aggregate transition
         ownershipRules = case (.implementation) transition of
-          LegacyHoleImplementation ->
-            concatMap (comparisonRule aggregate transition) (maybe [] comparisons ((.guard) transition))
           GeneratedImplementation ->
             maybe [] (expressionDiagnostics . resolveGuardExpr environment) ((.guard) transition)
               ++ concatMap (expressionDiagnostics . uncurry (resolveWriteExpr environment)) ((.writes) transition)
@@ -1052,7 +1029,7 @@ validateAggregateTypes languageContract typeGraphResult spec = case Nominal.reso
             Right expected ->
               case resolveScalarExpr environment (ExpectScalarType expected) expression of
                 Right typed
-                  | not (runtimeProfileHasCapability languageContract.runtimeProfile StructuralEnumEqualityGuards),
+                  | not (runtimeProfileHasCapability (runtimeProfile languageContract) StructuralEnumEqualityGuards),
                     usesStructuralEnumEquality typed ->
                       [mkErr (locLine typed.loc) AggregateGuardCapabilityUnsupported "mapped structural enum equality and constructors require Language 6"]
                   | otherwise -> []
@@ -1099,92 +1076,6 @@ validateAggregateTypes languageContract typeGraphResult spec = case Nominal.reso
       ScalarWriteInitialUnsupported -> AggregateExpressionWriteInitialUnsupported
       ScalarWriteInitialShadowed -> AggregateExpressionWriteInitialShadowed
       ScalarWriteTypeMismatch -> AggregateExpressionWriteTypeMismatch
-
-    comparisonRule aggregate transition (operator, left, right) =
-      case (expressionType aggregate transition left, expressionType aggregate transition right) of
-        (Right leftType, Right rightType)
-          | leftType /= rightType ->
-              [ mkErr (locLine ((.loc) transition)) AggregateGuardTypeMismatch $
-                  "comparison operands have different aggregate types '"
-                    <> aggregateCanonicalName leftType
-                    <> "' and '"
-                    <> aggregateCanonicalName rightType
-                    <> "'"
-              ]
-          | aggregateCapability useSite leftType == Unsupported ->
-              [ mkErr (locLine ((.loc) transition)) AggregateGuardCapabilityUnsupported $
-                  renderAggregateUseSite useSite
-                    <> " is unsupported for aggregate type '"
-                    <> aggregateCanonicalName leftType
-                    <> "'"
-              ]
-          | otherwise -> []
-        _ -> []
-      where
-        useSite = case operator of
-          OpEq -> EqualityGuardUse
-          OpNeq -> EqualityGuardUse
-          OpLt -> OrderingGuardUse
-          OpLe -> OrderingGuardUse
-          OpGt -> OrderingGuardUse
-          OpGe -> OrderingGuardUse
-
-    expressionType aggregate transition expression = case expression of
-      EAtom (ABool _) -> pure AggregateBool
-      EAtom (AName name) -> atomType aggregate transition name
-      EOr {} -> pure AggregateBool
-      EAnd {} -> pure AggregateBool
-      ECmp {} -> pure AggregateBool
-      EAdd _ left _ -> expressionType aggregate transition left
-      ESubtract _ left _ -> expressionType aggregate transition left
-      EMultiply _ left _ -> expressionType aggregate transition left
-      EWriteMapped loc _ -> Left (AggregateTypeError loc RegisterUse (UnknownAggregateType "<target-mapped-lift>"))
-      EWriteInitial loc -> Left (AggregateTypeError loc RegisterUse (UnknownAggregateType "<target-initial>"))
-      EPath loc _ path -> case path of
-        name : _ -> atomType aggregate transition name
-        [] -> Left (AggregateTypeError loc EqualityGuardUse (UnknownAggregateType "<empty-path>"))
-      ELiteral _ literal -> case literal of
-        LiteralBool {} -> pure AggregateBool
-        LiteralText {} -> pure AggregateText
-        LiteralIntegral {} -> Left (AggregateTypeError (exprLoc expression) EqualityGuardUse (UnknownAggregateType "<contextual-integral-literal>"))
-        LiteralQualified typeName _ -> resolveAggregateType symbols (exprLoc expression) EqualityGuardUse (TRef typeName)
-        LiteralId typeName _ -> resolveAggregateType symbols (exprLoc expression) EqualityGuardUse (TRef typeName)
-
-    atomType aggregate transition name = case [register | register <- (.regs) aggregate, (.name) register == name] of
-      register : _ -> resolveAggregateType symbols ((.loc) register) RegisterUse ((.valueType) register)
-      [] -> case [field | command <- (.commands) aggregate, (.name) command == (.command) transition, field <- (.fields) command, (.name) field == name] of
-        field : _ -> inferAggregateFieldType symbols aggregate CommandFieldUse field
-        [] -> case [(.name) declaration | declaration <- (.enums) spec, name `elem` map fst ((.ctors) declaration)] of
-          enumType : _ -> resolveAggregateType symbols ((.loc) transition) CommandFieldUse (TRef enumType)
-          []
-            | name `elem` map (.name) ((.states) aggregate) -> pure (AggregateVertex ((.name) aggregate <> "Vertex"))
-            | Just rule <- firstMatching ((== name) . (.name)) ((.rules) spec) ->
-                resolveAggregateType symbols ((.loc) rule) EqualityGuardUse (nameTypeExpr ((.codomain) rule))
-            | otherwise -> Left (AggregateTypeError ((.loc) transition) EqualityGuardUse (UnknownAggregateType name))
-
-    nameTypeExpr name = case name of
-      "Text" -> TText
-      "Int" -> TInt
-      "Bool" -> TBool
-      "Natural" -> TNatural
-      "Time" -> TTime
-      "UTCTime" -> TTime
-      "Day" -> TDay
-      "Json" -> TJson
-      _ -> TRef name
-
-    comparisons expression = case expression of
-      EOr left right -> comparisons left <> comparisons right
-      EAnd left right -> comparisons left <> comparisons right
-      ECmp operator left right -> (operator, left, right) : comparisons left <> comparisons right
-      EAdd _ left right -> comparisons left <> comparisons right
-      ESubtract _ left right -> comparisons left <> comparisons right
-      EMultiply _ left right -> comparisons left <> comparisons right
-      EWriteMapped _ child -> comparisons child
-      EWriteInitial {} -> []
-      EPath {} -> []
-      ELiteral {} -> []
-      EAtom {} -> []
 
 aggregateTypeDiagnostic :: Spec -> AggregateTypeError -> Diagnostic
 aggregateTypeDiagnostic spec aggregateError =
@@ -1483,7 +1374,7 @@ mappedConflictRules spec = sourceCollisions ++ canonicalCollisions ++ packageCol
 
 nominalLeafLanguageRules :: EffectiveLanguageContract -> Spec -> TypeGraph -> [Diagnostic]
 nominalLeafLanguageRules languageContract spec graph
-  | runtimeProfileHasCapability ((.runtimeProfile) languageContract) StructuralNominalLeaves = []
+  | runtimeProfileHasCapability (runtimeProfile languageContract) StructuralNominalLeaves = []
   | otherwise =
       concatMap declarationRules (Map.elems ((.declarations) graph))
         <> concatMap rootRule [site | site <- (.nominalRootSites) graph, candidateOnlyRoot ((.root) site)]
@@ -3398,7 +3289,7 @@ validateProjectionOwner languageContract supplyAnalysis spec owner
 -- | Validate captured identity, feed semantics, and the declared column surface.
 validateReadModel :: EffectiveLanguageContract -> ProjectionSupplyAnalysis -> Spec -> ReadModelNode -> [Diagnostic]
 validateReadModel languageContract supplyAnalysis spec readModel =
-  shapeFixture ++ columnTypes ++ strongFeed ++ scopeMode ++ inlineSubscription ++ inlineReference ++ freshnessCapability ++ versionFloor ++ identifiers ++ runtimeIdentities ++ duplicateColumns ++ catalogBinding
+  shapeFixture ++ columnTypes ++ freshnessCapability ++ versionFloor ++ identifiers ++ runtimeIdentities ++ duplicateColumns ++ catalogBinding
   where
     readModelLine = locLine ((.loc) readModel)
     expectedShape = deriveShapeHash readModel
@@ -3420,41 +3311,6 @@ validateReadModel languageContract supplyAnalysis spec readModel =
       | columnDecl <- (.columns) readModel,
         (.rmcType) columnDecl `Set.notMember` allowedColumnTypes
       ]
-    strongFeed =
-      [ mkErr readModelLine RmStrongInlineOnly $
-          "readmodel '"
-            <> (.name) readModel
-            <> "': consistency = Strong with feed = inline; an inline-only model has no subscription worker to advance the cursor a Strong read waits on. Use consistency = Eventual, or feed = subscription"
-      | legacyReadModelFeed readModel == Just RmInline,
-        legacyReadModelConsistency readModel == Just Strong
-      ]
-    scopeMode =
-      [ mkErr readModelLine RmScopeWithoutStrong $
-          "readmodel '" <> (.name) readModel <> "': scope is meaningful only with consistency = Strong"
-      | legacyReadModelScope readModel /= Nothing,
-        legacyReadModelConsistency readModel /= Just Strong
-      ]
-    inlineSubscription =
-      [ Diagnostic
-          { line = readModelLine,
-            severity = Warning,
-            code = RmInlineSubscriptionIgnored,
-            relatedLocations = [],
-            message = "readmodel '" <> (.name) readModel <> "': subscription override is ignored when feed = inline; remove it or select feed = subscription"
-          }
-      | legacyReadModelFeed readModel == Just RmInline,
-        legacyReadModelSubscription readModel /= Nothing
-      ]
-    inlineReference
-      | hasProjectionCatalog languageContract,
-        (.group) readModel /= Nothing =
-          []
-      | otherwise =
-          [ mkErr readModelLine RmInlineFeedUnreferenced $
-              "readmodel '" <> (.name) readModel <> "' declares feed = inline but no aggregate projection references it"
-          | legacyReadModelFeed readModel == Just RmInline,
-            (.name) readModel `notElem` [(.table) projection | NAggregate aggregate <- (.nodes) spec, Just projection <- [(.projection) aggregate]]
-          ]
     freshnessCapability
       | not (hasSeparatedProjectionQueryPolicy languageContract) = []
       | otherwise = case (.freshness) readModel of
@@ -3564,22 +3420,11 @@ validateReadModel languageContract supplyAnalysis spec readModel =
       ]
     runtimeIdentities =
       [ mkErr readModelLine RuntimeIdentityInvalid $
-          "readmodel '" <> (.name) readModel <> "' subscription " <> T.pack (show subscription) <> " " <> reason
+          "readmodel '" <> (.name) readModel <> "' scope category " <> T.pack (show category) <> " " <> reason
       | enforcesSpecSurfaceClosures languageContract,
-        Just subscription <- [legacyReadModelSubscription readModel],
-        Just reason <- [stableIdentityError subscription]
+        FreshnessWaitForHead (RmCategory category) <- [(.freshness) readModel],
+        Just reason <- [runtimeIdentityError False category]
       ]
-        ++ [ mkErr readModelLine RuntimeIdentityInvalid $
-               "readmodel '" <> (.name) readModel <> "' scope category " <> T.pack (show category) <> " " <> reason
-           | enforcesSpecSurfaceClosures languageContract,
-             Just (RmCategory category) <- [readModelScopeForIdentity readModel],
-             Just reason <- [runtimeIdentityError False category]
-           ]
-    readModelScopeForIdentity model = case (.supply) model of
-      LegacyReadModelSupply {legacyScope} -> legacyScope
-      OwnerDerivedSupply -> case (.freshness) model of
-        FreshnessImmediate -> Nothing
-        FreshnessWaitForHead scope -> Just scope
     duplicateColumns =
       [ mkErr readModelLine ReadModelDuplicateColumn $
           "readmodel '" <> (.name) readModel <> "' declares column '" <> (.rmcName) columnDecl <> "' more than once"
@@ -4932,13 +4777,7 @@ validateAggregate languageContract typeGraphResult spec agg =
                      message = "projection '" <> (.table) projection <> "' has no readmodel node; registration, schema identity, consistency, and rebuild helpers are unavailable"
                    }
                ]
-        (readModel : _) ->
-          [ mkErr (locLine ((.loc) projection)) RmConsistencyConflict $
-              "projection '" <> (.table) projection <> "' declares consistency " <> T.pack (show projectionConsistency) <> " but its readmodel node declares " <> T.pack (show readModelConsistency)
-          | Just projectionConsistency <- [(.consistency) projection],
-            Just readModelConsistency <- [legacyReadModelConsistency readModel],
-            projectionConsistency /= readModelConsistency
-          ]
+        (_ : _) -> []
 
     -- Rule 6 (hole-kind 3, mapping): keys are exact event names, never suffixes;
     -- duplicates and dangling keys are errors, and non-partial maps are total.

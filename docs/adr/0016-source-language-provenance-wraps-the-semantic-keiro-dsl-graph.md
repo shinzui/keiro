@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Source language provenance wraps the semantic Keiro DSL graph
 description: A .keiro document selects a registered parser contract, produces located surface syntax, and lowers into a normalized Spec wrapped by source provenance and one effective service semantic contract.
-timestamp: 2026-12-05T04:23:00Z
+timestamp: 2026-12-06T23:59:55Z
 docId: ADR-16
 status: Accepted
 date: 2026-07-31
@@ -31,6 +31,13 @@ the same effective grammar.
 
 
 ## Decision
+
+The Language 6 cutoff narrows the supported-version registry to 6. The source
+selector reports `RetiredLanguageVersion` for 1–5 and
+`MissingLanguageDeclaration` when no preamble exists. A misplaced declaration
+is still reported at its own location. Use the archived 0.27.0.0 release to
+compare pre-cutoff sources and reconcile their scaffold ledgers.
+[ADR-49](0049-language-6-is-the-sole-pre-1-0-coverage-and-data-support-baseline.md)
 
 **A source selects its language contract before body parsing.** The first significant clause may
 be `language keiro-dsl <positive-decimal>` and must precede `context`. The parser recognizes this

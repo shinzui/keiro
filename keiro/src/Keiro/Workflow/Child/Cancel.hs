@@ -15,13 +15,12 @@ import Keiro.Workflow.Child.Schema
   )
 import Keiro.Workflow.Journal
   ( JournalAppendOutcome (..),
+    decodeWorkflowIdentity,
     prepareJournalAppend,
   )
 import Keiro.Workflow.Schema (currentGeneration)
 import Keiro.Workflow.Types
-  ( WorkflowId (..),
-    WorkflowJournalEvent (..),
-    WorkflowName (..),
+  ( WorkflowJournalEvent (..),
   )
 import Kiroku.Store.Effect (Store)
 import Kiroku.Store.Transaction (runTransaction)
@@ -39,10 +38,8 @@ ensureChildCancelled ::
   Eff es (Bool, JournalAppendOutcome, JournalAppendOutcome)
 ensureChildCancelled row = do
   now <- liftIO getCurrentTime
-  let childNm = WorkflowName (row ^. #childName)
-      childWid = WorkflowId (row ^. #childId)
-      parentNm = WorkflowName (row ^. #parentName)
-      parentWid = WorkflowId (row ^. #parentId)
+  (childNm, childWid) <- decodeWorkflowIdentity (row ^. #childName) (row ^. #childId)
+  (parentNm, parentWid) <- decodeWorkflowIdentity (row ^. #parentName) (row ^. #parentId)
   childGen <- currentGeneration childNm childWid
   parentGen <- currentGeneration parentNm parentWid
   childAppendTx <-

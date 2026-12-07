@@ -19,8 +19,6 @@ module Keiro.Dsl.ScaffoldRun
     ScaffoldReport (..),
     scaffoldServiceModules,
     scaffoldServiceModulesWithGoldens,
-    scaffoldModules,
-    scaffoldModulesWithGoldens,
     planIndexedServiceScaffold,
     planIndexedServiceScaffoldWithGoldens,
     planIndexedServiceScaffoldWithRuntimePackage,
@@ -29,8 +27,6 @@ module Keiro.Dsl.ScaffoldRun
     executeServiceScaffoldWithRuntimePackage,
     executeServiceScaffoldWithRuntimePackageAndNameMigrations,
     executeServiceScaffoldWithRuntimePackageAndMigrations,
-    executeScaffold,
-    executeScaffoldWithLanguage,
     renderRefusals,
     renderScaffoldReport,
     checkedSemanticImpactSnapshot,
@@ -118,7 +114,7 @@ import Keiro.Dsl.ReadModelQueryContract
 import Keiro.Dsl.RuntimePackage (RuntimePackageName)
 import Keiro.Dsl.Scaffold
 import Keiro.Dsl.ScaffoldRecord (ProcessReactionRecordRow (..), ScaffoldModuleRoleRow (..), ScaffoldRecord (..), parseRecord, processReactionRowsForService, projectionCatalogFactsForService, recordFileName, renderRecord)
-import Keiro.Dsl.SemanticContract (CheckedService, checkedCurrentSpec, checkedLanguageContract, checkedService, checkedSpec, checkedTypeGraph, effectiveLanguageContract)
+import Keiro.Dsl.SemanticContract (CheckedService, checkedLanguageContract, checkedSpec, checkedTypeGraph, effectiveLanguageContract)
 import Keiro.Dsl.SemanticImpact
   ( MappedImpactDelta (..),
     MappedRootEvidence (..),
@@ -367,15 +363,6 @@ structuralConformanceModules ctx service = case structuralConformanceModule ctx 
   Left failures -> error ("checked structural conformance planning failed: " <> show failures)
   Right Nothing -> []
   Right (Just moduleValue) -> [moduleValue]
-
--- | Compatibility wrapper that explicitly selects legacy/version-1 semantics.
-{-# DEPRECATED scaffoldModules "Use scaffoldServiceModules with a checked service." #-}
-scaffoldModules :: Context -> Spec -> [ScaffoldModule]
-scaffoldModules = scaffoldModulesWithGoldens []
-
-{-# DEPRECATED scaffoldModulesWithGoldens "Use scaffoldServiceModulesWithGoldens with a checked service." #-}
-scaffoldModulesWithGoldens :: [GoldenPayload] -> Context -> Spec -> [ScaffoldModule]
-scaffoldModulesWithGoldens goldens ctx = scaffoldServiceModulesWithGoldens goldens ctx . checkedCurrentSpec
 
 -- | Run every pure refusal gate under the effective semantic contract. A
 -- successful result is the exact write set; a refusal has no write set and
@@ -1153,18 +1140,6 @@ holeUsesOnLine label target sourceLine
     isUpperAscii character = character >= 'A' && character <= 'Z'
     isLowerIdentifier character = character == '_' || character >= 'a' && character <= 'z' || character >= '0' && character <= '9'
     isHaskellIdentifier character = character == '_' || character == '\'' || character >= 'A' && character <= 'Z' || character >= 'a' && character <= 'z' || character >= '0' && character <= '9'
-
--- | Check existing generated paths, then perform the deterministic writes and
--- manifest rewrite. Banner refusal is evaluated for the complete set before the
--- output directory is created or any file is changed.
-executeScaffold :: FilePath -> Bool -> FilePath -> Context -> Spec -> [ScaffoldModule] -> IO (Either [Refusal] ScaffoldReport)
-executeScaffold out forceGeneratedOverwrite specPath ctx spec modules =
-  executeScaffoldWithLanguage out forceGeneratedOverwrite specPath (DeclaredLanguage noLoc) ctx spec modules
-
--- | Source-aware execution used by the CLI; semantic planning still receives only 'Spec'.
-executeScaffoldWithLanguage :: FilePath -> Bool -> FilePath -> SourceLanguage -> Context -> Spec -> [ScaffoldModule] -> IO (Either [Refusal] ScaffoldReport)
-executeScaffoldWithLanguage out forceGeneratedOverwrite specPath sourceLanguage ctx spec modules =
-  executeServiceScaffold out forceGeneratedOverwrite specPath sourceLanguage ctx (checkedService sourceLanguage spec) modules
 
 -- | Execute a module plan while retaining both the effective semantic contract
 -- and the source declaration provenance written to history. A mismatch refuses

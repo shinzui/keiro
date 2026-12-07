@@ -45,7 +45,7 @@ import Keiro.Dsl.AggregateType
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.LanguageVersion (LanguageFeature (DeclarativeRouterSelectionSyntax), languageSupportsFeature)
 import Keiro.Dsl.NominalType (NominalRepresentation (..), ResolvedNominalType (..))
-import Keiro.Dsl.SemanticContract (EffectiveLanguageContract (..))
+import Keiro.Dsl.SemanticContract (EffectiveLanguageContract, contractLanguageVersion)
 import Keiro.Dsl.TypeGraph
 import Numeric (showHex)
 import Numeric.Natural (Natural)
@@ -252,7 +252,7 @@ checkRouterSelection languageContract graph spec router = case (.source) ((.reso
       pure (setRouterSelectionFingerprint (routerSelectionFingerprint initial) initial)
 
     requireFeature declaration
-      | languageSupportsFeature ((.contractLanguageVersion) languageContract) DeclarativeRouterSelectionSyntax = Right ()
+      | languageSupportsFeature (contractLanguageVersion languageContract) DeclarativeRouterSelectionSyntax = Right ()
       | otherwise = selectionFailure ((.loc) declaration) SelectionCapabilityUnavailable "use language keiro-dsl 6 to declare router selection"
 
     setRouterSelectionFingerprint fingerprint selection =

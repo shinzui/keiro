@@ -24,8 +24,6 @@
 module Keiro.Dsl.Harness
   ( harnessForService,
     harnessForServiceWithGoldens,
-    harnessFor,
-    harnessForWithGoldens,
     harnessProcess,
     harnessProcessForService,
     harnessRouter,
@@ -65,7 +63,7 @@ import Keiro.Dsl.ProjectionSupply
 import Keiro.Dsl.ReadModelShape (registryNameFor)
 import Keiro.Dsl.RouterSelection
 import Keiro.Dsl.Scaffold
-import Keiro.Dsl.SemanticContract (CheckedService, checkedCurrentSpec, checkedLanguageContract, checkedProjectionSupplies, checkedSpec, checkedTypeGraph)
+import Keiro.Dsl.SemanticContract (CheckedService, checkedLanguageContract, checkedProjectionSupplies, checkedSpec, checkedTypeGraph)
 import Keiro.Dsl.SemanticImpact (aggregateMappedClosure, semanticImpact)
 import Keiro.Dsl.SourceIndex qualified as SourceIndex
 import Keiro.Dsl.TypeGraph
@@ -78,21 +76,6 @@ harnessForService = harnessForServiceWithGoldens []
 -- | Contract-aware aggregate harness planning with embedded golden payloads.
 harnessForServiceWithGoldens :: [GoldenPayload] -> Context -> CheckedService -> Aggregate -> [ScaffoldModule]
 harnessForServiceWithGoldens = harnessForCheckedWithGoldens
-
--- | Emit the harness test module for one aggregate. Like 'scaffoldAggregate',
--- it takes the 'Spec' for the shared id\/enum declarations. This compatibility
--- wrapper selects legacy/version-1 runtime semantics.
-{-# DEPRECATED harnessFor "Use harnessForService with a checked service." #-}
-harnessFor :: Context -> Spec -> Aggregate -> [ScaffoldModule]
-harnessFor = harnessForWithGoldens []
-
--- | Emit an aggregate harness with checked-in old-payload fixtures embedded
--- as string literals. Embedding keeps the generated test independent of runtime
--- file paths while retaining the golden file as regeneration source of truth.
-{-# DEPRECATED harnessForWithGoldens "Use harnessForServiceWithGoldens with a checked service." #-}
-harnessForWithGoldens :: [GoldenPayload] -> Context -> Spec -> Aggregate -> [ScaffoldModule]
-harnessForWithGoldens goldens ctx spec =
-  harnessForServiceWithGoldens goldens ctx (checkedCurrentSpec spec)
 
 harnessForCheckedWithGoldens :: [GoldenPayload] -> Context -> CheckedService -> Aggregate -> [ScaffoldModule]
 harnessForCheckedWithGoldens goldens ctx service agg =
@@ -715,11 +698,11 @@ emitWorkflowRuntime genPrefix w =
            "import Effectful (Eff, IOE, (:>))",
            "import Keiro.Workflow (StepName (..), Workflow, WorkflowRunOptions (..))",
            "import Keiro.Workflow.Awakeable (AwakeableId, awakeableNamed)",
-           "import Keiro.Workflow.Types (PatchId (..), WorkflowName (..), patchStepName)",
+           "import Keiro.Workflow.Types (PatchId (..), WorkflowName, mkWorkflowDefinitionName, patchStepName)",
            "import Kiroku.Store.Effect (Store)",
            "",
            "workflowName :: WorkflowName",
-           "workflowName = WorkflowName " <> tshow ((.stable) w),
+           "workflowName = either (error . show) id (mkWorkflowDefinitionName " <> tshow ((.stable) w) <> ")",
            "",
            "-- | A declared await label. The constructor stays private so consumers",
            "-- can allocate only labels that exist in the source workflow.",
@@ -936,7 +919,7 @@ transducerImport aggregate
         <> "Transducer)"
 
 usesGeneratedTransducer :: Agg -> Bool
-usesGeneratedTransducer = any ((/= LegacyHoleImplementation) . (.implementation)) . (.transitions)
+usesGeneratedTransducer = not . null . (.transitions)
 
 -- | Decode a genuine embedded old payload when available. Without a golden,
 -- retain the weaker current-shape wiring assertion and label it honestly.

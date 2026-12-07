@@ -37,12 +37,13 @@ import Keiro.ReadModel (runQuery)
 import Keiro.Telemetry qualified as Telemetry
 import Keiro.Timer qualified as Timer
 import Keiro.Workflow
-  ( WorkflowId (..),
+  ( WorkflowId,
     WorkflowJournalEvent (StepRecorded, WorkflowCompleted),
     WorkflowName,
     WorkflowOutcome (Completed, Suspended),
     findUnfinishedWorkflowIds,
     runWorkflowWith,
+    unWorkflowId,
     workflowJournalCodec,
     workflowStreamName,
   )
@@ -157,9 +158,9 @@ runTraceCorrelationDemo = Trace.withTracerProvider $ \provider -> do
   let tracer = Trace.makeTracer provider "jitsurei-durable-tracing" Trace.tracerOptions
   withJitsureiStore $ \store -> Trace.inSpan' tracer "jitsurei request" Trace.defaultSpanArguments $ \_ -> do
     orderId <- freshOrderId "trace"
+    name <- either (fail . show) pure (Workflow.mkWorkflowDefinitionName "jitsurei-trace")
+    wid <- either (fail . show) pure (workflowIdFor orderId)
     let options = defaultRunCommandOptions & #tracer .~ Just tracer
-        name = Workflow.WorkflowName "jitsurei-trace"
-        wid = workflowIdFor orderId
         workflowOptions = Workflow.defaultWorkflowRunOptions & #tracer .~ Just tracer
         flow = do
           _ <- Workflow.step (Workflow.StepName "origin") (pure (7 :: Int))
@@ -540,14 +541,14 @@ runAgentQualDemo metrics = withJitsureiStore $ \store -> do
 runDurableWorkflowDemo :: Maybe Telemetry.KeiroMetrics -> IO ()
 runDurableWorkflowDemo metrics = do
   orderId <- freshOrderId "workflow"
+  wfId <- either (fail . show) pure (workflowIdFor orderId)
+  childWfId <- either (fail . show) pure (shipChildId orderId)
   publishedAwakeables <- newIORef []
   let runOptions = jitsureiWorkflowRunOptions metrics
       resumeOptions = jitsureiWorkflowResumeOptions metrics
       publishAwakeable = capturePaymentAwakeable publishedAwakeables
       registry = jitsureiWorkflowRegistryWith publishAwakeable
       workflow = orderFulfillmentWorkflow (raise . publishAwakeable) orderId
-      wfId = workflowIdFor orderId
-      childWfId = shipChildId orderId
       idText = unWorkflowId wfId
       childIdText = unWorkflowId childWfId
       parentStream = workflowStreamNameText orderFulfillmentWorkflowName wfId

@@ -30,7 +30,8 @@ import Keiro.Dsl.AggregateType
 import Keiro.Dsl.FieldIdentity (ResolvedFieldIdentity (..))
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.NominalType
-import Keiro.Dsl.Scaffold (Agg (..), ResolvedCtor (..), defaultContext, resolveAgg)
+import Keiro.Dsl.Scaffold (Agg (..), ResolvedCtor (..), defaultContext, resolveAggForService)
+import Keiro.Dsl.SemanticContract (CheckedService, checkedSpec)
 import Keiro.Dsl.TypeGraph
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist)
 import System.FilePath (dropTrailingPathSeparator, takeDirectory, takeFileName, (</>))
@@ -50,8 +51,8 @@ data GoldenPayload = GoldenPayload
 
 -- | Synthesize one old-shape payload for each event whose version increases.
 -- The result is deterministic and ordered like the old specification.
-goldensForDiff :: Spec -> Spec -> [GoldenPayload]
-goldensForDiff oldSpec newSpec =
+goldensForDiff :: CheckedService -> CheckedService -> [GoldenPayload]
+goldensForDiff oldService newService =
   [ GoldenPayload
       { context = (.context) oldSpec,
         aggregate = (.name) oldAggregate,
@@ -62,19 +63,21 @@ goldensForDiff oldSpec newSpec =
       }
   | oldAggregate <- aggregates oldSpec,
     Just newAggregate <- [find ((== (.name) oldAggregate) . (.name)) (aggregates newSpec)],
-    let oldResolved = resolveAgg (defaultContext ((.context) oldSpec)) oldSpec oldAggregate,
+    let oldResolved = resolveAggForService (defaultContext ((.context) oldSpec)) oldService oldAggregate,
     oldEvent <- (.events) oldAggregate,
     Just newEvent <- [find ((== (.name) oldEvent) . (.name)) ((.events) newAggregate)],
     (.version) newEvent > (.version) oldEvent,
     Just oldResolvedEvent <- [find ((== (.name) oldEvent) . (.name)) ((.events) oldResolved)]
   ]
   where
+    oldSpec = checkedSpec oldService
+    newSpec = checkedSpec newService
     aggregates spec = [aggregate | NAggregate aggregate <- (.nodes) spec]
 
 -- | Write newly synthesized fixtures below
 -- @<root>/<context>/<aggregate>/<event>.v<version>.json@. Existing files are
 -- left untouched and omitted from the returned path list.
-emitGoldenPayloads :: FilePath -> Spec -> Spec -> IO [FilePath]
+emitGoldenPayloads :: FilePath -> CheckedService -> CheckedService -> IO [FilePath]
 emitGoldenPayloads root oldSpec newSpec =
   fmap concat . traverse writeIfMissing $ goldensForDiff oldSpec newSpec
   where

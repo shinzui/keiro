@@ -35,6 +35,7 @@ import Keiro.Projection (AsyncProjection (..), InlineProjection (..))
 import Keiro.Projection.Catalog
 import Keiro.Projection.Catalog.Operations (ProjectionCatalogOperations, projectionCatalogOperations)
 import Keiro.ReadModel (QueryCursorAuthority (..), ReadModel, ReadModelBlueprint (..), immediateReadModel)
+import Keiro.ReadModel qualified as ReadModel
 import Kiroku.Store.Subscription.Types (MissingCheckpointPolicy (FromBeginning))
 import Kiroku.Store.Types (CategoryName (..), GlobalPosition (..), RecordedEvent, StreamName (..))
 import "hasql-transaction" Hasql.Transaction qualified as Tx
@@ -111,7 +112,7 @@ orderAuditAsyncProjection :: AsyncProjection
 orderAuditAsyncProjection =
   AsyncProjection
     { name = "jitsurei-order-audit-async",
-      readModelName = orderSummaryReadModel ^. #name,
+      readModelName = ReadModel.readModelName orderSummaryReadModel,
       subscriptionName = "jitsurei-order-audit-subscription",
       applyRecorded = \recorded ->
         case decodeRecorded orderCodec recorded of

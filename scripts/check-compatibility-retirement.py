@@ -77,10 +77,10 @@ def compare_inventory(label: str, actual: dict, declared: dict, errors: list[str
             errors.append(f"changed {label}: {key}")
 
 
-def validate(manifest: dict[str, Any], root: Path, phase: str) -> list[str]:
+def validate(manifest: dict[str, Any], root: Path) -> list[str]:
     errors: list[str] = []
-    if manifest.get("schema") != SCHEMA or manifest.get("phase") != phase:
-        errors.append(f"expected {SCHEMA} in {phase} phase")
+    if manifest.get("schema") != SCHEMA or manifest.get("phase") != "removal":
+        errors.append(f"expected {SCHEMA} in removal phase")
     files = repository_files(root)
     consumer_rows = manifest["consumerMigration"]
     consumer_projects = [row["project"] for row in consumer_rows]
@@ -91,7 +91,7 @@ def validate(manifest: dict[str, Any], root: Path, phase: str) -> list[str]:
             errors.append(f"incomplete migration request: {row['project']}")
         if row["requestStatus"] not in ("prepared", "requested"):
             errors.append(f"invalid request status: {row['project']}")
-        if phase == "removal" and (not row.get("sourceReadiness") or not row.get("dataReadiness")):
+        if not row.get("sourceReadiness") or not row.get("dataReadiness"):
             errors.append(f"missing source or data readiness disposition: {row['project']}")
     sources, embedded = inventory_sources(root, files)
     source_rows = manifest["sourceInventory"]
@@ -99,27 +99,34 @@ def validate(manifest: dict[str, Any], root: Path, phase: str) -> list[str]:
     embedded_rows = manifest["embeddedInventory"]
     compare_inventory("embedded input", embedded, {path: row["literals"] for path, row in embedded_rows.items()}, errors)
     compare_inventory("Cabal component declaration", inventory_components(root, files), manifest["testComponents"], errors)
-    if phase == "removal":
-        for path, row in [*source_rows.items(), *embedded_rows.items()]:
-            if row["classification"] != "negative":
-                errors.append(f"non-6 or unclassified positive input at removal: {path}")
+    for path, row in source_rows.items():
+        if row["classification"] != "negative":
+            errors.append(f"non-6 or unclassified positive input at removal: {path}")
+    for path, row in embedded_rows.items():
+        classifications = row["classifications"]
+        if set(classifications) != set(row["literals"]):
+            errors.append(f"missing or orphaned embedded input classification: {path}")
+        for literal, classification in classifications.items():
+            if classification == "negative":
+                continue
+            if classification not in ("current-source-body", "language-header-template"):
+                errors.append(f"unclassified embedded input: {path} ({literal})")
+                continue
+            prefix = "context " if classification == "current-source-body" else "language keiro-dsl "
+            if not literal.startswith(prefix) or (classification == "language-header-template" and EMBEDDED_VERSION.match(literal)):
+                errors.append(f"non-6 or unclassified positive input at removal: {path} ({literal})")
+        anchor = row.get("sourceConstruction")
+        if any(value != "negative" for value in classifications.values()) and (
+            not anchor or not (root / path).is_file() or anchor not in (root / path).read_text()
+        ):
+            errors.append(f"embedded source construction is not documented at {path}")
 
     corpus_suites = json.loads((root / CORPUS).read_text())["compiledSuites"]
     mappings = manifest["coverageMappings"]
     for key, row in mappings.items():
-        if phase == "deprecation" and (old_test := row.get("oldTest")):
-            path = root / old_test
-            if not path.is_file():
-                errors.append(f"deprecation test is missing: {old_test}")
-            else:
-                contents = path.read_text()
-                for label in row["oldAssertionLabels"]:
-                    if label not in contents:
-                        errors.append(f"deprecation assertion is missing: {old_test} ({label})")
         status = row["status"]
         if status == "planned":
-            if phase == "removal":
-                errors.append(f"planned coverage mapping: {key}")
+            errors.append(f"planned coverage mapping: {key}")
             continue
         if status != "verified":
             errors.append(f"unknown coverage status for {key}: {status}")
@@ -159,7 +166,7 @@ def validate(manifest: dict[str, Any], root: Path, phase: str) -> list[str]:
         component = suite["component"]
         if suite.get("languageVersion") != 6 and component not in mappings:
             errors.append(f"missing compiled suite mapping: {component}")
-        if phase == "removal" and suite.get("languageVersion") not in (6, None):
+        if suite.get("languageVersion") not in (6, None):
             errors.append(f"old compiled corpus component: {component}")
 
     entries = manifest["implementations"]
@@ -177,7 +184,7 @@ def validate(manifest: dict[str, Any], root: Path, phase: str) -> list[str]:
             errors.append(f"unclassified implementation: {key}")
         if not row["coverageMappings"] or set(row["coverageMappings"]) - mappings.keys():
             errors.append(f"missing coverage mapping for implementation: {key}")
-        if phase == "removal" and row["disposition"] == "remove-at-R":
+        if row["disposition"] == "remove-at-R":
             for path in row.get("deletedFiles", []):
                 if (root / path).exists():
                     errors.append(f"retired file remains: {path}")
@@ -189,10 +196,9 @@ def validate(manifest: dict[str, Any], root: Path, phase: str) -> list[str]:
                 for symbol in row["symbols"]:
                     if re.search(r"(?<![\w'])" + re.escape(symbol) + r"(?![\w'])", text):
                         errors.append(f"retired symbol remains: {path} ({symbol})")
-    if phase == "removal":
-        publication = manifest["releases"]["deprecation"]
-        if not all(publication.get(key) for key in ("tag", "publishedVersion", "gateEvidence", "cutoffAnnouncement")):
-            errors.append("D publication, release gate, and cutoff evidence are required")
+    publication = manifest["releases"]["deprecation"]
+    if not all(publication.get(key) for key in ("tag", "publishedVersion", "gateEvidence", "cutoffAnnouncement")):
+        errors.append("D publication, release gate, and cutoff evidence are required")
     retired_names = set(manifest["retiredInvocations"])
     retired_names.update(
         key for key, row in mappings.items()
@@ -216,20 +222,16 @@ def validate(manifest: dict[str, Any], root: Path, phase: str) -> list[str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
-    phases = ("deprecation", "removal")
-    parser.add_argument("--phase", choices=phases)
+    parser.add_argument("--phase", choices=("removal",))
     args = parser.parse_args()
     try:
         manifest = json.loads(args.manifest.read_text())
-        phase = args.phase or manifest["phase"]
-        if phase not in phases:
-            parser.exit(1, f"compatibility retirement: unknown phase {phase!r}\n")
-        errors = validate(manifest, Path.cwd(), phase)
+        errors = validate(manifest, Path.cwd())
     except (OSError, TypeError, ValueError, KeyError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"compatibility retirement: {error}\n")
     if errors:
         parser.exit(1, "\n".join(errors) + "\n")
-    print(f"ok: compatibility retirement {phase} gate")
+    print("ok: compatibility retirement removal gate")
     return 0
 
 

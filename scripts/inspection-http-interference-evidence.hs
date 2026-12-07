@@ -7,6 +7,7 @@
 -- against pre-inspection packages without requiring the new HTTP package.
 -- Supply OUTPUT_DIRECTORY [saturation|OPS_PER_SECOND] [TRIALS] [MODE].
 -- Run with +RTS -N2 -T -RTS; this is not the full domain workload matrix.
+
 import Control.Concurrent (threadDelay)
 import Control.Exception (bracket)
 import Control.Monad (forM, forM_, unless, void, when)
@@ -14,6 +15,7 @@ import Data.Aeson (Value, object, (.=))
 import Data.Aeson qualified as Aeson
 import Data.ByteString.Lazy qualified as Lazy
 import Data.ByteString.Lazy.Char8 qualified as LazyChar8Portable
+import Keiro.Workflow.Types qualified as Identity
 #ifndef KEIRO_INSPECTION_BASELINE
 import Data.ByteString.Lazy.Char8 qualified as LazyChar8
 #endif
@@ -171,8 +173,8 @@ heapSample phase completed = do
 -- named step and completion, then releases its advance lease.
 operation :: KirokuStore -> Text -> IO (Double, Double, Double)
 operation store wid = do
-  let name = WorkflowName "index-evidence"
-      identity = WorkflowId wid
+  let name = requireWorkflowName "index-evidence"
+      identity = requireWorkflowId wid
       checked :: Eff '[Store, Error StoreError, IOE] a -> IO a
       checked action = runStoreIO store action >>= right
   a <- getMonotonicTimeNSec
@@ -276,3 +278,9 @@ pollingShape = \case
   "active-1x256" -> (1, 256)
   "active-32x256" -> (32, 256)
   _ -> (0, 0)
+
+requireWorkflowName :: Text.Text -> Identity.WorkflowName
+requireWorkflowName = either (error . show) (\checked -> checked) . Identity.mkWorkflowDefinitionName
+
+requireWorkflowId :: Text.Text -> Identity.WorkflowId
+requireWorkflowId = either (error . show) (\checked -> checked) . Identity.mkWorkflowId

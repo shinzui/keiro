@@ -298,8 +298,8 @@ setNodeLoc loc = \case
     NWorkqueue (WorkqueueNode name logical physical dlq table ordering groupKey provision payloadName payload maxRetries delay dlqOn disposition loc)
   NPgmqDispatch PgmqDispatchNode {name, sourceReadModel, sourceKey, fanoutBody, dedupKey, dedupReadModel, dedupReadModelField, dedupQueue, dedupQueueField, enqueueTo} ->
     NPgmqDispatch PgmqDispatchNode {name, sourceReadModel, sourceKey, fanoutBody, dedupKey, dedupReadModel, dedupReadModelField, dedupQueue, dedupQueueField, enqueueTo, loc}
-  NReadModel (ReadModelNode name table schema columns version shape freshness supply group observedTargets backingTarget queryTypes _) ->
-    NReadModel (ReadModelNode name table schema columns version shape freshness supply group observedTargets backingTarget queryTypes loc)
+  NReadModel (ReadModelNode name table schema columns version shape freshness group observedTargets backingTarget queryTypes _) ->
+    NReadModel (ReadModelNode name table schema columns version shape freshness group observedTargets backingTarget queryTypes loc)
   NProjectionTarget ProjectionTargetNode {name, schema, table, reset, dependsOn} ->
     NProjectionTarget ProjectionTargetNode {name, schema, table, reset, dependsOn, loc}
   NRebuildGroup RebuildGroupNode {name, targets, order} ->

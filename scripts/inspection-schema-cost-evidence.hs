@@ -4,11 +4,13 @@
 
 -- Attribute header-poll cost to the real schema verifier and point read.
 -- This diagnostic never changes production verification or caches its result.
+
 import Control.Monad (forM_, replicateM_, unless)
 import Data.Aeson (object, (.=))
 import Data.Aeson qualified as Aeson
 import Data.ByteString.Lazy qualified as Lazy
 import Data.IORef (newIORef, readIORef)
+import Data.Text qualified as Text
 import GHC.Clock (getMonotonicTimeNSec)
 import GHC.Stats (RTSStats (..), getRTSStats, getRTSStatsEnabled)
 import Hasql.Pool qualified as Pool
@@ -21,7 +23,8 @@ import Keiro.Ops.Render (OpsOutcome (Succeeded), OpsResult (..))
 import Keiro.Test.Postgres
 import Keiro.Workflow.Inspection qualified as Inspection
 import Keiro.Workflow.Instance qualified as Instance
-import Keiro.Workflow.Types (WorkflowId (..), WorkflowName (..))
+import Keiro.Workflow.Types (WorkflowId, WorkflowName)
+import Keiro.Workflow.Types qualified as Identity
 import Kiroku.Store.Connection
 import Kiroku.Store.Effect (runStoreIO)
 import Kiroku.Store.Transaction (runTransaction)
@@ -51,16 +54,16 @@ main = do
       withOpsInspectionPool defaultInspectionLimits (defaultConnectionSettings url) $ \pool -> do
         let store = writer {pool = pool}
             pointRead = do
-              result <- runStoreIO store (Instance.lookupInstance (WorkflowName "schema-cost") (WorkflowId "one")) >>= right
+              result <- runStoreIO store (Instance.lookupInstance (requireWorkflowName "schema-cost") (requireWorkflowId "one")) >>= right
               case result of Just _ -> pure (); Nothing -> fail "missing diagnostic instance"
             verify = do
               result <- Pool.use pool verifyExpectedSchemaSession >>= right >>= right
               unless (null result) (fail (show result))
             pointSession = do
-              result <- Pool.use pool (Instance.lookupInstanceSession (WorkflowName "schema-cost") (WorkflowId "one")) >>= right
+              result <- Pool.use pool (Instance.lookupInstanceSession (requireWorkflowName "schema-cost") (requireWorkflowId "one")) >>= right
               case result of Just _ -> pure (); Nothing -> fail "missing diagnostic instance"
         app <- opsApplication defaultOpsHttpConfig Ops.emptyAppHooks store
-        row <- runStoreIO store (Instance.lookupInstance (WorkflowName "schema-cost") (WorkflowId "one")) >>= right >>= maybe (fail "missing diagnostic instance") pure
+        row <- runStoreIO store (Instance.lookupInstance (requireWorkflowName "schema-cost") (requireWorkflowId "one")) >>= right >>= maybe (fail "missing diagnostic instance") pure
         rowRef <- newIORef row
         valueRef <- newIORef (Inspection.instanceToJson row)
         let renderRow _ _ = do
@@ -77,12 +80,12 @@ main = do
         noDatabaseStaticJson <- mount (pure (Right [])) staticJson
         noSchema <- mount (pure (Right [])) (Ops.runCommand Ops.emptyAppHooks)
         noRead <- mount verification staticJson
-        firstImage <- Pool.use pool (Instance.lookupInstanceConditionalSession (1024 * 1024) Nothing (WorkflowName "schema-cost") (WorkflowId "one")) >>= right
+        firstImage <- Pool.use pool (Instance.lookupInstanceConditionalSession (1024 * 1024) Nothing (requireWorkflowName "schema-cost") (requireWorkflowId "one")) >>= right
         imageKey <- case firstImage of
           Just (Instance.HeaderChanged key _) -> pure key
           other -> fail (show other)
         let unchanged = do
-              observed <- Pool.use pool (Instance.lookupInstanceConditionalSession (1024 * 1024) (Just imageKey) (WorkflowName "schema-cost") (WorkflowId "one")) >>= right
+              observed <- Pool.use pool (Instance.lookupInstanceConditionalSession (1024 * 1024) (Just imageKey) (requireWorkflowName "schema-cost") (requireWorkflowId "one")) >>= right
               unless (observed == Just Instance.HeaderUnchanged) (fail (show observed))
         uncachedHeader <- mount verification (Ops.runCommand Ops.emptyAppHooks)
         let header application = do
@@ -124,3 +127,9 @@ tcpClient serverPort count = do
 
 right :: (Show e) => Either e a -> IO a
 right = either (fail . show) pure
+
+requireWorkflowName :: Text.Text -> Identity.WorkflowName
+requireWorkflowName = either (error . show) (\checked -> checked) . Identity.mkWorkflowDefinitionName
+
+requireWorkflowId :: Text.Text -> Identity.WorkflowId
+requireWorkflowId = either (error . show) (\checked -> checked) . Identity.mkWorkflowId

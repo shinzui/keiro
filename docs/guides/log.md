@@ -2,6 +2,8 @@
 
 ## 2026-12-06
 
+* **Update**: Document the Language 6 cutoff and the checked workflow identity constructors in DOC-33.
+
 * **Update**: Point the brownfield codec example to the current Language 6 corpus and its archived comparison in 0.27.0.0.
 
 

@@ -8,6 +8,16 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
 
 ### Breaking Changes
 
+- **keiro-dsl** executes Language 6 only. Every source and workspace member
+  requires `language keiro-dsl 6`. Use Keiro 0.27.0.0 to check and diff
+  predecessor source before migrating it. [Migration guide](docs/guides/migrating-keiro-pre-1.0-compatibility.md)
+- **keiro** makes read models abstract. Use the checked `ReadModelBlueprint`
+  builders and `runQueryWithFreshness`. Register and rebuild through a
+  projection catalog and rebuild group. Migrate or rebuild unmanaged
+  registrations before adoption.
+- **keiro** makes workflow names and IDs abstract. Use `mkWorkflowName`,
+  `mkWorkflowDefinitionName` for stable declaration names, and `mkWorkflowId`.
+  Accepted workflow names and IDs retain their stream and step identities.
 - **keiro** requires an explicit arming generation on workflow-sleep timer
   payloads and an envelope on parent-journal child results. Finish or migrate
   work written with earlier formats before upgrading from Keiro 0.27.0.0.

@@ -1,13 +1,13 @@
 ---
 type: Reference
 title: Keiro DSL Reference
-description: Introduce the Keiro DSL, its stable Language 6 contract and predecessor deprecation, and source file structure, and index the topic reference pages.
+description: Introduce the Keiro DSL, its Language 6 source contract and predecessor retirement, and source file structure, and index the topic reference pages.
 docId: DOC-23
-tags: [keiro, dsl, language-5, language-6, reference]
+tags: [keiro, dsl, language-6, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5-5
   at: 2026-11-18T18:28:55Z
-timestamp: 2026-12-05T04:13:00Z
+timestamp: 2026-12-06T23:59:55Z
 ---
 
 # Keiro DSL Reference
@@ -21,9 +21,8 @@ transducers, runtime wiring, conformance harnesses, and create-once modules for
 the behavior that remains application-owned. The generated application uses
 ordinary Keiro APIs; the DSL is not interpreted in production.
 
-This reference describes **Language 6**, the stable contract for new source in
-the deprecation release. Languages 1–5 and unversioned sources still run during
-the migration period and produce deprecation warnings. New sources start with:
+This reference describes **Language 6**, the source contract accepted by
+the current frontend. Start every source or workspace member with this declaration.
 
 ```keiro
 language keiro-dsl 6
@@ -48,11 +47,11 @@ language keiro-dsl 6
 | Same-declaration structural enum equality and qualified constructor literals | [Structural enum equality](keiro-dsl-types-and-mappings.md#exact-equality-for-structural-enums-candidate-language-6) |
 | `from intake … event …` sources on process and router inputs | [Declared input sources](keiro-dsl-processes-and-routers.md#declared-input-sources) |
 
-Inputs using new syntax below Language 6 receive
-`LanguageFeatureRequiresVersion`. Language 6 requires `reactions` for
-processes and `group =` for read models. `keiro-dsl new` writes Language 6
-skeletons. Use the [pre-1.0 migration guide](../guides/migrating-keiro-pre-1.0-compatibility.md)
-to update existing applications.
+Language 6 requires `reactions` for processes and `group =` for read models.
+`keiro-dsl new` writes Language 6 skeletons. The frontend reports
+`RetiredLanguageVersion` for declarations 1–5 and `MissingLanguageDeclaration`
+for sources without a declaration. Migrate those sources with Keiro 0.27.0.0.
+[Pre-1.0 migration guide](../guides/migrating-keiro-pre-1.0-compatibility.md)
 
 [Checked Mapping Adoption](../guides/checked-mapping-adoption.md) walks through
 the checked value mappings end to end.
@@ -121,7 +120,7 @@ cabal run -v0 keiro-dsl -- scaffold service.keiro --out src
 The aggregate starter has this shape:
 
 ```keiro
-language keiro-dsl 5
+language keiro-dsl 6
 context my-service
 
 id ThingId prefix=thing
@@ -211,7 +210,7 @@ cabal run -v0 keiro-dsl -- diff service.keiro --since HEAD^ --explain
 A complete source has this outer form:
 
 ```keiro
-language keiro-dsl 5
+language keiro-dsl 6
 context hospital-capacity
 module Acme.Services
 layout collocated

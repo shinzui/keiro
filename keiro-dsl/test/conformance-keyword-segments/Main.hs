@@ -14,7 +14,7 @@ import Keiro.Codec (Codec)
 import Keiro.PGMQ.Codec (JobCodec)
 import Keiro.PGMQ.Job (JobOutcome (..), RetryDelay (..))
 import Keiro.Projection.Catalog (catalogFingerprint, catalogFingerprintText)
-import Keiro.ReadModel (ReadModel (..))
+import Keiro.ReadModel (qualifiedTableName, readModelName)
 import KeywordSegments.ReadModelProof (readModelAssertions)
 import KeywordSegments.ReservationWorkProof (reservationWorkAssertions)
 import System.Exit (exitFailure)
@@ -25,9 +25,8 @@ main = do
   assertions <- (<>) <$> reservationWorkAssertions <*> readModelAssertions
   mapM_ (\(label, passed) -> putStrLn ((if passed then "PASS  " else "FAIL  ") <> label)) assertions
   let recordOk =
-        validateCustomTypeReadModel.name == "keyword-segments-validate-custom-type"
-          && validateCustomTypeReadModel.tableName == "validate_custom_type"
-          && validateCustomTypeReadModel.schema == "billing"
+        readModelName validateCustomTypeReadModel == "keyword-segments-validate-custom-type"
+          && qualifiedTableName validateCustomTypeReadModel == "\"billing\".\"validate_custom_type\""
       policyOk = case jobOutcomeFor StoreFailure of
         Retry (RetryDelay 1) -> True
         _ -> False

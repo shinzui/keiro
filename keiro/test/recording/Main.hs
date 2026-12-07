@@ -82,7 +82,10 @@ main = hspec $ describe "Workflow recording" $ do
     recording.end `shouldBe` RecordingCompleted ((options.workflowName, options.workflowId), 3, [0, 1, 0])
 
 options :: RecordingOptions
-options = defaultRecordingOptions (Workflow.WorkflowName "recorded") (Workflow.WorkflowId "fixture")
+options =
+  defaultRecordingOptions
+    (either (error . show) id (Workflow.mkWorkflowName "recorded"))
+    (either (error . show) id (Workflow.mkWorkflowId "fixture"))
 
 body :: Eff '[Workflow.Workflow] Int
 body = do

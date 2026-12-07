@@ -17,7 +17,7 @@ import Keiro.Dsl.Grammar
 import Keiro.Dsl.Harness (processHarnessFactValuesForService, routerHarnessFactValuesForService, workflowHarnessFactValues)
 import Keiro.Dsl.LanguageVersion (LanguageFeature (MappedConsumerSurfaceSyntax), languageSupportsFeature)
 import Keiro.Dsl.Scaffold (Context, ModuleKind (Generated), ScaffoldModule (..), aggregateHasBehaviorContract, contextGeneratedPrefix, genPrefixFor, generatedBanner, holePrefixFor, pascal)
-import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..), checkedLanguageContract, checkedSpec, checkedTypeGraph)
+import Keiro.Dsl.SemanticContract (CheckedService, checkedLanguageContract, checkedSpec, checkedTypeGraph, contractLanguageVersion)
 import Keiro.Dsl.SemanticImpact (mappedSurfaceFactValues, semanticImpactForService)
 import Keiro.Dsl.StructuralConformance (hasStructuralConformance, structuralConformanceModuleName)
 import Keiro.Dsl.Validate (nodeIdentity)
@@ -256,7 +256,7 @@ surfaceFactValues :: CheckedService -> [(Text, Text)]
 surfaceFactValues service
   | not
       ( languageSupportsFeature
-          ((.contractLanguageVersion) (checkedLanguageContract service))
+          (contractLanguageVersion (checkedLanguageContract service))
           MappedConsumerSurfaceSyntax
       ) =
       []

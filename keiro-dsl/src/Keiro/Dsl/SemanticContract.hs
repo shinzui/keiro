@@ -1,16 +1,14 @@
 -- | The effective runtime-semantics contract selected before semantic planning.
 --
--- 'SourceLanguage' remains source provenance: a legacy-unversioned source and
--- an explicitly declared version-1 source are different source forms even
--- though they select the same language. 'EffectiveLanguageContract' is the
+-- 'SourceLanguage' is declaration provenance. 'EffectiveLanguageContract' is the
 -- normalized service-level input used after parsing and workspace composition.
 -- It deliberately wraps 'Spec' rather than becoming part of the graph.
 module Keiro.Dsl.SemanticContract
-  ( EffectiveLanguageContract (..),
+  ( EffectiveLanguageContract,
+    contractLanguageVersion,
+    runtimeProfile,
     effectiveRuntimeSemantics,
     effectiveLanguageSupport,
-    languageContractNotice,
-    languageDeprecationNotice,
     effectiveLanguageContract,
     effectiveLanguageContractForVersion,
     runtimeSemanticsFingerprintSegments,
@@ -23,7 +21,6 @@ module Keiro.Dsl.SemanticContract
     checkedSource,
     checkedService,
     checkedServiceForContract,
-    checkedCurrentSpec,
   )
 where
 
@@ -31,102 +28,56 @@ import Data.Aeson (FromJSON (..), ToJSON (..), object, withObject, (.:), (.=))
 import Data.List.NonEmpty (NonEmpty)
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
-import Data.Text qualified as T
-import Keiro.Dsl.Grammar (Spec, noLoc)
+import Keiro.Dsl.Grammar (Spec)
 import Keiro.Dsl.LanguageVersion
   ( LanguageDefinition (..),
-    LanguageLifecycle (..),
     LanguageSupport (..),
     LanguageVersion,
     ParsedSource (..),
     RuntimeSemanticsProfile,
     SourceLanguage (..),
-    currentStableLanguageVersion,
     effectiveLanguageVersion,
     languageSupportForVersion,
     languageSupportText,
     languageVersion,
     languageVersionNumber,
-    languageVersionText,
     lookupLanguageDefinition,
     runtimeProfileFoldSegments,
     runtimeProfileIdentifier,
-    sourceFormText,
   )
 import Keiro.Dsl.ProjectionSupply (ProjectionSupplyAnalysis, analyzeProjectionSupplies)
 import Keiro.Dsl.TypeGraph (TypeGraph, TypeGraphError, resolveTypeGraph)
 
 -- | One effective released-language selection plus the runtime-semantics
--- generation it selects. Versions 1 and 2 differ in grammar capabilities but
--- normalize equivalent graphs to the same released runtime semantics. The next
+-- generation it selects. A successor
 -- contract that changes runtime behavior must receive a new discriminator here;
 -- fold, replay, diff, and generation planners consume that discriminator rather
 -- than re-deriving policy from source text.
-data EffectiveLanguageContract = EffectiveLanguageContract
-  { contractLanguageVersion :: !LanguageVersion,
-    runtimeProfile :: !RuntimeSemanticsProfile
-  }
+data EffectiveLanguageContract = EffectiveLanguageContract !LanguageVersion !RuntimeSemanticsProfile
   deriving stock (Eq, Ord, Show)
+
+contractLanguageVersion :: EffectiveLanguageContract -> LanguageVersion
+contractLanguageVersion (EffectiveLanguageContract version _) = version
+
+runtimeProfile :: EffectiveLanguageContract -> RuntimeSemanticsProfile
+runtimeProfile (EffectiveLanguageContract _ profile) = profile
 
 -- | Stable compatibility projection for records, JSON, and diagnostics.
 -- Runtime behavior queries 'effectiveRuntimeProfile' capabilities instead.
 effectiveRuntimeSemantics :: EffectiveLanguageContract -> Text
-effectiveRuntimeSemantics = runtimeProfileIdentifier . (.runtimeProfile)
+effectiveRuntimeSemantics = runtimeProfileIdentifier . runtimeProfile
 
 -- | Publication support classification from the authoritative registry.
 effectiveLanguageSupport :: EffectiveLanguageContract -> LanguageSupport
 effectiveLanguageSupport contract =
   fromMaybe
     (error "keiro-dsl internal invariant: effective contract selected an unregistered language version")
-    (languageSupportForVersion ((.contractLanguageVersion) contract))
-
--- | One stderr line naming a compatibility-only effective contract. Published
--- stable and active candidate sources stay silent.
-languageContractNotice :: FilePath -> Text -> EffectiveLanguageContract -> Maybe Text
-languageContractNotice subject sourceFormSummary contract
-  | effectiveLanguageSupport contract /= CompatibilityOnly || (.contractLanguageVersion) contract >= currentStableLanguageVersion = Nothing
-  | otherwise =
-      Just
-        ( T.pack subject
-            <> ": language contract: effective keiro-dsl "
-            <> languageVersionText ((.contractLanguageVersion) contract)
-            <> " ("
-            <> sourceFormSummary
-            <> ", "
-            <> languageSupportText (effectiveLanguageSupport contract)
-            <> ", runtime semantics "
-            <> effectiveRuntimeSemantics contract
-            <> "); language-"
-            <> languageVersionText currentStableLanguageVersion
-            <> " strict spec-surface validation is not applied — declare `language keiro-dsl "
-            <> languageVersionText currentStableLanguageVersion
-            <> "` to adopt the published stable contract"
-        )
-
--- | The migration notice applies to both explicit predecessor declarations and
--- the unversioned source form that selects Language 1.
-languageDeprecationNotice :: SourceLanguage -> Maybe Text
-languageDeprecationNotice sourceLanguage = do
-  definition <- lookupLanguageDefinition version
-  case (.lifecycle) definition of
-    DeprecatedLanguage ->
-      Just
-        ( "keiro-dsl language "
-            <> languageVersionText version
-            <> " ("
-            <> sourceFormText sourceLanguage
-            <> ") is deprecated and will be removed in a later pre-1.0 release; migrate to `language keiro-dsl "
-            <> languageVersionText currentStableLanguageVersion
-            <> "`"
-        )
-    _ -> Nothing
-  where
-    version = effectiveLanguageVersion sourceLanguage
+    (languageSupportForVersion (contractLanguageVersion contract))
 
 instance ToJSON EffectiveLanguageContract where
   toJSON contract =
     object
-      [ "languageVersion" .= languageVersionNumber ((.contractLanguageVersion) contract),
+      [ "languageVersion" .= languageVersionNumber (contractLanguageVersion contract),
         "runtimeSemantics" .= effectiveRuntimeSemantics contract,
         "languageSupport" .= languageSupportText (effectiveLanguageSupport contract)
       ]
@@ -164,20 +115,16 @@ effectiveLanguageContract sourceLanguage =
 effectiveLanguageContractForVersion :: LanguageVersion -> Maybe EffectiveLanguageContract
 effectiveLanguageContractForVersion version = do
   definition <- lookupLanguageDefinition version
-  pure
-    EffectiveLanguageContract
-      { contractLanguageVersion = version,
-        runtimeProfile = (.runtimeSemanticsProfile) definition
-      }
+  pure (EffectiveLanguageContract version ((.runtimeSemanticsProfile) definition))
 
 -- | Deduplicated, stable replay-fold segments explicitly declared by the
 -- effective runtime capabilities. Grammar-, validation-, and codec-only
 -- changes deliberately contribute no segment.
 runtimeSemanticsFingerprintSegments :: EffectiveLanguageContract -> [Text]
-runtimeSemanticsFingerprintSegments = runtimeProfileFoldSegments . (.runtimeProfile)
+runtimeSemanticsFingerprintSegments = runtimeProfileFoldSegments . runtimeProfile
 
 -- | A normalized service graph paired with the effective contract under which
--- it was checked. Member-level declared/legacy provenance intentionally stays
+-- it was checked. Member-level provenance intentionally stays
 -- on 'ParsedSource' or 'Keiro.Dsl.Workspace.WorkspaceMember'.
 data CheckedService = CheckedService
   { languageContract :: !EffectiveLanguageContract,
@@ -245,9 +192,3 @@ checkedServiceForContract languageContract spec =
       typeGraph = resolveTypeGraph spec,
       projectionSupplies = analyzeProjectionSupplies spec
     }
-
--- | Compatibility bridge for callers that historically supplied only 'Spec'.
--- Such a caller necessarily opts into the legacy/version-1 runtime semantics.
-{-# DEPRECATED checkedCurrentSpec "Use checkedSource with parsed source, or checkedService with explicit source provenance." #-}
-checkedCurrentSpec :: Spec -> CheckedService
-checkedCurrentSpec = checkedService (DeclaredLanguage noLoc)

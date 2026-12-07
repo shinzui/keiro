@@ -27,6 +27,7 @@ import Keiro.Telemetry qualified as Telemetry
 import Keiro.Test.Postgres (Fixture, StoreRunner (..), withFreshResourceStore)
 import Keiro.Timer qualified as Timer
 import Keiro.Workflow qualified as Workflow
+import Keiro.Workflow.Types qualified as Identity
 import Kiroku.Store qualified as Store
 import OpenTelemetry.Attributes (toAttribute)
 import OpenTelemetry.Context.ThreadLocal qualified as Context
@@ -97,8 +98,8 @@ spec fixture = describe "Span payload ownership" do
 {-# NOINLINE produceDurablePayloads #-}
 produceDurablePayloads :: StoreRunner -> Tracer -> IO [Weak Aeson.Value]
 produceDurablePayloads (StoreRunner runStore) tracer = fmap concat $ forM [1 .. 8 :: Int] $ \index -> do
-  let name = Workflow.WorkflowName "ownership"
-      wid = Workflow.WorkflowId (Text.pack (show index))
+  let name = requireWorkflowName "ownership"
+      wid = requireWorkflowId (Text.pack (show index))
       now = UTCTime (ModifiedJulianDay 60000) 0
       payload = Aeson.String (Text.replicate (128 * 1024) (Text.pack (show index)))
       request = Timer.TimerRequest (Timer.TimerId (UUID.fromWords 0 0 0 (fromIntegral index))) "ownership" "one" now payload Nothing
@@ -236,3 +237,9 @@ awaitCollection weak = loop (20 :: Int)
             else threadDelay 10_000 >> loop (remaining - 1)
     absent Nothing = True
     absent (Just _) = False
+
+requireWorkflowName :: Text.Text -> Identity.WorkflowName
+requireWorkflowName = either (error . show) (\checked -> checked) . Identity.mkWorkflowDefinitionName
+
+requireWorkflowId :: Text.Text -> Identity.WorkflowId
+requireWorkflowId = either (error . show) (\checked -> checked) . Identity.mkWorkflowId

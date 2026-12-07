@@ -28,10 +28,8 @@
 --
 -- @base@ is always present.
 module Keiro.Dsl.Manifest
-  ( renderManifest,
-    renderManifestForService,
+  ( renderManifestForService,
     renderManifestForServiceWithFacade,
-    manifestDependencies,
     manifestDependenciesForService,
     moduleNameOf,
   )
@@ -50,14 +48,12 @@ import Keiro.Dsl.IdDomain (contractIdDomainContractFor)
 import Keiro.Dsl.MappedConsumer (ConsumerPlan (..), consumerPlanForService)
 import Keiro.Dsl.NominalType
 import Keiro.Dsl.Scaffold (ScaffoldModule (..))
-import Keiro.Dsl.SemanticContract (CheckedService, checkedCurrentSpec, checkedLanguageContract, checkedSpec, checkedTypeGraph)
+import Keiro.Dsl.SemanticContract (CheckedService, checkedLanguageContract, checkedSpec, checkedTypeGraph)
 import Keiro.Dsl.TypeGraph
 
 -- | Render a Cabal-pasteable manifest from the modules a scaffold run produced
 -- plus the node kinds present (which imply the dependency set). The first argument
 -- names the source spec (for the header comment).
-renderManifest :: Text -> [ScaffoldModule] -> Spec -> Text
-renderManifest specName mods = renderManifestForService specName mods . checkedCurrentSpec
 
 -- | Service-aware manifest renderer. Semantic CLI and workspace routes use
 -- this entry point so language-4 typed contract imports are represented in the
@@ -118,9 +114,6 @@ moduleNameOf p = T.replace "/" "." (T.dropEnd 3 (T.pack p))
 
 -- | The sorted, deduplicated dependency set implied by the node kinds present
 -- in the spec. @base@ is always included.
-manifestDependencies :: Spec -> [Text]
-manifestDependencies = manifestDependenciesForService . checkedCurrentSpec
-
 manifestDependenciesForService :: CheckedService -> [Text]
 manifestDependenciesForService service =
   sort (nub ("base" : (.packages) (consumerPlanForService service) <> mappedShapeDependencies service <> concatMap (depsForNode service) ((.nodes) spec)))

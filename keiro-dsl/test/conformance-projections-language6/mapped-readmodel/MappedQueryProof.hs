@@ -9,7 +9,7 @@ import Generated.MappedReadmodel.AccountSummary.ReadModel (accountSummaryReadMod
 import Generated.MappedReadmodel.AccountSummary.ReadModelHarness (runReadModelFacts)
 import Generated.MappedReadmodel.StructuralConformance (structuralConformanceAssertions)
 import Hasql.Transaction qualified as Tx
-import Keiro.ReadModel (ReadModel (..))
+import Keiro.ReadModel (readModelName)
 import MappedReadmodel.AccountSummary.ReadModelHoles (accountSummaryQuery)
 import System.Exit (exitFailure)
 
@@ -19,7 +19,7 @@ runProof = do
   let queryInput :: AccountSummaryQueryInput
       queryInput = fixtureAccountLookup
       queryContractOk = queryInput == fixtureAccountLookup
-      runtimeTypeOk = accountSummaryReadModel.name == "mapped-readmodel-account-summary"
+      runtimeTypeOk = readModelName accountSummaryReadModel == "mapped-readmodel-account-summary"
       assertions =
         [ ("generated query input is AccountLookup", queryContractOk),
           ("generated ReadModel carries the typed query", runtimeTypeOk),

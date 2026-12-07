@@ -6,16 +6,14 @@ module Keiro.Dsl.ReadModelShape
     deriveShapeHash,
     fnv1a64,
     registryNameFor,
-    subscriptionNameFor,
   )
 where
 
 import Data.Bits (shiftR, xor, (.&.), (.|.))
-import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Word (Word64)
-import Keiro.Dsl.Grammar (Name, ReadModelNode (..), RmColumn (..), legacyReadModelSubscription)
+import Keiro.Dsl.Grammar (Name, ReadModelNode (..), RmColumn (..))
 import Numeric (showHex)
 
 -- | The ordered query-row identity hashed into 'deriveShapeHash'. Legacy read
@@ -53,11 +51,6 @@ fnv1a64 input =
 registryNameFor :: Name -> ReadModelNode -> Text
 registryNameFor name readModel =
   name <> "-" <> T.replace "_" "-" ((.name) readModel)
-
--- | The explicit subscription override or its deterministic default.
-subscriptionNameFor :: Name -> ReadModelNode -> Text
-subscriptionNameFor name readModel =
-  fromMaybe (registryNameFor name readModel <> "-sub") (legacyReadModelSubscription readModel)
 
 offsetBasis :: Word64
 offsetBasis = 0xcbf29ce484222325

@@ -48,8 +48,9 @@ import Jitsurei.Domain (OrderId (..), orderIdText)
 import Keiro.Workflow
   ( StepName (..),
     Workflow,
-    WorkflowId (..),
+    WorkflowId,
     step,
+    unWorkflowId,
   )
 import Keiro.Workflow.Awakeable
   ( AwakeableId,
@@ -59,7 +60,7 @@ import Keiro.Workflow.Awakeable
 import Keiro.Workflow.Child (awaitChild, spawnChild)
 import Keiro.Workflow.Resume (WorkflowDef (..), WorkflowRegistry)
 import Keiro.Workflow.Sleep (sleepNamed)
-import Keiro.Workflow.Types (WorkflowName (..))
+import Keiro.Workflow.Types (WorkflowIdentityError, WorkflowName, mkWorkflowDefinitionName, mkWorkflowId)
 import Kiroku.Store.Effect (Store)
 import System.IO (hFlush, stdout)
 
@@ -69,11 +70,11 @@ import System.IO (hFlush, stdout)
 
 -- | The stable name of the parent order-fulfillment workflow definition.
 orderFulfillmentWorkflowName :: WorkflowName
-orderFulfillmentWorkflowName = WorkflowName "order-fulfillment"
+orderFulfillmentWorkflowName = either (error . show) id (mkWorkflowDefinitionName "order-fulfillment")
 
 -- | The stable name of the @ship-order@ child workflow definition.
 shipOrderWorkflowName :: WorkflowName
-shipOrderWorkflowName = WorkflowName "ship-order"
+shipOrderWorkflowName = either (error . show) id (mkWorkflowDefinitionName "ship-order")
 
 -- | A short, demo-friendly cooling-off period. A real workflow would sleep for
 -- minutes or hours; two seconds keeps the worked example snappy while still
@@ -89,8 +90,8 @@ coolingOffDelay = 2
 -- the parent workflow instance id, so the journal stream is
 -- @wf:order-fulfillment-\<order\>@ and the resume worker can reconstruct the
 -- original 'OrderId' from the id alone (see 'orderIdFromWf').
-workflowIdFor :: OrderId -> WorkflowId
-workflowIdFor = WorkflowId . orderIdText
+workflowIdFor :: OrderId -> Either WorkflowIdentityError WorkflowId
+workflowIdFor = mkWorkflowId . orderIdText
 
 -- | The @ship-order@ child's 'WorkflowId'. It must be /distinct/ from the
 -- parent's id ('workflowIdFor'): the @keiro_workflow_steps@ index is keyed by
@@ -98,8 +99,9 @@ workflowIdFor = WorkflowId . orderIdText
 -- @workflow_id@ alone, so a parent and child sharing an id would let the child's
 -- terminal marker mask the parent's incompleteness. Suffixing the order id keeps
 -- the child's journal (@wf:ship-order-\<order\>-ship@) independent.
-shipChildId :: OrderId -> WorkflowId
-shipChildId orderId = WorkflowId (orderIdText orderId <> "-ship")
+shipChildId :: OrderId -> Either WorkflowIdentityError WorkflowId
+shipChildId orderId =
+  workflowIdFor orderId >>= mkWorkflowId . (<> "-ship") . unWorkflowId
 
 -- | The inverse of 'workflowIdFor': recover the 'OrderId' a workflow instance
 -- belongs to from its 'WorkflowId'. Total and obvious, so the
@@ -162,6 +164,7 @@ orderFulfillmentWorkflow ::
   OrderId ->
   Eff es Text
 orderFulfillmentWorkflow publishPaymentAwakeable orderId = do
+  childId <- either (liftIO . fail . show) pure (shipChildId orderId)
   _reservation <- step (StepName "reserve-inventory") (reserveInventory orderId)
   sleepNamed (StepName "cooling-off") coolingOffDelay
   (awakeableId, awaitPayment) <- awakeableNamed (StepName "payment-webhook")
@@ -171,7 +174,7 @@ orderFulfillmentWorkflow publishPaymentAwakeable orderId = do
       (publishPaymentAwakeable awakeableId)
   payment <- awaitPayment
   _charge <- step (StepName "charge") (chargeCard orderId payment)
-  childHandle <- spawnChild shipOrderWorkflowName (shipChildId orderId) (shipOrderWorkflow orderId)
+  childHandle <- spawnChild shipOrderWorkflowName childId (shipOrderWorkflow orderId)
   awaitChild childHandle
 
 -- | The @ship-order@ child workflow: a one-step workflow that produces a

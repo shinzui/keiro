@@ -63,7 +63,6 @@ module Keiro.Dsl.Workspace
     LineMap (..),
     resolveWorkspaceLine,
     composeWorkspace,
-    oneMemberWorkspace,
     oneMemberParsedWorkspace,
     oneMemberParsedDocumentWorkspace,
     emptyWorkspaceBaseline,
@@ -76,7 +75,6 @@ module Keiro.Dsl.Workspace
     WorkspaceLocation (..),
     WorkspaceFile (..),
     WorkspaceFailure (..),
-    deprecatedWorkspaceLanguageDiagnostics,
     renderWorkspaceDiagnostic,
     renderWorkspaceFailure,
     workspaceDisplayPath,
@@ -120,7 +118,7 @@ import Keiro.Dsl.SourceIndex
     repathSemanticSourceIndex,
     unionSemanticSourceIndexes,
   )
-import Keiro.Dsl.Validate (Diagnostic (..), DiagnosticCode (..), Severity (..), deprecatedLanguageDiagnostics, nodeIdentity, validateService)
+import Keiro.Dsl.Validate (Diagnostic (..), DiagnosticCode (..), Severity (..), nodeIdentity, validateService)
 import Numeric.Natural (Natural)
 import System.Directory (doesFileExist)
 import System.FilePath (takeBaseName, takeDirectory, takeFileName, (</>))
@@ -712,14 +710,6 @@ resolveWorkspaceLine workspace n
           n <= high
         ]
 
--- | A single @.keiro@ file as a one-member workspace. The identity is the
--- file's base name, the merged spec is the spec itself, and the line map is the
--- identity, so @checkWorkspace (oneMemberWorkspace fp spec)@ yields exactly
--- @validateSpec spec@ attributed to @fp@. Downstream plans use this as the
--- uniform input type for single-file inputs.
-oneMemberWorkspace :: FilePath -> Spec -> WorkspaceSpec
-oneMemberWorkspace path spec = oneMemberParsedWorkspace path (ParsedSource (DeclaredLanguage noLoc) spec)
-
 -- | Preserve provenance when adapting one parsed source to workspace consumers.
 oneMemberParsedWorkspace :: FilePath -> ParsedSource -> WorkspaceSpec
 oneMemberParsedWorkspace path parsedSource =
@@ -801,19 +791,6 @@ emptyWorkspaceBaseline workspace =
 checkedWorkspace :: WorkspaceSpec -> CheckedService
 checkedWorkspace workspace =
   checkedServiceForContract ((.languageContract) workspace) ((.mergedSpec) workspace)
-
-deprecatedWorkspaceLanguageDiagnostics :: WorkspaceSpec -> [WorkspaceDiagnostic]
-deprecatedWorkspaceLanguageDiagnostics workspace =
-  [ WorkspaceDiagnostic
-      { locations = WorkspaceLocation (WorkspaceMemberFile ((.path) member)) line "" :| [],
-        severity = Warning,
-        code = DeprecatedLanguageVersion,
-        sourceLanguageCause = Nothing,
-        message
-      }
-  | member <- (.members) workspace,
-    Diagnostic {line, message} <- deprecatedLanguageDiagnostics ((.sourceLanguage) member)
-  ]
 
 -- | Validate a composed workspace. This runs the /existing/ whole-spec
 -- validator over the merged spec once and maps each diagnostic's line back
@@ -1610,8 +1587,6 @@ instance HasLocs PublisherNode
 instance HasLocs ReadModelNode
 
 instance HasLocs QueryFreshnessNode
-
-instance HasLocs ReadModelSupply
 
 instance HasLocs ReadModelQueryTypes
 

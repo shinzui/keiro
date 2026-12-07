@@ -174,9 +174,6 @@ module Keiro.Projection.Catalog
     UnmanagedAsyncProjection,
     unmanagedAsyncProjection,
     getUnmanagedAsyncProjection,
-    UnmanagedReadModel,
-    unmanagedReadModel,
-    getUnmanagedReadModel,
   )
 where
 
@@ -3733,13 +3730,3 @@ unmanagedAsyncProjection = UnmanagedAsyncProjection
 
 getUnmanagedAsyncProjection :: UnmanagedAsyncProjection -> AsyncProjection
 getUnmanagedAsyncProjection (UnmanagedAsyncProjection projection) = projection
-
-newtype UnmanagedReadModel q r
-  = UnmanagedReadModel (ReadModel q r)
-
--- | Mark a legacy read model as outside catalog validation.
-unmanagedReadModel :: ReadModel q r -> UnmanagedReadModel q r
-unmanagedReadModel = UnmanagedReadModel
-
-getUnmanagedReadModel :: UnmanagedReadModel q r -> ReadModel q r
-getUnmanagedReadModel (UnmanagedReadModel model) = model

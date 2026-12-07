@@ -52,9 +52,10 @@ import Keiro.Projection.Catalog.Operations qualified as CatalogOperations
 import Keiro.Snapshot.Schema qualified as Snapshot
 import Keiro.Test.Postgres
 import Keiro.Timer qualified as Timer
-import Keiro.Workflow (WorkflowId (..), WorkflowJournalEvent (..), WorkflowName (..), appendJournalEntry, continueAsNew, runWorkflow)
+import Keiro.Workflow (WorkflowId, WorkflowJournalEvent (..), WorkflowName, appendJournalEntry, continueAsNew, runWorkflow)
 import Keiro.Workflow.Inspection qualified as Inspection
 import Keiro.Workflow.Resume (defaultWorkflowResumeOptions)
+import Keiro.Workflow.Types qualified as Identity
 import Kiroku.Store.Append (appendToStream)
 import Kiroku.Store.Connection
 import Kiroku.Store.Effect (runStoreIO)
@@ -394,7 +395,7 @@ spec fixture = do
         seedInspection store
         now <- getCurrentTime
         forM_ ["wf-2", "wf-3"] $ \wid ->
-          runStoreIO store (appendJournalEntry (WorkflowName "approval") (WorkflowId wid) (StepRecorded "received" Null now)) >>= either (fail . show) pure
+          runStoreIO store (appendJournalEntry (requireWorkflowName "approval") (requireWorkflowId wid) (StepRecorded "received" Null now)) >>= either (fail . show) pure
         app <- opsApplication defaultOpsHttpConfig hooks store
         let pages cursor = do
               response <- call app methodGet ("/wf/inspect/list?limit=1" <> maybe "" ("&after=" <>) cursor) ""
@@ -416,10 +417,10 @@ spec fixture = do
         assertError malformed status400 "invalid_cursor"
         oversized <- call app methodGet "/wf/inspect/list?limit=501" ""
         assertError oversized status400 "invalid_page_size"
-        runStoreIO store (appendJournalEntry (WorkflowName "approval") (WorkflowId "wf-1") (StepRecorded "second" Null now)) >>= either (fail . show) pure
+        runStoreIO store (appendJournalEntry (requireWorkflowName "approval") (requireWorkflowId "wf-1") (StepRecorded "second" Null now)) >>= either (fail . show) pure
         first <- call app methodGet "/wf/inspect/steps/approval/wf-1?limit=1" ""
         token <- case field "next_cursor" (body first) of Just (String value) -> pure value; _ -> fail "missing step cursor"
-        _ <- runStoreIO store (runWorkflow (WorkflowName "approval") (WorkflowId "wf-1") (continueAsNew () >> pure ())) >>= either (fail . show) pure
+        _ <- runStoreIO store (runWorkflow (requireWorkflowName "approval") (requireWorkflowId "wf-1") (continueAsNew () >> pure ())) >>= either (fail . show) pure
         rotated <- call app methodGet ("/wf/inspect/steps/approval/wf-1?after=" <> token) ""
         assertError rotated status409 "cursor_generation_mismatch"
         freshHeader <- call app methodGet "/wf/inspect/header/approval/wf-1" ""
@@ -1011,7 +1012,7 @@ seedInspection store = do
           ]
       )
       >>= either (fail . show) pure
-  runStoreIO store (appendJournalEntry (WorkflowName "approval") (WorkflowId "wf-1") (StepRecorded "received" Null now)) >>= either (fail . show) pure
+  runStoreIO store (appendJournalEntry (requireWorkflowName "approval") (requireWorkflowId "wf-1") (StepRecorded "received" Null now)) >>= either (fail . show) pure
   let timer = Timer.TimerRequest (Timer.TimerId UUID.nil) "billing" "invoice-1" (addUTCTime (-60) now) Null Nothing
   runStoreIO store (runTransaction (Timer.scheduleTimerTx timer)) >>= either (fail . show) pure
   let job = Job {jobName = "http_test", jobQueue = queueRef "http_test", jobCodec = aesonJobCodec, jobOrdering = Unordered, jobPolicy = defaultRetryPolicy} :: Job Value
@@ -1021,3 +1022,9 @@ seedInspection store = do
     _ <- runJobOnce 1 job (\_ -> pure (Dead "test poison"))
     pure ()
   either (fail . show) pure result
+
+requireWorkflowName :: Text.Text -> Identity.WorkflowName
+requireWorkflowName = either (error . show) (\checked -> checked) . Identity.mkWorkflowDefinitionName
+
+requireWorkflowId :: Text.Text -> Identity.WorkflowId
+requireWorkflowId = either (error . show) (\checked -> checked) . Identity.mkWorkflowId

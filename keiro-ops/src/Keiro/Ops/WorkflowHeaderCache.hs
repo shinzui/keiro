@@ -20,9 +20,8 @@ import Data.Text.Encoding qualified as Text
 import Hasql.Pool qualified as Pool
 import Keiro.Ops.Env (OpsEnv (..))
 import Keiro.Ops.Render
-import Keiro.Ops.Workflow (WorkflowRef (..), headerOutcome)
+import Keiro.Ops.Workflow (WorkflowRef (..), headerOutcome, validateWorkflowRef)
 import Keiro.Workflow.Instance qualified as Instance
-import Keiro.Workflow.Types (WorkflowId (..), WorkflowName (..))
 import Kiroku.Store.Connection (KirokuStore (..))
 import Kiroku.Store.Error (mapGenericUsageError)
 
@@ -59,32 +58,34 @@ workflowHeaderCacheUsage cache = do
   pure (Map.size known, bytes)
 
 runHeaderCached :: WorkflowHeaderCache -> OpsEnv -> WorkflowRef -> IO (OpsOutcome, Maybe ByteString)
-runHeaderCached cache env ref = do
-  Entries known _ _ <- readIORef cache.entries
-  let view = (ref.workflowName, ref.workflowId)
-      previous = Map.lookup view known
-      key = case previous of Just (Entry image _ _ _) -> Just image; Nothing -> Nothing
-      forget = atomicModifyIORef' cache.entries (\entries -> (remove view entries, ()))
-      failure code message = forget >> pure (InspectionFailed code message, Nothing)
-  observed <- Pool.use env.store.pool (Instance.lookupInstanceConditionalSession cache.imageLimit key (WorkflowName ref.workflowName) (WorkflowId ref.workflowId))
-  case observed of
-    Left err -> forget >> pure (Failed (Text.pack (show (mapGenericUsageError err))), Nothing)
-    Right Nothing -> forget >> pure (headerOutcome ref Nothing, Nothing)
-    Right (Just Instance.HeaderImageTooLarge) -> failure "inspection_result_too_large" "workflow header image exceeds the host limit"
-    Right (Just Instance.HeaderUnchanged) -> case previous of
-      Just (Entry _ result body _) -> pure (Succeeded result, Just body)
-      Nothing -> failure "inspection_header_inconsistent" "header comparison returned no initial image"
-    Right (Just (Instance.HeaderChanged image row)) -> case headerOutcome ref (Just row) of
-      Succeeded result -> do
-        encoded <- cache.encode result.jsonValue
-        case encoded of
-          Nothing -> failure "inspection_result_too_large" "encoded result exceeds the host limit; narrow the read"
-          Just body -> do
-            let charge = 4096 + toInteger (ByteString.length (Text.encodeUtf8 ref.workflowName)) + toInteger (ByteString.length (Text.encodeUtf8 ref.workflowId)) + 3 * toInteger (Instance.workflowHeaderKeyBytes image) + 6 * toInteger (ByteString.length body)
-                entry = Entry image result body charge
-            atomicModifyIORef' cache.entries (\entries -> (insert view entry entries, ()))
-            pure (Succeeded result, Just body)
-      outcome -> forget >> pure (outcome, Nothing)
+runHeaderCached cache env ref = case validateWorkflowRef ref of
+  Left (code, message) -> pure (InspectionFailed code message, Nothing)
+  Right (name, identifier) -> do
+    Entries known _ _ <- readIORef cache.entries
+    let view = (ref.workflowName, ref.workflowId)
+        previous = Map.lookup view known
+        key = case previous of Just (Entry image _ _ _) -> Just image; Nothing -> Nothing
+        forget = atomicModifyIORef' cache.entries (\entries -> (remove view entries, ()))
+        failure code message = forget >> pure (InspectionFailed code message, Nothing)
+    observed <- Pool.use env.store.pool (Instance.lookupInstanceConditionalSession cache.imageLimit key name identifier)
+    case observed of
+      Left err -> forget >> pure (Failed (Text.pack (show (mapGenericUsageError err))), Nothing)
+      Right Nothing -> forget >> pure (headerOutcome ref Nothing, Nothing)
+      Right (Just Instance.HeaderImageTooLarge) -> failure "inspection_result_too_large" "workflow header image exceeds the host limit"
+      Right (Just Instance.HeaderUnchanged) -> case previous of
+        Just (Entry _ result body _) -> pure (Succeeded result, Just body)
+        Nothing -> failure "inspection_header_inconsistent" "header comparison returned no initial image"
+      Right (Just (Instance.HeaderChanged image row)) -> case headerOutcome ref (Just row) of
+        Succeeded result -> do
+          encoded <- cache.encode result.jsonValue
+          case encoded of
+            Nothing -> failure "inspection_result_too_large" "encoded result exceeds the host limit; narrow the read"
+            Just body -> do
+              let charge = 4096 + toInteger (ByteString.length (Text.encodeUtf8 ref.workflowName)) + toInteger (ByteString.length (Text.encodeUtf8 ref.workflowId)) + 3 * toInteger (Instance.workflowHeaderKeyBytes image) + 6 * toInteger (ByteString.length body)
+                  entry = Entry image result body charge
+              atomicModifyIORef' cache.entries (\entries -> (insert view entry entries, ()))
+              pure (Succeeded result, Just body)
+        outcome -> forget >> pure (outcome, Nothing)
 
 remove :: View -> Entries -> Entries
 remove view (Entries known order bytes) = case Map.lookup view known of

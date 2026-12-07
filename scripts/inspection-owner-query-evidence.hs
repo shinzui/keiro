@@ -3,6 +3,7 @@
 
 -- Actual supported detail-page statements on durable disposable clones. The
 -- optional page indexes are experimental until their write cost is measured.
+
 import Control.Exception (bracket)
 import Control.Monad (forM_)
 import Data.Aeson (Value, object, (.=))
@@ -21,7 +22,8 @@ import Hasql.Statement qualified as Statement
 import Keiro.Inspection.Cursor
 import Keiro.Test.Postgres
 import Keiro.Workflow.Inspection
-import Keiro.Workflow.Types (WorkflowId (..), WorkflowName (..))
+import Keiro.Workflow.Types (WorkflowId, WorkflowName)
+import Keiro.Workflow.Types qualified as Identity
 import Kiroku.Store.Connection
 import Kiroku.Store.Effect (runStoreIO)
 import System.Directory (createDirectoryIfMissing)
@@ -66,8 +68,8 @@ main = do
                     cursorArguments = if label /= "deep" then "" else ",'" <> Text.pack (show deepTime) <> "'::timestamptz,'" <> (if domain == "children" then child <> "','child'" else awakeable <> "'::uuid")
                     arguments = baseArguments <> cursorArguments <> ",21"
                 if domain == "children"
-                  then runStoreIO store (listWorkflowChildrenPage (WorkflowName "owner") (WorkflowId ownerId) query) >>= right >>= right >> pure ()
-                  else runStoreIO store (listWorkflowAwakeablesPage (WorkflowName "owner") (WorkflowId ownerId) query) >>= right >>= right >> pure ()
+                  then runStoreIO store (listWorkflowChildrenPage (requireWorkflowName "owner") (requireWorkflowId ownerId) query) >>= right >>= right >> pure ()
+                  else runStoreIO store (listWorkflowAwakeablesPage (requireWorkflowName "owner") (requireWorkflowId ownerId) query) >>= right >>= right >> pure ()
                 let prefix = if domain == "children" then "SELECT child_id,%" else "SELECT awakeable_id,%"
                 prepared <- use store (Session.statement prefix (Statement.preparable "SELECT name,statement FROM pg_prepared_statements WHERE statement LIKE $1" (E.param (E.nonNullable E.text)) (D.rowList ((,) <$> D.column (D.nonNullable D.text) <*> D.column (D.nonNullable D.text)))))
                 (name, sql) <- case prepared of [entry] -> pure entry; _ -> fail ("expected one detail statement: " <> show prepared)
@@ -89,3 +91,9 @@ right = either (fail . show) pure
 execute :: Text -> Text -> IO ()
 execute url sql = bracket (Connection.acquire (Settings.connectionString url) >>= right) Connection.release $ \connection ->
   Connection.use connection (Session.script sql) >>= right
+
+requireWorkflowName :: Text.Text -> Identity.WorkflowName
+requireWorkflowName = either (error . show) (\checked -> checked) . Identity.mkWorkflowDefinitionName
+
+requireWorkflowId :: Text.Text -> Identity.WorkflowId
+requireWorkflowId = either (error . show) (\checked -> checked) . Identity.mkWorkflowId

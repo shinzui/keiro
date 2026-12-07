@@ -682,13 +682,11 @@ spec = describe "Keiro.Projection.Catalog" $ do
     validResult `shouldSatisfy` isSuccess
     readIORef effects `shouldReturn` 1
 
-  it "labels legacy values as unmanaged without changing their behavior" $ do
+  it "labels hand-written projection handlers as unmanaged" $ do
     map (^. #name) (getUnmanagedInlineProjections (unmanagedInlineProjections [catalogInlineProjection]))
       `shouldBe` ["catalog-inline"]
     getUnmanagedAsyncProjection (unmanagedAsyncProjection catalogAsyncProjection) ^. #name
       `shouldBe` "catalog-async"
-    ReadModel.readModelName (getUnmanagedReadModel (unmanagedReadModel counterReadModel))
-      `shouldBe` "catalog-counter-query"
 
 expectValid :: ProjectionCatalog -> IO ValidatedProjectionCatalog
 expectValid catalog =

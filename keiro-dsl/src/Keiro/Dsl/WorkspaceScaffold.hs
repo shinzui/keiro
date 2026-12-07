@@ -458,7 +458,7 @@ data WorkspaceScaffoldReport = WorkspaceScaffoldReport
 
 -- | Execute a planned whole-workspace scaffold.
 --
--- The shape mirrors 'Keiro.Dsl.ScaffoldRun.executeScaffold' step for step, with
+-- The shape mirrors 'Keiro.Dsl.ScaffoldRun.executeServiceScaffold' step for step, with
 -- three differences that matter:
 --
 --   * Both preflights — stranded golden fixtures and Generated paths lacking the
@@ -796,7 +796,7 @@ ownershipMoves previous current =
 
 -- | Write one module. Generated modules whose bytes already match are left
 -- alone and reported 'Unchanged'; hole modules keep the create-once rule. The
--- single-spec 'Keiro.Dsl.ScaffoldRun.executeScaffold' is untouched, so its report
+-- single-spec 'Keiro.Dsl.ScaffoldRun.executeServiceScaffold' is untouched, so its report
 -- bytes are unaffected.
 writeWorkspaceModule ::
   FilePath ->

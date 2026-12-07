@@ -155,11 +155,6 @@ module Keiro.Dsl.Grammar
     RmScope (..),
     ProjectionDelivery (..),
     QueryFreshnessNode (..),
-    ReadModelSupply (..),
-    legacyReadModelConsistency,
-    legacyReadModelScope,
-    legacyReadModelFeed,
-    legacyReadModelSubscription,
     ReadModelQueryTypes (..),
     ReadModelNode (..),
 
@@ -670,13 +665,9 @@ data Transition = Transition
   }
   deriving stock (Eq, Show, Generic)
 
--- | Exclusive behavior ownership. 'LegacyHoleImplementation' exists only for
--- the frozen version-1 parser and preserves its create-once aggregate-wide
--- transducer. Version 2 produces either generated ownership (the default) or
--- an explicit per-transition Hole implementation.
+-- | Behavior comes from the DSL clauses or from an explicit transition Hole.
 data TransitionImplementation
-  = LegacyHoleImplementation
-  | GeneratedImplementation
+  = GeneratedImplementation
   | HoleImplementation
   deriving stock (Eq, Ord, Show, Generic)
 
@@ -1388,19 +1379,6 @@ data QueryFreshnessNode
   | FreshnessWaitForHead !RmScope
   deriving stock (Eq, Show, Generic)
 
--- | How a read model finds its projection supply. Released Languages 1-4 keep
--- their original clauses here as source provenance; candidate Language 5
--- derives delivery and cursor identity from the validated projection owner.
-data ReadModelSupply
-  = LegacyReadModelSupply
-      { legacyConsistency :: !Consistency,
-        legacyScope :: !(Maybe RmScope),
-        legacyFeed :: !RmFeed,
-        legacySubscription :: !(Maybe Text)
-      }
-  | OwnerDerivedSupply
-  deriving stock (Eq, Show, Generic)
-
 -- | The two type parameters of the generated @ReadModel q r@ API. The pair is
 -- atomic because accepting only one side could not be lowered completely.
 data ReadModelQueryTypes = ReadModelQueryTypes
@@ -1421,7 +1399,6 @@ data ReadModelNode = ReadModelNode
     version :: !Int,
     shape :: !Text,
     freshness :: !QueryFreshnessNode,
-    supply :: !ReadModelSupply,
     group :: !(Maybe Name),
     observedTargets :: ![Name],
     backingTarget :: !(Maybe Name),
@@ -1429,26 +1406,6 @@ data ReadModelNode = ReadModelNode
     loc :: !Loc
   }
   deriving stock (Eq, Show, Generic)
-
-legacyReadModelConsistency :: ReadModelNode -> Maybe Consistency
-legacyReadModelConsistency readModel = case (.supply) readModel of
-  LegacyReadModelSupply {legacyConsistency} -> Just legacyConsistency
-  OwnerDerivedSupply -> Nothing
-
-legacyReadModelScope :: ReadModelNode -> Maybe RmScope
-legacyReadModelScope readModel = case (.supply) readModel of
-  LegacyReadModelSupply {legacyScope} -> legacyScope
-  OwnerDerivedSupply -> Nothing
-
-legacyReadModelFeed :: ReadModelNode -> Maybe RmFeed
-legacyReadModelFeed readModel = case (.supply) readModel of
-  LegacyReadModelSupply {legacyFeed} -> Just legacyFeed
-  OwnerDerivedSupply -> Nothing
-
-legacyReadModelSubscription :: ReadModelNode -> Maybe Text
-legacyReadModelSubscription readModel = case (.supply) readModel of
-  LegacyReadModelSupply {legacySubscription} -> legacySubscription
-  OwnerDerivedSupply -> Nothing
 
 -- | Destructive preparation clears a target; preserve retains brownfield rows
 -- for an application-owned reconciliation adapter.

@@ -28,7 +28,7 @@ import Data.Text qualified as T
 import Keiro.Codec.IdDomain
 import Keiro.Dsl.Grammar (ContractEvent (..), ContractField (..), ContractNode (..), ContractScalarType (..), IdDecl (..), Node (..), Spec (..), contractScalar)
 import Keiro.Dsl.LanguageVersion (RuntimeCapability (..), runtimeProfileHasCapability)
-import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..), checkedLanguageContract, checkedSpec)
+import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract, checkedLanguageContract, checkedSpec, runtimeProfile)
 
 -- | Versions 1 and 2 intentionally return 'Nothing': their generated IDs
 -- admitted arbitrary text. Runtime-semantics generation 2 is the first
@@ -36,13 +36,13 @@ import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..
 -- declaration select the wider frozen v5-or-v7 policy.
 idDomainContractFor :: EffectiveLanguageContract -> Text -> Maybe IdDomainContract
 idDomainContractFor languageContract prefix
-  | runtimeProfileHasCapability ((.runtimeProfile) languageContract) GeneratedIdDomainTypeIdV7 =
+  | runtimeProfileHasCapability (runtimeProfile languageContract) GeneratedIdDomainTypeIdV7 =
       Just (typeIdV7Domain prefix)
   | otherwise = Nothing
 
 idDomainContractForAdmission :: EffectiveLanguageContract -> IdAdmission -> Text -> Maybe IdDomainContract
 idDomainContractForAdmission languageContract admission prefix
-  | runtimeProfileHasCapability ((.runtimeProfile) languageContract) GeneratedIdDomainTypeIdV7 =
+  | runtimeProfileHasCapability (runtimeProfile languageContract) GeneratedIdDomainTypeIdV7 =
       Just (contractForAdmission admission prefix)
   | otherwise = Nothing
 
@@ -54,12 +54,12 @@ idDomainContractForDeclaration languageContract declaration =
 -- in runtime semantics 3. Aggregate IDs retain the independent selector above.
 contractIdDomainContractFor :: EffectiveLanguageContract -> Text -> Maybe IdDomainContract
 contractIdDomainContractFor languageContract prefix
-  | runtimeProfileHasCapability ((.runtimeProfile) languageContract) ContractIdDomainTypeIdV7 = Just (typeIdV7Domain prefix)
+  | runtimeProfileHasCapability (runtimeProfile languageContract) ContractIdDomainTypeIdV7 = Just (typeIdV7Domain prefix)
   | otherwise = Nothing
 
 contractIdDomainContractForAdmission :: EffectiveLanguageContract -> IdAdmission -> Text -> Maybe IdDomainContract
 contractIdDomainContractForAdmission languageContract admission prefix
-  | runtimeProfileHasCapability ((.runtimeProfile) languageContract) ContractIdDomainTypeIdV7 = Just (contractForAdmission admission prefix)
+  | runtimeProfileHasCapability (runtimeProfile languageContract) ContractIdDomainTypeIdV7 = Just (contractForAdmission admission prefix)
   | otherwise = Nothing
 
 contractForAdmission :: IdAdmission -> Text -> IdDomainContract

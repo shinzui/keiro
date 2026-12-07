@@ -206,7 +206,7 @@ import Keiro.Integration.Event
 import Keiro.Outbox.Kafka (KafkaProducerRecord, outboxRowToKafkaRecord)
 import Keiro.Outbox.Types (OutboxRow)
 import Keiro.Prelude
-import Keiro.Workflow.Types (StepName (..), WorkflowId (..), WorkflowName (..))
+import Keiro.Workflow.Types (StepName (..), WorkflowId, WorkflowName, unWorkflowId, unWorkflowName)
 import Kiroku.Store.Observability (KirokuEvent (..))
 import Kiroku.Store.Types (CategoryName (..), StreamName (..), categoryName)
 import "base" Control.Exception (bracket)

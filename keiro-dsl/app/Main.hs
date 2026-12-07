@@ -39,12 +39,12 @@ import Keiro.Dsl.ReplayImpact (renderReplayImpact, replayImpactServices)
 import Keiro.Dsl.RuntimePackage (RuntimePackageName, mkRuntimePackageName)
 import Keiro.Dsl.Scaffold (Context (..), ScaffoldModule (..), codecComparisonBanner, codecComparisonModule)
 import Keiro.Dsl.ScaffoldRun (checkIndexedServiceDiagnostics, executeServiceScaffoldWithRuntimePackageAndMigrations, planIndexedServiceScaffoldWithRuntimePackageAndGoldens, renderRefusals, renderScaffoldReport)
-import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract (..), checkedLanguageContract, checkedSource, checkedSpec, languageContractNotice)
+import Keiro.Dsl.SemanticContract (CheckedService, checkedLanguageContract, checkedSource, checkedSpec, contractLanguageVersion)
 import Keiro.Dsl.Skeleton (skeletonFor)
 import Keiro.Dsl.SourceIndex (ParsedSourceDocument (..), SemanticSourceIndex)
 import Keiro.Dsl.Topology (TopologySourceKind (..), buildServiceTopology, encodeServiceTopology, memberDigest, renderTopologyError)
-import Keiro.Dsl.Validate (Diagnostic (..), DiagnosticCode (..), DiagnosticOrigin (..), Severity (..), deprecatedLanguageDiagnostics, diagnosticCodeText, diagnosticOrigin, minimumLanguageDiagnostics, parseDiagnosticCode, renderDiagnostic, validateService)
-import Keiro.Dsl.Workspace (ContentSource (..), LineMap (..), OwnershipIndex (..), WorkspaceDiagnostic (..), WorkspaceFailure (..), WorkspaceFile (..), WorkspaceLocation (..), WorkspaceManifest (..), WorkspaceMember (..), WorkspaceMemberRef (..), WorkspaceSpec (..), checkWorkspace, checkWorkspaceForService, checkedWorkspace, deprecatedWorkspaceLanguageDiagnostics, emptyWorkspaceBaseline, fileContentSource, isWorkspacePath, loadWorkspace, nodeOwner, oneMemberParsedDocumentWorkspace, parseWorkspaceManifest, renderWorkspaceDiagnostic, renderWorkspaceFailure, renderWorkspaceManifest, workspaceDisplayPath)
+import Keiro.Dsl.Validate (Diagnostic (..), DiagnosticCode (..), DiagnosticOrigin (..), Severity (..), diagnosticCodeText, diagnosticOrigin, minimumLanguageDiagnostics, parseDiagnosticCode, renderDiagnostic, validateService)
+import Keiro.Dsl.Workspace (ContentSource (..), LineMap (..), OwnershipIndex (..), WorkspaceDiagnostic (..), WorkspaceFailure (..), WorkspaceFile (..), WorkspaceLocation (..), WorkspaceManifest (..), WorkspaceMember (..), WorkspaceMemberRef (..), WorkspaceSpec (..), checkWorkspace, checkWorkspaceForService, checkedWorkspace, emptyWorkspaceBaseline, fileContentSource, isWorkspacePath, loadWorkspace, nodeOwner, oneMemberParsedDocumentWorkspace, parseWorkspaceManifest, renderWorkspaceDiagnostic, renderWorkspaceFailure, renderWorkspaceManifest, workspaceDisplayPath)
 import Keiro.Dsl.WorkspaceDiff (WorkspaceChange (..), WorkspaceMeta (..), diffWorkspaces, renderWorkspaceFinding, workspaceDiffReportWithImpacts)
 import Keiro.Dsl.WorkspaceScaffold (WorkspacePlan (..), executeWorkspaceScaffoldWithMigrations, planWorkspaceScaffoldWithRuntimePackageAndGoldens, renderWorkspaceScaffoldReport)
 import Numeric.Natural (Natural)
@@ -393,19 +393,6 @@ behaviorFormatOpt =
     parseFormat "json" = Right BehaviorJson
     parseFormat other = Left ("unsupported behavior obligation format: " <> other <> " (expected text or json)")
 
-emitLanguageContractNotice :: FilePath -> T.Text -> CheckedService -> IO ()
-emitLanguageContractNotice subject sourceFormSummary service =
-  mapM_
-    (TIO.hPutStrLn stderr)
-    (languageContractNotice subject sourceFormSummary (checkedLanguageContract service))
-
-emitWorkspaceLanguageContractNotice :: FilePath -> WorkspaceSpec -> IO ()
-emitWorkspaceLanguageContractNotice subject workspace =
-  emitLanguageContractNotice subject (workspaceSourceFormSummary workspace) (checkedWorkspace workspace)
-
-workspaceSourceFormSummary :: WorkspaceSpec -> T.Text
-workspaceSourceFormSummary _ = "workspace"
-
 minimumWorkspaceLanguageDiagnostics :: LanguageVersion -> WorkspaceSpec -> [WorkspaceDiagnostic]
 minimumWorkspaceLanguageDiagnostics floorVersion workspace
   | effectiveVersion >= floorVersion = []
@@ -437,7 +424,7 @@ minimumWorkspaceLanguageDiagnostics floorVersion workspace
           }
       ]
   where
-    effectiveVersion = (.contractLanguageVersion) (checkedLanguageContract (checkedWorkspace workspace))
+    effectiveVersion = contractLanguageVersion (checkedLanguageContract (checkedWorkspace workspace))
     sourceLanguageLine DeclaredLanguage {languageVersionLoc = Loc lineNumber} = lineNumber
 
 deniesWarningCode :: CheckOptions -> DiagnosticCode -> Bool
@@ -590,7 +577,6 @@ run (Parse fp) = do
       hPutStrLn stderr (T.unpack (renderParseFailure failure))
       exitFailure
     Right ParsedSourceDocument {parsedSource = parsedSource} -> do
-      mapM_ (TIO.hPutStrLn stderr . renderDiagnostic fp) (deprecatedLanguageDiagnostics ((.sourceLanguage) parsedSource))
       TIO.putStrLn (renderSource parsedSource)
 run (Check fp options) = do
   input <- TIO.readFile fp
@@ -608,9 +594,8 @@ run (Check fp options) = do
       let service = checkedSource parsedSource
           spec = checkedSpec service
           floorDiags = maybe [] (\floorVersion -> minimumLanguageDiagnostics floorVersion ((.sourceLanguage) parsedSource)) ((.checkMinLanguage) options)
-          semanticDiags = floorDiags <> deprecatedLanguageDiagnostics ((.sourceLanguage) parsedSource) <> checkIndexedServiceDiagnostics Nothing sourceIndex (mkContext Nothing False spec) service
+          semanticDiags = floorDiags <> checkIndexedServiceDiagnostics Nothing sourceIndex (mkContext Nothing False spec) service
           semanticFailed = any ((== Error) . (.severity)) semanticDiags
-      emitLanguageContractNotice fp (sourceFormText ((.sourceLanguage) parsedSource)) service
       mapM_ (TIO.hPutStrLn stderr . renderDiagnostic fp) semanticDiags
       -- Coverage is part of this invocation's diagnostic surface, not a
       -- success-path artifact: its findings must reach the deny policy, the exit
@@ -643,16 +628,15 @@ run (Scaffold fp out cliRoot cliRuntimePackage cliCollocate forceGeneratedOverwr
     Right ParsedSourceDocument {parsedSource = parsedSource, sourceIndex = sourceIndex} -> do
       let service = checkedSource parsedSource
           spec = checkedSpec service
-      emitLanguageContractNotice fp (sourceFormText ((.sourceLanguage) parsedSource)) service
       -- Validation gate: never scaffold an invalid spec. Abort on any
       -- error-severity diagnostic before writing a single module.
-      let diags = deprecatedLanguageDiagnostics ((.sourceLanguage) parsedSource) <> validateService service
+      let diags = validateService service
       mapM_ (TIO.hPutStrLn stderr . renderDiagnostic fp) diags
       when (any ((== Error) . (.severity)) diags) exitFailure
       let ctx = mkContext cliRoot cliCollocate spec
           goldenRoot = fromMaybe (takeDirectory fp </> "golden-payloads") cliGoldens
       goldens <- loadGoldenPayloads goldenRoot spec
-      case (planIndexedServiceScaffoldWithRuntimePackageAndGoldens goldens cliRuntimePackage sourceIndex ctx service, traverse (\(name, _) -> codecComparisonModule ctx spec (T.pack name)) comparisonRequest) of
+      case (planIndexedServiceScaffoldWithRuntimePackageAndGoldens goldens cliRuntimePackage sourceIndex ctx service, traverse (\(name, _) -> codecComparisonModule ctx service (T.pack name)) comparisonRequest) of
         (Left refusals, _) -> do
           mapM_ (TIO.hPutStrLn stderr) (renderRefusals refusals)
           exitFailure
@@ -681,11 +665,10 @@ run (Inspect fp InspectionJson) = do
   case parseSourceDocument fp input of
     Left failure -> hPutStrLn stderr (T.unpack (renderParseFailure failure)) >> exitFailure
     Right ParsedSourceDocument {parsedSource = parsedSource} -> do
-      mapM_ (TIO.hPutStrLn stderr . renderDiagnostic fp) (deprecatedLanguageDiagnostics ((.sourceLanguage) parsedSource))
       TLIO.putStrLn
         (AesonText.encodeToLazyText (sourceInspection fp ((.sourceLanguage) parsedSource) (checkedSource parsedSource)))
 run (Topology fp TopologyJson checkFile) = case checkFile of
-  Nothing -> renderTopology True fp >>= either refuse BS.putStr
+  Nothing -> renderTopology fp >>= either refuse BS.putStr
   Just committed -> checkTopology fp committed
   where
     refuse diagnostics = mapM_ (TIO.hPutStrLn stderr) diagnostics >> exitFailure
@@ -696,7 +679,7 @@ run (BehaviorObligations fp format) = do
     Right ParsedSourceDocument {parsedSource = parsedSource, sourceIndex = sourceIndex} -> do
       let service = checkedSource parsedSource
           spec = checkedSpec service
-          diagnostics = deprecatedLanguageDiagnostics ((.sourceLanguage) parsedSource) <> validateService service
+          diagnostics = validateService service
       mapM_ (TIO.hPutStrLn stderr . renderDiagnostic fp) diagnostics
       if any ((== Error) . (.severity)) diagnostics
         then exitFailure
@@ -726,15 +709,10 @@ run (Diff fp ref emitGoldensRoot replayImpactOut gatedSurfaces explain reportOut
                 ) -> do
                 let oldService = checkedSource oldSource
                     newService = checkedSource newSource
-                    oldSpec = checkedSpec oldService
-                    newSpec = checkedSpec newService
-                emitLanguageContractNotice fp (sourceFormText ((.sourceLanguage) newSource)) newService
-                mapM_ (TIO.hPutStrLn stderr . renderDiagnostic (ref <> ":" <> relPath)) (deprecatedLanguageDiagnostics ((.sourceLanguage) oldSource))
-                mapM_ (TIO.hPutStrLn stderr . renderDiagnostic fp) (deprecatedLanguageDiagnostics ((.sourceLanguage) newSource))
                 case (,) <$> diffSources oldSource newSource <*> replayImpactServices oldService newService of
                   Left surfaceError -> TIO.hPutStrLn stderr (renderFoldSurfaceError surfaceError) >> exitFailure
                   Right (changes, impact) -> do
-                    written <- maybe (pure []) (\root -> emitGoldenPayloads root oldSpec newSpec) emitGoldensRoot
+                    written <- maybe (pure []) (\root -> emitGoldenPayloads root oldService newService) emitGoldensRoot
                     mapM_ (putStrLn . ("golden: wrote synthesized weak stand-in " <>)) written
                     let effectiveGate = gateWith gatedSurfaces
                         semanticImpact = CheckedDiff.mappedSemanticImpactForServices oldService newService
@@ -747,7 +725,7 @@ run (Diff fp ref emitGoldensRoot replayImpactOut gatedSurfaces explain reportOut
                     TIO.putStrLn (renderReplayImpact impact)
                     mapM_ (`Aeson.encodeFile` impact) replayImpactOut
                     mapM_ (\path -> Aeson.encodeFile path (diffReportWithImpacts effectiveGate changes semanticImpact coordination)) reportOut
-                    coverageOk <- runDiffCoverage fp (T.pack ref) oldSpec newSpec coverageOptions
+                    coverageOk <- runDiffCoverage fp (T.pack ref) oldService newService coverageOptions
                     let deniedWarningCodes = deniedDiffWarningCodes denyCodes changes
                     emitDeniedDiffSummary deniedWarningCodes
                     if any (gatedBreaking effectiveGate) changes || any ((== CoordinationBreaking) . (.severity)) coordination || not coverageOk || not (null deniedWarningCodes) then exitFailure else pure ()
@@ -783,7 +761,6 @@ runWorkspaceInspect fp InspectionJson = do
       mapM_ (TIO.hPutStrLn stderr) (renderWorkspaceFailure fp failure)
       exitFailure
     Right workspace -> do
-      mapM_ (TIO.hPutStrLn stderr . renderWorkspaceDiagnostic fp) (deprecatedWorkspaceLanguageDiagnostics workspace)
       TLIO.putStrLn
         ( AesonText.encodeToLazyText
             ( Aeson.object
@@ -811,16 +788,14 @@ runWorkspaceInspect fp InspectionJson = do
 -- carries the rendered diagnostics that refuse the export. The @topology@
 -- command, @scaffold --topology-out@ and @topology --check@ all call this, so
 -- the three cannot disagree on the bytes.
-renderTopology :: Bool -> FilePath -> IO (Either [T.Text] BS.ByteString)
-renderTopology reportDeprecations fp
+renderTopology :: FilePath -> IO (Either [T.Text] BS.ByteString)
+renderTopology fp
   | isWorkspacePath fp = do
       (source, recorded) <- digestingContentSource (takeDirectory fp)
       loaded <- loadWorkspace source fp
       case loaded of
         Left failure -> pure (Left (renderWorkspaceFailure fp failure))
         Right workspace -> do
-          when reportDeprecations $
-            mapM_ (TIO.hPutStrLn stderr . renderWorkspaceDiagnostic fp) (deprecatedWorkspaceLanguageDiagnostics workspace)
           -- The whole-service validation `check` runs on a workspace.
           let diagnostics = checkWorkspace workspace
           if any ((== Error) . (.severity)) diagnostics
@@ -845,8 +820,6 @@ renderTopology reportDeprecations fp
         Right input -> case parseSourceDocument fp input of
           Left failure -> pure (Left [renderParseFailure failure])
           Right document@ParsedSourceDocument {parsedSource = parsedSource, sourceIndex = sourceIndex} -> do
-            when reportDeprecations $
-              mapM_ (TIO.hPutStrLn stderr . renderDiagnostic fp) (deprecatedLanguageDiagnostics ((.sourceLanguage) parsedSource))
             let service = checkedSource parsedSource
                 diagnostics = checkIndexedServiceDiagnostics Nothing sourceIndex (mkContext Nothing False (checkedSpec service)) service
             pure $
@@ -892,7 +865,7 @@ checkTopology fp committedPath = do
   committedRead <- try (BS.readFile committedPath) :: IO (Either IOException BS.ByteString)
   committedBytes <- either (const unreadable) pure committedRead
   committed <- maybe unreadable pure (topologySummary committedBytes)
-  rendered <- renderTopology True fp
+  rendered <- renderTopology fp
   currentBytes <- case rendered of
     Left diagnostics -> mapM_ (TIO.hPutStrLn stderr) diagnostics >> exitFailure
     Right bytes -> pure bytes
@@ -1018,7 +991,7 @@ prepareTopologyOut fp out inputs plannedModules (Just exportPath) = do
   let temporary = exportPath <> ".keiro-dsl-tmp"
   temporaryExists <- doesPathExist temporary
   when temporaryExists (cannotWrite ("its temporary file " <> temporary <> " already exists"))
-  rendered <- renderTopology False fp
+  rendered <- renderTopology fp
   bytes <- case rendered of
     Left diagnostics -> mapM_ (TIO.hPutStrLn stderr) diagnostics >> exitFailure
     Right bytes -> pure bytes
@@ -1065,7 +1038,7 @@ runWorkspaceBehaviorObligations fp format = do
   case loaded of
     Left failure -> mapM_ (TIO.hPutStrLn stderr) (renderWorkspaceFailure fp failure) >> exitFailure
     Right workspace -> do
-      let diagnostics = deprecatedWorkspaceLanguageDiagnostics workspace <> checkWorkspace workspace
+      let diagnostics = checkWorkspace workspace
       mapM_ (TIO.hPutStrLn stderr . renderWorkspaceDiagnostic fp) diagnostics
       if any ((== Error) . (.severity)) diagnostics
         then exitFailure
@@ -1155,10 +1128,9 @@ runWorkspaceCheck fp options = do
     Right workspace -> do
       let service = checkedWorkspace workspace
           floorDiags = maybe [] (\floorVersion -> minimumWorkspaceLanguageDiagnostics floorVersion workspace) ((.checkMinLanguage) options)
-          semanticDiags = floorDiags <> deprecatedWorkspaceLanguageDiagnostics workspace <> checkWorkspaceForService workspace service
+          semanticDiags = floorDiags <> checkWorkspaceForService workspace service
           spec = checkedSpec service
           semanticFailed = any ((== Error) . (.severity)) semanticDiags
-      emitWorkspaceLanguageContractNotice fp workspace
       mapM_ (TIO.hPutStrLn stderr . renderWorkspaceDiagnostic fp) semanticDiags
       -- Same contract as the single-spec path: coverage findings are gated
       -- diagnostics, not success-path output. See `run (Check …)` above.
@@ -1213,13 +1185,13 @@ runWorkspaceScaffold fp out cliRoot cliRuntimePackage cliCollocate forceGenerate
       mapM_ (TIO.hPutStrLn stderr) (renderWorkspaceFailure fp failure)
       exitFailure
     Right workspace -> do
-      emitWorkspaceLanguageContractNotice fp workspace
       -- Validation gate: never scaffold an invalid service. Abort on any
       -- error-severity diagnostic before writing a single module.
-      let diags = deprecatedWorkspaceLanguageDiagnostics workspace <> checkWorkspace workspace
+      let diags = checkWorkspace workspace
       mapM_ (TIO.hPutStrLn stderr . renderWorkspaceDiagnostic fp) diags
       when (any ((== Error) . (.severity)) diags) exitFailure
-      let spec = checkedSpec (checkedWorkspace workspace)
+      let service = checkedWorkspace workspace
+          spec = checkedSpec service
           ctx = workspaceContext cliRoot cliCollocate workspace
           effectiveRuntimePackage = case cliRuntimePackage of
             Just packageName -> Just packageName
@@ -1227,7 +1199,7 @@ runWorkspaceScaffold fp out cliRoot cliRuntimePackage cliCollocate forceGenerate
           goldenRoot = fromMaybe (takeDirectory fp </> "golden-payloads") cliGoldens
       goldens <- loadGoldenPayloads goldenRoot spec
       case ( planWorkspaceScaffoldWithRuntimePackageAndGoldens goldens effectiveRuntimePackage goldenRoot ctx workspace,
-             traverse (\(name, _) -> codecComparisonModule ctx spec (T.pack name)) comparisonRequest
+             traverse (\(name, _) -> codecComparisonModule ctx service (T.pack name)) comparisonRequest
            ) of
         (Left refusals, _) -> do
           mapM_ (TIO.hPutStrLn stderr) (renderRefusals refusals)
@@ -1289,8 +1261,6 @@ runWorkspaceDiff fp ref emitGoldensRoot replayImpactOut gatedSurfaces explain re
           case newLoaded of
             Left failure -> printWorkspaceFailure fp failure
             Right newWorkspace -> do
-              emitWorkspaceLanguageContractNotice fp newWorkspace
-              mapM_ (TIO.hPutStrLn stderr . renderWorkspaceDiagnostic fp) (deprecatedWorkspaceLanguageDiagnostics newWorkspace)
               currentManifestText <- TIO.readFile fp
               case parseWorkspaceManifest fp currentManifestText of
                 Left err -> hPutStrLn stderr (T.unpack err) >> exitFailure
@@ -1310,7 +1280,6 @@ runWorkspaceDiff fp ref emitGoldensRoot replayImpactOut gatedSurfaces explain re
                         hPutStrLn stderr "workspace adoption baseline could not be composed; commit the workspace manifest before diffing across it, or fix the member files at the old revision"
                       exitFailure
                     Right oldWorkspace -> do
-                      mapM_ (TIO.hPutStrLn stderr . renderWorkspaceDiagnostic (ref <> ":" <> fp)) (deprecatedWorkspaceLanguageDiagnostics oldWorkspace)
                       when adoptionBaseline $
                         putStrLn
                           ( "workspace adoption baseline: "
@@ -1322,13 +1291,11 @@ runWorkspaceDiff fp ref emitGoldensRoot replayImpactOut gatedSurfaces explain re
                           )
                       let oldService = checkedWorkspace oldWorkspace
                           newService = checkedWorkspace newWorkspace
-                          oldSpec = checkedSpec oldService
-                          newSpec = checkedSpec newService
                           goldenRoot = fmap (workspaceGoldenRoot fp) emitGoldensRoot
                       case (,) <$> diffWorkspaces oldWorkspace newWorkspace <*> replayImpactServices oldService newService of
                         Left surfaceError -> TIO.hPutStrLn stderr (renderFoldSurfaceError surfaceError) >> exitFailure
                         Right (workspaceChanges, impact) -> do
-                          written <- maybe (pure []) (\root -> emitGoldenPayloads root oldSpec newSpec) goldenRoot
+                          written <- maybe (pure []) (\root -> emitGoldenPayloads root oldService newService) goldenRoot
                           mapM_ (putStrLn . ("golden: wrote synthesized weak stand-in " <>)) written
                           let changes = map (.change) workspaceChanges
                               effectiveGate = gateWith gatedSurfaces
@@ -1351,7 +1318,7 @@ runWorkspaceDiff fp ref emitGoldensRoot replayImpactOut gatedSurfaces explain re
                           TIO.putStrLn (renderReplayImpact impact)
                           mapM_ (`Aeson.encodeFile` impact) replayImpactOut
                           mapM_ (\path -> Aeson.encodeFile path (workspaceDiffReportWithImpacts reportMeta effectiveGate workspaceChanges semanticImpact coordination)) reportOut
-                          coverageOk <- runDiffCoverage fp (T.pack ref) oldSpec newSpec coverageOptions
+                          coverageOk <- runDiffCoverage fp (T.pack ref) oldService newService coverageOptions
                           let deniedWarningCodes = deniedDiffWarningCodes denyCodes changes
                           emitDeniedDiffSummary deniedWarningCodes
                           if any (gatedBreaking effectiveGate) changes || any ((== CoordinationBreaking) . (.severity)) coordination || not coverageOk || not (null deniedWarningCodes) then exitFailure else pure ()
@@ -1686,7 +1653,7 @@ emitPlannedCoverage (CoverageUnresolved graphErrors) = do
   pure False
 emitPlannedCoverage (PlannedCoverage path report) = emitCoverageReport path report
 
-runDiffCoverage :: FilePath -> T.Text -> Spec -> Spec -> Maybe DiffCoverageOptions -> IO Bool
+runDiffCoverage :: FilePath -> T.Text -> CheckedService -> CheckedService -> Maybe DiffCoverageOptions -> IO Bool
 runDiffCoverage _ _ _ _ Nothing = pure True
 runDiffCoverage specPath reference oldSpec newSpec (Just options) =
   case Coverage.coverageDiffReport specPath reference oldSpec newSpec of

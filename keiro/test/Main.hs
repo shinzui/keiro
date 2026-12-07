@@ -281,11 +281,11 @@ import Keiro.Workflow
     StepName (..),
     Workflow,
     WorkflowError (..),
-    WorkflowId (..),
+    WorkflowId,
     WorkflowIdentityError (..),
     WorkflowJournalEvent (StepRecorded, WorkflowCancelled, WorkflowCompleted, WorkflowContinuedAsNew, WorkflowFailed),
     WorkflowLeaseLost (..),
-    WorkflowName (..),
+    WorkflowName,
     WorkflowOutcome (..),
     appendJournalEntry,
     appendJournalEntryReturningId,
@@ -367,6 +367,7 @@ import Keiro.Workflow.Snapshot
   ( loadWorkflowSnapshot,
     workflowStateCodec,
   )
+import Keiro.Workflow.Types qualified as Identity
 import Kiroku.Store qualified as Store
 import Kiroku.Store.Compaction.Types (mkCompactionDigest)
 import Kiroku.Store.Effect (Store)
@@ -3584,6 +3585,20 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         keiroMeta `shouldBe` (1 :: Int)
 
   describe "Keiro.ReadModel" $ around (withFreshStore fixture) $ do
+    it "refuses a retired unmanaged registration before reading the query table" $ \storeHandle -> do
+      Right () <-
+        Store.runStoreIO storeHandle $
+          Store.runTransaction $
+            Tx.sql
+              """
+              INSERT INTO keiro.keiro_projection_rebuild_groups(group_id,slice_fingerprint,status)
+              VALUES ('$legacy-read-model:counter-read-model','$legacy-unmanaged','live');
+              INSERT INTO keiro.keiro_read_models(name,version,shape_hash,status,rebuild_group_id)
+              VALUES ('counter-read-model',1,'counter-read-model-v1','live','$legacy-read-model:counter-read-model');
+              """
+      Store.runStoreIO storeHandle (runQuery Nothing counterImmediateReadModel "missing-table")
+        `shouldReturn` Right (Left (ReadModelRetiredRegistration "counter-read-model"))
+
     it "queries inline projection with Eventual consistency" $ \_ ->
       withFreshResourceStore fixture $ \(storeHandle, StoreRunner runner) -> do
         Right () <-
@@ -3842,8 +3857,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
           Store.runStoreIO storeHandle $
             runWorkflowWith
               (defaultWorkflowRunOptions & #snapshotPolicy .~ OnTerminal)
-              (WorkflowName "gc-strong-wf")
-              (WorkflowId "gsw-1")
+              (requireWorkflowName "gc-strong-wf")
+              (requireWorkflowId "gsw-1")
               (demoWorkflow counter)
         now <- getCurrentTime
         Right summary <-
@@ -10631,8 +10646,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
   describe "Keiro.Workflow" $ around (withFreshStore fixture) $ do
     it "journals each step once, returns Completed, and runs each side effect once" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "demo"
-          wid = WorkflowId "demo-1"
+      let name = requireWorkflowName "demo"
+          wid = requireWorkflowId "demo-1"
       result <- Store.runStoreIO storeHandle $ runWorkflow name wid (demoWorkflow counter)
       result `shouldBe` Right (Completed (1, 2))
       sideEffects <- readIORef counter
@@ -10648,8 +10663,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
     it "replays recorded steps without re-running their side effects" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "replay"
-          wid = WorkflowId "r-1"
+      let name = requireWorkflowName "replay"
+          wid = requireWorkflowId "r-1"
       first <- Store.runStoreIO storeHandle $ runWorkflow name wid (demoWorkflow counter)
       first `shouldBe` Right (Completed (1, 2))
       afterFirst <- readIORef counter
@@ -10667,8 +10682,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
     it "reuses the recorded result for a repeated step name in one run" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "samename"
-          wid = WorkflowId "s-1"
+      let name = requireWorkflowName "samename"
+          wid = requireWorkflowId "s-1"
           duplicateStepWorkflow = do
             a <- step (StepName "dup") (liftIO (incrementAndRead counter))
             b <- step (StepName "dup") (liftIO (incrementAndRead counter))
@@ -10679,8 +10694,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       sideEffects `shouldBe` 1
 
     it "suspends on an unresolved awaitStep, journaling no completion" $ \storeHandle -> do
-      let name = WorkflowName "awaiter"
-          wid = WorkflowId "a-1"
+      let name = requireWorkflowName "awaiter"
+          wid = requireWorkflowId "a-1"
       result <- Store.runStoreIO storeHandle $ runWorkflow name wid neverArmingWorkflow
       result `shouldBe` Right Suspended
       Right recorded <-
@@ -10689,8 +10704,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       Vector.length recorded `shouldBe` 0
 
     it "resumes and completes once an awaited step is externally completed" $ \storeHandle -> do
-      let name = WorkflowName "awaiter2"
-          wid = WorkflowId "a-2"
+      let name = requireWorkflowName "awaiter2"
+          wid = requireWorkflowId "a-2"
       suspended <- Store.runStoreIO storeHandle $ runWorkflow name wid neverArmingWorkflow
       suspended `shouldBe` Right Suspended
       -- Simulate a wake source recording the awaited step's resolution.
@@ -10708,8 +10723,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
           _ -> False
 
     it "treats a duplicate external journal append as idempotent" $ \storeHandle -> do
-      let name = WorkflowName "duplicate-append"
-          wid = WorkflowId "da-1"
+      let name = requireWorkflowName "duplicate-append"
+          wid = requireWorkflowId "da-1"
           stepKey = "awk:test"
           eventAt t = StepRecorded stepKey (toJSON (42 :: Int)) t
       now <- getCurrentTime
@@ -10731,8 +10746,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       Vector.length recorded `shouldBe` 1
 
     it "returns the journaled value when another writer records the same step mid-flight" $ \storeHandle -> do
-      let name = WorkflowName "journal-race"
-          wid = WorkflowId "jr-1"
+      let name = requireWorkflowName "journal-race"
+          wid = requireWorkflowId "jr-1"
           body =
             step (StepName "raced") $ do
               now <- liftIO getCurrentTime
@@ -10749,8 +10764,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
           _ -> False
 
     it "returns the JSON round-trip of a fresh step result" $ \storeHandle -> do
-      let name = WorkflowName "roundtrip-step"
-          wid = WorkflowId "rs-1"
+      let name = requireWorkflowName "roundtrip-step"
+          wid = requireWorkflowId "rs-1"
           body = step (StepName "approx") (pure (Approx 1.7))
       first <- Store.runStoreIO storeHandle $ runWorkflow name wid body
       first `shouldBe` Right (Completed (Approx 2.0))
@@ -10758,8 +10773,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       replay `shouldBe` Right (Completed (Approx 2.0))
 
     it "throws WorkflowStepDecodeError on the first run when the recorded result cannot decode" $ \storeHandle -> do
-      let name = WorkflowName "bad-roundtrip"
-          wid = WorkflowId "br-1"
+      let name = requireWorkflowName "bad-roundtrip"
+          wid = requireWorkflowId "br-1"
           body = step (StepName "bad") (pure RejectingRoundTrip)
       Store.runStoreIO storeHandle (runWorkflow name wid body)
         `shouldThrow` \case
@@ -10775,18 +10790,18 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       counter <- newIORef (0 :: Int)
       Right (Completed _) <-
         Store.runStoreIO storeHandle $
-          runWorkflow (WorkflowName "done") (WorkflowId "d-1") (demoWorkflow counter)
+          runWorkflow (requireWorkflowName "done") (requireWorkflowId "d-1") (demoWorkflow counter)
       Right Suspended <-
         Store.runStoreIO storeHandle $
-          runWorkflow (WorkflowName "pending") (WorkflowId "p-1") (stepThenAwaitWorkflow counter)
+          runWorkflow (requireWorkflowName "pending") (requireWorkflowId "p-1") (stepThenAwaitWorkflow counter)
       parkedAt <- getCurrentTime
       Right whileParked <- Store.runStoreIO storeHandle (findUnfinishedWorkflowIds parkedAt)
       whileParked `shouldBe` []
       Right () <- Store.runStoreIO storeHandle $ do
         now <- liftIO getCurrentTime
         appendJournalEntry
-          (WorkflowName "pending")
-          (WorkflowId "p-1")
+          (requireWorkflowName "pending")
+          (requireWorkflowId "p-1")
           (StepRecorded "awk:wait" (toJSON (7 :: Int)) now)
       wokenAt <- getCurrentTime
       Right unfinished <- Store.runStoreIO storeHandle (findUnfinishedWorkflowIds wokenAt)
@@ -10829,10 +10844,10 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
     it "cancels active workflows idempotently without minting unknown state" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "operator-cancel"
-          wid = WorkflowId "operator-cancel-1"
-          completedName = WorkflowName "operator-completed"
-          completedId = WorkflowId "operator-completed-1"
+      let name = requireWorkflowName "operator-cancel"
+          wid = requireWorkflowId "operator-cancel-1"
+          completedName = requireWorkflowName "operator-completed"
+          completedId = requireWorkflowId "operator-completed-1"
       Left (_ :: SimulatedCrash) <-
         try $
           Store.runStoreIO storeHandle $
@@ -10858,19 +10873,19 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
       Right Instance.WorkflowCancelUnknown <-
         Store.runStoreIO storeHandle $
-          Instance.cancelWorkflow (WorkflowName "missing") (WorkflowId "missing-1")
+          Instance.cancelWorkflow (requireWorkflowName "missing") (requireWorkflowId "missing-1")
       Right Nothing <-
         Store.runStoreIO storeHandle $
-          Instance.lookupInstance (WorkflowName "missing") (WorkflowId "missing-1")
+          Instance.lookupInstance (requireWorkflowName "missing") (requireWorkflowId "missing-1")
       pure ()
 
     it "cancels suspended and linked-child workflows through supported paths" $ \storeHandle -> do
-      let suspendedName = WorkflowName "operator-suspended"
-          suspendedId = WorkflowId "operator-suspended-1"
-          parentName = WorkflowName "operator-parent"
-          parentId = WorkflowId "operator-parent-1"
-          childName = WorkflowName "ship"
-          childId = WorkflowId "operator-child-1"
+      let suspendedName = requireWorkflowName "operator-suspended"
+          suspendedId = requireWorkflowId "operator-suspended-1"
+          parentName = requireWorkflowName "operator-parent"
+          parentId = requireWorkflowId "operator-parent-1"
+          childName = requireWorkflowName "ship"
+          childId = requireWorkflowId "operator-child-1"
       Right Suspended <-
         Store.runStoreIO storeHandle $
           runWorkflow suspendedName suspendedId neverArmingWorkflow
@@ -10891,8 +10906,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         `shouldThrow` (== WorkflowChildCancelled childName childId)
 
     it "serializes cancellation against completion so exactly one marker wins" $ \storeHandle -> do
-      let name = WorkflowName "operator-terminal-race"
-          wid = WorkflowId "operator-terminal-race-1"
+      let name = requireWorkflowName "operator-terminal-race"
+          wid = requireWorkflowId "operator-terminal-race-1"
       seededAt <- getCurrentTime
       Right () <-
         Store.runStoreIO storeHandle $
@@ -10923,8 +10938,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     it "force-releases leases and makes the old owner stop at its next boundary" $ \storeHandle -> do
       firstEffect <- newIORef (0 :: Int)
       secondEffect <- newIORef (0 :: Int)
-      let name = WorkflowName "operator-force-release"
-          wid = WorkflowId "operator-force-release-1"
+      let name = requireWorkflowName "operator-force-release"
+          wid = requireWorkflowId "operator-force-release-1"
           options owner =
             defaultWorkflowRunOptions
               & #leaseHeartbeat
@@ -10966,8 +10981,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
     it "creates and completes a workflow instance row transactionally with the journal" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "inst-complete"
-          wid = WorkflowId "ic-1"
+      let name = requireWorkflowName "inst-complete"
+          wid = requireWorkflowId "ic-1"
       Right (Completed _) <- Store.runStoreIO storeHandle $ runWorkflow name wid (demoWorkflow counter)
       Right (Just row) <- Store.runStoreIO storeHandle $ Instance.lookupInstance name wid
       row ^. #workflowId `shouldBe` "ic-1"
@@ -10977,8 +10992,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       row ^. #completedAt `shouldSatisfy` isJust
 
     it "records suspended status for workflows that park before journaling" $ \storeHandle -> do
-      let name = WorkflowName "inst-suspended"
-          wid = WorkflowId "is-1"
+      let name = requireWorkflowName "inst-suspended"
+          wid = requireWorkflowId "is-1"
       Right Suspended <- Store.runStoreIO storeHandle $ runWorkflow name wid neverArmingWorkflow
       Right (Just row) <- Store.runStoreIO storeHandle $ Instance.lookupInstance name wid
       row ^. #status `shouldBe` Instance.WfSuspended
@@ -10986,11 +11001,11 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       row ^. #completedAt `shouldBe` Nothing
 
     it "creates child instance rows at spawn time and flips them to cancelled" $ \storeHandle -> do
-      let childWid = WorkflowId "inst-child"
-          childName = WorkflowName "ship"
+      let childWid = requireWorkflowId "inst-child"
+          childName = requireWorkflowName "ship"
       Right Suspended <-
         Store.runStoreIO storeHandle $
-          runWorkflow (WorkflowName "inst-parent") (WorkflowId "ip-1") (parentWorkflow childWid)
+          runWorkflow (requireWorkflowName "inst-parent") (requireWorkflowId "ip-1") (parentWorkflow childWid)
       Right (Just spawned) <- Store.runStoreIO storeHandle $ Instance.lookupInstance childName childWid
       spawned ^. #status `shouldBe` Instance.WfRunning
       Right True <- Store.runStoreIO storeHandle $ cancelChild (ChildHandle childName childWid)
@@ -11000,8 +11015,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
     it "bumps the instance generation when continueAsNew rotates" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "inst-rotate"
-          wid = WorkflowId "ir-1"
+      let name = requireWorkflowName "inst-rotate"
+          wid = requireWorkflowId "ir-1"
       Right ContinuedAsNew <-
         Store.runStoreIO storeHandle $
           runWorkflow name wid (rollingTotal counter 1 2)
@@ -11011,8 +11026,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
     it "does not let a late append resurrect a terminal instance row" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "inst-terminal"
-          wid = WorkflowId "it-1"
+      let name = requireWorkflowName "inst-terminal"
+          wid = requireWorkflowId "it-1"
       Right (Completed _) <- Store.runStoreIO storeHandle $ runWorkflow name wid (demoWorkflow counter)
       now <- getCurrentTime
       Right () <-
@@ -11023,24 +11038,24 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
     it "discovers unfinished workflows from the instance table" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let completedName = WorkflowName "discover-completed"
-          cancelledName = WorkflowName "discover-cancelled"
-          crashedName = WorkflowName "discover-crashed"
-          rotatedName = WorkflowName "discover-rotated"
+      let completedName = requireWorkflowName "discover-completed"
+          cancelledName = requireWorkflowName "discover-cancelled"
+          crashedName = requireWorkflowName "discover-crashed"
+          rotatedName = requireWorkflowName "discover-rotated"
       Right (Completed _) <-
         Store.runStoreIO storeHandle $
-          runWorkflow completedName (WorkflowId "done") (demoWorkflow counter)
+          runWorkflow completedName (requireWorkflowId "done") (demoWorkflow counter)
       cancelledAt <- getCurrentTime
       Right () <-
         Store.runStoreIO storeHandle $
-          appendJournalEntry cancelledName (WorkflowId "cancelled") (WorkflowCancelled cancelledAt)
+          appendJournalEntry cancelledName (requireWorkflowId "cancelled") (WorkflowCancelled cancelledAt)
       Left (_ :: SimulatedCrash) <-
         try $
           Store.runStoreIO storeHandle $
-            runWorkflow crashedName (WorkflowId "crashed") (crashAfterStep1 counter)
+            runWorkflow crashedName (requireWorkflowId "crashed") (crashAfterStep1 counter)
       Right ContinuedAsNew <-
         Store.runStoreIO storeHandle $
-          runWorkflow rotatedName (WorkflowId "rotated") (rollingTotal counter 1 2)
+          runWorkflow rotatedName (requireWorkflowId "rotated") (rollingTotal counter 1 2)
       now <- getCurrentTime
       Right unfinished <- Store.runStoreIO storeHandle (findUnfinishedWorkflowIds now)
       unfinished
@@ -11106,7 +11121,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       counter <- newIORef (0 :: Int)
       result <-
         Store.runStoreIO storeHandle $
-          runWorkflowWith opts (WorkflowName "snap-write-failure") (WorkflowId "wf1") (countingSixSteps counter)
+          runWorkflowWith opts (requireWorkflowName "snap-write-failure") (requireWorkflowId "wf1") (countingSixSteps counter)
       result `shouldBe` Right (Completed [1, 2, 3, 4, 5, 6])
       Right journal <-
         Store.runStoreIO storeHandle $
@@ -11127,7 +11142,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       recoveryCounter <- newIORef (0 :: Int)
       recovery <-
         Store.runStoreIO storeHandle $
-          runWorkflowWith opts (WorkflowName "snap-write-recovery") (WorkflowId "wf2") (countingSixSteps recoveryCounter)
+          runWorkflowWith opts (requireWorkflowName "snap-write-recovery") (requireWorkflowId "wf2") (countingSixSteps recoveryCounter)
       recovery `shouldBe` Right (Completed [1, 2, 3, 4, 5, 6])
       Right snapshotVersionAfterRecovery <-
         Store.runStoreIO storeHandle $
@@ -11139,8 +11154,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- decodes to the full accumulated step map.
     it "writes a snapshot of the accumulated step map after Every 2 fires" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "snap"
-          wid = WorkflowId "w1"
+      let name = requireWorkflowName "snap"
+          wid = requireWorkflowId "w1"
       result <-
         Store.runStoreIO storeHandle $
           runWorkflowWith
@@ -11167,8 +11182,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- append (version 7) triggers the snapshot.
     it "writes a terminal snapshot under OnTerminal at the completion version" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "term"
-          wid = WorkflowId "tm1"
+      let name = requireWorkflowName "term"
+          wid = requireWorkflowId "tm1"
       result <-
         Store.runStoreIO storeHandle $
           runWorkflowWith
@@ -11187,8 +11202,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- version, and the journaled steps short-circuit (the counter stays put).
     it "reads only the tail after the snapshot version on re-hydration" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "tail"
-          wid = WorkflowId "t1"
+      let name = requireWorkflowName "tail"
+          wid = requireWorkflowId "t1"
           opts = defaultWorkflowRunOptions & #snapshotPolicy .~ Every 2
       first <- Store.runStoreIO storeHandle $ runWorkflowWith opts name wid (countingSixSteps counter)
       first `shouldBe` Right (Completed [1, 2, 3, 4, 5, 6])
@@ -11223,15 +11238,15 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         Store.runStoreIO storeHandle $
           runWorkflowWith
             (defaultWorkflowRunOptions & #snapshotPolicy .~ Never)
-            (WorkflowName "corr-never")
-            (WorkflowId "c1")
+            (requireWorkflowName "corr-never")
+            (requireWorkflowId "c1")
             (countingSixSteps counterN)
       everyRes <-
         Store.runStoreIO storeHandle $
           runWorkflowWith
             (defaultWorkflowRunOptions & #snapshotPolicy .~ Every 2)
-            (WorkflowName "corr-every")
-            (WorkflowId "c1")
+            (requireWorkflowName "corr-every")
+            (requireWorkflowId "c1")
             (countingSixSteps counterE)
       neverRes `shouldBe` Right (Completed [1, 2, 3, 4, 5, 6])
       everyRes `shouldBe` Right (Completed [1, 2, 3, 4, 5, 6])
@@ -11255,8 +11270,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- is ignored and the workflow hydrates via full replay.
     it "hydrates via full replay when the snapshot discriminant mismatches" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "dmiss"
-          wid = WorkflowId "d1"
+      let name = requireWorkflowName "dmiss"
+          wid = requireWorkflowId "d1"
           opts = defaultWorkflowRunOptions & #snapshotPolicy .~ Every 2
       _ <- Store.runStoreIO storeHandle $ runWorkflowWith opts name wid (countingSixSteps counter)
       Right () <-
@@ -11278,8 +11293,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       meter <- getMeter provider Telemetry.keiroInstrumentationLibrary
       keiroMetrics <- Telemetry.newKeiroMetrics meter
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "cjson"
-          wid = WorkflowId "d2"
+      let name = requireWorkflowName "cjson"
+          wid = requireWorkflowId "d2"
           opts =
             defaultWorkflowRunOptions
               & #snapshotPolicy
@@ -11304,8 +11319,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
   describe "Keiro.Workflow snapshot wake-safety" $ around (withFreshStore fixture) $ do
     it "keeps a genuinely unresolved awakeable pending under Every 1" $ \storeHandle -> do
       aidRef <- newIORef Nothing
-      let name = WorkflowName "snapshot-unsignalled"
-          wid = WorkflowId "wf1"
+      let name = requireWorkflowName "snapshot-unsignalled"
+          wid = requireWorkflowId "wf1"
           opts = defaultWorkflowRunOptions & #snapshotPolicy .~ Every 1
           run = Store.runStoreIO storeHandle $ runWorkflowWith opts name wid (snapshotUnsignalledAwakeable aidRef)
       first <- run
@@ -11322,8 +11337,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
     it "delivers an awakeable signalled mid-run despite the stale in-memory map" $ \storeHandle -> do
       aidRef <- newIORef Nothing
-      let name = WorkflowName "snapshot-midrun-awakeable"
-          wid = WorkflowId "wf1"
+      let name = requireWorkflowName "snapshot-midrun-awakeable"
+          wid = requireWorkflowId "wf1"
           opts = defaultWorkflowRunOptions & #snapshotPolicy .~ Every 1
           run = Store.runStoreIO storeHandle $ runWorkflowWith opts name wid snapshotShadowedAwakeable
       armed <-
@@ -11337,8 +11352,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
     it "delivers an awakeable shadowed by a snapshot on a later run" $ \storeHandle -> do
       aidRef <- newIORef Nothing
-      let name = WorkflowName "snapshot-stale-awakeable"
-          wid = WorkflowId "wf1"
+      let name = requireWorkflowName "snapshot-stale-awakeable"
+          wid = requireWorkflowId "wf1"
           opts = defaultWorkflowRunOptions & #snapshotPolicy .~ Every 1
       armed <-
         Store.runStoreIO storeHandle $
@@ -11359,9 +11374,9 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       second `shouldBe` Right (Completed "payload")
 
     it "delivers a child completion shadowed by a snapshot on a later run" $ \storeHandle -> do
-      let name = WorkflowName "snapshot-stale-child-parent"
-          wid = WorkflowId "wf1"
-          childWid = WorkflowId "child1"
+      let name = requireWorkflowName "snapshot-stale-child-parent"
+          wid = requireWorkflowId "wf1"
+          childWid = requireWorkflowId "child1"
           opts = defaultWorkflowRunOptions & #snapshotPolicy .~ Every 1
       first <-
         Store.runStoreIO storeHandle $
@@ -11381,8 +11396,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- without re-running the already-journaled step.
     it "resumes a crashed mid-run workflow, running only the un-journaled tail" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "crash-demo"
-          wid = WorkflowId "cd-1"
+      let name = requireWorkflowName "crash-demo"
+          wid = requireWorkflowId "cd-1"
       -- Simulate a crash after step 1's append has committed.
       crashed <-
         try
@@ -11433,8 +11448,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- journal the same StepRecorded end to end).
     it "resumes a suspended workflow once its awaited step is journaled" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "await-demo"
-          wid = WorkflowId "ad-1"
+      let name = requireWorkflowName "await-demo"
+          wid = requireWorkflowId "ad-1"
       suspended <-
         Store.runStoreIO storeHandle $ runWorkflow name wid (awaitingThenStep counter)
       suspended `shouldBe` Right Suspended
@@ -11473,8 +11488,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- skipped and counted, never silently dropped or fatal.
     it "skips and counts a workflow whose name is absent from the registry" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "orphan"
-          wid = WorkflowId "or-1"
+      let name = requireWorkflowName "orphan"
+          wid = requireWorkflowId "or-1"
       crashed <-
         try
           ( Store.runStoreIO storeHandle $
@@ -11510,10 +11525,10 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
     it "isolates a poison workflow so a healthy workflow still completes" $ \storeHandle -> do
       healthyCounter <- newIORef (0 :: Int)
-      let poisonName = WorkflowName "poison"
-          poisonId = WorkflowId "poison-1"
-          healthyName = WorkflowName "healthy"
-          healthyId = WorkflowId "healthy-1"
+      let poisonName = requireWorkflowName "poison"
+          poisonId = requireWorkflowId "poison-1"
+          healthyName = requireWorkflowName "healthy"
+          healthyId = requireWorkflowId "healthy-1"
           opts =
             defaultWorkflowResumeOptions
               & #maxAttempts
@@ -11564,10 +11579,10 @@ main = withMigratedSuite $ \fixture -> hspec $ do
             pure (1 :: Int)
           runPass concurrency prefix = do
             windows <- newMVar []
-            let nameA = WorkflowName (prefix <> "-a")
-                nameB = WorkflowName (prefix <> "-b")
-                widA = WorkflowId (prefix <> "-1")
-                widB = WorkflowId (prefix <> "-2")
+            let nameA = requireWorkflowName (prefix <> "-a")
+                nameB = requireWorkflowName (prefix <> "-b")
+                widA = requireWorkflowId (prefix <> "-1")
+                widB = requireWorkflowId (prefix <> "-2")
                 opts =
                   defaultWorkflowResumeOptions
                     & #maxConcurrentAdvances
@@ -11608,8 +11623,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       summary `shouldBe` expectedMixedResumeSummary
 
     it "records no crash attempt against a workflow that already went terminal" $ \storeHandle -> do
-      let name = WorkflowName "crash-race"
-          wid = WorkflowId "cr-1"
+      let name = requireWorkflowName "crash-race"
+          wid = requireWorkflowId "cr-1"
       now <- getCurrentTime
       Right () <-
         Store.runStoreIO storeHandle $
@@ -11641,10 +11656,10 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     it "survives a crash recorded against a just-cancelled workflow" $ \storeHandle -> do
       healthyCounter <- newIORef (0 :: Int)
       events <- newIORef ([] :: [ResumeLogEvent])
-      let raceName = WorkflowName "crash-race-pass"
-          raceId = WorkflowId "crp-1"
-          healthyName = WorkflowName "crash-race-healthy"
-          healthyId = WorkflowId "crh-1"
+      let raceName = requireWorkflowName "crash-race-pass"
+          raceId = requireWorkflowId "crp-1"
+          healthyName = requireWorkflowName "crash-race-healthy"
+          healthyId = requireWorkflowId "crh-1"
           opts =
             defaultWorkflowResumeOptions
               & #maxAttempts
@@ -11690,8 +11705,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       raceRow ^. #attempts `shouldBe` 0
 
     it "marks a crashing workflow failed and short-circuits later direct runs" $ \storeHandle -> do
-      let name = WorkflowName "terminal-poison"
-          wid = WorkflowId "tp-1"
+      let name = requireWorkflowName "terminal-poison"
+          wid = requireWorkflowId "tp-1"
           opts =
             defaultWorkflowResumeOptions
               & #maxAttempts
@@ -11721,8 +11736,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     it "resurrects a failed workflow and completes without rerunning its journaled prefix" $ \storeHandle -> do
       shouldCrash <- newIORef True
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "resurrect-complete"
-          wid = WorkflowId "rc-1"
+      let name = requireWorkflowName "resurrect-complete"
+          wid = requireWorkflowId "rc-1"
           opts =
             defaultWorkflowResumeOptions
               & #maxAttempts
@@ -11764,8 +11779,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     it "can fail again in the same generation after resurrection" $ \storeHandle -> do
       shouldCrash <- newIORef True
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "resurrect-refail"
-          wid = WorkflowId "rr-1"
+      let name = requireWorkflowName "resurrect-refail"
+          wid = requireWorkflowId "rr-1"
           opts =
             defaultWorkflowResumeOptions
               & #maxAttempts
@@ -11814,12 +11829,12 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       secondRevival `shouldBe` Right Instance.WorkflowResurrected
 
     it "guards resurrection and revives a failed child link transactionally" $ \storeHandle -> do
-      let runningName = WorkflowName "resurrect-running"
-          runningId = WorkflowId "running-1"
-          missingName = WorkflowName "resurrect-missing"
-          missingId = WorkflowId "missing-1"
-          childName = WorkflowName "resurrect-child"
-          childId = WorkflowId "child-1"
+      let runningName = requireWorkflowName "resurrect-running"
+          runningId = requireWorkflowId "running-1"
+          missingName = requireWorkflowName "resurrect-missing"
+          missingId = requireWorkflowId "missing-1"
+          childName = requireWorkflowName "resurrect-child"
+          childId = requireWorkflowId "child-1"
       now <- getCurrentTime
       Right () <-
         Store.runStoreIO storeHandle $
@@ -11853,8 +11868,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       childRow ^. #completedAt `shouldBe` Nothing
 
     it "classifies thrown store errors as transient without consuming attempts" $ \storeHandle -> do
-      let name = WorkflowName "transient"
-          wid = WorkflowId "tr-1"
+      let name = requireWorkflowName "transient"
+          wid = requireWorkflowId "tr-1"
           opts = defaultWorkflowResumeOptions & #logEvent .~ const (pure ())
           registry =
             Map.singleton name $
@@ -11877,10 +11892,10 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     it "keeps the fixed-poll loop alive when one pass contains a poison workflow" $ \storeHandle -> do
       done <- newEmptyMVar
       healthyCounter <- newIORef (0 :: Int)
-      let poisonName = WorkflowName "fixed-loop-poison"
-          poisonId = WorkflowId "flp-1"
-          healthyName = WorkflowName "fixed-loop-healthy"
-          healthyId = WorkflowId "flh-1"
+      let poisonName = requireWorkflowName "fixed-loop-poison"
+          poisonId = requireWorkflowId "flp-1"
+          healthyName = requireWorkflowName "fixed-loop-healthy"
+          healthyId = requireWorkflowId "flh-1"
           opts =
             defaultWorkflowResumeOptions
               & #pollInterval
@@ -11919,8 +11934,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         _ -> True
 
     it "claims one workflow instance for a single live owner and releases it" $ \storeHandle -> do
-      let name = WorkflowName "lease-claim"
-          wid = WorkflowId "lc-1"
+      let name = requireWorkflowName "lease-claim"
+          wid = requireWorkflowId "lc-1"
       Right claimedA <- Store.runStoreIO storeHandle $ Instance.claimInstance "owner-a" 30 name wid
       claimedA `shouldBe` Instance.ClaimAcquired
       Right claimedB <- Store.runStoreIO storeHandle $ Instance.claimInstance "owner-b" 30 name wid
@@ -11930,8 +11945,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       claimedBAfterRelease `shouldBe` Instance.ClaimAcquired
 
     it "lets an expired workflow lease be taken and resets attempts on progressed release" $ \storeHandle -> do
-      let name = WorkflowName "lease-expire"
-          wid = WorkflowId "le-1"
+      let name = requireWorkflowName "lease-expire"
+          wid = requireWorkflowId "le-1"
       Right claimedA <- Store.runStoreIO storeHandle $ Instance.claimInstance "owner-a" 30 name wid
       claimedA `shouldBe` Instance.ClaimAcquired
       Right attempt <-
@@ -11957,8 +11972,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
     it "skips a resume candidate held by another live lease owner" $ \storeHandle -> do
       ran <- newIORef False
-      let name = WorkflowName "lease-skip"
-          wid = WorkflowId "ls-1"
+      let name = requireWorkflowName "lease-skip"
+          wid = requireWorkflowId "ls-1"
           registry =
             Map.singleton name $
               WorkflowDef
@@ -11983,8 +11998,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- M4: resume on an already-completed workflow is a genuine no-op.
     it "discovers nothing for an already-completed workflow and is stable" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "done-demo"
-          wid = WorkflowId "dd-1"
+      let name = requireWorkflowName "done-demo"
+          wid = requireWorkflowId "dd-1"
       done <- Store.runStoreIO storeHandle $ runWorkflow name wid (threeStep counter)
       done `shouldBe` Right (Completed (1, 2, 3))
       readIORef counter >>= \c -> c `shouldBe` 3
@@ -12000,8 +12015,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
   describe "Keiro.Workflow lease renewal" $ around (withFreshStore fixture) $ do
     it "renews before a slow fresh step so the original lease cannot be stolen" $ \storeHandle -> do
       attemptedClaim <- newIORef Nothing
-      let name = WorkflowName "lease-heartbeat"
-          wid = WorkflowId "heartbeat-1"
+      let name = requireWorkflowName "lease-heartbeat"
+          wid = requireWorkflowId "heartbeat-1"
           runOpts =
             defaultWorkflowRunOptions
               & #leaseHeartbeat
@@ -12026,8 +12041,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       row ^. #leasedBy `shouldBe` Just "owner-a"
 
     it "stops at a lost lease boundary and the resume worker records no crash" $ \storeHandle -> do
-      let directName = WorkflowName "lease-lost-direct"
-          directId = WorkflowId "lost-direct-1"
+      let directName = requireWorkflowName "lease-lost-direct"
+          directId = requireWorkflowId "lost-direct-1"
           directOpts =
             defaultWorkflowRunOptions
               & #leaseHeartbeat
@@ -12069,8 +12084,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
       firstWorkerEffect <- newIORef (0 :: Int)
       secondWorkerEffect <- newIORef (0 :: Int)
-      let workerName = WorkflowName "lease-lost-worker"
-          workerId = WorkflowId "lost-worker-1"
+      let workerName = requireWorkflowName "lease-lost-worker"
+          workerId = requireWorkflowId "lost-worker-1"
           workerOpts =
             defaultWorkflowResumeOptions
               & #logEvent
@@ -12112,8 +12127,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- journal and the per-generation `<= K` bound would fail.
     it "rotates a long workflow, bounds each generation, and returns the correct total" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "roller"
-          wid = WorkflowId "r-1"
+      let name = requireWorkflowName "roller"
+          wid = requireWorkflowId "r-1"
           rotateEvery = 50 :: Int
           total = 300 :: Int
           k = rotateEvery + 2
@@ -12178,8 +12193,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- the resume worker drives the rotated generation forward to completion.
     it "rediscovers and resumes a rotated workflow on its current generation" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "roller2"
-          wid = WorkflowId "r-2"
+      let name = requireWorkflowName "roller2"
+          wid = requireWorkflowId "r-2"
           rotateEvery = 50 :: Int
           total = 150 :: Int
           registry = Map.singleton name (WorkflowDef (\_ -> rollingTotal counter rotateEvery total))
@@ -12208,9 +12223,9 @@ main = withMigratedSuite $ \fixture -> hspec $ do
   describe "Keiro.Workflow patch API" $ around (withFreshStore fixture) $ do
     it "an in-flight instance observes the OLD branch; a fresh instance the NEW branch; the decision is journaled once and stable" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "patchwf"
-          inflight = WorkflowId "inflight-1"
-          fresh = WorkflowId "fresh-1"
+      let name = requireWorkflowName "patchwf"
+          inflight = requireWorkflowId "inflight-1"
+          fresh = requireWorkflowId "fresh-1"
           patchOptions = defaultWorkflowRunOptions & #activePatches .~ Set.singleton fraudPatchId
 
       -- 1. Run the in-flight instance to a suspension under the PRE-patch code.
@@ -12266,8 +12281,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
     it "a fresh instance suspended before its patch call still takes the NEW branch" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "patch-after-suspend"
-          wid = WorkflowId "pas-1"
+      let name = requireWorkflowName "patch-after-suspend"
+          wid = requireWorkflowId "pas-1"
           patchOptions = defaultWorkflowRunOptions & #activePatches .~ Set.singleton fraudPatchId
       Right Suspended <-
         Store.runStoreIO storeHandle $
@@ -12282,8 +12297,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       resumed `shouldBe` Right (Completed "new-branch")
 
     it "an in-flight instance with only wake-source completions stays on the OLD branch" $ \storeHandle -> do
-      let name = WorkflowName "patch-wake-only"
-          wid = WorkflowId "pwo-1"
+      let name = requireWorkflowName "patch-wake-only"
+          wid = requireWorkflowId "pwo-1"
           patchOptions = defaultWorkflowRunOptions & #activePatches .~ Set.singleton fraudPatchId
       Right Suspended <- Store.runStoreIO storeHandle $ runWorkflow name wid prePatchWakeOnlyWorkflow
       now <- getCurrentTime
@@ -12296,8 +12311,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       resumed `shouldBe` Right (Completed "old-branch")
 
     it "records the active patch set again for a fresh rotated generation" $ \storeHandle -> do
-      let name = WorkflowName "patch-rotating"
-          wid = WorkflowId "pr-1"
+      let name = requireWorkflowName "patch-rotating"
+          wid = requireWorkflowId "pr-1"
           patchOptions = defaultWorkflowRunOptions & #activePatches .~ Set.singleton fraudPatchId
       first <- Store.runStoreIO storeHandle $ runWorkflowWith patchOptions name wid rotatingPatchWorkflow
       first `shouldBe` Right ContinuedAsNew
@@ -12316,8 +12331,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
   describe "Keiro.Workflow patch recording at rotation" $ around (withFreshStore fixture) $ do
     it "keeps the active patch after a wake append lands before the first rotated run" $ \storeHandle -> do
-      let name = WorkflowName "patch-rotation-race"
-          wid = WorkflowId "prr-1"
+      let name = requireWorkflowName "patch-rotation-race"
+          wid = requireWorkflowId "prr-1"
           patchOptions =
             defaultWorkflowRunOptions
               & #activePatches
@@ -12386,7 +12401,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       now <- getCurrentTime
       Right () <-
         Store.runStoreIO store $
-          appendJournalEntry (WorkflowName "wakedemo") (WorkflowId "w1") (StepRecorded "s" (toJSON True) now)
+          appendJournalEntry (requireWorkflowName "wakedemo") (requireWorkflowId "w1") (StepRecorded "s" (toJSON True) now)
       reason <- waitForWake wake 5000000 -- generous 5 s ceiling; the round-trip is milliseconds
       reason `shouldBe` WokenByNotify
 
@@ -12400,8 +12415,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- resumes it sub-second can only have been woken by the NOTIFY, not the poll.
     it "resumes a gated workflow sub-second after the gate append (10s fallback)" $ \store -> do
       done <- newEmptyMVar
-      let name = WorkflowName "pushwf"
-          wid = WorkflowId "p-1"
+      let name = requireWorkflowName "pushwf"
+          wid = requireWorkflowId "p-1"
           registry = Map.singleton name (WorkflowDef (\_ -> gateThenSignal done))
           opts = defaultWorkflowResumeOptions & #pollInterval .~ 10000000 -- 10 s fallback
       first <- Store.runStoreIO store (runWorkflow name wid (gateThenSignal done))
@@ -12424,8 +12439,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     it "logs a failed push pass and keeps draining after the store recovers" $ \store -> do
       done <- newEmptyMVar
       logs <- newIORef []
-      let name = WorkflowName "push-recover"
-          wid = WorkflowId "pr-1"
+      let name = requireWorkflowName "push-recover"
+          wid = requireWorkflowId "pr-1"
           registry = Map.singleton name (WorkflowDef (\_ -> gateThenSignal done))
           opts =
             defaultWorkflowResumeOptions
@@ -12478,8 +12493,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- the durable poll.
     it "still drains on the fallback timeout when no notification is delivered" $ \store -> do
       done <- newEmptyMVar
-      let name = WorkflowName "fallbackwf"
-          wid = WorkflowId "f-1"
+      let name = requireWorkflowName "fallbackwf"
+          wid = requireWorkflowId "f-1"
           registry = Map.singleton name (WorkflowDef (\_ -> gateThenSignal done))
           onePass = void (Store.runStoreIO store (resumeWorkflowsOnce defaultWorkflowResumeOptions registry))
       first <- Store.runStoreIO store (runWorkflow name wid (gateThenSignal done))
@@ -13007,8 +13022,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       meter <- getMeter provider Telemetry.keiroInstrumentationLibrary
       metrics <- Telemetry.newKeiroMetrics meter
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "obs"
-          wid = WorkflowId "obs-1"
+      let name = requireWorkflowName "obs"
+          wid = requireWorkflowId "obs-1"
           opts = defaultWorkflowRunOptions & #metrics .~ Just metrics
       -- First run: both steps miss → two executions.
       first <- Store.runStoreIO storeHandle $ runWorkflowWith opts name wid (demoWorkflow counter)
@@ -13041,8 +13056,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       meter <- getMeter provider Telemetry.keiroInstrumentationLibrary
       metrics <- Telemetry.newKeiroMetrics meter
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "obs-resume"
-          wid = WorkflowId "obs-r-1"
+      let name = requireWorkflowName "obs-resume"
+          wid = requireWorkflowId "obs-r-1"
       -- Park a workflow on the first of two gates, then journal that gate's
       -- result. The append flips the instance row to running, which is what
       -- makes exact discovery return it; the re-invocation then parks on the
@@ -13083,7 +13098,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       counter <- newIORef (0 :: Int)
       result <-
         Store.runStoreIO storeHandle $
-          runWorkflow (WorkflowName "obs-noop") (WorkflowId "obs-n-1") (demoWorkflow counter)
+          runWorkflow (requireWorkflowName "obs-noop") (requireWorkflowId "obs-n-1") (demoWorkflow counter)
       result `shouldBe` Right (Completed (1, 2))
       _ <- forceFlushMeterProvider provider Nothing
       exported <- readIORef ref
@@ -13117,16 +13132,27 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       EventType "WorkflowContinuedAsNew" `elem` (workflowJournalCodec ^. #eventTypes) `shouldBe` True
 
     it "validates workflow identity smart constructors" $ do
-      mkWorkflowName "orderFulfillment" `shouldBe` Right (WorkflowName "orderFulfillment")
+      mkWorkflowName "orderFulfillment" `shouldBe` Right (requireWorkflowName "orderFulfillment")
       mkWorkflowName "" `shouldBe` Left WorkflowNameEmpty
       mkWorkflowName "order-fulfillment" `shouldBe` Left (WorkflowNameInvalidChar '-' "order-fulfillment")
       mkWorkflowName "order:fulfillment" `shouldBe` Left (WorkflowNameInvalidChar ':' "order:fulfillment")
       mkWorkflowName "order#1" `shouldBe` Left (WorkflowNameInvalidChar '#' "order#1")
       mkWorkflowId "550e8400-e29b-41d4-a716-446655440000"
-        `shouldBe` Right (WorkflowId "550e8400-e29b-41d4-a716-446655440000")
+        `shouldBe` Right (requireWorkflowId "550e8400-e29b-41d4-a716-446655440000")
       mkWorkflowId "" `shouldBe` Left WorkflowIdEmpty
       mkWorkflowId "customer:42" `shouldBe` Left (WorkflowIdInvalidChar ':' "customer:42")
       mkWorkflowId "customer#42" `shouldBe` Left (WorkflowIdInvalidChar '#' "customer#42")
+
+    it "preserves the journal streams of checked workflow declaration names" $ do
+      let identifier = requireWorkflowId "case-1"
+          hospital = requireWorkflowName "hospital#transfer"
+          order = requireWorkflowName "order-fulfillment"
+      Identity.unWorkflowName hospital `shouldBe` "hospital#transfer"
+      Identity.unWorkflowId identifier `shouldBe` "case-1"
+      workflowGenerationStreamName hospital identifier 0 `shouldBe` StreamName "wf:hospital#transfer-case-1"
+      workflowGenerationStreamName hospital identifier 2 `shouldBe` StreamName "wf:hospital#transfer-case-1#2"
+      workflowGenerationStreamName order identifier 0 `shouldBe` StreamName "wf:order-fulfillment-case-1"
+      Identity.mkWorkflowDefinitionName "$all" `shouldBe` Left (WorkflowNameReserved "$all")
 
   describe "Keiro deterministic id derivation" $ do
     -- Deterministic ids are replay identity: the same seed must yield the same
@@ -13136,8 +13162,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- the two encodings agree byte for byte, so a failure here means a
     -- deployed id moved. Regenerate a literal only alongside a versioned
     -- derivation and a migration story, never to make the suite green.
-    let name = WorkflowName "orderFulfillment"
-        wid = WorkflowId "wf-1"
+    let name = requireWorkflowName "orderFulfillment"
+        wid = requireWorkflowId "wf-1"
         sourceEventId = EventId (uuidLiteral "3f2504e0-4f89-51d3-9a0c-0305e82c3301")
 
     it "freezes the ASCII journal-event ids, reserved step names included" $ do
@@ -13229,8 +13255,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         `shouldNotBe` deterministicCommandId "counter-pm" "\SOH" sourceEventId 0
 
     it "keeps the seed components positional" $ do
-      deterministicJournalId (WorkflowName "a") (WorkflowId "b") 0 "s"
-        `shouldNotBe` deterministicJournalId (WorkflowName "b") (WorkflowId "a") 0 "s"
+      deterministicJournalId (requireWorkflowName "a") (requireWorkflowId "b") 0 "s"
+        `shouldNotBe` deterministicJournalId (requireWorkflowName "b") (requireWorkflowId "a") 0 "s"
       deterministicCommandId "a" "b" sourceEventId 0
         `shouldNotBe` deterministicCommandId "b" "a" sourceEventId 0
 
@@ -13243,8 +13269,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       -- journal and the workflow completes.
       it "runs a workflow whose step names collided under the old derivation" $ \storeHandle -> do
         counter <- newIORef (0 :: Int)
-        let wfName = WorkflowName "unicodeSteps"
-            wfId = WorkflowId "us-1"
+        let wfName = requireWorkflowName "unicodeSteps"
+            wfId = requireWorkflowId "us-1"
         outcome <-
           Store.runStoreIO storeHandle $
             runWorkflow wfName wfId (collidingStepWorkflow counter)
@@ -13258,8 +13284,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
   describe "Keiro.Workflow.Sleep" $ do
     -- Pure (no-DB) checks of the id/payload/step-name helpers.
     it "derives a deterministic, distinct timer id" $ do
-      let name = WorkflowName "wf"
-          wid = WorkflowId "w-1"
+      let name = requireWorkflowName "wf"
+          wid = requireWorkflowId "w-1"
           sleepGolden = uuidLiteral "a95d5e7f-a43d-5ee2-9243-8206f0d8734a"
       sleepTimerId name wid 0 "sleep:cool" `shouldBe` sleepTimerId name wid 0 "sleep:cool"
       (sleepTimerId name wid 0 "sleep:cool" == sleepTimerId name wid 0 "sleep:other")
@@ -13287,8 +13313,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
     around (withFreshStore fixture) $ do
       it "refuses a retired workflow sleep payload without journaling or routing to the process worker" $ \storeHandle -> do
-        let name = WorkflowName "sleepdemo"
-            wid = WorkflowId "retired"
+        let name = requireWorkflowName "sleepdemo"
+            wid = requireWorkflowId "retired"
             stepKey = "sleep:cool"
             timerId = sleepTimerId name wid 0 stepKey
         now <- getCurrentTime
@@ -13314,8 +13340,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
       it "arms a timer and suspends, then a fired timer resumes the workflow" $ \storeHandle -> do
         counter <- newIORef (0 :: Int)
-        let name = WorkflowName "sleepdemo"
-            wid = WorkflowId "sd-1"
+        let name = requireWorkflowName "sleepdemo"
+            wid = requireWorkflowId "sd-1"
             journalStream = StreamName "wf:sleepdemo-sd-1"
             TimerId timerUuid = sleepTimerId name wid 0 "sleep:cool"
         -- First run: 'a' runs, the sleep arms a timer, and the run suspends.
@@ -13382,8 +13408,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
       it "respects a positive delay: not due before fire_at, fires after" $ \storeHandle -> do
         counter <- newIORef (0 :: Int)
-        let name = WorkflowName "sleepwait"
-            wid = WorkflowId "rt-1"
+        let name = requireWorkflowName "sleepwait"
+            wid = requireWorkflowId "rt-1"
             journalStream = StreamName "wf:sleepwait-rt-1"
         clockBeforeFire <- getCurrentTime
         outcome1 <-
@@ -13429,8 +13455,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
       it "does not postpone fire_at when a resume pass re-arms the sleep" $ \storeHandle -> do
         counter <- newIORef (0 :: Int)
-        let name = WorkflowName "sleeponce"
-            wid = WorkflowId "so-1"
+        let name = requireWorkflowName "sleeponce"
+            wid = requireWorkflowId "so-1"
             TimerId timerUuid = sleepTimerId name wid 0 "sleep:cool"
             registry = Map.singleton name (WorkflowDef (\_ -> sleepDemoNamed counter (StepName "cool") 300))
         Right Suspended <-
@@ -13453,8 +13479,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
       it "keeps a due wake_after stable on re-arm and clears it on fire" $ \storeHandle -> do
         counter <- newIORef (0 :: Int)
-        let name = WorkflowName "sleep-wake-stable"
-            wid = WorkflowId "sws-1"
+        let name = requireWorkflowName "sleep-wake-stable"
+            wid = requireWorkflowId "sws-1"
             registry = Map.singleton name (WorkflowDef (\_ -> sleepDemoNamed counter (StepName "wait") 0))
         Right Suspended <-
           Store.runStoreIO storeHandle $
@@ -13490,8 +13516,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
       it "skips a sleeping workflow until wake_after expires" $ \storeHandle -> do
         counter <- newIORef (0 :: Int)
-        let name = WorkflowName "sleepwakeafter"
-            wid = WorkflowId "swa-1"
+        let name = requireWorkflowName "sleepwakeafter"
+            wid = requireWorkflowId "swa-1"
         Right Suspended <-
           Store.runStoreIO storeHandle $
             runWorkflow name wid (sleepDemoNamed counter (StepName "wait") 60)
@@ -13507,8 +13533,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
       it "does not re-invoke a parked sleeper before wake_after" $ \storeHandle -> do
         counter <- newIORef (0 :: Int)
-        let name = WorkflowName "sleepquiet"
-            wid = WorkflowId "sq-1"
+        let name = requireWorkflowName "sleepquiet"
+            wid = requireWorkflowId "sq-1"
             registry = Map.singleton name (WorkflowDef (\_ -> sleepDemoNamed counter (StepName "wait") 60))
             pass = Store.runStoreIO storeHandle (resumeWorkflowsOnce defaultWorkflowResumeOptions registry)
         Right Suspended <-
@@ -13521,8 +13547,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         readIORef counter >>= (`shouldBe` 1)
 
       it "treats a missing instance row during sleep arm as a no-op wake hint update" $ \storeHandle -> do
-        let name = WorkflowName "sleepmissingrow"
-            wid = WorkflowId "smr-1"
+        let name = requireWorkflowName "sleepmissingrow"
+            wid = requireWorkflowId "smr-1"
             body = sleepNamed (StepName "wait") 60 >> pure ()
         Right Suspended <- Store.runStoreIO storeHandle $ runWorkflow name wid body
         Right () <-
@@ -13533,8 +13559,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
           `shouldReturn` Right Suspended
 
       it "fires a sleep whose instance row is missing after an arm crash" $ \storeHandle -> do
-        let name = WorkflowName "sleep-missing-fire"
-            wid = WorkflowId "smf-1"
+        let name = requireWorkflowName "sleep-missing-fire"
+            wid = requireWorkflowId "smf-1"
             body = sleepNamed (StepName "wait") 0
         Right Suspended <- Store.runStoreIO storeHandle $ runWorkflow name wid body
         Right () <-
@@ -13558,8 +13584,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
       it "fires a sleep longer than the resume cadence under an active resume worker" $ \storeHandle -> do
         counter <- newIORef (0 :: Int)
-        let name = WorkflowName "sleepactive"
-            wid = WorkflowId "sa-1"
+        let name = requireWorkflowName "sleepactive"
+            wid = requireWorkflowId "sa-1"
             registry = Map.singleton name (WorkflowDef (\_ -> sleepDemoNamed counter (StepName "wait") 1))
         Right Suspended <-
           Store.runStoreIO storeHandle $
@@ -13582,8 +13608,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
       it "uses generation-namespaced timer ids after continueAsNew" $ \storeHandle -> do
         counter <- newIORef (0 :: Int)
-        let name = WorkflowName "sleeproll"
-            wid = WorkflowId "sr-1"
+        let name = requireWorkflowName "sleeproll"
+            wid = requireWorkflowId "sr-1"
             registry = Map.singleton name (WorkflowDef (\_ -> rollingSleepWorkflow counter))
             drive 0 = expectationFailure "rolling sleep did not complete"
             drive n = do
@@ -13609,8 +13635,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     it "drains a mixed backlog of sleeps and process-manager timers in one pass" $ \storeHandle -> do
       firedPm <- newIORef ([] :: [Text])
       let sleepers = [1 .. 4 :: Int]
-          sleeperName = WorkflowName "drain-sleeper"
-          sleeperId i = WorkflowId ("ds-" <> Text.pack (show i))
+          sleeperName = requireWorkflowName "drain-sleeper"
+          sleeperId i = requireWorkflowId ("ds-" <> Text.pack (show i))
       for_ sleepers $ \i -> do
         outcome <-
           Store.runStoreIO storeHandle $
@@ -13654,8 +13680,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
   describe "Keiro.Workflow sleep generation pinning" $ around (withFreshStore fixture) $ do
     it "keeps a stale re-fire on the generation that armed the sleep" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "sleep-generation-pin"
-          wid = WorkflowId "sgp-1"
+      let name = requireWorkflowName "sleep-generation-pin"
+          wid = requireWorkflowId "sgp-1"
           full = "sleep:cool"
           TimerId generationZeroTimerId = sleepTimerId name wid 0 full
           TimerId generationOneTimerId = sleepTimerId name wid 1 full
@@ -13723,8 +13749,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- the workflow can never reach its await arm to observe the cancellation.
     it "flips the owner instance to running when its awakeable is cancelled" $ \storeHandle -> do
       aidRef <- newIORef Nothing
-      let name = WorkflowName "cancel-visible"
-          wid = WorkflowId "cv-1"
+      let name = requireWorkflowName "cancel-visible"
+          wid = requireWorkflowId "cv-1"
           opts = defaultWorkflowResumeOptions & #logEvent .~ const (pure ())
           registry = Map.singleton name (WorkflowDef (\_ -> approvalFlowWithId aidRef))
       Right Suspended <-
@@ -13754,8 +13780,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- fire in ADR 7's sense.
     it "leaves a newer sleep's wake hint intact when a stale timer re-fires" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "sleep-refire"
-          wid = WorkflowId "sr-2"
+      let name = requireWorkflowName "sleep-refire"
+          wid = requireWorkflowId "sr-2"
       Right Suspended <-
         Store.runStoreIO storeHandle $ runWorkflow name wid (twoSleepWorkflow counter)
       claimTime <- getCurrentTime
@@ -13790,8 +13816,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
   describe "Keiro.Workflow exact discovery" $ around (withFreshStore fixture) $ do
     it "hides a workflow parked on an awakeable until it is signalled" $ \storeHandle -> do
       aidRef <- newIORef Nothing
-      let name = WorkflowName "quiet-awk"
-          wid = WorkflowId "qa-1"
+      let name = requireWorkflowName "quiet-awk"
+          wid = requireWorkflowId "qa-1"
           registry = Map.singleton name (WorkflowDef (\_ -> approvalFlowWithId aidRef))
           pass = Store.runStoreIO storeHandle (resumeWorkflowsOnce defaultWorkflowResumeOptions registry)
       Right Suspended <-
@@ -13819,10 +13845,10 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- transaction — which is why the resume worker no longer needs a separate
     -- findRunningChildIds seed.
     it "hides a parent parked on a child while still discovering the zero-step child" $ \storeHandle -> do
-      let parentName = WorkflowName "quiet-parent"
-          parentWid = WorkflowId "qp-1"
-          childName = WorkflowName "ship"
-          childWid = WorkflowId "ship-quiet"
+      let parentName = requireWorkflowName "quiet-parent"
+          parentWid = requireWorkflowId "qp-1"
+          childName = requireWorkflowName "ship"
+          childWid = requireWorkflowId "ship-quiet"
           registry = Map.singleton parentName (WorkflowDef (\_ -> parentWorkflow childWid))
       Right Suspended <-
         Store.runStoreIO storeHandle $
@@ -13845,8 +13871,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- after a signal reproduces the race deterministically.
     it "writes running when the wake landed before the suspend write" $ \storeHandle -> do
       aidRef <- newIORef Nothing
-      let name = WorkflowName "race-wake-first"
-          wid = WorkflowId "rwf-1"
+      let name = requireWorkflowName "race-wake-first"
+          wid = requireWorkflowId "rwf-1"
           registry = Map.singleton name (WorkflowDef (\_ -> approvalFlowWithId aidRef))
       Right Suspended <-
         Store.runStoreIO storeHandle $ runWorkflow name wid (approvalFlowWithId aidRef)
@@ -13868,8 +13894,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- same per-step lock, flips the instance itself.
     it "flips a suspended instance to running when the wake lands after the suspend write" $ \storeHandle -> do
       aidRef <- newIORef Nothing
-      let name = WorkflowName "race-suspend-first"
-          wid = WorkflowId "rsf-1"
+      let name = requireWorkflowName "race-suspend-first"
+          wid = requireWorkflowId "rsf-1"
           registry = Map.singleton name (WorkflowDef (\_ -> approvalFlowWithId aidRef))
       Right Suspended <-
         Store.runStoreIO storeHandle $ runWorkflow name wid (approvalFlowWithId aidRef)
@@ -13891,8 +13917,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
     it "stays discoverable when a cancel lands before the stale suspend write" $ \storeHandle -> do
       aidRef <- newIORef Nothing
-      let name = WorkflowName "race-cancel-first"
-          wid = WorkflowId "rcf-1"
+      let name = requireWorkflowName "race-cancel-first"
+          wid = requireWorkflowId "rcf-1"
           opts = defaultWorkflowResumeOptions & #logEvent .~ const (pure ())
           registry = Map.singleton name (WorkflowDef (\_ -> approvalFlowWithId aidRef))
       Right Suspended <-
@@ -13916,8 +13942,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
     it "flips a suspended instance to running when the cancel lands after the suspend write" $ \storeHandle -> do
       aidRef <- newIORef Nothing
-      let name = WorkflowName "race-cancel-second"
-          wid = WorkflowId "rcs-1"
+      let name = requireWorkflowName "race-cancel-second"
+          wid = requireWorkflowId "rcs-1"
           opts = defaultWorkflowResumeOptions & #logEvent .~ const (pure ())
           registry = Map.singleton name (WorkflowDef (\_ -> approvalFlowWithId aidRef))
       Right Suspended <-
@@ -13946,8 +13972,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
     it "surfaces a due sleep through the wake hint and a fired sleep through running" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "quiet-sleep"
-          wid = WorkflowId "qs-1"
+      let name = requireWorkflowName "quiet-sleep"
+          wid = requireWorkflowId "qs-1"
       Right Suspended <-
         Store.runStoreIO storeHandle $
           runWorkflow name wid (sleepDemoNamed counter (StepName "wait") 60)
@@ -13974,8 +14000,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- what paces the retry is claimInstance's next_attempt_at gate, which is
     -- reported distinctly from a live foreign lease.
     it "keeps a crashed workflow discovered while its backoff gate paces retries" $ \storeHandle -> do
-      let name = WorkflowName "crash-visible"
-          wid = WorkflowId "cvz-1"
+      let name = requireWorkflowName "crash-visible"
+          wid = requireWorkflowId "cvz-1"
           opts =
             defaultWorkflowResumeOptions
               & #maxAttempts
@@ -13997,10 +14023,10 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       (discovered second, paced second, leaseSkipped second) `shouldBe` (1, 1, 0)
 
     it "a bounded drain loop terminates over a pool that cannot advance" $ \storeHandle -> do
-      let crashName = WorkflowName "drain-crash"
-          crashWid = WorkflowId "drain-crash-1"
-          ghostName = WorkflowName "drain-ghost"
-          ghostWid = WorkflowId "drain-ghost-1"
+      let crashName = requireWorkflowName "drain-crash"
+          crashWid = requireWorkflowId "drain-crash-1"
+          ghostName = requireWorkflowName "drain-ghost"
+          ghostWid = requireWorkflowId "drain-ghost-1"
           opts =
             defaultWorkflowResumeOptions
               & #maxAttempts
@@ -14039,8 +14065,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
     it "a bounded drain loop terminates over a due sleep with no timer worker" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "drain-due-sleep"
-          wid = WorkflowId "dds-1"
+      let name = requireWorkflowName "drain-due-sleep"
+          wid = requireWorkflowId "dds-1"
           opts = defaultWorkflowResumeOptions & #logEvent .~ const (pure ())
           registry =
             Map.singleton name (WorkflowDef (\_ -> sleepDemoNamed counter (StepName "wait") (-1)))
@@ -14080,8 +14106,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- both markers, this workflow ran step "two" and reported Completed.
     it "stops at the next step boundary when a workflow is failed mid-run" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "self-fail"
-          wid = WorkflowId "sf-1"
+      let name = requireWorkflowName "self-fail"
+          wid = requireWorkflowId "sf-1"
       outcome <-
         Store.runStoreIO storeHandle $
           runWorkflow name wid (selfFailingWorkflow name wid counter)
@@ -14104,8 +14130,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       any (\case StepRecorded "two" _ _ -> True; _ -> False) decoded `shouldBe` False
 
     it "declines an ordinary append into a cancelled workflow without erroring" $ \storeHandle -> do
-      let name = WorkflowName "refuse-cancelled"
-          wid = WorkflowId "rc-1"
+      let name = requireWorkflowName "refuse-cancelled"
+          wid = requireWorkflowId "rc-1"
       now <- getCurrentTime
       Right () <-
         Store.runStoreIO storeHandle $ appendJournalEntry name wid (WorkflowCancelled now)
@@ -14119,8 +14145,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- the promise is resolved, the journal entry is not written.
     it "completes an awakeable owned by a failed workflow but journals nothing" $ \storeHandle -> do
       aidRef <- newIORef Nothing
-      let name = WorkflowName "refuse-signal"
-          wid = WorkflowId "rs-1"
+      let name = requireWorkflowName "refuse-signal"
+          wid = requireWorkflowId "rs-1"
       Right Suspended <-
         Store.runStoreIO storeHandle $ runWorkflow name wid (approvalFlowWithId aidRef)
       aid <- readRequiredAwakeableId aidRef
@@ -14143,8 +14169,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- revivable).
     it "accepts a wake append again after the workflow is resurrected" $ \storeHandle -> do
       aidRef <- newIORef Nothing
-      let name = WorkflowName "revive-delivery"
-          wid = WorkflowId "rd-1"
+      let name = requireWorkflowName "revive-delivery"
+          wid = requireWorkflowId "rd-1"
       Right Suspended <-
         Store.runStoreIO storeHandle $ runWorkflow name wid (approvalFlowWithId aidRef)
       aid <- readRequiredAwakeableId aidRef
@@ -14169,8 +14195,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- not requeued forever against a workflow that will never accept it.
     it "marks a sleep timer fired without delivering into a cancelled workflow" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "refuse-sleep"
-          wid = WorkflowId "rsl-1"
+      let name = requireWorkflowName "refuse-sleep"
+          wid = requireWorkflowId "rsl-1"
       Right Suspended <-
         Store.runStoreIO storeHandle $
           runWorkflow name wid (sleepDemoNamed counter (StepName "wait") 0)
@@ -14236,8 +14262,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
       it "suspends on an unsignalled awakeable, recording a pending row and no completion" $ \storeHandle -> do
         aidRef <- newIORef Nothing
-        let name = WorkflowName "approval"
-            wid = WorkflowId "wf1"
+        let name = requireWorkflowName "approval"
+            wid = requireWorkflowId "wf1"
         outcome1 <- Store.runStoreIO storeHandle $ runWorkflow name wid (approvalFlowWithId aidRef)
         outcome1 `shouldBe` Right Suspended
         aid <- readRequiredAwakeableId aidRef
@@ -14257,8 +14283,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
       it "resumes with the signalled payload after signalAwakeable" $ \storeHandle -> do
         aidRef <- newIORef Nothing
-        let name = WorkflowName "approval"
-            wid = WorkflowId "wf1"
+        let name = requireWorkflowName "approval"
+            wid = requireWorkflowId "wf1"
         Right Suspended <- Store.runStoreIO storeHandle $ runWorkflow name wid (approvalFlowWithId aidRef)
         aid <- readRequiredAwakeableId aidRef
         let awkStep = "awk:" <> awakeableIdText aid
@@ -14288,8 +14314,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
       it "is idempotent: a second signal returns False and does not change the value" $ \storeHandle -> do
         aidRef <- newIORef Nothing
-        let name = WorkflowName "idem"
-            wid = WorkflowId "wf-i"
+        let name = requireWorkflowName "idem"
+            wid = requireWorkflowId "wf-i"
         Right Suspended <- Store.runStoreIO storeHandle $ runWorkflow name wid (approvalFlowWithId aidRef)
         aid <- readRequiredAwakeableId aidRef
         let awkStep = "awk:" <> awakeableIdText aid
@@ -14306,8 +14332,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
       it "throws WorkflowAwakeableCancelled after cancelAwakeable" $ \storeHandle -> do
         aidRef <- newIORef Nothing
-        let name = WorkflowName "cancelwf"
-            wid = WorkflowId "wf2"
+        let name = requireWorkflowName "cancelwf"
+            wid = requireWorkflowId "wf2"
         Right Suspended <- Store.runStoreIO storeHandle $ runWorkflow name wid (approvalFlowWithId aidRef)
         aid <- readRequiredAwakeableId aidRef
         Right cancelled <- Store.runStoreIO storeHandle $ cancelAwakeable aid
@@ -14324,8 +14350,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
       it "re-appends a missing journal entry when re-signalled (crash-safe)" $ \storeHandle -> do
         aidRef <- newIORef Nothing
-        let name = WorkflowName "crash"
-            wid = WorkflowId "wf3"
+        let name = requireWorkflowName "crash"
+            wid = requireWorkflowId "wf3"
         Right Suspended <- Store.runStoreIO storeHandle $ runWorkflow name wid (approvalFlowWithId aidRef)
         aid <- readRequiredAwakeableId aidRef
         let awkStep = "awk:" <> awakeableIdText aid
@@ -14354,8 +14380,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
       it "repairs a completed awakeable row from the await arm without a second signal" $ \storeHandle -> do
         aidRef <- newIORef Nothing
-        let name = WorkflowName "crash-arm"
-            wid = WorkflowId "wf4"
+        let name = requireWorkflowName "crash-arm"
+            wid = requireWorkflowId "wf4"
         Right Suspended <- Store.runStoreIO storeHandle $ runWorkflow name wid (approvalFlowWithId aidRef)
         aid <- readRequiredAwakeableId aidRef
         let awkStep = "awk:" <> awakeableIdText aid
@@ -14376,8 +14402,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
       it "refuses a forged coordinate-derived id for a fresh awakeable" $ \storeHandle -> do
         aidRef <- newIORef Nothing
-        let name = WorkflowName "fresh-awake"
-            wid = WorkflowId "fa-1"
+        let name = requireWorkflowName "fresh-awake"
+            wid = requireWorkflowId "fa-1"
             forged = AwakeableId (uuidLiteral "5ef005d1-ca52-5ba4-b14e-12a113fcacaa")
         Right Suspended <- Store.runStoreIO storeHandle $ runWorkflow name wid (approvalFlowWithId aidRef)
         real <- readRequiredAwakeableId aidRef
@@ -14393,13 +14419,13 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
       it "allocates a fresh id despite a seeded generation-0 deterministic row" $ \storeHandle -> do
         aidRef <- newIORef Nothing
-        let name = WorkflowName "legacy-awake"
-            wid = WorkflowId "la-1"
+        let name = requireWorkflowName "legacy-awake"
+            wid = requireWorkflowId "la-1"
             legacy = AwakeableId (uuidLiteral "0bc7bfd8-365e-59ba-8f57-023bb0e4c101")
         Right () <-
           Store.runStoreIO storeHandle $
             Store.runTransaction $
-              Awk.registerAwakeableTx (awakeableIdToUuid legacy) (unWorkflowName name) (unWorkflowId wid)
+              Awk.registerAwakeableTx (awakeableIdToUuid legacy) (Identity.unWorkflowName name) (Identity.unWorkflowId wid)
         Right Suspended <- Store.runStoreIO storeHandle $ runWorkflow name wid (approvalFlowWithId aidRef)
         allocated <- readRequiredAwakeableId aidRef
         allocated `shouldNotBe` legacy
@@ -14409,13 +14435,13 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
       it "allocates a fresh id despite a seeded pre-UTF-8 row" $ \storeHandle -> do
         aidRef <- newIORef Nothing
-        let name = WorkflowName "legacy-awake"
-            wid = WorkflowId "la-1"
+        let name = requireWorkflowName "legacy-awake"
+            wid = requireWorkflowId "la-1"
             legacy = AwakeableId (uuidLiteral "c4eb4dfa-4108-577d-8e92-84edb337a48b")
         Right () <-
           Store.runStoreIO storeHandle $
             Store.runTransaction $
-              Awk.registerAwakeableTx (awakeableIdToUuid legacy) (unWorkflowName name) (unWorkflowId wid)
+              Awk.registerAwakeableTx (awakeableIdToUuid legacy) (Identity.unWorkflowName name) (Identity.unWorkflowId wid)
         Right Suspended <- Store.runStoreIO storeHandle $ runWorkflow name wid (unicodeApprovalFlowWithId aidRef)
         allocated <- readRequiredAwakeableId aidRef
         allocated `shouldNotBe` legacy
@@ -14425,8 +14451,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
       it "allocates a fresh awakeable for the same label after continueAsNew" $ \storeHandle -> do
         idsRef <- newIORef []
-        let name = WorkflowName "awake-roll"
-            wid = WorkflowId "ar-1"
+        let name = requireWorkflowName "awake-roll"
+            wid = requireWorkflowId "ar-1"
             body = rollingAwakeableWorkflow idsRef
         Right Suspended <- Store.runStoreIO storeHandle $ runWorkflow name wid body
         ids1 <- readIORef idsRef
@@ -14451,8 +14477,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
   describe "Keiro.Workflow awakeable registration" $ around (withFreshStore fixture) $ do
     it "registers the row before a journaled hand-off can expose the id" $ \storeHandle -> do
       aidRef <- newIORef Nothing
-      let name = WorkflowName "awakeable-signal-gap"
-          wid = WorkflowId "asg-1"
+      let name = requireWorkflowName "awakeable-signal-gap"
+          wid = requireWorkflowId "asg-1"
       Right Suspended <-
         Store.runStoreIO storeHandle $
           runWorkflow name wid (publishAwakeableBeforeAwait aidRef)
@@ -14487,8 +14513,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
   describe "Keiro.Workflow awakeable signal race" $ around (withFreshStore fixture) $ do
     it "does not append a value when cancellation wins after the signal pre-read" $ \storeHandle -> do
       aidRef <- newIORef Nothing
-      let name = WorkflowName "awakeable-cancel-race"
-          wid = WorkflowId "acr-1"
+      let name = requireWorkflowName "awakeable-cancel-race"
+          wid = requireWorkflowId "acr-1"
       Right Suspended <-
         Store.runStoreIO storeHandle $
           runWorkflow name wid (approvalFlowWithId aidRef)
@@ -14516,8 +14542,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
   describe "Keiro.Workflow.Child" $ do
     -- M2: the reserved spawn/result step-name derivations are stable.
     it "derives the child spawn and result step names" $ do
-      childSpawnStepName (WorkflowId "c1") `shouldBe` "child:c1"
-      childResultStepName (WorkflowId "c1") `shouldBe` "child:c1:result"
+      childSpawnStepName (requireWorkflowId "c1") `shouldBe` "child:c1"
+      childResultStepName (requireWorkflowId "c1") `shouldBe` "child:c1:result"
 
     -- M3(a): the new terminal journal constructors round-trip through the codec.
     it "round-trips WorkflowCancelled and WorkflowFailed through the journal codec" $ do
@@ -14567,10 +14593,10 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
       -- M4: spawn -> drive the child (with the completion hook) -> resume parent.
       it "spawns a child, drives it, propagates its result, and resumes the parent to Completed" $ \storeHandle -> do
-        let childWid = WorkflowId "ship-1"
+        let childWid = requireWorkflowId "ship-1"
         suspended <-
           Store.runStoreIO storeHandle $
-            runWorkflow (WorkflowName "parent") (WorkflowId "p1") (parentWorkflow childWid)
+            runWorkflow (requireWorkflowName "parent") (requireWorkflowId "p1") (parentWorkflow childWid)
         suspended `shouldBe` Right Suspended
         Right parentJournal1 <-
           Store.runStoreIO storeHandle $
@@ -14587,7 +14613,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         -- 2) drive the child through runChildWorkflow (propagates on completion).
         childOutcome <-
           Store.runStoreIO storeHandle $
-            runChildWorkflow defaultWorkflowRunOptions (WorkflowName "ship") childWid shipWorkflow
+            runChildWorkflow defaultWorkflowRunOptions (requireWorkflowName "ship") childWid shipWorkflow
         childOutcome `shouldBe` Right (Completed "packed+labelled")
         Right childJournal <-
           Store.runStoreIO storeHandle $
@@ -14607,7 +14633,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         -- 3) resume the parent: it replays past awaitChild and completes.
         resumed <-
           Store.runStoreIO storeHandle $
-            runWorkflow (WorkflowName "parent") (WorkflowId "p1") (parentWorkflow childWid)
+            runWorkflow (requireWorkflowName "parent") (requireWorkflowId "p1") (parentWorkflow childWid)
         resumed `shouldBe` Right (Completed "done:packed+labelled")
         Right parentJournal3 <-
           Store.runStoreIO storeHandle $
@@ -14617,10 +14643,10 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         any (\case WorkflowCompleted {} -> True; _ -> False) decoded3 `shouldBe` True
 
       it "repairs a completed child row from awaitChild without another completion hook" $ \storeHandle -> do
-        let childWid = WorkflowId "ship-crash"
+        let childWid = requireWorkflowId "ship-crash"
         Right Suspended <-
           Store.runStoreIO storeHandle $
-            runWorkflow (WorkflowName "parent") (WorkflowId "p-crash") (parentWorkflow childWid)
+            runWorkflow (requireWorkflowName "parent") (requireWorkflowId "p-crash") (parentWorkflow childWid)
         now <- getCurrentTime
         Right transitioned <-
           Store.runStoreIO storeHandle $
@@ -14634,7 +14660,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         [r | StepRecorded "child:ship-crash:result" r _ <- beforeDecoded] `shouldBe` []
         repaired <-
           Store.runStoreIO storeHandle $
-            runWorkflow (WorkflowName "parent") (WorkflowId "p-crash") (parentWorkflow childWid)
+            runWorkflow (requireWorkflowName "parent") (requireWorkflowId "p-crash") (parentWorkflow childWid)
         repaired `shouldBe` Right Suspended
         Right afterRepair <-
           Store.runStoreIO storeHandle $
@@ -14644,21 +14670,21 @@ main = withMigratedSuite $ \fixture -> hspec $ do
           `shouldBe` [object ["ok" Aeson..= ("packed+labelled" :: Text)]]
         completed <-
           Store.runStoreIO storeHandle $
-            runWorkflow (WorkflowName "parent") (WorkflowId "p-crash") (parentWorkflow childWid)
+            runWorkflow (requireWorkflowName "parent") (requireWorkflowId "p-crash") (parentWorkflow childWid)
         completed `shouldBe` Right (Completed "done:packed+labelled")
 
       -- M5: re-invoking the parent does not re-spawn the child (crash survival).
       it "does not re-spawn the child when the parent is re-invoked" $ \storeHandle -> do
-        let childWid = WorkflowId "ship-2"
+        let childWid = requireWorkflowId "ship-2"
         s1 <-
           Store.runStoreIO storeHandle $
-            runWorkflow (WorkflowName "parent") (WorkflowId "p2") (parentWorkflow childWid)
+            runWorkflow (requireWorkflowName "parent") (requireWorkflowId "p2") (parentWorkflow childWid)
         s1 `shouldBe` Right Suspended
         Right (Just beforeRow) <- Store.runStoreIO storeHandle $ Child.lookupChild "ship-2" "ship"
         let createdAt0 = beforeRow ^. #createdAt
         s2 <-
           Store.runStoreIO storeHandle $
-            runWorkflow (WorkflowName "parent") (WorkflowId "p2") (parentWorkflow childWid)
+            runWorkflow (requireWorkflowName "parent") (requireWorkflowId "p2") (parentWorkflow childWid)
         s2 `shouldBe` Right Suspended
         Right parentJournal <-
           Store.runStoreIO storeHandle $
@@ -14671,11 +14697,11 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
       -- M5: cancelling a child stops it and makes the parent's awaitChild throw.
       it "cancels a child: the child stops and the parent's awaitChild throws" $ \storeHandle -> do
-        let childWid = WorkflowId "cancel-child"
-            h = ChildHandle (WorkflowName "ship") childWid
+        let childWid = requireWorkflowId "cancel-child"
+            h = ChildHandle (requireWorkflowName "ship") childWid
         s1 <-
           Store.runStoreIO storeHandle $
-            runWorkflow (WorkflowName "parent") (WorkflowId "p3") (parentWorkflow childWid)
+            runWorkflow (requireWorkflowName "parent") (requireWorkflowId "p3") (parentWorkflow childWid)
         s1 `shouldBe` Right Suspended
         Right cancelled <- Store.runStoreIO storeHandle $ cancelChild h
         cancelled `shouldBe` True
@@ -14695,7 +14721,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         -- driving the child returns Cancelled and runs none of its steps.
         childOutcome <-
           Store.runStoreIO storeHandle $
-            runWorkflow (WorkflowName "ship") childWid shipWorkflow
+            runWorkflow (requireWorkflowName "ship") childWid shipWorkflow
         childOutcome `shouldBe` Right Keiro.Workflow.Cancelled
         Right childJournal2 <-
           Store.runStoreIO storeHandle $
@@ -14705,15 +14731,15 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         -- re-invoking the parent throws WorkflowChildCancelled.
         Store.runStoreIO
           storeHandle
-          (runWorkflow (WorkflowName "parent") (WorkflowId "p3") (parentWorkflow childWid))
-          `shouldThrow` (== WorkflowChildCancelled (WorkflowName "ship") childWid)
+          (runWorkflow (requireWorkflowName "parent") (requireWorkflowId "p3") (parentWorkflow childWid))
+          `shouldThrow` (== WorkflowChildCancelled (requireWorkflowName "ship") childWid)
 
       it "repairs a cancelled child row when cancelChild is retried after the row flip" $ \storeHandle -> do
-        let childWid = WorkflowId "cancel-child-crash"
-            h = ChildHandle (WorkflowName "ship") childWid
+        let childWid = requireWorkflowId "cancel-child-crash"
+            h = ChildHandle (requireWorkflowName "ship") childWid
         Right Suspended <-
           Store.runStoreIO storeHandle $
-            runWorkflow (WorkflowName "parent") (WorkflowId "p-cancel-crash") (parentWorkflow childWid)
+            runWorkflow (requireWorkflowName "parent") (requireWorkflowId "p-cancel-crash") (parentWorkflow childWid)
         Right transitioned <-
           Store.runStoreIO storeHandle $
             Store.runTransaction $
@@ -14734,17 +14760,17 @@ main = withMigratedSuite $ \fixture -> hspec $ do
           `shouldBe` [object ["cancelled" Aeson..= True]]
 
       it "heals a cancelled-but-unmarked child from runChildWorkflow" $ \storeHandle -> do
-        let childWid = WorkflowId "cancel-child-drive"
+        let childWid = requireWorkflowId "cancel-child-drive"
         Right Suspended <-
           Store.runStoreIO storeHandle $
-            runWorkflow (WorkflowName "parent") (WorkflowId "p-cancel-drive") (parentWorkflow childWid)
+            runWorkflow (requireWorkflowName "parent") (requireWorkflowId "p-cancel-drive") (parentWorkflow childWid)
         Right True <-
           Store.runStoreIO storeHandle $
             Store.runTransaction $
               Child.markChildCancelledTx "cancel-child-drive" "ship"
         childOutcome <-
           Store.runStoreIO storeHandle $
-            runChildWorkflow defaultWorkflowRunOptions (WorkflowName "ship") childWid shipWorkflow
+            runChildWorkflow defaultWorkflowRunOptions (requireWorkflowName "ship") childWid shipWorkflow
         childOutcome `shouldBe` Right Keiro.Workflow.Cancelled
         Right childJournal <-
           Store.runStoreIO storeHandle $
@@ -14759,17 +14785,17 @@ main = withMigratedSuite $ \fixture -> hspec $ do
           `shouldBe` [object ["cancelled" Aeson..= True]]
 
       it "delivers an honest child result equal to the old cancellation sentinel" $ \storeHandle -> do
-        let childWid = WorkflowId "json-cancelled-object"
+        let childWid = requireWorkflowId "json-cancelled-object"
         Right Suspended <-
           Store.runStoreIO storeHandle $
-            runWorkflow (WorkflowName "json-parent") (WorkflowId "jp1") (jsonObjectParentWorkflow childWid)
+            runWorkflow (requireWorkflowName "json-parent") (requireWorkflowId "jp1") (jsonObjectParentWorkflow childWid)
         childOutcome <-
           Store.runStoreIO storeHandle $
-            runChildWorkflow defaultWorkflowRunOptions (WorkflowName "json-child") childWid jsonObjectChildWorkflow
+            runChildWorkflow defaultWorkflowRunOptions (requireWorkflowName "json-child") childWid jsonObjectChildWorkflow
         childOutcome `shouldBe` Right (Completed (object ["cancelled" Aeson..= True]))
         completed <-
           Store.runStoreIO storeHandle $
-            runWorkflow (WorkflowName "json-parent") (WorkflowId "jp1") (jsonObjectParentWorkflow childWid)
+            runWorkflow (requireWorkflowName "json-parent") (requireWorkflowId "jp1") (jsonObjectParentWorkflow childWid)
         completed `shouldBe` Right (Completed (object ["cancelled" Aeson..= True]))
         Right parentJournal <-
           Store.runStoreIO storeHandle $
@@ -14779,48 +14805,49 @@ main = withMigratedSuite $ \fixture -> hspec $ do
           `shouldBe` [object ["ok" Aeson..= object ["cancelled" Aeson..= True]]]
 
       it "throws WorkflowStepDecodeError when an enveloped child result has the wrong type" $ \storeHandle -> do
-        let childWid = WorkflowId "decode-child"
+        let childWid = requireWorkflowId "decode-child"
         Right Suspended <-
           Store.runStoreIO storeHandle $
-            runWorkflow (WorkflowName "parent") (WorkflowId "p-decode") (parentWorkflow childWid)
+            runWorkflow (requireWorkflowName "parent") (requireWorkflowId "p-decode") (parentWorkflow childWid)
         Store.runStoreIO
           storeHandle
-          (childCompletionHook (WorkflowName "ship") childWid (toJSON (42 :: Int)))
+          (childCompletionHook (requireWorkflowName "ship") childWid (toJSON (42 :: Int)))
           `shouldReturn` Right ()
         Store.runStoreIO
           storeHandle
-          (runWorkflow (WorkflowName "parent") (WorkflowId "p-decode") (parentWorkflow childWid))
+          (runWorkflow (requireWorkflowName "parent") (requireWorkflowId "p-decode") (parentWorkflow childWid))
           `shouldThrow` \case
             WorkflowStepDecodeError key _ -> key == "child:decode-child:result"
             _ -> False
 
       it "wakes a parent with WorkflowChildFailed when a child reaches the failure ceiling" $ \storeHandle -> do
-        let childWid = WorkflowId "failed-child"
+        let childWid = requireWorkflowId "failed-child"
             registry =
               Map.fromList
-                [ (WorkflowName "parent", WorkflowDef (\_ -> parentWorkflow childWid)),
-                  (WorkflowName "ship", WorkflowDef (\_ -> liftIO (throwIO SimulatedCrash) *> pure ("" :: Text)))
+                [ (requireWorkflowName "parent", WorkflowDef (\_ -> parentWorkflow childWid)),
+                  (requireWorkflowName "ship", WorkflowDef (\_ -> liftIO (throwIO SimulatedCrash) *> pure ("" :: Text)))
                 ]
             opts = defaultWorkflowResumeOptions & #maxAttempts .~ 1
         Right Suspended <-
           Store.runStoreIO storeHandle $
-            runWorkflow (WorkflowName "parent") (WorkflowId "p-failed-child") (parentWorkflow childWid)
+            runWorkflow (requireWorkflowName "parent") (requireWorkflowId "p-failed-child") (parentWorkflow childWid)
         Right summary <- Store.runStoreIO storeHandle $ resumeWorkflowsOnce opts registry
         failed summary `shouldBe` 1
         Right (Just childRow) <- Store.runStoreIO storeHandle $ Child.lookupChild "failed-child" "ship"
         childRow ^. #status `shouldBe` Child.ChildFailed
         Store.runStoreIO
           storeHandle
-          (runWorkflow (WorkflowName "parent") (WorkflowId "p-failed-child") (parentWorkflow childWid))
+          (runWorkflow (requireWorkflowName "parent") (requireWorkflowId "p-failed-child") (parentWorkflow childWid))
           `shouldThrow` \case
-            WorkflowChildFailed (WorkflowName "ship") (WorkflowId "failed-child") reason ->
-              "SimulatedCrash" `Text.isInfixOf` reason
-            _ -> False
+            WorkflowChildFailed name identifier reason ->
+              name == requireWorkflowName "ship"
+                && identifier == requireWorkflowId "failed-child"
+                && "SimulatedCrash" `Text.isInfixOf` reason
 
       it "stops at the next step boundary when a workflow is cancelled mid-run" $ \storeHandle -> do
         counter <- newIORef 0
-        let name = WorkflowName "self-cancel"
-            wid = WorkflowId "sc1"
+        let name = requireWorkflowName "self-cancel"
+            wid = requireWorkflowId "sc1"
         outcome <-
           Store.runStoreIO storeHandle $
             runWorkflow name wid (selfCancellingWorkflow name wid counter)
@@ -14836,15 +14863,15 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       -- child from a registry, selecting childCompletionHook for the child and
       -- union-discovering the zero-step child.
       it "drives a parent and its child to completion through the resume worker" $ \storeHandle -> do
-        let childWid = WorkflowId "ship-3"
+        let childWid = requireWorkflowId "ship-3"
             registry =
               Map.fromList
-                [ (WorkflowName "parent", WorkflowDef (\_ -> parentWorkflow childWid)),
-                  (WorkflowName "ship", WorkflowDef (\_ -> shipWorkflow))
+                [ (requireWorkflowName "parent", WorkflowDef (\_ -> parentWorkflow childWid)),
+                  (requireWorkflowName "ship", WorkflowDef (\_ -> shipWorkflow))
                 ]
         Right Suspended <-
           Store.runStoreIO storeHandle $
-            runWorkflow (WorkflowName "parent") (WorkflowId "p4") (parentWorkflow childWid)
+            runWorkflow (requireWorkflowName "parent") (requireWorkflowId "p4") (parentWorkflow childWid)
         let drive = Store.runStoreIO storeHandle (resumeWorkflowsOnce defaultWorkflowResumeOptions registry)
         Right _ <- drive
         Right _ <- drive
@@ -14858,14 +14885,14 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         childRow ^. #status `shouldBe` Child.ChildCompleted
 
       it "attaches to a completed child after continueAsNew" $ \storeHandle -> do
-        let childWid = WorkflowId "ship-rotated"
-            parentName = WorkflowName "parent-rotating"
-            parentId = WorkflowId "p-rotating"
+        let childWid = requireWorkflowId "ship-rotated"
+            parentName = requireWorkflowName "parent-rotating"
+            parentId = requireWorkflowId "p-rotating"
             body = rotatingParentWorkflow childWid
         Right Suspended <- Store.runStoreIO storeHandle $ runWorkflow parentName parentId body
         childOutcome <-
           Store.runStoreIO storeHandle $
-            runChildWorkflow defaultWorkflowRunOptions (WorkflowName "ship") childWid shipWorkflow
+            runChildWorkflow defaultWorkflowRunOptions (requireWorkflowName "ship") childWid shipWorkflow
         childOutcome `shouldBe` Right (Completed "packed+labelled")
         Right ContinuedAsNew <- Store.runStoreIO storeHandle $ runWorkflow parentName parentId body
         repair <- Store.runStoreIO storeHandle $ runWorkflow parentName parentId body
@@ -14875,11 +14902,11 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
   describe "Keiro.Workflow.Child stored result envelope" $ around (withFreshStore fixture) $ do
     it "refuses a retired raw child result before appending a parent completion" $ \storeHandle -> do
-      let parentName = WorkflowName "parent"
-          parentId = WorkflowId "raw-child-result"
-          childId = WorkflowId "c1"
+      let parentName = requireWorkflowName "parent"
+          parentId = requireWorkflowId "raw-child-result"
+          childId = requireWorkflowId "c1"
           resultKey = childResultStepName childId
-          child = ChildHandle (WorkflowName "child") childId :: ChildHandle Text
+          child = ChildHandle (requireWorkflowName "child") childId :: ChildHandle Text
       now <- getCurrentTime
       _ <-
         Store.runStoreIO storeHandle $
@@ -14898,13 +14925,13 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
   describe "Keiro.Workflow.Child durable failed delivery" $ around (withFreshStore fixture) $ do
     it "delivers a persisted child failure after the parent rotates past the failure journal" $ \storeHandle -> do
-      let childWid = WorkflowId "failed-before-rotation"
-          parentName = WorkflowName "parent-failure-rotation"
-          parentId = WorkflowId "p-failure-rotation"
+      let childWid = requireWorkflowId "failed-before-rotation"
+          parentName = requireWorkflowName "parent-failure-rotation"
+          parentId = requireWorkflowId "p-failure-rotation"
           registry =
             Map.fromList
               [ (parentName, WorkflowDef (\_ -> failedChildBeforeRotation childWid)),
-                (WorkflowName "ship", WorkflowDef (\_ -> liftIO (throwIO SimulatedCrash) *> pure ("" :: Text)))
+                (requireWorkflowName "ship", WorkflowDef (\_ -> liftIO (throwIO SimulatedCrash) *> pure ("" :: Text)))
               ]
           opts = defaultWorkflowResumeOptions & #maxAttempts .~ 1
       Right Suspended <-
@@ -14950,8 +14977,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
   describe "Keiro.Workflow.Gc" $ around (withFreshStore fixture) $ do
     it "deletes terminal workflow data after retention" $ \storeHandle -> do
-      let name = WorkflowName "gc-basic"
-          wid = WorkflowId "gb-1"
+      let name = requireWorkflowName "gc-basic"
+          wid = requireWorkflowId "gb-1"
           gcStreamName = workflowGenerationStreamName name wid 0
           aid = fromMaybe (error "invalid gc awakeable uuid") (fromString "00000000-0000-0000-0000-0000000000a1")
           timerId = fromMaybe (error "invalid gc timer uuid") (fromString "00000000-0000-0000-0000-0000000000a2")
@@ -14990,8 +15017,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 
     it "deletes scheduled sleep timers so a collected workflow cannot resurrect" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let name = WorkflowName "gc-scheduled-sleep"
-          wid = WorkflowId "gss-1"
+      let name = requireWorkflowName "gc-scheduled-sleep"
+          wid = requireWorkflowId "gss-1"
           journalStream = workflowGenerationStreamName name wid 0
           TimerId timerUuid = sleepTimerId name wid 0 "sleep:wait"
           body = do
@@ -15035,8 +15062,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       readIORef counter >>= (`shouldBe` 1)
 
     it "cancels a sleep fire when a terminal instance survives partial GC" $ \storeHandle -> do
-      let name = WorkflowName "gc-terminal-fire"
-          wid = WorkflowId "gtf-1"
+      let name = requireWorkflowName "gc-terminal-fire"
+          wid = requireWorkflowId "gtf-1"
           full = "sleep:wait"
           timerId@(TimerId timerUuid) = sleepTimerId name wid 0 full
           journalStream = workflowGenerationStreamName name wid 0
@@ -15071,10 +15098,10 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       resolved `shouldBe` False
 
     it "keeps completed children while a parent is live and converges after partial cleanup" $ \storeHandle -> do
-      let parentName = WorkflowName "gc-live-parent"
-          parentId = WorkflowId "gp-1"
-          childName = WorkflowName "gc-child"
-          childId = WorkflowId "gc-1"
+      let parentName = requireWorkflowName "gc-live-parent"
+          parentId = requireWorkflowId "gp-1"
+          childName = requireWorkflowName "gc-child"
+          childId = requireWorkflowId "gc-1"
       now <- getCurrentTime
       Right () <-
         Store.runStoreIO storeHandle $
@@ -15120,8 +15147,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
     -- `StreamNameTooLong` every time — no timing, no concurrency.
     it "isolates a failing deletion, reports it honestly, and re-scans it" $ \storeHandle -> do
       counter <- newIORef (0 :: Int)
-      let healthyName = WorkflowName "gc-isolated"
-          healthyId = WorkflowId "gi-1"
+      let healthyName = requireWorkflowName "gc-isolated"
+          healthyId = requireWorkflowId "gi-1"
           sabotagedId = Text.replicate 600 "x"
           policy = WorkflowGc.WorkflowGcPolicy {retention = 0, batchSize = 10}
       Right (Completed _) <-
@@ -15182,10 +15209,10 @@ main = withMigratedSuite $ \fixture -> hspec $ do
 runMixedResumePass :: Store.KirokuStore -> Int -> IO ResumeSummary
 runMixedResumePass storeHandle concurrency = do
   healthyCounter <- newIORef (0 :: Int)
-  let healthyName = WorkflowName "mixed-healthy"
-      suspendedName = WorkflowName "mixed-suspended"
-      poisonName = WorkflowName "mixed-poison"
-      orphanName = WorkflowName "mixed-orphan"
+  let healthyName = requireWorkflowName "mixed-healthy"
+      suspendedName = requireWorkflowName "mixed-suspended"
+      poisonName = requireWorkflowName "mixed-poison"
+      orphanName = requireWorkflowName "mixed-orphan"
       opts =
         defaultWorkflowResumeOptions
           & #maxAttempts
@@ -15204,7 +15231,7 @@ runMixedResumePass storeHandle concurrency = do
   for_ [healthyName, suspendedName, poisonName, orphanName] $ \name ->
     Store.runStoreIO
       storeHandle
-      (appendJournalEntry name (WorkflowId "mixed-1") (StepRecorded "seed" (toJSON True) now))
+      (appendJournalEntry name (requireWorkflowId "mixed-1") (StepRecorded "seed" (toJSON True) now))
       `shouldReturn` Right ()
   Right summary <- Store.runStoreIO storeHandle $ resumeWorkflowsOnce opts registry
   readIORef healthyCounter `shouldReturn` 3
@@ -15532,10 +15559,10 @@ snapshotStaleChildPhaseOne ::
   WorkflowId ->
   Eff es ()
 snapshotStaleChildPhaseOne childWid = do
-  _h <- spawnChild (WorkflowName "snapshot-child") childWid shipWorkflow
+  _h <- spawnChild (requireWorkflowName "snapshot-child") childWid shipWorkflow
   _ <-
     step (StepName "drive") $
-      void (runChildWorkflow defaultWorkflowRunOptions (WorkflowName "snapshot-child") childWid shipWorkflow)
+      void (runChildWorkflow defaultWorkflowRunOptions (requireWorkflowName "snapshot-child") childWid shipWorkflow)
   (_ :: ()) <- awaitStep (StepName "hold") (pure ())
   pure ()
 
@@ -15544,7 +15571,7 @@ snapshotStaleChildPhaseTwo ::
   WorkflowId ->
   Eff es Text
 snapshotStaleChildPhaseTwo childWid = do
-  h <- spawnChild (WorkflowName "snapshot-child") childWid shipWorkflow
+  h <- spawnChild (requireWorkflowName "snapshot-child") childWid shipWorkflow
   _ <- step (StepName "drive") (pure ())
   awaitChild h
 
@@ -15612,7 +15639,7 @@ rotatingParentWorkflow ::
   WorkflowId -> Eff es Text
 rotatingParentWorkflow childWid = do
   seed <- restoreSeed (0 :: Int)
-  h <- spawnChild (WorkflowName "ship") childWid shipWorkflow
+  h <- spawnChild (requireWorkflowName "ship") childWid shipWorkflow
   result <- awaitChild h
   if seed < 1
     then continueAsNew (seed + 1)
@@ -15623,7 +15650,7 @@ failedChildBeforeRotation ::
   WorkflowId ->
   Eff es Text
 failedChildBeforeRotation childWid = do
-  _ <- spawnChild (WorkflowName "ship") childWid shipWorkflow
+  _ <- spawnChild (requireWorkflowName "ship") childWid shipWorkflow
   awaitStep (StepName "rotation-gate") (pure ())
 
 rotatePastFailedChild ::
@@ -15631,7 +15658,7 @@ rotatePastFailedChild ::
   WorkflowId ->
   Eff es Text
 rotatePastFailedChild childWid = do
-  _ <- spawnChild (WorkflowName "ship") childWid shipWorkflow
+  _ <- spawnChild (requireWorkflowName "ship") childWid shipWorkflow
   continueAsNew ()
 
 catchFailedChildAfterRotation ::
@@ -15639,7 +15666,7 @@ catchFailedChildAfterRotation ::
   WorkflowId ->
   Eff es Text
 catchFailedChildAfterRotation childWid = do
-  child <- spawnChild (WorkflowName "ship") childWid shipWorkflow
+  child <- spawnChild (requireWorkflowName "ship") childWid shipWorkflow
   EffException.catch
     (awaitChild child)
     (\(WorkflowChildFailed _ _ reason) -> pure reason)
@@ -15672,7 +15699,7 @@ shipWorkflow = do
 -- its own child journal.
 parentWorkflow :: (Workflow :> es, Store :> es, IOE :> es) => WorkflowId -> Eff es Text
 parentWorkflow childWid = do
-  h <- spawnChild (WorkflowName "ship") childWid shipWorkflow
+  h <- spawnChild (requireWorkflowName "ship") childWid shipWorkflow
   result <- awaitChild h
   _ <- step (StepName "notify") (pure ("done:" <> result))
   pure ("done:" <> result)
@@ -15683,7 +15710,7 @@ jsonObjectChildWorkflow =
 
 jsonObjectParentWorkflow :: (Workflow :> es, Store :> es, IOE :> es) => WorkflowId -> Eff es Aeson.Value
 jsonObjectParentWorkflow childWid = do
-  h <- spawnChild (WorkflowName "json-child") childWid jsonObjectChildWorkflow
+  h <- spawnChild (requireWorkflowName "json-child") childWid jsonObjectChildWorkflow
   result <- awaitChild h
   _ <- step (StepName "json-notify") (pure ())
   pure result
@@ -19660,8 +19687,8 @@ workflowOwnedChildCount name wid =
   Store.runTransaction (Tx.statement (wid, name, wid, name) workflowOwnedChildCountStmt)
 
 workflowWakeAfter :: (Store :> es) => WorkflowName -> WorkflowId -> Eff es (Maybe UTCTime)
-workflowWakeAfter (WorkflowName name) (WorkflowId wid) =
-  Store.runTransaction (Tx.statement (wid, name) workflowWakeAfterStmt)
+workflowWakeAfter name wid =
+  Store.runTransaction (Tx.statement (Identity.unWorkflowId wid, Identity.unWorkflowName name) workflowWakeAfterStmt)
 
 insertGcTimerStmt :: Statement (UUID, Text, Text, UTCTime, Value, Text) ()
 insertGcTimerStmt =
@@ -19870,3 +19897,9 @@ timerRaceIO first second = do
   ar <- takeMVar a >>= either throwIO pure
   br <- takeMVar b >>= either throwIO pure
   pure (ar, br)
+
+requireWorkflowName :: Text.Text -> Identity.WorkflowName
+requireWorkflowName = either (error . show) (\checked -> checked) . Identity.mkWorkflowDefinitionName
+
+requireWorkflowId :: Text.Text -> Identity.WorkflowId
+requireWorkflowId = either (error . show) (\checked -> checked) . Identity.mkWorkflowId

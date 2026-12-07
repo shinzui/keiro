@@ -2,6 +2,10 @@
 
 ## 2026-12-06
 
+* **Update**: Record the published deprecation version, removal candidate, and current support boundary in ADR-49.
+
+* **Update**: Record the Language 6 source-selection cutoff in ADR-16.
+
 * **Update**: Require explicit scaffold ledger provenance and use 0.27.0.0 to migrate historical context adoption and conformance records.
 
 
