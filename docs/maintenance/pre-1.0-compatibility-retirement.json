@@ -2,7 +2,7 @@
   "schema": "keiro.compatibility-retirement/v1",
   "phase": "removal",
   "baselineRevision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
-  "candidateRevision": "90a84707",
+  "candidateRevision": "e7fc9635",
   "releases": {
     "deprecation": {
       "plannedVersion": "0.27.0.0",
@@ -2984,6 +2984,10 @@
     "keiro/keiro.cabal": ["keiro-test", "keiro-retention", "workflow-recording-test"]
   },
   "verification": {
+    "removalEvidence": {
+      "outcomes": "docs/plans/304-retire-legacy-language-and-runtime-compatibility-before-keiro-1-0.md",
+      "matchedTimingReceipts": "keiro/bench/results/release-gates/plan-304-local-timings.json"
+    },
     "archiveReduction": {
       "baselineTag": "keiro-0.27.0.0",
       "baselineDslTestSuites": 72,
