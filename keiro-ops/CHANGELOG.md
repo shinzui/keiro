@@ -6,6 +6,9 @@ All notable changes to `keiro-ops` are recorded here. The format follows
 
 ## [Unreleased]
 
+- Workflow inspection and mutations validate names and IDs before accessing
+  the store. Invalid workflow coordinates return `invalid_workflow_identity`.
+
 ## 0.27.0.0 — 2026-12-05
 
 ### New Features

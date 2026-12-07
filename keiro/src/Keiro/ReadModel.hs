@@ -73,13 +73,13 @@ readModelBlueprint :: ReadModel q r -> ReadModelBlueprint q r
 readModelBlueprint (ReadModel blueprint _) = blueprint
 
 readModelName :: ReadModel q r -> Text
-readModelName model = readModelBlueprint model ^. #name
+readModelName (ReadModel ReadModelBlueprint {name} _) = name
 
 readModelVersion :: ReadModel q r -> Int
-readModelVersion model = readModelBlueprint model ^. #version
+readModelVersion (ReadModel ReadModelBlueprint {version} _) = version
 
 readModelShapeHash :: ReadModel q r -> Text
-readModelShapeHash model = readModelBlueprint model ^. #shapeHash
+readModelShapeHash (ReadModel ReadModelBlueprint {shapeHash} _) = shapeHash
 
 -- | The cursor capability available to a read model. Immediate queries need no
 -- cursor. Head and caller-position waits require exactly one durable cursor
@@ -152,7 +152,7 @@ positionWaitingReadModel options blueprint =
     Just _ -> requireCursor blueprint (WaitForPosition options)
 
 readModelCursorAuthority :: ReadModel q r -> QueryCursorAuthority
-readModelCursorAuthority model = readModelBlueprint model ^. #cursorAuthority
+readModelCursorAuthority (ReadModel ReadModelBlueprint {cursorAuthority} _) = cursorAuthority
 
 readModelDefaultFreshness :: ReadModel q r -> QueryFreshness
 readModelDefaultFreshness (ReadModel _ freshness) = freshness

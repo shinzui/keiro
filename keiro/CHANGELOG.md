@@ -6,6 +6,13 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 
 ## [Unreleased]
 
+- **Breaking.** Construct abstract read models with checked blueprints and use
+  catalog registration and group rebuilds. Raw read-model fields, unmanaged
+  registration, and singleton rebuild APIs have been removed.
+- **Breaking.** Construct abstract workflow identities with `mkWorkflowName`,
+  `mkWorkflowDefinitionName`, and `mkWorkflowId`. Use the text accessors when
+  reading the identity for display or persistence.
+
 ### Breaking Changes
 
 - Dispatch uses the current UTF-8 positional manager, target-keyed router,

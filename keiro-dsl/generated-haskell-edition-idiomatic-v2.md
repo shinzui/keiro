@@ -8,7 +8,7 @@ spelling while deriving their target and structural facts from current v2 output
 rows intentionally
 over-approximate selector use so no consumer occurrence is silently omitted during review.
 
-Inventory: 792 generated modules, 590 record declarations, 2444 fields, 24904 field-label occurrences, 0 local default-pragmas, and 167 hand-owned conformance modules.
+Inventory: 792 generated modules, 590 record declarations, 2444 fields, 24885 field-label occurrences, 0 local default-pragmas, and 167 hand-owned conformance modules.
 
 The `idiomatic-v2` manifest defaults are `DuplicateRecordFields`, `NoFieldSelectors`,
 `OverloadedRecordDot`, and `OverloadedStrings`. Constructor names, arity, field order, wire
@@ -5703,7 +5703,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-bare-containers/Generated/BareContainers/BareLookup/ReadModelHarness.hs:8` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-bare-containers/Generated/BareContainers/BareLookup/ReadModelHarness.hs:11` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-bare-containers/Generated/BareContainers/BareLookup/ReadModelHarness.hs:11` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-bare-containers/Generated/BareContainers/BareLookup/ReadModelHarness.hs:14` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-bare-containers/Generated/BareContainers/BareLookup/ReadModelHarness.hs:31` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-bare-containers/Generated/BareContainers/BareLookup/ReadModelHarness.hs:35` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-bare-containers/Generated/BareContainers/BareLookup/ReadModelHarness.hs:39` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
@@ -6293,7 +6292,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-calendar-days/Generated/CalendarDays/CalendarLookup/ReadModelHarness.hs:11` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-calendar-days/Generated/CalendarDays/CalendarLookup/ReadModelHarness.hs:11` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-calendar-days/Generated/CalendarDays/CalendarLookup/ReadModelHarness.hs:14` | `days` | record-dot `(.days)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-calendar-days/Generated/CalendarDays/CalendarLookup/ReadModelHarness.hs:14` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-calendar-days/Generated/CalendarDays/CalendarLookup/ReadModelHarness.hs:23` | `days` | record-dot `(.days)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-calendar-days/Generated/CalendarDays/CalendarLookup/ReadModelHarness.hs:31` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-calendar-days/Generated/CalendarDays/CalendarLookup/ReadModelHarness.hs:35` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
@@ -7343,7 +7341,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-checked-mapping-replay/Generated/CheckedMappingReplay/ReplayLookup/ReadModelHarness.hs:8` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-checked-mapping-replay/Generated/CheckedMappingReplay/ReplayLookup/ReadModelHarness.hs:11` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-checked-mapping-replay/Generated/CheckedMappingReplay/ReplayLookup/ReadModelHarness.hs:11` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-checked-mapping-replay/Generated/CheckedMappingReplay/ReplayLookup/ReadModelHarness.hs:14` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-checked-mapping-replay/Generated/CheckedMappingReplay/ReplayLookup/ReadModelHarness.hs:31` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-checked-mapping-replay/Generated/CheckedMappingReplay/ReplayLookup/ReadModelHarness.hs:35` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-checked-mapping-replay/Generated/CheckedMappingReplay/ReplayLookup/ReadModelHarness.hs:39` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
@@ -11135,7 +11132,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-keyword-segments/Generated/KeywordSegments/ValidateCustomType/ReadModelHarness.hs:8` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-keyword-segments/Generated/KeywordSegments/ValidateCustomType/ReadModelHarness.hs:11` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-keyword-segments/Generated/KeywordSegments/ValidateCustomType/ReadModelHarness.hs:11` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-keyword-segments/Generated/KeywordSegments/ValidateCustomType/ReadModelHarness.hs:14` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-keyword-segments/Generated/KeywordSegments/ValidateCustomType/ReadModelHarness.hs:31` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-keyword-segments/Generated/KeywordSegments/ValidateCustomType/ReadModelHarness.hs:35` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-keyword-segments/Generated/KeywordSegments/ValidateCustomType/ReadModelHarness.hs:39` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
@@ -12452,7 +12448,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-nominal-query-only/Generated/MappedNominalQueryOnly/TemplateLookup/ReadModelHarness.hs:8` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-nominal-query-only/Generated/MappedNominalQueryOnly/TemplateLookup/ReadModelHarness.hs:11` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-nominal-query-only/Generated/MappedNominalQueryOnly/TemplateLookup/ReadModelHarness.hs:11` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-nominal-query-only/Generated/MappedNominalQueryOnly/TemplateLookup/ReadModelHarness.hs:14` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-nominal-query-only/Generated/MappedNominalQueryOnly/TemplateLookup/ReadModelHarness.hs:31` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-nominal-query-only/Generated/MappedNominalQueryOnly/TemplateLookup/ReadModelHarness.hs:35` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-nominal-query-only/Generated/MappedNominalQueryOnly/TemplateLookup/ReadModelHarness.hs:39` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
@@ -14994,7 +14989,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-projections-language6/mapped-readmodel/Generated/MappedReadmodel/AccountSummary/ReadModelHarness.hs:11` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/mapped-readmodel/Generated/MappedReadmodel/AccountSummary/ReadModelHarness.hs:11` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/mapped-readmodel/Generated/MappedReadmodel/AccountSummary/ReadModelHarness.hs:14` | `account` | record-dot `(.account)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-projections-language6/mapped-readmodel/Generated/MappedReadmodel/AccountSummary/ReadModelHarness.hs:14` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/mapped-readmodel/Generated/MappedReadmodel/AccountSummary/ReadModelHarness.hs:17` | `account` | record-dot `(.account)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/mapped-readmodel/Generated/MappedReadmodel/AccountSummary/ReadModelHarness.hs:23` | `account` | record-dot `(.account)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/mapped-readmodel/Generated/MappedReadmodel/AccountSummary/ReadModelHarness.hs:26` | `account` | record-dot `(.account)` or positional pattern/construction | overwriteable Generated |
@@ -15130,7 +15124,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/CatalogAudit/ReadModelHarness.hs:8` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/CatalogAudit/ReadModelHarness.hs:11` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/CatalogAudit/ReadModelHarness.hs:11` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/CatalogAudit/ReadModelHarness.hs:14` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/CatalogAudit/ReadModelHarness.hs:31` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/CatalogAudit/ReadModelHarness.hs:35` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/CatalogAudit/ReadModelHarness.hs:39` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
@@ -15159,7 +15152,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/OrderInline/ReadModelHarness.hs:8` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/OrderInline/ReadModelHarness.hs:11` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/OrderInline/ReadModelHarness.hs:11` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/OrderInline/ReadModelHarness.hs:14` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/OrderInline/ReadModelHarness.hs:30` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/OrderInline/ReadModelHarness.hs:34` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/OrderInline/ReadModelHarness.hs:38` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
@@ -15179,7 +15171,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/OrderTotalsLookup/ReadModelHarness.hs:8` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/OrderTotalsLookup/ReadModelHarness.hs:11` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/OrderTotalsLookup/ReadModelHarness.hs:11` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/OrderTotalsLookup/ReadModelHarness.hs:14` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/OrderTotalsLookup/ReadModelHarness.hs:30` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/OrderTotalsLookup/ReadModelHarness.hs:34` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/OrderTotalsLookup/ReadModelHarness.hs:38` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
@@ -15569,7 +15560,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/ShipmentLookup/ReadModelHarness.hs:8` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/ShipmentLookup/ReadModelHarness.hs:11` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/ShipmentLookup/ReadModelHarness.hs:11` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/ShipmentLookup/ReadModelHarness.hs:14` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/ShipmentLookup/ReadModelHarness.hs:30` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/ShipmentLookup/ReadModelHarness.hs:34` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-projections-language6/projection-catalog/Generated/CatalogDemo/ShipmentLookup/ReadModelHarness.hs:38` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
@@ -16000,7 +15990,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-refined-base16/Generated/RefinedBase16/HashLookup/ReadModelHarness.hs:11` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-refined-base16/Generated/RefinedBase16/HashLookup/ReadModelHarness.hs:11` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-refined-base16/Generated/RefinedBase16/HashLookup/ReadModelHarness.hs:14` | `hash` | record-dot `(.hash)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-refined-base16/Generated/RefinedBase16/HashLookup/ReadModelHarness.hs:14` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-refined-base16/Generated/RefinedBase16/HashLookup/ReadModelHarness.hs:17` | `hash` | record-dot `(.hash)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-refined-base16/Generated/RefinedBase16/HashLookup/ReadModelHarness.hs:23` | `hash` | record-dot `(.hash)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-refined-base16/Generated/RefinedBase16/HashLookup/ReadModelHarness.hs:26` | `hash` | record-dot `(.hash)` or positional pattern/construction | overwriteable Generated |
@@ -19988,7 +19977,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-router-language6/Generated/TransferRouting/HospitalLoad/ReadModelHarness.hs:8` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-router-language6/Generated/TransferRouting/HospitalLoad/ReadModelHarness.hs:11` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-router-language6/Generated/TransferRouting/HospitalLoad/ReadModelHarness.hs:11` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-router-language6/Generated/TransferRouting/HospitalLoad/ReadModelHarness.hs:14` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-router-language6/Generated/TransferRouting/HospitalLoad/ReadModelHarness.hs:31` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-router-language6/Generated/TransferRouting/HospitalLoad/ReadModelHarness.hs:35` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-router-language6/Generated/TransferRouting/HospitalLoad/ReadModelHarness.hs:39` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
@@ -20419,7 +20407,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/AlphaView/Generated/ReadModelHarness.hs:8` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/AlphaView/Generated/ReadModelHarness.hs:11` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/AlphaView/Generated/ReadModelHarness.hs:11` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/AlphaView/Generated/ReadModelHarness.hs:14` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/AlphaView/Generated/ReadModelHarness.hs:31` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/AlphaView/Generated/ReadModelHarness.hs:35` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/AlphaView/Generated/ReadModelHarness.hs:39` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
@@ -21063,7 +21050,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/BetaView/Generated/ReadModelHarness.hs:8` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/BetaView/Generated/ReadModelHarness.hs:11` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/BetaView/Generated/ReadModelHarness.hs:11` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/BetaView/Generated/ReadModelHarness.hs:14` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/BetaView/Generated/ReadModelHarness.hs:31` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/BetaView/Generated/ReadModelHarness.hs:35` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-service-package/runtime/src/Proof/WorkspaceProof/BetaView/Generated/ReadModelHarness.hs:39` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
@@ -22602,7 +22588,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-skeletons-language6/workqueue/Skel6Workqueue/Generated/MyService/AcceptedTransferNeeds/ReadModelHarness.hs:8` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-skeletons-language6/workqueue/Skel6Workqueue/Generated/MyService/AcceptedTransferNeeds/ReadModelHarness.hs:11` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-skeletons-language6/workqueue/Skel6Workqueue/Generated/MyService/AcceptedTransferNeeds/ReadModelHarness.hs:11` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-skeletons-language6/workqueue/Skel6Workqueue/Generated/MyService/AcceptedTransferNeeds/ReadModelHarness.hs:14` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-skeletons-language6/workqueue/Skel6Workqueue/Generated/MyService/AcceptedTransferNeeds/ReadModelHarness.hs:17` | `accepted` | record-dot `(.accepted)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-skeletons-language6/workqueue/Skel6Workqueue/Generated/MyService/AcceptedTransferNeeds/ReadModelHarness.hs:26` | `accepted` | record-dot `(.accepted)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-skeletons-language6/workqueue/Skel6Workqueue/Generated/MyService/AcceptedTransferNeeds/ReadModelHarness.hs:31` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
@@ -22655,7 +22640,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-skeletons-language6/workqueue/Skel6Workqueue/Generated/MyService/TransferDecisions/ReadModelHarness.hs:8` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-skeletons-language6/workqueue/Skel6Workqueue/Generated/MyService/TransferDecisions/ReadModelHarness.hs:11` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-skeletons-language6/workqueue/Skel6Workqueue/Generated/MyService/TransferDecisions/ReadModelHarness.hs:11` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-skeletons-language6/workqueue/Skel6Workqueue/Generated/MyService/TransferDecisions/ReadModelHarness.hs:14` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-skeletons-language6/workqueue/Skel6Workqueue/Generated/MyService/TransferDecisions/ReadModelHarness.hs:31` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-skeletons-language6/workqueue/Skel6Workqueue/Generated/MyService/TransferDecisions/ReadModelHarness.hs:35` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-skeletons-language6/workqueue/Skel6Workqueue/Generated/MyService/TransferDecisions/ReadModelHarness.hs:39` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
@@ -23391,7 +23375,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-structural-nominals/Generated/StructuralNominalLeaves/TemplateLookup/ReadModelHarness.hs:8` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-structural-nominals/Generated/StructuralNominalLeaves/TemplateLookup/ReadModelHarness.hs:11` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-structural-nominals/Generated/StructuralNominalLeaves/TemplateLookup/ReadModelHarness.hs:11` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-structural-nominals/Generated/StructuralNominalLeaves/TemplateLookup/ReadModelHarness.hs:14` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-structural-nominals/Generated/StructuralNominalLeaves/TemplateLookup/ReadModelHarness.hs:31` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-structural-nominals/Generated/StructuralNominalLeaves/TemplateLookup/ReadModelHarness.hs:35` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-structural-nominals/Generated/StructuralNominalLeaves/TemplateLookup/ReadModelHarness.hs:39` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
@@ -23494,7 +23477,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-structural-text-sets/Generated/StructuralTextSets/LabelLookup/ReadModelHarness.hs:11` | `expected` | record-dot `(.expected)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-structural-text-sets/Generated/StructuralTextSets/LabelLookup/ReadModelHarness.hs:11` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-structural-text-sets/Generated/StructuralTextSets/LabelLookup/ReadModelHarness.hs:14` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-structural-text-sets/Generated/StructuralTextSets/LabelLookup/ReadModelHarness.hs:14` | `name` | record-dot `(.name)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-structural-text-sets/Generated/StructuralTextSets/LabelLookup/ReadModelHarness.hs:17` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-structural-text-sets/Generated/StructuralTextSets/LabelLookup/ReadModelHarness.hs:23` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-structural-text-sets/Generated/StructuralTextSets/LabelLookup/ReadModelHarness.hs:26` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
@@ -26627,6 +26609,8 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-keyword-segments/KeywordSegments/ReadModelProof.hs:10` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-keyword-segments/KeywordSegments/ReadModelProof.hs:11` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-keyword-segments/KeywordSegments/ReadModelProof.hs:11` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-keyword-segments/KeywordSegments/ReadModelProof.hs:12` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-keyword-segments/KeywordSegments/ReadModelProof.hs:12` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-keyword-segments/KeywordSegments/ReadModelProof.hs:25` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-keyword-segments/KeywordSegments/ReadModelProof.hs:25` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-keyword-segments/KeywordSegments/ReadModelProof.hs:27` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
@@ -26635,9 +26619,7 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-keyword-segments/KeywordSegments/ReadModelProof.hs:49` | `target` | record-dot `(.target)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-keyword-segments/KeywordSegments/ReadModelProof.hs:55` | `target` | record-dot `(.target)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-keyword-segments/KeywordSegments/ReadModelProof.hs:60` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-keyword-segments/KeywordSegments/ReadModelProof.hs:62` | `name` | record-dot `(.name)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-keyword-segments/KeywordSegments/ReadModelProof.hs:64` | `target` | record-dot `(.target)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-keyword-segments/KeywordSegments/ReadModelProof.hs:64` | `name` | record-dot `(.name)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-keyword-segments/KeywordSegments/ReadModelProof.hs:66` | `target` | record-dot `(.target)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-keyword-segments/KeywordSegments/ReadModelProof.hs:69` | `missing` | record-dot `(.missing)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-keyword-segments/KeywordSegments/ReadModelProof.hs:70` | `missing` | record-dot `(.missing)` or positional pattern/construction | hand-owned; report only |
@@ -26761,7 +26743,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-projections-language6/mapped-readmodel/MappedQueryProof.hs:11` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-projections-language6/mapped-readmodel/MappedQueryProof.hs:11` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-projections-language6/mapped-readmodel/MappedQueryProof.hs:22` | `account` | record-dot `(.account)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-projections-language6/mapped-readmodel/MappedQueryProof.hs:22` | `name` | record-dot `(.name)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-projections-language6/mapped-readmodel/MappedQueryProof.hs:28` | `label` | record-dot `(.label)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-projections-language6/mapped-readmodel/MappedQueryProof.hs:29` | `label` | record-dot `(.label)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-projections-language6/mapped-readmodel/MappedQueryProof.hs:30` | `label` | record-dot `(.label)` or positional pattern/construction | hand-owned; report only |

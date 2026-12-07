@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Workflow endpoints return HTTP 400 with `invalid_workflow_identity` for
+  invalid workflow coordinates.
+
 ## 0.27.0.0 — 2026-12-05
 
 ### Other Changes

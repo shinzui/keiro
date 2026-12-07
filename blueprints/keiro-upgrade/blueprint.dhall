@@ -4,7 +4,7 @@ let S =
 
 in  S.Blueprint::{
     , name = "keiro-upgrade"
-    , version = Some "0.16.0"
+    , version = Some "0.17.0"
     , description = Some
         "Upgrade guidance for projects consuming Keiro, the event-sourcing framework and durable workflow engine. One edge per released version window that needs judgement work, with upstream cohort edges entailed so a project that has never heard of Kiroku still crosses them exactly once."
     , prompt = ./prompt.md as Text
@@ -144,6 +144,11 @@ in  S.Blueprint::{
         , from = "0.26.0.0"
         , to = "0.27.0.0"
         , prompt = ./migrations/0.26.0.0-to-0.27.0.0.md as Text
+        }
+      , S.BlueprintMigration::{
+        , from = "0.27.0.0"
+        , to = "0.28.0.0"
+        , prompt = ./migrations/0.27.0.0-to-0.28.0.0.md as Text
         }
       ]
     , tags =
