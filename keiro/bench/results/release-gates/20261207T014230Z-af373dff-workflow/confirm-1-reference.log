@@ -1,0 +1,7 @@
+All
+  workflow
+    suspend
+      await-1: OK
+        1.19 ms ± 342 μs
+
+All 1 tests passed (4.79s)

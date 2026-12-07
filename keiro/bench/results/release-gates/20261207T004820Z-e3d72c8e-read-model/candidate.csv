@@ -1,0 +1,11 @@
+Name,Mean (ps),2*Stdev (ps)
+All.read-model-lifecycle.serving-binding.legacy-three,95385522,13058778
+All.read-model-lifecycle.serving-binding.versioned-three,90143835,11865244
+All.read-model-lifecycle.promotion.three-target-end-to-end,21253842187,12784418188
+All.read-model-lifecycle.repair.10,514442773,66696840
+All.read-model-lifecycle.repair.100,2657332812,228770718
+All.read-model-lifecycle.repair.1000,33184537499,3227540510
+All.read-model-reads.status.list-1000-synthetic-groups,8985678124,680966550
+All.read-model-reads.status.lookup-among-1000-synthetic-groups,72422216,6781138
+All.read-model-reads.guarded.all-rows-100,191970605,13528646
+All.read-model-reads.guarded.keyed-10000,87482507,4710754

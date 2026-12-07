@@ -1,0 +1,8 @@
+{
+  "error": "Benchmark assertion/execution failed: reference",
+  "finished": 1796607628.17412,
+  "group": "workflow",
+  "schema": 1,
+  "started": 1796607600.9537358,
+  "status": "benchmark-error"
+}

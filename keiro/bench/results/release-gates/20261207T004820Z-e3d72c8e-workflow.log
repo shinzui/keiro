@@ -1,0 +1,9 @@
+{"identity": "02c103ca63389b57aa64a8695ae4a805f97fe1d64c3902686e818976736f357b", "command": ["scripts/bench-regression.sh", "workflow"]}
+##### guard workflow 2026-12-07T01:40:00Z
++ cabal build keiro:bench:keiro-bench
++ /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/benchmark-reference/e10ba9adef722b8cc2d3a6abba606240e5106154c157290e5ce91f1a643a79a6/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.26.0.0/b/keiro-bench/build/keiro-bench/keiro-bench -p workflow -j1 --time-mode wall --hide-progress --stdev 5 --timeout 10s --csv /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/benchmark-reference/e10ba9adef722b8cc2d3a6abba606240e5106154c157290e5ce91f1a643a79a6/samples-7b02a193dda298be72c4365eadf1e0e540a3c3c08f40d5317e24cb993f089e77/reference.csv +RTS -N2 -RTS
+PERFORMANCE(workflow)=BENCHMARK-ERROR: Benchmark assertion/execution failed: reference
+##### guard summary 2026-12-07T01:40:28Z
+GUARD(workflow)=1
+BENCH_REGRESSION=FAILED
+STAGE_EXIT=1

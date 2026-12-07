@@ -1,0 +1,10 @@
+{"identity": "b87dab233798cb8e98521b94529c4a63be4948ef114a180036ebd0d591cedd35", "command": ["scripts/bench-regression.sh", "command"]}
+##### guard command 2026-12-07T01:33:42Z
++ cabal build keiro:bench:keiro-bench
++ /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/benchmark-reference/d5a84832564825b27da7171ccea69cd5150003aac1dfaea4230094284d3af1e0/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.21.0.0/b/keiro-bench/build/keiro-bench/keiro-bench -p command -j1 --time-mode wall --hide-progress --stdev 5 --timeout 10s --csv /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/benchmark-reference/d5a84832564825b27da7171ccea69cd5150003aac1dfaea4230094284d3af1e0/samples-bc6801a5e440cdaac0e7358fea2e3feb4b3c7ce137af4d5a570c05c70ce73b51/reference.csv +RTS -N2 -RTS
++ /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.28.0.0/b/keiro-bench/build/keiro-bench/keiro-bench -p command -j1 --time-mode wall --hide-progress --stdev 5 --timeout 10s --csv /Users/shinzui/Keikaku/bokuno/keiro/keiro/bench/results/release-gates/20261207T004820Z-e3d72c8e-command/candidate.csv --baseline /Users/shinzui/Keikaku/bokuno/keiro/keiro/bench/baseline-command.csv +RTS -N2 -RTS
+PERFORMANCE(command)=BENCHMARK-ERROR: Benchmark assertion/execution failed: candidate
+##### guard summary 2026-12-07T01:36:11Z
+GUARD(command)=1
+BENCH_REGRESSION=FAILED
+STAGE_EXIT=1

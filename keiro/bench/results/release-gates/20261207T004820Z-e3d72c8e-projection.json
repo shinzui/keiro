@@ -1,0 +1,28 @@
+{
+  "artifacts": {
+    "keiro/bench/results/release-gates/20261207T004820Z-e3d72c8e-projection/build.log": "215517150aee2d4e7c37e9a89aed453be29626db56807e943248b5085841cc31",
+    "keiro/bench/results/release-gates/20261207T004820Z-e3d72c8e-projection/reference-build.log": "07148478a86996660bbd2703343479ee6572cc806183e3016fedbb463005b124",
+    "keiro/bench/results/release-gates/20261207T004820Z-e3d72c8e-projection/reference-command.json": "416765e55f4949f2db0c84e16e7505dff129e897f6c7b3708ae34368c1b5c8a3",
+    "keiro/bench/results/release-gates/20261207T004820Z-e3d72c8e-projection/reference-plan.json": "712b067003d83be2e1067ca66f09dd0c840627687f2836f190ac78ea6cc09d4b",
+    "keiro/bench/results/release-gates/20261207T004820Z-e3d72c8e-projection/reference.csv": "ad6b72889cfc8178011ef9f673fd6b191593e686b89100569e6367f107961a48",
+    "keiro/bench/results/release-gates/20261207T004820Z-e3d72c8e-projection/reference.json": "5748d743eb44032f2fb3e5ea3161b525b657cd03bc91f1bc4abd77c93e1dff52",
+    "keiro/bench/results/release-gates/20261207T004820Z-e3d72c8e-projection/reference.log": "21400ed8ae8ac59c75325fc6e522593ef9c8e07c0dad2b972952968d5fd70922",
+    "keiro/bench/results/release-gates/20261207T004820Z-e3d72c8e-projection/result.json": "83e9c27319f5e1ffca7ed5258cb70f0058c40d3cb27cbf4c312939507cfbd45e"
+  },
+  "command": [
+    "scripts/bench-regression.sh",
+    "projection"
+  ],
+  "finished": 1796607436.526212,
+  "identity": "f4ab9413cdc094c88be14ca31169c0db4f8128cd23e866c73820c5b63b414baf",
+  "load_average": [
+    5.15625,
+    4.69580078125,
+    5.0009765625
+  ],
+  "log": "keiro/bench/results/release-gates/20261207T004820Z-e3d72c8e-projection.log",
+  "log_sha256": "53fedf7c732a2fe10189345d27196445787f3b5bf18196188476a37952946861",
+  "schema": 1,
+  "started": 1796607371.838908,
+  "status": 1
+}

@@ -1,0 +1,8 @@
+{
+  "error": "Benchmark assertion/execution failed: reference",
+  "finished": 1796607222.307797,
+  "group": "inbox",
+  "schema": 1,
+  "started": 1796606938.9006872,
+  "status": "benchmark-error"
+}

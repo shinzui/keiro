@@ -1,0 +1,7 @@
+All
+  command
+    control
+      accepted-1: OK
+        176  μs ± 7.3 μs
+
+All 1 tests passed (7.46s)

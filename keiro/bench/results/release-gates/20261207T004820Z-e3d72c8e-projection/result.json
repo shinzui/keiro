@@ -1,0 +1,8 @@
+{
+  "error": "Benchmark assertion/execution failed: reference",
+  "finished": 1796607436.293925,
+  "group": "projection",
+  "schema": 1,
+  "started": 1796607371.901877,
+  "status": "benchmark-error"
+}

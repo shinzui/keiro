@@ -1,0 +1,10 @@
+All
+  read-model-lifecycle
+    serving-binding
+      legacy-three:            OK
+        73.8 μs ± 6.1 μs
+    promotion
+      three-target-end-to-end: OK
+        16.8 ms ± 7.3 ms
+
+All 2 tests passed (13.27s)

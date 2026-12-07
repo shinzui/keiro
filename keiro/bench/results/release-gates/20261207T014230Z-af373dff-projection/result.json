@@ -1,0 +1,128 @@
+{
+  "candidate_sha256": "ac4ea7b97ccfbd2b03cfd235919395c6d08dd062a3e5802ab71748dc52a6347e",
+  "cases": {
+    "All.projection.async.legacy.mixed-delivery": {
+      "historical_ratio": 1.2901869716828822,
+      "lower": 0.8304296987360709,
+      "ratio": 0.9826049073733322,
+      "status": "passed",
+      "upper": 1.1627367782437854
+    },
+    "All.projection.async.versioned.mixed-delivery": {
+      "historical_ratio": 1.3463673633108053,
+      "lower": 0.9273898599518768,
+      "ratio": 1.0386991297662822,
+      "status": "passed",
+      "upper": 1.1594083298447697
+    },
+    "All.projection.inline.legacy.many-revisions": {
+      "historical_ratio": 1.207730371394112,
+      "lower": 0.7204295487422613,
+      "ratio": 0.824872836477173,
+      "status": "passed",
+      "upper": 0.9507103216251961
+    },
+    "All.projection.inline.legacy.mixed-delivery": {
+      "historical_ratio": 1.2558052898236705,
+      "lower": 0.8504434469036103,
+      "ratio": 0.9938322017208868,
+      "status": "passed",
+      "upper": 1.163212034172741
+    },
+    "All.projection.inline.legacy.one-target": {
+      "historical_ratio": 1.2324107302741527,
+      "lower": 0.6034945779520363,
+      "ratio": 0.8096525578796826,
+      "status": "passed",
+      "upper": 1.0536888822004127
+    },
+    "All.projection.inline.legacy.three-groups": {
+      "historical_ratio": 1.2100420309571882,
+      "lower": 0.8238625266301336,
+      "ratio": 0.8874171158685278,
+      "status": "passed",
+      "upper": 0.9557990584010422
+    },
+    "All.projection.inline.legacy.three-target": {
+      "historical_ratio": 1.2801541984287834,
+      "lower": 0.8072331065880877,
+      "ratio": 0.9215006404549491,
+      "status": "passed",
+      "upper": 1.049006915121301
+    },
+    "All.projection.inline.versioned.many-revisions": {
+      "historical_ratio": 1.2045017916292073,
+      "lower": 0.7260750975457907,
+      "ratio": 0.8572967150785026,
+      "status": "passed",
+      "upper": 1.0163190855235786
+    },
+    "All.projection.inline.versioned.mixed-delivery": {
+      "historical_ratio": 1.2868089686902624,
+      "lower": 0.9243351963153119,
+      "ratio": 1.0568895541333043,
+      "status": "passed",
+      "upper": 1.215137734336987
+    },
+    "All.projection.inline.versioned.one-target": {
+      "historical_ratio": 1.2454497547637864,
+      "lower": 0.7929535475364663,
+      "ratio": 0.9434430105288407,
+      "status": "passed",
+      "upper": 1.123556902671267
+    },
+    "All.projection.inline.versioned.three-groups": {
+      "historical_ratio": 1.2277161189741108,
+      "lower": 0.8093714935894429,
+      "ratio": 0.8666309224390756,
+      "status": "passed",
+      "upper": 0.9297805705807133
+    },
+    "All.projection.inline.versioned.three-target": {
+      "historical_ratio": 1.2598523032840554,
+      "lower": 0.5776990581908318,
+      "ratio": 0.8730206769956369,
+      "status": "passed",
+      "upper": 1.4625509793546878
+    }
+  },
+  "ceiling": 1.25,
+  "finished": 1796608479.933631,
+  "group": "projection",
+  "load_average": [
+    3.951171875,
+    4.556640625,
+    4.77978515625
+  ],
+  "measurement_environment": {
+    "cabal": "3.16.1.0",
+    "compiler": "[(\"Project name\",\"The Glorious Glasgow Haskell Compilation System\")\n ,(\"C compiler command\",\"/nix/store/zb4dn54dd83q4vch99hy18kg0n8p9nwb-clang-wrapper-21.1.8/bin/cc\")\n ,(\"C compiler flags\",\"--target=arm64-apple-darwin  -Qunused-arguments\")\n ,(\"C compiler link flags\",\"--target=arm64-apple-darwin   -Wl,-no_fixup_chains -Wl,-no_warn_duplicate_libraries\")\n ,(\"C compiler supports -no-pie\",\"NO\")\n ,(\"C++ compiler command\",\"/nix/store/zb4dn54dd83q4vch99hy18kg0n8p9nwb-clang-wrapper-21.1.8/bin/c++\")\n ,(\"C++ compiler flags\",\"--target=arm64-apple-darwin \")\n ,(\"C-- CPP command\",\"/nix/store/zb4dn54dd83q4vch99hy18kg0n8p9nwb-clang-wrapper-21.1.8/bin/cc\")\n ,(\"C-- CPP flags\",\"-E\")\n ,(\"C-- CPP supports -g0\",\"YES\")\n ,(\"CPP command\",\"/nix/store/zb4dn54dd83q4vch99hy18kg0n8p9nwb-clang-wrapper-21.1.8/bin/cc\")\n ,(\"CPP flags\",\"-E\")\n ,(\"Haskell CPP command\",\"/nix/store/zb4dn54dd83q4vch99hy18kg0n8p9nwb-clang-wrapper-21.1.8/bin/cc\")\n ,(\"Haskell CPP flags\",\"-E -undef -traditional -Wno-invalid-pp-token -Wno-unicode -Wno-trigraphs\")\n ,(\"JavaScript CPP command\",\"/nix/store/zb4dn54dd83q4vch99hy18kg0n8p9nwb-clang-wrapper-21.1.8/bin/cc\")\n ,(\"JavaScript CPP flags\",\"-E -CC -Wno-unicode -nostdinc\")\n ,(\"LLVM llc command\",\"llc\")\n ,(\"LLVM llvm-as command\",\"clang\")\n ,(\"LLVM opt command\",\"opt\")\n ,(\"LLVM target\",\"arm64-apple-darwin\")\n ,(\"Leading underscore\",\"YES\")\n ,(\"Merge objects command\",\"/nix/store/g06apskfgai9pcp84cn1ig4b7l1rasjx-cctools-binutils-darwin-wrapper-1010.6/bin/ld\")\n ,(\"Merge objects flags\",\"-r\")\n ,(\"Merge objects supports response files\",\"YES\")\n ,(\"RTS expects libdw\",\"NO\")\n ,(\"RTS ways\",\"v thr thr_debug thr_debug_p thr_debug_p_dyn thr_debug_dyn thr_p thr_p_dyn thr_dyn debug debug_p debug_p_dyn debug_dyn p p_dyn dyn\")\n ,(\"Relative Global Package DB\",\"package.conf.d\")\n ,(\"Support SMP\",\"YES\")\n ,(\"Tables next to code\",\"YES\")\n ,(\"Unregisterised\",\"NO\")\n ,(\"Use LibFFI\",\"YES\")\n ,(\"Use inplace MinGW toolchain\",\"NO\")\n ,(\"Use interpreter\",\"YES\")\n ,(\"ar command\",\"/nix/store/g06apskfgai9pcp84cn1ig4b7l1rasjx-cctools-binutils-darwin-wrapper-1010.6/bin/ar\")\n ,(\"ar flags\",\"qcls\")\n ,(\"ar supports -L\",\"NO\")\n ,(\"ar supports at file\",\"YES\")\n ,(\"cross compiling\",\"NO\")\n ,(\"install_name_tool command\",\"/nix/store/4czi5s6rqvdk060p98mzp6cihxq13chs-cctools-binutils-darwin-1010.6/bin/install_name_tool\")\n ,(\"ld is GNU ld\",\"NO\")\n ,(\"ld supports compact unwind\",\"YES\")\n ,(\"ld supports filelist\",\"YES\")\n ,(\"ld supports single module\",\"YES\")\n ,(\"otool command\",\"/nix/store/4czi5s6rqvdk060p98mzp6cihxq13chs-cctools-binutils-darwin-1010.6/bin/otool\")\n ,(\"ranlib command\",\"/nix/store/g06apskfgai9pcp84cn1ig4b7l1rasjx-cctools-binutils-darwin-wrapper-1010.6/bin/ranlib\")\n ,(\"target RTS linker only supports shared libraries\",\"NO\")\n ,(\"target arch\",\"ArchAArch64\")\n ,(\"target has .ident directive\",\"YES\")\n ,(\"target has GNU nonexec stack\",\"NO\")\n ,(\"target has libm\",\"YES\")\n ,(\"target has subsections via symbols\",\"NO\")\n ,(\"target os\",\"OSDarwin\")\n ,(\"target platform string\",\"aarch64-apple-darwin\")\n ,(\"target word big endian\",\"NO\")\n ,(\"target word size\",\"8\")\n ,(\"unlit command\",\"/nix/store/g1qpr9sf56sr9znrqk05wxqrbgnnyanj-ghc-9.12.4/lib/ghc-9.12.4/lib/../bin/unlit\")\n ,(\"windres command\",\"/bin/false\")\n ,(\"Project version\",\"9.12.4\")\n ,(\"Project Git commit id\",\"44c6796f535d60861fa2510025ec79f27696a15e\")\n ,(\"Project Version Int\",\"912\")\n ,(\"Project Patch Level\",\"4\")\n ,(\"Project Patch Level1\",\"4\")\n ,(\"Project Patch Level2\",\"0\")\n ,(\"Project Unit Id\",\"ghc-9.12.4-8bff\")\n ,(\"Booter version\",\"9.10.3\")\n ,(\"Stage\",\"2\")\n ,(\"Build platform\",\"aarch64-apple-darwin\")\n ,(\"Host platform\",\"aarch64-apple-darwin\")\n ,(\"Target platform\",\"aarch64-apple-darwin\")\n ,(\"Have interpreter\",\"YES\")\n ,(\"Object splitting supported\",\"NO\")\n ,(\"Have native code generator\",\"YES\")\n ,(\"target has RTS linker\",\"YES\")\n ,(\"Target default backend\",\"native code generator\")\n ,(\"Support dynamic-too\",\"YES\")\n ,(\"Support parallel --make\",\"YES\")\n ,(\"Support reexported-modules\",\"YES\")\n ,(\"Support thinning and renaming package flags\",\"YES\")\n ,(\"Support Backpack\",\"YES\")\n ,(\"Requires unified installed package IDs\",\"YES\")\n ,(\"Uses package keys\",\"YES\")\n ,(\"Uses unit IDs\",\"YES\")\n ,(\"GHC Dynamic\",\"YES\")\n ,(\"GHC Profiled\",\"NO\")\n ,(\"Debug on\",\"NO\")\n ,(\"LibDir\",\"/nix/store/g1qpr9sf56sr9znrqk05wxqrbgnnyanj-ghc-9.12.4/lib/ghc-9.12.4/lib\")\n ,(\"Global Package DB\",\"/nix/store/g1qpr9sf56sr9znrqk05wxqrbgnnyanj-ghc-9.12.4/lib/ghc-9.12.4/lib/package.conf.d\")\n ]",
+    "config": "9bd8135e7f9c035ed8fd8290f8fedcf2fddd9ee2c62abacb53e96432af66e4ae",
+    "environment": {
+      "IN_NIX_SHELL": "5a8c729370cf99d111bae012ee5600ac52974d80c3c39c5cf2a1abf6bb3dc341",
+      "KEIRO_READ_MODEL_P95": "391552c099c101b131feaf24c5795a6a15bc8ec82015424e0d2b4274a369a0bf",
+      "KEIRO_TOPOLOGY_FIXTURES": "833ccdcca7920bf64f779bc25956ea8c8357d07c2dda40f079ce0baedb2fb6cb",
+      "LANG": "7f3b359fe6d3eed101e3ea689e7da3976b6b85aa617be90c66cb8d8aa39e07a0",
+      "LC_ALL": "26275e702b089d1487b23b4cb2db11f3362f13f048b05ebc8427739a64d2accc",
+      "LC_CTYPE": "26275e702b089d1487b23b4cb2db11f3362f13f048b05ebc8427739a64d2accc",
+      "LD_DYLD_PATH": "d865cdb1c3d8dfb625287461eb543af821116467d15bb191aa65762d3a58e7d7",
+      "PATH": "e1c91ee818656723354bb11d184651d63ea508a347f539dea0266b91a34fa153",
+      "PGDATA": "7c37b44bec169c65e7af7c543d7c0a5270aa5a2f0cb1de5549d24d4072c81090",
+      "PGDATABASE": "005a0b8c90b314f94c804390969060195bb857db4c07faae810523f0912671eb",
+      "PGHOST": "db4bed9c865ebe8404b5574bbe9ffd18f06ecc486c514d4b5ea8f3411d8f0052",
+      "PGLOG": "b2880f09843ca7620f35ee0b042c13534042ec773b14a806250eea70a46690d7",
+      "PG_CONNECTION_STRING": "b877ac26992a14f437e29f270e304031c439cad1b2f9d12e058ef5e0168970fa"
+    },
+    "flake": "e794dcfd6c385d254c5d28e4c0e61c3ded0fcf4548db6ee235167a73be211d55",
+    "machine": [
+      "yujin",
+      "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+      36
+    ],
+    "postgres": "postgres (PostgreSQL) 18.6"
+  },
+  "reference_reused": false,
+  "reference_source": "b8695a0d050c5b0db2f251887d43182da2b47eed",
+  "schema": 1,
+  "status": "passed"
+}

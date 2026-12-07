@@ -1,0 +1,30 @@
+All
+  read-model-lifecycle
+    serving-binding
+      legacy-three:                       OK
+        95.4 μs ±  13 μs, 54% more than baseline
+      versioned-three:                    OK
+        90.1 μs ±  12 μs, 37% more than baseline
+    promotion
+      three-target-end-to-end:            OK
+        21.3 ms ±  13 ms,       same as baseline
+    repair
+      10:                                 OK
+        514  μs ±  67 μs, 33% more than baseline
+      100:                                OK
+        2.66 ms ± 229 μs, 21% more than baseline
+      1000:                               OK
+        33.2 ms ± 3.2 ms, 22% more than baseline
+  read-model-reads
+    status
+      list-1000-synthetic-groups:         OK
+        8.99 ms ± 681 μs, 19% more than baseline
+      lookup-among-1000-synthetic-groups: OK
+        72.4 μs ± 6.8 μs, 19% more than baseline
+    guarded
+      all-rows-100:                       OK
+        192  μs ±  14 μs, 14% more than baseline
+      keyed-10000:                        OK
+        87.5 μs ± 4.7 μs, 40% more than baseline
+
+All 10 tests passed (47.33s)

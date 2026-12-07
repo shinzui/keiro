@@ -1,0 +1,133 @@
+All
+  inbox
+    single-full:       OK
+      168  ms ±  12 ms
+    single-nometrics:  OK
+      171  ms ±  19 ms
+    batch-100:         OK
+      92.7 ms ± 6.7 ms
+    single-slim:       OK
+      158  ms ± 7.3 ms
+    downstream
+      table-downstream-single
+        fresh
+          metrics-off: OK
+            637  ms ±  33 ms
+          metrics-on:  OK
+            615  ms ± 610 ms
+        repeated-key
+          metrics-off: OK
+            200  ms ±  16 ms
+          metrics-on:  OK
+            200  ms ±  19 ms
+        all-duplicate
+          metrics-off: OK
+            195  ms ± 7.8 ms
+          metrics-on:  OK
+            200  ms ±  13 ms
+      delegated-single
+        fresh
+          metrics-off: OK
+            466  ms ±  38 ms
+          metrics-on:  OK
+            495  ms ±  31 ms
+        repeated-key
+          metrics-off: OK
+            32.1 ms ± 2.8 ms
+          metrics-on:  OK
+            44.6 ms ± 3.2 ms
+        all-duplicate
+          metrics-off: OK
+            35.8 ms ± 2.0 ms
+          metrics-on:  OK
+            40.5 ms ± 3.1 ms
+      delegated-direct-single
+        fresh
+          metrics-off: OK
+            514  ms ± 7.3 ms
+          metrics-on:  OK
+            533  ms ±  42 ms
+        repeated-key
+          metrics-off: OK
+            32.3 ms ± 1.7 ms
+          metrics-on:  OK
+            32.9 ms ± 4.7 ms
+        all-duplicate
+          metrics-off: OK
+            30.8 ms ± 1.6 ms
+          metrics-on:  OK
+            31.7 ms ± 2.9 ms
+      table-downstream-batch-100
+        fresh
+          metrics-off: OK
+            382  ms ±  27 ms
+          metrics-on:  OK
+            381  ms ±  16 ms
+        repeated-key
+          metrics-off: OK
+            2.98 ms ± 363 μs
+          metrics-on:  OK
+            3.99 ms ± 157 μs
+        all-duplicate
+          metrics-off: OK
+            2.36 ms ±  54 μs
+          metrics-on:  OK
+            3.40 ms ± 254 μs
+      delegated-batch-100
+        fresh
+          metrics-off: OK
+            528  ms ±  18 ms
+          metrics-on:  OK
+            492  ms ±  71 ms
+        repeated-key
+          metrics-off: OK
+            688  μs ±  36 μs
+          metrics-on:  OK
+            1.92 ms ±  28 μs
+        all-duplicate
+          metrics-off: OK
+            405  μs ±  40 μs
+          metrics-on:  OK
+            1.58 ms ± 119 μs
+      table-downstream-batch-1000
+        fresh
+          metrics-off: OK
+            518  ms ±  21 ms
+          metrics-on:  OK
+            514  ms ±  37 ms
+        repeated-key
+          metrics-off: OK
+            752  μs ±  65 μs
+          metrics-on:  OK
+            1.89 ms ±  56 μs
+        all-duplicate
+          metrics-off: OK
+            395  μs ±  16 μs
+          metrics-on:  OK
+            1.49 ms ±  79 μs
+      delegated-batch-1000
+        fresh
+          metrics-off: OK
+            495  ms ±  39 ms
+          metrics-on:  OK
+            469  ms ±  34 ms
+        repeated-key
+          metrics-off: OK
+            350  μs ±  27 μs
+          metrics-on:  OK
+            1.55 ms ± 152 μs
+        all-duplicate
+          metrics-off: OK
+            105  μs ± 8.2 μs
+          metrics-on:  OK
+            1.22 ms ±  94 μs
+      delegated-history-duplicate
+        events-10:     OK
+          30.8 ms ± 1.9 ms
+        events-1000:   TIMEOUT
+          Timed out after 10s
+          Use -p '/inbox/&&$0=="All.inbox.downstream.delegated-history-duplicate.events-1000"' to rerun this test only.
+        events-100000: OK
+          31.0 ms ± 2.7 ms
+
+1 out of 49 tests failed (279.20s)

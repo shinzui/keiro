@@ -1,0 +1,162 @@
+{
+  "candidate_sha256": "ac4ea7b97ccfbd2b03cfd235919395c6d08dd062a3e5802ab71748dc52a6347e",
+  "cases": {
+    "All.command.control.accepted-1": {
+      "confirmation": [
+        {
+          "lower": 0.6726294292860701,
+          "ratio": 1.0018154114538902,
+          "status": "passed",
+          "upper": 1.7170890078050691
+        },
+        {
+          "lower": 0.9043920851779386,
+          "ratio": 1.0104275820623791,
+          "status": "passed",
+          "upper": 1.1257158835254206
+        }
+      ],
+      "historical_ratio": 1.5330390983434687,
+      "lower": 0.991948849680969,
+      "ratio": 1.2540498592791491,
+      "status": "passed",
+      "upper": 1.5670226834900092
+    },
+    "All.command.domain-warmup.accepted-1": {
+      "historical_ratio": 1.3575852591431694,
+      "lower": 1.0247174488342239,
+      "ratio": 1.2328872393164771,
+      "status": "passed",
+      "upper": 1.4808530292136666
+    },
+    "All.command.domain.accepted-1": {
+      "historical_ratio": 1.5232603956205546,
+      "lower": 1.0877093210774829,
+      "ratio": 1.2318753134415446,
+      "status": "passed",
+      "upper": 1.3967223955590595
+    },
+    "All.command.domain.accepted-large": {
+      "historical_ratio": 1.297134316558601,
+      "lower": 0.8904634472872683,
+      "ratio": 1.0555602291213477,
+      "status": "passed",
+      "upper": 1.2452700928128388
+    },
+    "All.command.domain.no-op": {
+      "historical_ratio": 1.2976091115646269,
+      "lower": 0.8168147166398522,
+      "ratio": 0.933300830621599,
+      "status": "passed",
+      "upper": 1.0658117203598607
+    },
+    "All.command.domain.process-manager-fanout.10": {
+      "historical_ratio": 1.2063000985530339,
+      "lower": 0.8488356805604313,
+      "ratio": 0.9887870835491146,
+      "status": "passed",
+      "upper": 1.1611206754278316
+    },
+    "All.command.domain.process-manager-fanout.100": {
+      "historical_ratio": 1.2993715665735055,
+      "lower": 0.8279420415010115,
+      "ratio": 1.1233332648489012,
+      "status": "passed",
+      "upper": 1.4705321302164298
+    },
+    "All.command.domain.process-manager-fanout.1000": {
+      "historical_ratio": 1.2873118869894915,
+      "lower": 0.9588521831551298,
+      "ratio": 1.0678984542743377,
+      "status": "passed",
+      "upper": 1.1954237636948304
+    },
+    "All.command.domain.rejected": {
+      "historical_ratio": 1.3923350162604842,
+      "lower": 0.860015615718137,
+      "ratio": 1.012859348681763,
+      "status": "passed",
+      "upper": 1.1979659594760528
+    },
+    "All.command.domain.router-fanout.10": {
+      "historical_ratio": 1.1533733998601552,
+      "lower": 0.8517082098726461,
+      "ratio": 0.9819712199842768,
+      "status": "passed",
+      "upper": 1.1358197151953622
+    },
+    "All.command.domain.router-fanout.100": {
+      "historical_ratio": 1.0831025721755463,
+      "lower": 0.7370729394074235,
+      "ratio": 0.8942085975415299,
+      "status": "passed",
+      "upper": 1.074493804251625
+    },
+    "All.command.domain.router-fanout.1000": {
+      "historical_ratio": 1.0945280965806676,
+      "lower": 0.7430289808830438,
+      "ratio": 0.8823230712002514,
+      "status": "passed",
+      "upper": 1.0424046747675135
+    },
+    "All.command.legacy.accepted-1": {
+      "historical_ratio": 1.2121696514609976,
+      "lower": 0.9307945229967817,
+      "ratio": 1.0223058993301992,
+      "status": "passed",
+      "upper": 1.122740855289299
+    },
+    "All.command.legacy.accepted-large": {
+      "historical_ratio": 1.2922584991588435,
+      "lower": 0.9150332265237441,
+      "ratio": 1.0601737354360996,
+      "status": "passed",
+      "upper": 1.2268141291904402
+    },
+    "All.command.legacy.no-op": {
+      "historical_ratio": 1.5100610683163596,
+      "lower": 0.9542291999917157,
+      "ratio": 1.0970409732178938,
+      "status": "passed",
+      "upper": 1.270754761997204
+    }
+  },
+  "ceiling": 1.25,
+  "finished": 1796608370.036366,
+  "group": "command",
+  "load_average": [
+    5.21533203125,
+    4.7998046875,
+    4.88427734375
+  ],
+  "measurement_environment": {
+    "cabal": "3.16.1.0",
+    "compiler": "[(\"Project name\",\"The Glorious Glasgow Haskell Compilation System\")\n ,(\"C compiler command\",\"/nix/store/zb4dn54dd83q4vch99hy18kg0n8p9nwb-clang-wrapper-21.1.8/bin/cc\")\n ,(\"C compiler flags\",\"--target=arm64-apple-darwin  -Qunused-arguments\")\n ,(\"C compiler link flags\",\"--target=arm64-apple-darwin   -Wl,-no_fixup_chains -Wl,-no_warn_duplicate_libraries\")\n ,(\"C compiler supports -no-pie\",\"NO\")\n ,(\"C++ compiler command\",\"/nix/store/zb4dn54dd83q4vch99hy18kg0n8p9nwb-clang-wrapper-21.1.8/bin/c++\")\n ,(\"C++ compiler flags\",\"--target=arm64-apple-darwin \")\n ,(\"C-- CPP command\",\"/nix/store/zb4dn54dd83q4vch99hy18kg0n8p9nwb-clang-wrapper-21.1.8/bin/cc\")\n ,(\"C-- CPP flags\",\"-E\")\n ,(\"C-- CPP supports -g0\",\"YES\")\n ,(\"CPP command\",\"/nix/store/zb4dn54dd83q4vch99hy18kg0n8p9nwb-clang-wrapper-21.1.8/bin/cc\")\n ,(\"CPP flags\",\"-E\")\n ,(\"Haskell CPP command\",\"/nix/store/zb4dn54dd83q4vch99hy18kg0n8p9nwb-clang-wrapper-21.1.8/bin/cc\")\n ,(\"Haskell CPP flags\",\"-E -undef -traditional -Wno-invalid-pp-token -Wno-unicode -Wno-trigraphs\")\n ,(\"JavaScript CPP command\",\"/nix/store/zb4dn54dd83q4vch99hy18kg0n8p9nwb-clang-wrapper-21.1.8/bin/cc\")\n ,(\"JavaScript CPP flags\",\"-E -CC -Wno-unicode -nostdinc\")\n ,(\"LLVM llc command\",\"llc\")\n ,(\"LLVM llvm-as command\",\"clang\")\n ,(\"LLVM opt command\",\"opt\")\n ,(\"LLVM target\",\"arm64-apple-darwin\")\n ,(\"Leading underscore\",\"YES\")\n ,(\"Merge objects command\",\"/nix/store/g06apskfgai9pcp84cn1ig4b7l1rasjx-cctools-binutils-darwin-wrapper-1010.6/bin/ld\")\n ,(\"Merge objects flags\",\"-r\")\n ,(\"Merge objects supports response files\",\"YES\")\n ,(\"RTS expects libdw\",\"NO\")\n ,(\"RTS ways\",\"v thr thr_debug thr_debug_p thr_debug_p_dyn thr_debug_dyn thr_p thr_p_dyn thr_dyn debug debug_p debug_p_dyn debug_dyn p p_dyn dyn\")\n ,(\"Relative Global Package DB\",\"package.conf.d\")\n ,(\"Support SMP\",\"YES\")\n ,(\"Tables next to code\",\"YES\")\n ,(\"Unregisterised\",\"NO\")\n ,(\"Use LibFFI\",\"YES\")\n ,(\"Use inplace MinGW toolchain\",\"NO\")\n ,(\"Use interpreter\",\"YES\")\n ,(\"ar command\",\"/nix/store/g06apskfgai9pcp84cn1ig4b7l1rasjx-cctools-binutils-darwin-wrapper-1010.6/bin/ar\")\n ,(\"ar flags\",\"qcls\")\n ,(\"ar supports -L\",\"NO\")\n ,(\"ar supports at file\",\"YES\")\n ,(\"cross compiling\",\"NO\")\n ,(\"install_name_tool command\",\"/nix/store/4czi5s6rqvdk060p98mzp6cihxq13chs-cctools-binutils-darwin-1010.6/bin/install_name_tool\")\n ,(\"ld is GNU ld\",\"NO\")\n ,(\"ld supports compact unwind\",\"YES\")\n ,(\"ld supports filelist\",\"YES\")\n ,(\"ld supports single module\",\"YES\")\n ,(\"otool command\",\"/nix/store/4czi5s6rqvdk060p98mzp6cihxq13chs-cctools-binutils-darwin-1010.6/bin/otool\")\n ,(\"ranlib command\",\"/nix/store/g06apskfgai9pcp84cn1ig4b7l1rasjx-cctools-binutils-darwin-wrapper-1010.6/bin/ranlib\")\n ,(\"target RTS linker only supports shared libraries\",\"NO\")\n ,(\"target arch\",\"ArchAArch64\")\n ,(\"target has .ident directive\",\"YES\")\n ,(\"target has GNU nonexec stack\",\"NO\")\n ,(\"target has libm\",\"YES\")\n ,(\"target has subsections via symbols\",\"NO\")\n ,(\"target os\",\"OSDarwin\")\n ,(\"target platform string\",\"aarch64-apple-darwin\")\n ,(\"target word big endian\",\"NO\")\n ,(\"target word size\",\"8\")\n ,(\"unlit command\",\"/nix/store/g1qpr9sf56sr9znrqk05wxqrbgnnyanj-ghc-9.12.4/lib/ghc-9.12.4/lib/../bin/unlit\")\n ,(\"windres command\",\"/bin/false\")\n ,(\"Project version\",\"9.12.4\")\n ,(\"Project Git commit id\",\"44c6796f535d60861fa2510025ec79f27696a15e\")\n ,(\"Project Version Int\",\"912\")\n ,(\"Project Patch Level\",\"4\")\n ,(\"Project Patch Level1\",\"4\")\n ,(\"Project Patch Level2\",\"0\")\n ,(\"Project Unit Id\",\"ghc-9.12.4-8bff\")\n ,(\"Booter version\",\"9.10.3\")\n ,(\"Stage\",\"2\")\n ,(\"Build platform\",\"aarch64-apple-darwin\")\n ,(\"Host platform\",\"aarch64-apple-darwin\")\n ,(\"Target platform\",\"aarch64-apple-darwin\")\n ,(\"Have interpreter\",\"YES\")\n ,(\"Object splitting supported\",\"NO\")\n ,(\"Have native code generator\",\"YES\")\n ,(\"target has RTS linker\",\"YES\")\n ,(\"Target default backend\",\"native code generator\")\n ,(\"Support dynamic-too\",\"YES\")\n ,(\"Support parallel --make\",\"YES\")\n ,(\"Support reexported-modules\",\"YES\")\n ,(\"Support thinning and renaming package flags\",\"YES\")\n ,(\"Support Backpack\",\"YES\")\n ,(\"Requires unified installed package IDs\",\"YES\")\n ,(\"Uses package keys\",\"YES\")\n ,(\"Uses unit IDs\",\"YES\")\n ,(\"GHC Dynamic\",\"YES\")\n ,(\"GHC Profiled\",\"NO\")\n ,(\"Debug on\",\"NO\")\n ,(\"LibDir\",\"/nix/store/g1qpr9sf56sr9znrqk05wxqrbgnnyanj-ghc-9.12.4/lib/ghc-9.12.4/lib\")\n ,(\"Global Package DB\",\"/nix/store/g1qpr9sf56sr9znrqk05wxqrbgnnyanj-ghc-9.12.4/lib/ghc-9.12.4/lib/package.conf.d\")\n ]",
+    "config": "9bd8135e7f9c035ed8fd8290f8fedcf2fddd9ee2c62abacb53e96432af66e4ae",
+    "environment": {
+      "IN_NIX_SHELL": "5a8c729370cf99d111bae012ee5600ac52974d80c3c39c5cf2a1abf6bb3dc341",
+      "KEIRO_TOPOLOGY_FIXTURES": "833ccdcca7920bf64f779bc25956ea8c8357d07c2dda40f079ce0baedb2fb6cb",
+      "LANG": "7f3b359fe6d3eed101e3ea689e7da3976b6b85aa617be90c66cb8d8aa39e07a0",
+      "LC_ALL": "26275e702b089d1487b23b4cb2db11f3362f13f048b05ebc8427739a64d2accc",
+      "LC_CTYPE": "26275e702b089d1487b23b4cb2db11f3362f13f048b05ebc8427739a64d2accc",
+      "LD_DYLD_PATH": "d865cdb1c3d8dfb625287461eb543af821116467d15bb191aa65762d3a58e7d7",
+      "PATH": "e1c91ee818656723354bb11d184651d63ea508a347f539dea0266b91a34fa153",
+      "PGDATA": "7c37b44bec169c65e7af7c543d7c0a5270aa5a2f0cb1de5549d24d4072c81090",
+      "PGDATABASE": "005a0b8c90b314f94c804390969060195bb857db4c07faae810523f0912671eb",
+      "PGHOST": "db4bed9c865ebe8404b5574bbe9ffd18f06ecc486c514d4b5ea8f3411d8f0052",
+      "PGLOG": "b2880f09843ca7620f35ee0b042c13534042ec773b14a806250eea70a46690d7",
+      "PG_CONNECTION_STRING": "b877ac26992a14f437e29f270e304031c439cad1b2f9d12e058ef5e0168970fa"
+    },
+    "flake": "e794dcfd6c385d254c5d28e4c0e61c3ded0fcf4548db6ee235167a73be211d55",
+    "machine": [
+      "yujin",
+      "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+      36
+    ],
+    "postgres": "postgres (PostgreSQL) 18.6"
+  },
+  "reference_reused": true,
+  "reference_source": "b8695a0d050c5b0db2f251887d43182da2b47eed",
+  "schema": 1,
+  "status": "passed"
+}

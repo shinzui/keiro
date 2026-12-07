@@ -1,0 +1,8 @@
+{
+  "error": "Benchmark assertion/execution failed: candidate",
+  "finished": 1796607371.576195,
+  "group": "command",
+  "schema": 1,
+  "started": 1796607222.6186671,
+  "status": "benchmark-error"
+}

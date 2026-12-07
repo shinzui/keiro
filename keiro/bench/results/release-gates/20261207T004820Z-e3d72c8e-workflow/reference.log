@@ -1,0 +1,17 @@
+All
+  workflow
+    fresh
+      steps-16: OK
+        7.35 ms ± 1.1 ms
+    replay
+      steps-16: OK
+        394  μs ±  24 μs
+    suspend
+      await-1:  FAIL
+        Exception: user error (workflow benchmark growth mismatch in suspend: (8186,8185,8185))
+        Use -p '/workflow/&&/await-1/' to rerun this test only.
+    patch
+      steps-4:  OK
+        2.84 ms ± 213 μs
+
+1 out of 4 tests failed (22.91s)

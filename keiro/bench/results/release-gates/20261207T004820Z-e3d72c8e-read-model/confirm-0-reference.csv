@@ -1,0 +1,3 @@
+Name,Mean (ps),2*Stdev (ps)
+All.read-model-lifecycle.serving-binding.legacy-three,72181250,4393850
+All.read-model-lifecycle.promotion.three-target-end-to-end,16766757812,7188644100
