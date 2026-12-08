@@ -78,10 +78,7 @@ The 0.26.x patch that IR-71 asked for was declined by the maintainer on 2026-12-
 ## Progress
 
 - [x] Milestone 1 (2026-12-08). Migration 0034 passed the native CLI apply, ledger verification and schema verification. All 33 migration examples passed with the regenerated snapshot, including backfill, next insert and explicit-value rejection.
-- [ ] Milestone 2: the claim query, both head-of-line predicates and `listOutbox` order
-  by `enqueue_seq`; `OutboxRow` carries `enqueueSeq` and the `keiro-ops` outbox listing
-  shows it; new `keiro-test` cases for IR-71 AC-1, AC-2 and AC-3 fail before the
-  ordering change and pass after it; the existing outbox tests still pass.
+- [x] Milestone 2 (2026-12-08). All 73 focused outbox examples passed, including the six red regressions, chronological publication after 0034, replay stability, terminal release and Kafka record conversion. Operator list and show expose the stored sequence in table and JSON output.
 - [ ] Milestone 3: haddock, user documentation, changelogs, a new ADR and the IR-71
   status are updated; `just verify` passes and the `outbox` benchmark guard reports no
   regression.
@@ -95,6 +92,11 @@ positions NULL, 2 and 1 received sequence values in reverse fixture order, and
 the next insert received 4. An empty-table run initialized the sequence at 1.
 The native migration runner and snapshot still need the Milestone 1 checks.
 
+
+On 2026-12-08 all six publisher regressions failed on the migrated schema
+with the old claim SQL. Under both policies the inline fixture delivered
+8,7,6,5,4,3,2,1, the producer fixture delivered in hash order, and the first
+failure pass reported three successes instead of two.
 
 ## Decision Log
 

@@ -58,11 +58,8 @@ import "hasql-transaction" Hasql.Transaction qualified as Tx
 -- attempt should also mint a fresh @outboxId@; callers that want
 -- idempotent retries should reuse both.
 --
--- The row's @created_at@ value is the PostgreSQL transaction-start time. The
--- per-key and per-source publisher policies therefore provide only best-effort
--- ordering when concurrent transactions enqueue the same key/source and commit
--- in the opposite order. Serialize those transactions when strict order matters;
--- the canonical producer subscription already does so.
+-- PostgreSQL assigns an enqueue sequence at insertion. Serialize concurrent
+-- transactions writing to the same ordered group when commit order matters.
 enqueueOutboxTx :: OutboxMessage -> Tx.Transaction ()
 enqueueOutboxTx message =
   Tx.statement (toEncodedRow message) enqueueOutboxStmt
@@ -100,7 +97,7 @@ lookupOutbox outboxId =
   runTransaction $
     Tx.statement (unOutboxId outboxId) lookupOutboxStmt
 
--- | List outbox rows for a source, ordered by @created_at@. Used by tests;
+-- | List outbox rows for a source, ordered by enqueue sequence. Used by tests;
 -- not intended for application traffic.
 listOutbox :: (Store :> es) => Text -> Eff es [OutboxRow]
 listOutbox source =
@@ -174,7 +171,7 @@ garbageCollectSent keepFor now = do
 --   halts on the first failure (decided at the worker level).
 -- * 'BestEffort' — no head-of-line predicate.
 --
--- The returned list preserves @(created_at, outbox_id)@ order. Per-key and
+-- The returned list preserves enqueue sequence order. Per-key and
 -- per-source subsequences are therefore gapless ordered runs. The @LIMIT@
 -- applies to the locked candidate set before the post-filter; under
 -- concurrent claimers or a limit cut through the middle of a run, a pass
@@ -470,7 +467,7 @@ perKeyPredicates =
             SELECT 1 FROM keiro.keiro_outbox earlier
             WHERE earlier.source = r.source
               AND earlier.message_key = r.message_key
-              AND (earlier.created_at, earlier.outbox_id) < (r.created_at, r.outbox_id)
+              AND earlier.enqueue_seq < r.enqueue_seq
               AND earlier.status NOT IN ('sent', 'dead', 'rejected')
               AND NOT (earlier.status IN ('pending', 'failed') AND earlier.next_attempt_at <= $2) ) )
         """,
@@ -480,7 +477,7 @@ perKeyPredicates =
             SELECT 1 FROM keiro.keiro_outbox earlier
             WHERE earlier.source = c.source
               AND earlier.message_key = c.message_key
-              AND (earlier.created_at, earlier.outbox_id) < (c.created_at, c.outbox_id)
+              AND earlier.enqueue_seq < c.enqueue_seq
               AND earlier.status NOT IN ('sent', 'dead', 'rejected')
               AND NOT EXISTS (
                 SELECT 1 FROM candidate c2
@@ -496,7 +493,7 @@ perSourcePredicates =
         NOT EXISTS (
           SELECT 1 FROM keiro.keiro_outbox earlier
           WHERE earlier.source = r.source
-            AND (earlier.created_at, earlier.outbox_id) < (r.created_at, r.outbox_id)
+            AND earlier.enqueue_seq < r.enqueue_seq
             AND earlier.status NOT IN ('sent', 'dead', 'rejected')
             AND NOT (earlier.status IN ('pending', 'failed') AND earlier.next_attempt_at <= $2) )
         """,
@@ -505,7 +502,7 @@ perSourcePredicates =
         NOT EXISTS (
           SELECT 1 FROM keiro.keiro_outbox earlier
           WHERE earlier.source = c.source
-            AND (earlier.created_at, earlier.outbox_id) < (c.created_at, c.outbox_id)
+            AND earlier.enqueue_seq < c.enqueue_seq
             AND earlier.status NOT IN ('sent', 'dead', 'rejected')
             AND NOT EXISTS (
               SELECT 1 FROM candidate c2
@@ -517,7 +514,7 @@ claimSql :: PolicyPredicates -> Text
 claimSql PolicyPredicates {preFilter, postFilter} =
   """
   WITH candidate AS (
-    SELECT r.outbox_id, r.source, r.message_key, r.created_at
+    SELECT r.outbox_id, r.source, r.message_key, r.enqueue_seq
     FROM keiro.keiro_outbox r
     WHERE r.status IN ('pending', 'failed')
       AND r.next_attempt_at <= $2
@@ -527,12 +524,12 @@ claimSql PolicyPredicates {preFilter, postFilter} =
     <> """
 
        )
-         ORDER BY r.created_at, r.outbox_id
+         ORDER BY r.enqueue_seq
          LIMIT $1
          FOR UPDATE SKIP LOCKED
        ),
        ready AS (
-       SELECT c.outbox_id, c.created_at AS claim_created_at
+       SELECT c.outbox_id
        FROM candidate c
        WHERE (
        """
@@ -546,7 +543,7 @@ claimSql PolicyPredicates {preFilter, postFilter} =
        SET status = 'publishing', attempt_count = kt.attempt_count + 1, updated_at = $2
        FROM ready
        WHERE kt.outbox_id = ready.outbox_id
-       RETURNING ready.claim_created_at,
+       RETURNING
 
        """
     <> rowColumns
@@ -560,7 +557,7 @@ claimSql PolicyPredicates {preFilter, postFilter} =
     <> """
 
        FROM updated
-       ORDER BY claim_created_at, outbox_id
+       ORDER BY enqueue_seq
        """
 
 rowColumns :: Text
@@ -573,7 +570,7 @@ rowColumns =
   kt.correlation_id, kt.traceparent, kt.tracestate, kt.payload_bytes,
   kt.attributes, kt.occurred_at, kt.status, kt.attempt_count,
   kt.next_attempt_at, kt.last_error, kt.published_at, kt.rejected_at,
-  kt.rejection_code, kt.rejection_detail, kt.created_at, kt.updated_at
+  kt.rejection_code, kt.rejection_detail, kt.created_at, kt.updated_at, kt.enqueue_seq
   """
 
 unqualifiedRowColumns :: Text
@@ -586,7 +583,7 @@ unqualifiedRowColumns =
   correlation_id, traceparent, tracestate, payload_bytes,
   attributes, occurred_at, status, attempt_count,
   next_attempt_at, last_error, published_at, rejected_at,
-  rejection_code, rejection_detail, created_at, updated_at
+  rejection_code, rejection_detail, created_at, updated_at, enqueue_seq
   """
 
 claimResultDecoder :: D.Row OutboxRow
@@ -767,7 +764,7 @@ lookupOutboxStmt =
 listOutboxStmt :: Statement Text [OutboxRow]
 listOutboxStmt =
   preparable
-    (selectAllSql <> " WHERE source = $1 ORDER BY created_at, outbox_id")
+    (selectAllSql <> " WHERE source = $1 ORDER BY enqueue_seq")
     (E.param (E.nonNullable E.text))
     (D.rowList outboxRowDecoder)
 
@@ -794,7 +791,7 @@ selectAllSql =
          source_global_position, causation_id, correlation_id, traceparent,
          tracestate, payload_bytes, attributes, occurred_at, status,
          attempt_count, next_attempt_at, last_error, published_at, rejected_at,
-         rejection_code, rejection_detail, created_at, updated_at
+         rejection_code, rejection_detail, created_at, updated_at, enqueue_seq
   FROM keiro.keiro_outbox
   """
 
@@ -833,7 +830,8 @@ data RawRow = RawRow
     rejectionCode :: !(Maybe Text),
     rejectionDetail :: !(Maybe Text),
     createdAt :: !UTCTime,
-    updatedAt :: !UTCTime
+    updatedAt :: !UTCTime,
+    enqueueSeq :: !EnqueueSeq
   }
   deriving stock (Generic)
 
@@ -872,6 +870,7 @@ rawRowDecoder =
     <*> D.column (D.nullable D.text)
     <*> D.column (D.nonNullable D.timestamptz)
     <*> D.column (D.nonNullable D.timestamptz)
+    <*> (EnqueueSeq <$> D.column (D.nonNullable D.int8))
 
 assembleRow :: RawRow -> OutboxRow
 assembleRow raw =
@@ -916,6 +915,7 @@ assembleRow raw =
           }
    in OutboxRow
         { outboxId = raw ^. #outboxId,
+          enqueueSeq = raw ^. #enqueueSeq,
           event,
           status = raw ^. #status,
           attemptCount = raw ^. #attemptCount,

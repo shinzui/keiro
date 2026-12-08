@@ -172,8 +172,10 @@ import Keiro.Integration.Event
     parseContentType,
   )
 import Keiro.Integration.Event qualified as IntegrationEvent
+import Keiro.Migrations qualified as Migrations
 import Keiro.Outbox
   ( BackoffSchedule (..),
+    EnqueueSeq (..),
     ExponentialBackoffOptions (..),
     IntegrationEventDraft (..),
     IntegrationProducer (..),
@@ -7677,6 +7679,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         Right retained <- rows storeHandle
         length retained `shouldBe` 3
         Set.size (Set.fromList (fmap (^. #outboxId) retained)) `shouldBe` 3
+        runDraft sampleDraft storeHandle `shouldReturn` Right (ProducerOutbox.ProducerDuplicateIdentical identity)
+        rows storeHandle `shouldReturn` Right retained
       it "preserves a rejected publication and its audit data on replay" $ \storeHandle -> do
         _ <- runDraft sampleDraft storeHandle
         rejection <- shouldBeRight (mkPublishRejection "refused" (Just "audit"))
@@ -7819,6 +7823,96 @@ main = withMigratedSuite $ \fixture -> hspec $ do
           row ^. #status `shouldBe` OutboxPublishing
           row ^. #attemptCount `shouldBe` 1
         other -> expectationFailure ("expected one claimed row, got " <> show other)
+
+    it "publishes a retained backlog in chronological order after migration 0034" $ \storeHandle -> do
+      -- The suite clones a migrated database for each example. Recreate the
+      -- pre-0034 outbox column layout there and apply the shipped migration.
+      let transaction = Store.runStoreIO storeHandle . Store.runTransaction
+      Just migration <- pure (lookup "0034.sql" (NonEmpty.toList Migrations.embeddedMigrationEntries))
+      Right () <- transaction $ do
+        Tx.sql "ALTER TABLE keiro.keiro_outbox DROP COLUMN enqueue_seq"
+        Tx.sql
+          """
+          INSERT INTO keiro.keiro_outbox
+            (outbox_id, message_id, source, message_key, destination, event_type,
+             schema_version, content_type, payload_bytes, occurred_at, created_at)
+          SELECT md5(id)::uuid, id, 'ordering', 'shared', 'dest', 'event',
+                 1, 'text/plain', '', now(), ts::timestamptz
+          FROM (VALUES ('last','2026-01-03'), ('first','2026-01-01'),
+                       ('middle','2026-01-02')) AS fixture(id, ts)
+          """
+      Right () <- transaction (Tx.sql migration)
+      seen <- newIORef []
+      let publish row = do
+            liftIO (modifyIORef' seen (<> [(row ^. #event) ^. #messageId]))
+            pure PublishSucceeded
+      Right pass <- Store.runStoreIO storeHandle (publishClaimedOutbox (perRow publish) defaultPublishOptions Nothing)
+      pass ^. #published `shouldBe` 3
+      readIORef seen `shouldReturn` ["first", "middle", "last"]
+
+    forM_ [PerKeyHeadOfLine, PerSourceStream] $ \policy -> do
+      let keyFor n = Just (if policy == PerKeyHeadOfLine then "shared" else Text.pack (show n))
+          options = defaultPublishOptions & #orderingPolicy .~ policy & #batchSize .~ 3 & #backoff .~ ConstantBackoff 3600
+          ordinals = [1 .. 8]
+          descending n = outboxIdFromOrdinal (9 - n)
+          message :: Word64 -> Text
+          message n = "enqueue-" <> Text.pack (show n)
+          insertInline n = enqueueIntegrationEventTx (descending n) (sampleIntegrationEnvelope & #messageId .~ message n & #key .~ keyFor n)
+          insertProducer n =
+            ProducerOutbox.enqueueProducerEventTx
+              sampleProducer
+              (recordedFromEventId (EventId (unOutboxId (descending n))) (CounterAdded 1))
+              0
+              (sampleDraft & #key .~ keyFor n)
+          seedInline storeHandle = do
+            Right () <- Store.runStoreIO storeHandle (Store.runTransaction (traverse_ insertInline ordinals))
+            pure (map message ordinals)
+          seedProducer storeHandle = do
+            Right outcomes <- Store.runStoreIO storeHandle (Store.runTransaction (traverse insertProducer ordinals))
+            forM outcomes $ \case
+              ProducerOutbox.ProducerInserted identity -> pure (identity ^. #messageId)
+              other -> fail ("expected insertion, got " <> show other)
+      forM_ [("inline", seedInline), ("producer", seedProducer)] $ \(path, seedRows) ->
+        it ("publishes in enqueue order across batches for " <> path <> " under " <> show policy) $ \storeHandle -> do
+          expected <- seedRows storeHandle
+          seen <- newIORef []
+          let publish row = do
+                liftIO (modifyIORef' seen (<> [row]))
+                pure PublishSucceeded
+          forM_ [3, 3, 2, 0] $ \count -> do
+            Right pass <- Store.runStoreIO storeHandle (publishClaimedOutbox (perRow publish) options Nothing)
+            pass ^. #published `shouldBe` count
+          publishedRows <- readIORef seen
+          map ((^. #messageId) . (^. #event)) publishedRows `shouldBe` expected
+          let positions = map (^. #enqueueSeq) publishedRows
+          and (zipWith (<) positions (drop 1 positions)) `shouldBe` True
+          Right listed <- Store.runStoreIO storeHandle (ProducerOutbox.listOutbox "ordering")
+          map ((^. #messageId) . (^. #event)) listed `shouldBe` expected
+
+      it ("blocks successors during backoff and resumes in enqueue order under " <> show policy) $ \storeHandle -> do
+        Right () <- Store.runStoreIO storeHandle (Store.runTransaction (traverse_ insertInline ordinals))
+        seen <- newIORef []
+        let runPass failThird =
+              Store.runStoreIO storeHandle $
+                publishClaimedOutbox (perRow (publish failThird)) options Nothing
+            publish failThird row = do
+              let mid = (row ^. #event) ^. #messageId
+              liftIO (modifyIORef' seen (<> [mid]))
+              pure (if failThird && mid == message 3 then PublishFailed "retry" else PublishSucceeded)
+        Right first <- runPass True
+        first ^. #published `shouldBe` 2
+        first ^. #retried `shouldBe` 1
+        Right blocked <- runPass False
+        blocked ^. #claimed `shouldBe` 0
+        readIORef seen `shouldReturn` map message [1, 2, 3]
+        Right () <-
+          Store.runStoreIO storeHandle $
+            Store.runTransaction $
+              Tx.sql "UPDATE keiro.keiro_outbox SET next_attempt_at = now() WHERE message_id = 'enqueue-3' AND status = 'failed'"
+        forM_ [3, 3, 0] $ \count -> do
+          Right pass <- runPass False
+          pass ^. #published `shouldBe` count
+        readIORef seen `shouldReturn` map message ([1, 2, 3] <> [3 .. 8])
 
     it "claims contiguous per-key runs in one pass" $ \storeHandle -> do
       let keyedRows =
@@ -8651,7 +8745,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
           a1 = sampleIntegrationEnvelope & #messageId .~ "a1" & #key .~ Just "k1"
           a2 = sampleIntegrationEnvelope & #messageId .~ "a2" & #key .~ Just "k1"
           b1 = sampleIntegrationEnvelope & #messageId .~ "b1" & #key .~ Just "k2"
-      -- Insert in created_at order (a1 first, then a2, then b1).
+      -- Enqueue in group order (a1 first, then a2, then b1).
       Right () <-
         Store.runStoreIO storeHandle $
           Store.runTransaction (enqueueIntegrationEventTx a1Id a1)
@@ -16005,7 +16099,7 @@ inboxTestCounterCountStmt =
 telemetryOutboxRow :: IntegrationEvent -> OutboxRow
 telemetryOutboxRow event =
   let now = UTCTime (ModifiedJulianDay 60000) (secondsToDiffTime 0)
-   in OutboxRow (OutboxId outboxUuid1) event OutboxPending 0 now Nothing Nothing Nothing Nothing now now
+   in OutboxRow (OutboxId outboxUuid1) (EnqueueSeq 1) event OutboxPending 0 now Nothing Nothing Nothing Nothing now now
 
 sampleProducer :: IntegrationProducer ()
 sampleProducer =
@@ -16040,6 +16134,7 @@ sampleOutboxRow :: IntegrationEvent -> OutboxRow
 sampleOutboxRow event =
   OutboxRow
     { outboxId = OutboxId outboxUuid1,
+      enqueueSeq = EnqueueSeq 1,
       event,
       status = OutboxPending,
       attemptCount = 0,

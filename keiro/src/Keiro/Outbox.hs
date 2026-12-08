@@ -22,12 +22,10 @@
 -- Run 'outboxMaintenancePass' on a separate, slower schedule to reclaim rows
 -- left in @publishing@ by crashed workers and to sample the backlog gauge.
 --
--- The per-key and per-source ordering policies sort by @created_at@, which
--- PostgreSQL fills at transaction start. The canonical 'IntegrationProducer'
--- subscription serializes same-key enqueues, so its ordering is stable. Callers
--- using the inline 'enqueueIntegrationEventTx' escape hatch concurrently for the
--- same key must serialize those enqueues themselves or accept best-effort order:
--- two transactions can commit in the opposite order of their @created_at@ values.
+-- The publisher claims visible rows in database-assigned enqueue sequence order.
+-- Within one transaction this preserves insertion order. Concurrent transactions
+-- may commit in reverse sequence order. Serialize enqueues to the same ordered
+-- group when strict order matters, as the canonical producer subscription does.
 module Keiro.Outbox
   ( -- * Re-exports
     module Keiro.Outbox.Types,
@@ -119,11 +117,8 @@ freshOutboxId = fmap OutboxId (liftIO V7.genUUID)
 -- This inline path has no source event. Capture trace context before entering
 -- the transaction and supply the same context on replay.
 --
--- Ordering caveat: under 'PerKeyHeadOfLine' and 'PerSourceStream', the publisher
--- orders rows by @created_at@, which PostgreSQL sets to transaction-start time.
--- If two concurrent transactions enqueue the same key/source and commit in the
--- opposite order, a publisher can observe that order. Serialize same-key enqueues
--- when strict order matters.
+-- Each insert receives an enqueue sequence. Serialize concurrent transactions
+-- writing to the same ordered group when commit order matters.
 enqueueIntegrationEventTx ::
   OutboxId ->
   IntegrationEvent ->

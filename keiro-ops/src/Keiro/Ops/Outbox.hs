@@ -184,7 +184,7 @@ countResult label count =
 outboxListResult :: [OutboxRow] -> OpsResult
 outboxListResult outboxRows =
   OpsResult
-    { headers = ["id", "source", "destination", "status", "attempts", "created_at", "last_error", "rejected_at", "rejection_code", "rejection_detail"],
+    { headers = ["id", "seq", "source", "destination", "status", "attempts", "created_at", "last_error", "rejected_at", "rejection_code", "rejection_detail"],
       rows = map outboxRow outboxRows,
       jsonValue = Aeson.toJSON (map outboxJson outboxRows)
     }
@@ -192,6 +192,7 @@ outboxListResult outboxRows =
 outboxRow :: OutboxRow -> [Text]
 outboxRow row =
   [ outboxIdText row.outboxId,
+    showText row.enqueueSeq.unEnqueueSeq,
     row.event.source,
     row.event.destination,
     statusText row.status,
@@ -207,6 +208,7 @@ outboxJson :: OutboxRow -> Value
 outboxJson row =
   object
     [ "outbox_id" .= outboxIdText row.outboxId,
+      "enqueue_seq" .= row.enqueueSeq.unEnqueueSeq,
       "message_id" .= row.event.messageId,
       "source" .= row.event.source,
       "destination" .= row.event.destination,

@@ -155,7 +155,7 @@ produceBatchPayloads tracer = do
     let now = UTCTime (ModifiedJulianDay 60000) 0
         context = Integration.TraceContext "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01" Nothing
         event = Integration.IntegrationEvent (Text.pack (show index)) "retention" (if even index then "even" else "odd") Nothing "Ownership" 1 Integration.ApplicationJson Nothing Nothing Nothing (BS.replicate 1024 65) now Nothing Nothing (Just context) (Just (Aeson.object ["payload" Aeson..= payload]))
-        row = Outbox.OutboxRow (Outbox.OutboxId UUID.nil) event Outbox.OutboxPending 0 now Nothing Nothing Nothing Nothing now now
+        row = Outbox.OutboxRow (Outbox.OutboxId UUID.nil) (Outbox.EnqueueSeq 1) event Outbox.OutboxPending 0 now Nothing Nothing Nothing Nothing now now
     pure (row, weak)
   Telemetry.withProducerBatchSpan (Just tracer) (map fst prepared) (const (pure ()))
   pure (map snd prepared)

@@ -7,6 +7,7 @@
 -- sent, retryable, or dead.
 module Keiro.Outbox.Types
   ( OutboxId (..),
+    EnqueueSeq (..),
     OutboxStatus (..),
     OrderingPolicy (..),
     BackoffSchedule (..),
@@ -50,6 +51,10 @@ import OpenTelemetry.Trace.Core (Tracer)
 newtype OutboxId = OutboxId {unOutboxId :: UUID}
   deriving stock (Generic, Eq, Ord, Show)
 
+-- | Database-assigned position in enqueue order. Only relative order is meaningful.
+newtype EnqueueSeq = EnqueueSeq {unEnqueueSeq :: Int64}
+  deriving stock (Generic, Eq, Ord, Show)
+
 instance ToJSON OutboxId where
   toJSON = toJSON . UUID.toText . unOutboxId
 
@@ -85,17 +90,18 @@ data OutboxStatus
 
 -- | Ordering policy enforced by the publisher worker's claim query.
 --
+-- Rows are claimed in database-assigned enqueue sequence order. Within a
+-- transaction this preserves insertion order. Concurrent transactions can commit
+-- in reverse sequence order, making a higher number visible first. Serialize
+-- enqueues to an ordered group when ordering across transactions matters.
+--
 -- * 'PerKeyHeadOfLine' (default) — within a @source@, a non-terminal row
 --   with key @k@ blocks every later row with the same key. Rows with
 --   'Nothing' key bypass the block (Kafka does not promise cross-key order
 --   for null-keyed records). One stuck aggregate cannot stall traffic on
---   other aggregates. Ordering is based on @created_at@, which PostgreSQL
---   sets to transaction-start time; callers that concurrently enqueue the
---   same key through escape hatches must serialize those enqueues themselves
---   if commit order matters.
+--   other aggregates.
 -- * 'PerSourceStream' — within a @source@, any non-terminal row blocks
---   every later row. Use when ordering matters across keys (rare). This has
---   the same @created_at@ concurrency caveat as 'PerKeyHeadOfLine'.
+--   every later row. Use when ordering matters across keys.
 -- * 'StopTheLine' — any failure halts the worker until operator
 --   intervention. Use when correctness requires manual review on every
 --   failure.
@@ -147,6 +153,7 @@ data OutboxMessage = OutboxMessage
 -- publish to Kafka; tests use them to assert state transitions.
 data OutboxRow = OutboxRow
   { outboxId :: !OutboxId,
+    enqueueSeq :: !EnqueueSeq,
     event :: !IntegrationEvent,
     status :: !OutboxStatus,
     attemptCount :: !Int,

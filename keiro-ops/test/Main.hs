@@ -1179,6 +1179,16 @@ spec fixture = do
                   limit = 10
                 }
           )
+      Just stored <- expectStore store (Outbox.lookupOutbox outboxId)
+      let sequenceNumber = stored.enqueueSeq.unEnqueueSeq
+      shown <- OpsOutbox.runCommand (opsEnv False store) (OpsOutbox.Show outboxId)
+      forM_ [listed, shown] $ \result -> do
+        humanField "seq" result `shouldBe` Just (Text.pack (show sequenceNumber))
+        case result of
+          Succeeded OpsResult {jsonValue = Aeson.Array values}
+            | Just (Aeson.Object row) <- values Vector.!? 0 ->
+                KeyMap.lookup "enqueue_seq" row `shouldBe` Just (Aeson.toJSON sequenceNumber)
+          other -> expectationFailure ("expected an outbox row, got " <> show other)
       humanField "status" listed `shouldBe` Just "rejected"
       humanField "rejection_code" listed `shouldBe` Just "authorization.denied"
       humanField "rejection_detail" listed `shouldBe` Just "the sink policy refused this message"
