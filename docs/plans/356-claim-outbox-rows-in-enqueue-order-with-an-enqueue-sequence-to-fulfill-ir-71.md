@@ -346,13 +346,13 @@ qualified target table after `CREATE INDEX … ON`. Exercise the whole file thro
 the native runner, including the result-returning `SELECT setval(...)`. If the runner
 rejects that statement, use `DO` with `PERFORM setval(...)` and rerun the upgrade test.
 
-Append `0034.sql` to the manifest and its SHA-256 line to
-`keiro-migrations/migrations.native.lock`. In `keiro-migrations/test/Main.hs` extend
-`nativeMigrationFiles` and `postCoddImportPendingIssues`. Update full-plan
-expectations to 34 Keiro and 51 combined migrations, including fresh, rerun,
-concurrent and Codd-import cases. The legacy import still imports 23 records and
-now applies 18 native Keiro entries after its 16 imported ones. Preserve historical
-prefix counts in tests of earlier upgrade edges. Update the README and snapshot.
+Apply migration 0034 through the native `keiro-migrate` executable, which uses
+`pg-migrate`. Append `0034.sql` to `keiro-migrations/migrations/manifest` and its
+SHA-256 line to `keiro-migrations/migrations.native.lock`. In
+`keiro-migrations/test/Main.hs`, extend `nativeMigrationFiles` and update the
+expectations that enumerate the complete native plan or assert its size. The
+new total is 51 migrations (17 Kiroku and 34 Keiro). Preserve the prefix counts
+used to construct earlier schemas. Update the README and native snapshot.
 
 Add an upgrade test to the "fresh native databases" group in
 `keiro-migrations/test/Main.hs`, modelled on the existing test
