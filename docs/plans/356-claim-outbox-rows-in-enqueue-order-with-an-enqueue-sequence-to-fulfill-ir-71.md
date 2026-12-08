@@ -16,6 +16,17 @@ provenance:
       at: 2026-12-06T21:27:42Z
       mode: "update"
       note: "Expose enqueueSeq on OutboxRow and keiro-ops; retarget release to 0.28.0.0"
+    - model: "gpt-6.2-astra"
+      harness: "codex-cli"
+      at: 2026-12-07T22:34:05Z
+      mode: "update"
+      note: "Specify publisher cutover, producer and blocked-retry proofs, migrated-store publication, and current migration and release gates."
+  reviews:
+    - model: "gpt-6.2-astra"
+      harness: "codex-cli"
+      at: 2026-12-07T22:32:40Z
+      verdict: "changes-requested"
+      note: "Mixed-version publishers disagree on order, AC-3 lacks a blocked claim, and migration and release checks need updating."
 ---
 
 # Claim outbox rows in enqueue order with an enqueue sequence to fulfill IR-71
@@ -44,8 +55,8 @@ rename and its revert arrived reversed, so a consumer applying records in topic 
 would end with the wrong handle.
 
 After this plan, every outbox row carries an enqueue sequence number that the database
-assigns in insertion order, and every ordering decision in the publisher uses it. Rows
-enqueued in one transaction are claimed and published in the order they were enqueued.
+assigns in insertion order, and every ordering decision in the publisher uses it. Within one ordered group, rows
+enqueued in one transaction reach a serial publisher in enqueue order.
 A reader can see it working by running the new tests in `keiro-test`, which enqueue
 eight same-key rows in one transaction with outbox ids that sort in the opposite order,
 drain them three at a time, and observe the published sequence equal to the enqueue
@@ -76,7 +87,11 @@ The 0.26.x patch that IR-71 asked for was declined by the maintainer on 2026-12-
 
 ## Surprises & Discoveries
 
-(None yet.)
+On 2026-12-07 the proposed SQL ran in a single transaction on a disposable
+PostgreSQL 18.6 database in the Nix shell. Three timestamp-tied rows with source
+positions NULL, 2 and 1 received sequence values in reverse fixture order, and
+the next insert received 4. An empty-table run initialized the sequence at 1.
+The native migration runner and snapshot still need the Milestone 1 checks.
 
 
 ## Decision Log
@@ -92,8 +107,8 @@ The 0.26.x patch that IR-71 asked for was declined by the maintainer on 2026-12-
   reporting producer (`enqueueOutboxBatch` in Meibo) enqueues its rows in event-log
   order inside one transaction, which is the usage `docs/user/outbox.md` recommends
   ("Compose enqueue and checkpoint writes in one transaction"), so the caller is not at
-  fault and cannot work around the defect. No existing test enqueues more than one row
-  per transaction, which is why the suite did not catch it.
+  fault and cannot work around the defect. The existing "claims contiguous per-key runs in one pass" test writes eight rows
+  in one transaction with ascending ordinal IDs. Either ordering key satisfies it.
   Date: 2026-12-06
 
 - Decision: Use a database-assigned sequence column, `enqueue_seq bigint GENERATED
@@ -128,11 +143,11 @@ The 0.26.x patch that IR-71 asked for was declined by the maintainer on 2026-12-
 - Decision: Migration `0034` drops the three `created_at`-ordered ordering indexes and
   creates `enqueue_seq` equivalents in the same migration.
   Rationale: Keeping both sets would double index maintenance on the outbox's hottest
-  write path for no lasting benefit. The cost is that a 0.27.0.0 publisher still
-  running against the migrated schema loses index support for its ordering predicates
-  until it is replaced; it stays correct, only slower. The upgrade note must tell
-  operators to roll publishers promptly after migrating. If Milestone 1 finds this
-  unacceptable in measurement, keep the old indexes and record the change here.
+  write path for no lasting benefit. Old publishers still compare timestamps and IDs after migration. Two workers using
+  different comparisons can each consider a different row the head of the same group.
+  Quiesce old publishers and finish in-flight publishes before migrating, then resume
+  with upgraded publishers only. Keeping old indexes would improve query cost but
+  would leave the two ordering rules in place.
   Date: 2026-12-06
 
 - Decision: Publication of 0.28.0.0 is not part of this plan's authorized work.
@@ -151,10 +166,11 @@ The 0.26.x patch that IR-71 asked for was declined by the maintainer on 2026-12-
 ## Context and Orientation
 
 Keiro is a Haskell event-sourcing framework built as a multi-package Cabal project.
-Three packages matter here. `keiro` (directory `keiro/`) holds the library, including
+The core implementation and migration fixtures live in two packages. `keiro` (directory `keiro/`) holds the library, including
 the outbox. `keiro-migrations` (directory `keiro-migrations/`) owns the SQL migrations
 that create and evolve the `keiro` PostgreSQL schema. `keiro-test` is the main test
-suite of the `keiro` package, in the single file `keiro/test/Main.hs`.
+suite of the `keiro` package, with its outbox cases in `keiro/test/Main.hs`.
+The operator rendering lives in `keiro-ops/src/Keiro/Ops/Outbox.hs`.
 
 All builds and tests must run inside the Nix development shell, entered from the
 repository root, for example `nix develop -c cabal test keiro-test`. Do not enter the
@@ -170,7 +186,7 @@ The publisher claims rows with `claimOutboxBatch` in
 `keiro/src/Keiro/Outbox/Schema.hs`. The SQL is assembled by `claimSql` from an
 `OrderingPolicy` (defined in `keiro/src/Keiro/Outbox/Types.hs`). The policies that
 order are `PerKeyHeadOfLine` (the default; a non-terminal row blocks every later row
-with the same `(source, message_key)`), `PerSourceStream` (a non-terminal row blocks
+with the same source and non-null message key), `PerSourceStream` (a non-terminal row blocks
 every later row with the same `source`), and `StopTheLine` (claims like
 `PerKeyHeadOfLine`; the worker halts on failure). `BestEffort` has no blocking.
 "Head-of-line" means the oldest unfinished row of a group must go first.
@@ -194,8 +210,9 @@ claimSql            final       ORDER BY claim_created_at, outbox_id
 
 `listOutboxStmt` in the same file also orders by `created_at, outbox_id`. No Haskell
 code re-sorts claimed rows; `Keiro.Outbox.publishClaimedOutbox` relies on the list
-order the SQL returns, including when it skips the rows that follow a failed row in the
-same ordered group.
+order the SQL returns, when passing a batch to the publisher. Under the per-key and per-source policies,
+the callback receives the whole batch before the worker records outcomes. A skipped
+database mark does not undo a send the callback has already made.
 
 ### Why the order is wrong
 
@@ -254,6 +271,10 @@ lists already reflect that and must not change.
 [ADR-9](../adr/0009-keiro-owns-live-schema-verification-under-pg-migrate.md) defines
 the lockfile, lint and expected-schema gates described above.
 
+[ADR-28](../adr/0028-operator-commands-wrap-supported-library-apis-and-respect-schema-ownership.md)
+keeps operational commands on the owning library's API. Extend the rendering of
+`OutboxRow` so both list and show expose the value returned by that API.
+
 No existing ADR records what the outbox's ordering key is. Milestone 3 adds one.
 
 
@@ -262,8 +283,8 @@ No existing ADR records what the outbox's ordering key is. Milestone 3 adds one.
 ### Milestone 1: the schema carries an enqueue sequence
 
 At the end of this milestone a migrated database has a non-null, unique-by-construction
-`enqueue_seq` on every outbox row, existing rows are numbered in their previous
-publication order, new rows continue above the highest backfilled value, and the three
+`enqueue_seq` on every outbox row, existing rows preserve order across distinct timestamps
+and use source position, then ID, to resolve ties, new rows continue above the highest backfilled value, and the three
 ordering indexes are keyed by the sequence. The library still orders by `created_at`,
 so nothing observable changes yet apart from the schema.
 
@@ -320,17 +341,18 @@ CREATE INDEX keiro_outbox_source_order_idx
 The first `ALTER TABLE` takes an exclusive lock that the migration's transaction holds
 to the end, so no row can be inserted between the backfill and the identity
 conversion. The `UPDATE` rewrites every retained row, including `sent` rows not yet
-garbage-collected; the upgrade note in Milestone 3 must say so. Two details are
-unverified and must be checked when the test first runs: whether the migration runner
-accepts a bare `SELECT setval(...)` statement, and whether the lint accepts the
-`CREATE INDEX` names (the existing `0031.sql` uses the same unqualified index-name form,
-so it should). If the `SELECT` is refused, wrap the restart in a `DO` block that runs
-`ALTER TABLE keiro.keiro_outbox ALTER COLUMN enqueue_seq RESTART WITH <max+1>` through
-`EXECUTE format(...)`, and note the outcome in Surprises & Discoveries.
+garbage-collected; the upgrade note in Milestone 3 must say so. The lint in `keiro-migrations/test/Lint.hs` checks the
+qualified target table after `CREATE INDEX … ON`. Exercise the whole file through
+the native runner, including the result-returning `SELECT setval(...)`. If the runner
+rejects that statement, use `DO` with `PERFORM setval(...)` and rerun the upgrade test.
 
-Append `0034.sql` to the manifest, add its SHA-256 line to
-`keiro-migrations/migrations.native.lock`, update the literal counts in
-`keiro-migrations/test/Main.hs` and the README, and regenerate the snapshot.
+Append `0034.sql` to the manifest and its SHA-256 line to
+`keiro-migrations/migrations.native.lock`. In `keiro-migrations/test/Main.hs` extend
+`nativeMigrationFiles` and `postCoddImportPendingIssues`. Update full-plan
+expectations to 34 Keiro and 51 combined migrations, including fresh, rerun,
+concurrent and Codd-import cases. The legacy import still imports 23 records and
+now applies 18 native Keiro entries after its 16 imported ones. Preserve historical
+prefix counts in tests of earlier upgrade edges. Update the README and snapshot.
 
 Add an upgrade test to the "fresh native databases" group in
 `keiro-migrations/test/Main.hs`, modelled on the existing test
@@ -352,8 +374,10 @@ numbering.
 
 ### Milestone 2: the publisher orders by the sequence
 
-At the end of this milestone rows enqueued in one transaction publish in enqueue order
-under every ordering policy, and a failed row blocks exactly the rows enqueued after it.
+At the end of this milestone serial sends for rows enqueued in one transaction follow enqueue order
+under the tested head-of-line policies for one ordered group. Each claim returns its
+eligible rows in sequence order. BestEffort allows independent workers to overtake
+each other, and the callback controls broker send order within a batch.
 
 Write the failing tests first, in the outbox section of `keiro/test/Main.hs` near the
 existing test "enforces per-key head-of-line blocking and unblocks once the predecessor
@@ -368,24 +392,38 @@ The first test covers AC-1. Enqueue eight rows with the same key under
 `PerKeyHeadOfLine`, with `batchSize` 3, and drain with repeated publish passes until a
 pass claims nothing; the recorded sequence must equal the enqueue sequence. Run it over
 several id assignments so the outcome cannot depend on luck: outbox ids in descending
-order (the deterministic worst case for the old tie-break), and ids produced by
-`Keiro.Outbox.Identity.deriveIdentity` for eight distinct source event ids, which is
-what the producer path writes. The second test covers AC-2: the same shape with eight
+order (the deterministic worst case for the old tie-break), and actual producer inserts through
+`enqueueProducerEventTx` for eight distinct source event IDs, using the
+`sampleProducer`, `recordedFromEventId` and `sampleDraft` fixtures from the
+producer-identity group. Assert each result is `ProducerInserted` and collect its
+derived message ID as the independent expectation. Vary source event IDs for
+distinct hash orderings. Payload alone does not determine the ID.
+
+The second test covers AC-2 with the same shape and eight
 distinct keys under `PerSourceStream`. The third covers AC-3: the publish callback
 fails the third enqueued row; under `PerKeyHeadOfLine` with one key, and under
 `PerSourceStream` with distinct keys, exactly the first two rows are published and
 rows four to eight stay unpublished until the third row succeeds on a later pass, after
-which the remainder publish in enqueue order. Use `ConstantBackoff 0` so the retry is
-immediately claimable, as the neighbouring tests do. Add a fourth, small assertion that
-`listOutbox` returns the eight rows in enqueue order. Confirm these tests fail on the
-tree as it stands after Milestone 1 before changing the library.
+which the remainder publish in enqueue order. Keep the claim limit at three so the
+failure is last in the first callback.
+Set a long retry backoff on that pass. Assert two successes, a failed third row,
+and zero rows claimed on the next pass while later rows are due. Make only the
+third row due with a fixture update to its `next_attempt_at`, then retry successfully
+and drain. Assert the attempted IDs are 1,2,3,3,4,5,6,7,8, with eight successes in
+enqueue order. Use a bounded number of drain calls so a stuck row fails the test.
+Also assert that
+`listOutbox` returns the eight rows in enqueue order. Check the red cases on the
+Milestone 1 schema before changing the library. Use existing message IDs in the
+red tests so they compile before the new record field exists.
 
 Then change `keiro/src/Keiro/Outbox/Schema.hs`. In `perKeyPredicates` and
 `perSourcePredicates`, replace each row-value comparison with
 `earlier.enqueue_seq < r.enqueue_seq` (or `c.enqueue_seq` in the post-filters). In
 `claimSql`, have `candidate` select `r.enqueue_seq` in place of `r.created_at` and order
-by it, have `ready` carry it as `claim_enqueue_seq`, return it from the `UPDATE`, and
-make the final clause `ORDER BY claim_enqueue_seq`. Change `listOutboxStmt` to
+by it. Have `ready` return only the ID, remove the extra
+`ready.claim_created_at` projection, and order the final result by the updated row's
+`enqueue_seq` carried in `rowColumns`. Land the projection and decoder changes
+below together with this query so the statement always returns the expected shape. Change `listOutboxStmt` to
 `ORDER BY enqueue_seq`. Leave the insert statement and every status list untouched: the
 identity default fills the column on insert. `listStuckOutboxStmt` and
 `listSentOutboxGcCandidatesStmt` order operator previews by time and only break ties
@@ -417,7 +455,8 @@ values of each claimed batch are strictly increasing.
 In `keiro-ops/src/Keiro/Ops/Outbox.hs`, add `"enqueue_seq"` to `outboxJson` and a `seq`
 column to `outboxListResult` and `outboxRow`, placed after `id`, and update the
 `keiro-ops-test` and `keiro-ops-http-test` expectations that pin the header list or
-JSON shape. If the operational JSON for outbox rows is covered by a frozen schema or
+JSON shape. On the list and show paths assert that the numeric JSON value and
+the displayed decimal agree with the stored row. If the operational JSON for outbox rows is covered by a frozen schema or
 snapshot under `docs/user/schemas/`, regenerate it and treat the addition as an
 additive field.
 
@@ -435,7 +474,8 @@ time, not commit time, so two concurrent transactions that enqueue the same key 
 commit in the opposite order to their sequence values, and a publisher may then claim
 the later-numbered row first. Callers who need strict order across concurrent
 transactions must still serialize them; the canonical producer subscription already
-does. Make the same correction to the `enqueueOutboxTx` haddock and the
+does. Update the module header and `enqueueIntegrationEventTx` haddock in
+`keiro/src/Keiro/Outbox.hs`. Make the same correction to the `enqueueOutboxTx` haddock and the
 `claimOutboxBatch` haddock ("preserves `(created_at, outbox_id)` order") and the
 `listOutbox` haddock in `keiro/src/Keiro/Outbox/Schema.hs`. This is IR-71 AC-5.
 
@@ -449,16 +489,16 @@ Add entries under `## [Unreleased]` in `keiro/CHANGELOG.md` (Breaking Changes:
 `OutboxRow` gains `enqueueSeq`, so code that builds the record positionally or with
 record syntax must supply it; Bug Fixes: outbox rows enqueued in one transaction now
 publish in enqueue order; cite IR-71), in `keiro-ops/CHANGELOG.md` (the listing's new
-column and JSON field) and in `keiro-migrations/CHANGELOG.md` (migration `0034`). State the upgrade facts where the
-repository records them for a release (`docs/user/migrations.md`, and the upgrade
-blueprint under `blueprints/keiro-upgrade/` if its conventions cover a patch edge):
-apply the migration before deploying 0.28.0.0 binaries, because the new claim query
-and row decoder need the column; the migration rewrites every retained outbox row under an exclusive
-table lock, so run outbox garbage collection first on a large table; and replace
-0.27.0.0 publishers promptly, since their ordering predicates no longer have index
-support.
+column and JSON field) and in `keiro-migrations/CHANGELOG.md` (migration `0034`). Include the record change and migration in the root
+`CHANGELOG.md`. The checkout already declares 0.28.0.0 and has an upgrade edge at
+`blueprints/keiro-upgrade/migrations/0.27.0.0-to-0.28.0.0.md`. Update that edge
+and `docs/user/migrations.md` to describe the new migration. It rewrites every
+retained row under an exclusive table lock. For a large table, run the normal
+retention GC beforehand. Stop old publishers, finish in-flight publishes, apply
+0034, then start the new binaries. New readers select the column on every outbox
+read. Include the cutover in the release notes alongside the existing 0.28 changes.
 
-Create a new ADR in `docs/adr/` following `.claude/skills/exec-plan/ADR.md` for
+Create a new ADR in `docs/adr/` following `agents/skills/exec-plan/ADR.md` for
 numbering and validation (`just adr-validate`). Its decision: outbox publication order
 is the database-assigned enqueue sequence; `created_at` is a timestamp for operators
 and never an ordering key; `outbox_id` is an identity and never an ordering key;
@@ -501,15 +541,15 @@ nix develop -c cabal test keiro-migrations-test --test-show-details=direct
 git diff --stat keiro-migrations/expected-schema/native/keiro-v18.txt
 ```
 
-The snapshot diff must contain only the new `keiro_outbox.enqueue_seq` column line, its
-identity sequence if the snapshot lists sequences, and the three changed index
-definitions. Any other line is a mistake to investigate, not to commit.
+The native PostgreSQL 18 snapshot should show the new column, its NOT NULL
+constraint and the three changed indexes. Verify identity assignment through the
+upgrade test, including the explicit-value rejection in a separate transaction. Any other line is a mistake to investigate, not to commit.
 
 Run the outbox tests while working on Milestone 2. The match string narrows hspec to
-the outbox groups; adjust it to the `describe` label that encloses the new tests:
+the existing `Keiro.Outbox` groups. Check that the new examples ran:
 
 ```bash
-nix develop -c cabal test keiro-test --test-show-details=direct --test-options='--match "outbox"'
+nix develop -c cabal test keiro-test --test-show-details=direct --test-options='--match Keiro.Outbox'
 ```
 
 Before the library change the new cases fail with a mismatch between the published and
@@ -523,6 +563,7 @@ expected: ["m1","m2","m3","m4","m5","m6","m7","m8"]
 After it they pass. Then run the whole gate:
 
 ```bash
+nix develop -c z3 --version
 nix develop -c just verify
 ```
 
@@ -534,7 +575,7 @@ nix develop -c just bench-regression outbox
 ```
 
 ```text
-GUARD(outbox)=PASSED
+GUARD(outbox)=0
 BENCH_REGRESSION=PASSED
 ```
 
@@ -560,16 +601,22 @@ The work is accepted when each IR-71 criterion is observed as follows.
 AC-1 and AC-2: the new `keiro-test` cases publish eight rows enqueued in one
 transaction, claimed three at a time, in enqueue order, for descending outbox ids and
 for `deriveIdentity`-derived ids, under `PerKeyHeadOfLine` (one key) and
-`PerSourceStream` (distinct keys). The same cases were seen failing before the library
-change; record that failing output in Surprises & Discoveries or the milestone's
+`PerSourceStream` (distinct keys). Observe these cases failing before the library
+change and record that output in Surprises & Discoveries or the milestone's
 Progress entry.
 
 AC-3: the failure cases show rows one and two published, row three failed, and rows
-four to eight unpublished until row three succeeds, under both policies.
+four to eight unpublished during an explicit zero-claim pass in backoff, then delivered in order
+once row three succeeds, under both policies.
 
 AC-4: the `keiro-migrations-test` upgrade case shows existing rows numbered in
 `(created_at, source_global_position NULLS LAST, outbox_id)` order and new rows
-numbered above them.
+numbered above them. In Milestone 2, also exercise the IR's publication check
+against a disposable upgraded store. Seed due pending rows with distinct explicit
+timestamps before applying 0034, then open the same store with the updated library
+and drain with `publishClaimedOutbox`. Assert the observed message IDs equal the
+fixture's chronological order. Keep this integration check on the library side
+so the migration package can still build independently.
 
 AC-5: the `OrderingPolicy` haddock names the enqueue sequence and no longer mentions
 `created_at`.
@@ -578,8 +625,8 @@ Beyond the request's criteria, the change must not weaken any existing guarantee
 the evidence for each must be stated when the plan is closed:
 
 Head-of-line gating and terminal release (ADR-37) are measured by the existing
-`keiro-test` outbox cases, which enqueue one row per transaction and must pass
-unchanged; do not edit their assertions. Producer identity and replay (ADR-42) are
+`keiro-test` outbox cases, which must pass
+unchanged, including the multi-row contiguous-run cases. Producer identity and replay (ADR-42) are
 measured by the existing producer-identity cases in `keiro-test`; in addition confirm
 that a `ProducerDuplicateIdentical` replay leaves the retained row's position in
 `listOutbox` unchanged. Wire bytes are unaffected because no envelope column or Kafka
@@ -608,12 +655,13 @@ released, `0034.sql` may still be edited; recompute its lockfile line each time.
 release containing it is published it is immutable and any correction is a new
 migration.
 
-There is no down migration. To back out before release, revert the commits. After
-release, a database that has applied `0034` keeps working with 0.27.0.0 binaries (they
-ignore the column and the identity default fills it), only without index support for
-ordering, so rolling the binaries back is safe and rolling the schema back is
-unnecessary. The reverse does not hold: 0.28.0.0 binaries fail against a database that
-has not applied `0034`, because every outbox read selects `enqueue_seq`.
+There is no down migration. Reverting source changes does not reverse an applied migration.
+Old outbox SQL can still read and insert rows after 0034, but resuming an old
+publisher restores timestamp/ID ordering. Keep publishers stopped if that would
+violate delivery requirements. Use the upgraded operator tools with the migrated
+schema: an old `keiro-ops` verifies its embedded schema and refuses mutations
+on drift by default. Before rolling back other 0.28 components, consult the existing
+0.27-to-0.28 upgrade edge for their separate compatibility requirements.
 
 
 ## Interfaces and Dependencies
@@ -660,3 +708,7 @@ listing, and moved the target release from 0.27.0.1 to 0.28.0.0. The first draft
 the column only to stay within a patch release; the maintainer then said a breaking
 change is acceptable for a better design. Purpose, Progress, Decision Log, Milestones 2
 and 3, Validation, Idempotence and Interfaces were updated to match.
+
+2026-12-07: Review added a publisher cutover, an observable blocked retry and
+real producer inserts, and aligned migration checks and the upgrade edge with
+the current 0.28.0.0 tree.
