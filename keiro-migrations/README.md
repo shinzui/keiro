@@ -81,17 +81,7 @@ tables under `kiroku`. Follow
 [Upgrading To The Keiro Schema](../docs/user/upgrading-to-the-keiro-schema.md)
 before importing their history.
 
-## Legacy transition tools
-
-Codd expected-schema snapshots, remediation drills, and sentinel-ledger fixup
-tests remain available only through the manual `legacy-codd-tools` flag. They do
-not enter the normal library, executable, or test-support dependency closure:
-
-```bash
-cabal test -flegacy-codd-tools \
-  keiro-migrations:keiro-migrations-legacy-test
-cabal run -flegacy-codd-tools keiro-write-expected-schema
-```
+## Testing
 
 The normal migration suite is:
 

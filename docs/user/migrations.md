@@ -2,7 +2,7 @@
 type: Runbook
 title: Database Migrations
 description: Install, upgrade, and verify Keiro framework database migrations.
-timestamp: 2026-11-15T01:15:00Z
+timestamp: 2026-12-08T23:11:35Z
 docId: DOC-14
 tags: [keiro, migrations, database, operations]
 generated:
@@ -40,8 +40,7 @@ database connection is opened. The checked-in
 files. Runtime code contains no second copy of the framework DDL.
 
 The old timestamped Codd files, expected-schema snapshot, and lock manifest are
-retained only as cutover evidence and opt-in legacy verification. They are not
-the normal migration runner.
+retained as historical cutover evidence.
 
 ## Durable tracing migration
 
@@ -264,14 +263,11 @@ privileges for the migration owner.
 
 ## Repository verification
 
-The normal migration tests exercise the native embedded plan and ledger. The
-historical Codd transition suite is deliberately opt-in:
+The migration tests exercise the native embedded plan, ledger, schema snapshot,
+and upgrades from earlier native schemas.
 
 ```bash
 cabal test keiro-migrations:keiro-migrations-test
-
-cabal test -flegacy-codd-tools \
-  keiro-migrations:keiro-migrations-legacy-test
 ```
 
 After an intentional PostgreSQL 18 schema change, regenerate the native

@@ -1,5 +1,9 @@
 # Keiro User Documentation Log
 
+## 2026-12-08
+
+* **Update**: DOC-13 and DOC-14 now point migration verification to the native test suite.
+
 ## 2026-12-07
 
 * **Update**: Use current read-model API signatures and update Language 6 examples and workflow topology bindings.

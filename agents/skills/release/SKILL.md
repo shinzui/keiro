@@ -85,8 +85,8 @@ The following package is **NOT released** to Hackage:
 > `codd` v0.1.8, was removed. `codd` and `codd-extras` are **not** on Hackage,
 > and in `keiro-migrations` they sit entirely behind
 > `flag legacy-codd-tools` (`default: False`, `manual: True`): the library deps
-> are inside `if flag(legacy-codd-tools)`, and `keiro-write-expected-schema` /
-> `keiro-migrations-legacy-test` are `buildable: False` when it is off. The
+> are inside `if flag(legacy-codd-tools)`, and `keiro-write-expected-schema`
+> is `buildable: False` when it is off. The
 > default build plan never needs them, so this is **not** a blocker, and that
 > flag can no longer be solved from this project. Everything
 > else — `keiki`, `keiki-codec-json`, `kiroku-store`, `kiroku-store-migrations`,

@@ -7,7 +7,7 @@ tags: [keiro, migrations, ownership, postgres]
 generated:
   by: human:nadeem
   at: 2026-08-14T16:35:45Z
-timestamp: 2026-10-27T21:15:00Z
+timestamp: 2026-12-08T23:11:35Z
 ---
 
 # Migration Ownership
@@ -175,12 +175,7 @@ historical entry as already applied and execute no legacy SQL.
 
 The timestamped `sql-migrations/` directory, `migrations.lock`, expected-schema
 snapshot, remediation script, and sentinel-ledger fixup remain transition
-evidence. Their Codd test target is opt-in:
-
-```bash
-cabal test -flegacy-codd-tools \
-  keiro-migrations:keiro-migrations-legacy-test
-```
+evidence.
 
 ## Operating
 

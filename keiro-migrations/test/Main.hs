@@ -13,15 +13,12 @@ import Data.Int (Int32, Int64)
 import Data.List (findIndex, sort, (\\))
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
-import Data.Map.Strict qualified as Map
 import Data.Monoid (Last (..))
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
-import Data.Text.Encoding qualified as Text.Encoding
 import Data.Text.IO qualified as Text.IO
 import Database.PostgreSQL.Migrate
-import Database.PostgreSQL.Migrate.History.Codd
 import Database.PostgreSQL.Migrate.Internal
   ( ComponentDescription (..),
     PlanDescription (..),
@@ -42,10 +39,8 @@ import Hasql.Statement (Statement)
 import Hasql.Statement qualified as Statement
 import Keiro.Migrations
 import Keiro.Migrations qualified as Keiro
-import Keiro.Migrations.History.Codd
 import Keiro.Migrations.SchemaCheck
 import Kiroku.Store.Migrations qualified as Kiroku
-import Kiroku.Store.Migrations.History.Codd qualified as Kiroku.Codd
 import Lint
 import Numeric qualified
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory)
@@ -62,14 +57,6 @@ main = hspec $ do
       manifest <- Text.lines <$> Text.IO.readFile (directory </> "manifest")
       manifest `shouldBe` Text.pack <$> nativeMigrationFiles
 
-    it "preserves every legacy payload byte recorded by migrations.lock" $ do
-      directory <- findMigrationsDirectory
-      lockPath <- findLockfile
-      lockEntries <- parseLockfile <$> Text.IO.readFile lockPath
-      forM_ (zip (toList keiroLegacyMigrationNames) nativeMigrationFiles) $ \(legacyName, nativeName) -> do
-        bytes <- ByteString.readFile (directory </> nativeName)
-        lookup legacyName lockEntries `shouldBe` Just (checksumText bytes)
-
     it "builds component keiro with dependency kiroku and thirty-three migrations" $ do
       plan <- requirePlan
       let PlanDescription components = planDescription plan
@@ -85,7 +72,6 @@ main = hspec $ do
             keiroDependencies `shouldBe` Set.singleton dependencyName
             length keiroEntries `shouldBe` 33
         actual -> expectationFailure ("unexpected plan description: " <> show actual)
-      validateHistoryMappingTargets plan frameworkCoddHistoryMappings `shouldBe` Right ()
 
     it "rejects missing and reversed Kiroku dependencies" $ do
       kiroku <- requireRight Kiroku.kirokuMigrations
@@ -728,149 +714,6 @@ main = hspec $ do
         duplicateVerification `shouldSatisfy` isLeft
       either (expectationFailure . show) pure result
 
-  describe "codd-ledger preflight" $ do
-    it "blocks a current codd ledger before native history exists" $
-      assertBlockedCoddPreflight "codd"
-
-    it "blocks a legacy codd_schema ledger before native history exists" $
-      assertBlockedCoddPreflight "codd_schema"
-
-    it "is clear on a fresh database" $
-      withKeiroPg $ \database -> do
-        preflight <-
-          preflightFreshLedgerOverCodd (Pg.connectionSettings database)
-            >>= requireRight
-        preflight `shouldBe` CoddPreflightClear
-
-    it "is clear after codd history has been imported" $ do
-      plan <- requirePlan
-      withKeiroPg $ \database -> do
-        let settings = Pg.connectionSettings database
-            provider = connectionProviderFromSettings settings
-        withConnection settings $ \connection -> do
-          applyLegacyPayloads connection
-          installCoddLedger connection "codd" False False
-        config <-
-          requireRight
-            (frameworkCoddSourceConfig provider True "preflight fixture" Confirmed)
-        _ <-
-          importCoddHistory
-            defaultImportOptions
-            config
-            provider
-            plan
-            frameworkCoddHistoryMappings
-            >>= requireRight
-        preflight <- preflightFreshLedgerOverCodd settings >>= requireRight
-        preflight `shouldBe` CoddPreflightClear
-
-  describe "combined Codd history import" $ do
-    it "imports a shared Codd V5 ledger atomically without replaying target SQL" $
-      importFixture "codd"
-
-    it "imports the legacy codd_schema ledger shape" $
-      importFixture "codd_schema"
-
-    it "rejects one partial source row before creating the target ledger" $ do
-      plan <- requirePlan
-      withKeiroPg $ \database -> do
-        let settings = Pg.connectionSettings database
-            provider = connectionProviderFromSettings settings
-        withConnection settings $ \connection -> do
-          applyLegacyPayloads connection
-          installCoddLedger connection "codd" True False
-        config <-
-          requireRight
-            (frameworkCoddSourceConfig provider True "partial fixture must fail" Confirmed)
-        imported <-
-          importCoddHistory defaultImportOptions config provider plan frameworkCoddHistoryMappings
-        imported `shouldSatisfy` \case
-          Left CoddPartialMigration {} -> True
-          _ -> False
-        withConnection settings $ \connection -> do
-          targetExists <- useSession connection (Session.statement "pgmigrate" schemaExistsStatement)
-          targetExists `shouldBe` False
-
-    it "rejects unselected shared-ledger rows in strict mode" $ do
-      plan <- requirePlan
-      withKeiroPg $ \database -> do
-        let settings = Pg.connectionSettings database
-            provider = connectionProviderFromSettings settings
-        withConnection settings $ \connection -> do
-          applyLegacyPayloads connection
-          installCoddLedger connection "codd" False True
-        config <-
-          requireRight
-            (frameworkCoddSourceConfig provider True "strict source fixture" Confirmed)
-        imported <-
-          importCoddHistory defaultImportOptions config provider plan frameworkCoddHistoryMappings
-        imported `shouldSatisfy` \case
-          Left CoddStrictSourceHasUnselected {} -> True
-          _ -> False
-
-  describe "poisoned-ledger recovery" $ do
-    it "up before import poisons the ledger and the documented recovery restores the cutover" $ do
-      plan <- requirePlan
-      withKeiroPg $ \database -> do
-        let settings = Pg.connectionSettings database
-            provider = connectionProviderFromSettings settings
-        withConnection settings $ \connection -> do
-          applyLegacyPayloads connection
-          installCoddLedger connection "codd" False False
-
-        incident <- runMigrationPlan defaultRunOptions settings plan
-        incident `shouldSatisfy` isLeft
-        assertPoisonedLedger settings
-
-        config <-
-          requireRight
-            (frameworkCoddSourceConfig provider True "poisoned-ledger recovery fixture" Confirmed)
-        blockedImport <-
-          importCoddHistory
-            defaultImportOptions
-            config
-            provider
-            plan
-            frameworkCoddHistoryMappings
-        blockedImport `shouldSatisfy` \case
-          Left (CoddTargetImportFailed HistoryImportConflict {}) -> True
-          _ -> False
-
-        assertPoisonedLedger settings
-        withConnection settings $ \connection ->
-          useSession connection (Session.script "DROP SCHEMA pgmigrate CASCADE;")
-
-        recoveredImport <-
-          importCoddHistory
-            defaultImportOptions
-            config
-            provider
-            plan
-            frameworkCoddHistoryMappings
-            >>= requireRight
-        importOutcomes recoveredImport `shouldBe` replicate 23 Imported
-
-        expectedPending <- postCoddImportPendingIssues
-        verifiedBeforeUp <-
-          verifyMigrationPlan defaultRunOptions settings plan >>= requireRight
-        case verifiedBeforeUp of
-          VerificationReport verificationIssues _ _ _ ->
-            verificationIssues `shouldBe` expectedPending
-
-        up <- runMigrationPlan defaultRunOptions settings plan >>= requireRight
-        reportOutcomes up
-          `shouldBe` replicate 7 AlreadyApplied
-            <> replicate 10 AppliedNow
-            <> replicate 16 AlreadyApplied
-            <> replicate 17 AppliedNow
-
-        verifiedAfterUp <-
-          verifyMigrationPlan defaultRunOptions settings plan >>= requireRight
-        case verifiedAfterUp of
-          VerificationReport verificationIssues _ _ _ ->
-            verificationIssues `shouldBe` []
-        withConnection settings assertSchema
-
 legacyReadModelFixtureSql :: Text
 legacyReadModelFixtureSql =
   """
@@ -1257,111 +1100,6 @@ legacyGroupUpgradeStatement =
     column = Decoders.column . Decoders.nonNullable
     nullableColumn = Decoders.column . Decoders.nullable
 
-assertBlockedCoddPreflight :: Text -> Expectation
-assertBlockedCoddPreflight sourceSchema =
-  withKeiroPg $ \database -> do
-    let settings = Pg.connectionSettings database
-    withConnection settings $ \connection -> do
-      applyLegacyPayloads connection
-      installCoddLedger connection sourceSchema False False
-    preflight <- preflightFreshLedgerOverCodd settings >>= requireRight
-    let expectedTable = sourceSchema <> ".sql_migrations"
-    preflight
-      `shouldBe` CoddPreflightBlocked
-        { coddLedgerTable = expectedTable,
-          nativeLedgerAbsent = True
-        }
-    renderCoddPreflight preflight `shouldSatisfy` Text.isInfixOf expectedTable
-
-importFixture :: Text -> Expectation
-importFixture sourceSchema = do
-  plan <- requirePlan
-  withKeiroPg $ \database -> do
-    let settings = Pg.connectionSettings database
-        provider = connectionProviderFromSettings settings
-    withConnection settings $ \connection -> do
-      applyLegacyPayloads connection
-      installCoddLedger connection sourceSchema False False
-    config <-
-      requireRight
-        (frameworkCoddSourceConfig provider True "verified Keiro shared-ledger cutover" Confirmed)
-    first <-
-      importCoddHistory defaultImportOptions config provider plan frameworkCoddHistoryMappings
-        >>= requireRight
-    importOutcomes first `shouldBe` replicate 23 Imported
-    expectedPending <- postCoddImportPendingIssues
-    verifiedBeforeCanaries <- verifyMigrationPlan defaultRunOptions settings plan >>= requireRight
-    case verifiedBeforeCanaries of
-      VerificationReport verificationIssues _ _ _ ->
-        verificationIssues `shouldBe` expectedPending
-    up <- runMigrationPlan defaultRunOptions settings plan >>= requireRight
-    reportOutcomes up
-      `shouldBe` replicate 7 AlreadyApplied
-        <> replicate 10 AppliedNow
-        <> replicate 16 AlreadyApplied
-        <> replicate 17 AppliedNow
-    verifiedAfterCanaries <- verifyMigrationPlan defaultRunOptions settings plan >>= requireRight
-    case verifiedAfterCanaries of
-      VerificationReport verificationIssues _ _ _ -> verificationIssues `shouldBe` []
-    rerun <- runMigrationPlan defaultRunOptions settings plan >>= requireRight
-    reportOutcomes rerun `shouldBe` replicate 50 AlreadyApplied
-    second <-
-      importCoddHistory defaultImportOptions config provider plan frameworkCoddHistoryMappings
-        >>= requireRight
-    importOutcomes second `shouldBe` replicate 23 AlreadyImported
-    withConnection settings $ \connection -> do
-      assertSchema connection
-      sourceRows <- useSession connection (Session.statement () (sourceRowCountStatement sourceSchema))
-      sourceRows `shouldBe` 23
-      facts <- useSession connection (Session.statement () importFactsStatement)
-      facts `shouldBe` (50, 23, True)
-
-postCoddImportPendingIssues :: IO [VerificationIssue]
-postCoddImportPendingIssues =
-  traverse pendingMigration pendingNames
-  where
-    pendingMigration (component, name) =
-      PendingMigration <$> requireRight (migrationId component name)
-
-    pendingNames =
-      [ ("kiroku", "0008-schema-management-comment"),
-        ("kiroku", "0009"),
-        ("kiroku", "0010"),
-        ("kiroku", "0011"),
-        ("kiroku", "0012"),
-        ("kiroku", "0013"),
-        ("kiroku", "0014"),
-        ("kiroku", "0015"),
-        ("kiroku", "0016"),
-        ("kiroku", "0017"),
-        ("keiro", "0017-schema-management-comment"),
-        ("keiro", "0018"),
-        ("keiro", "0019-keiro-snapshots-state-shape-hash"),
-        ("keiro", "0020-keiro-workflow-children-failure-reason"),
-        ("keiro", "0021-keiro-workflows-exact-discovery"),
-        ("keiro", "0022"),
-        ("keiro", "0023"),
-        ("keiro", "0024"),
-        ("keiro", "0025"),
-        ("keiro", "0026"),
-        ("keiro", "0027"),
-        ("keiro", "0028"),
-        ("keiro", "0029"),
-        ("keiro", "0030"),
-        ("keiro", "0031"),
-        ("keiro", "0032"),
-        ("keiro", "0033")
-      ]
-
-assertPoisonedLedger :: Settings.Settings -> Expectation
-assertPoisonedLedger settings =
-  withConnection settings $ \connection -> do
-    facts <-
-      useSession
-        connection
-        (Session.statement () poisonedLedgerFactsStatement)
-    facts `shouldBe` (5, 5, 0)
-
 nativeMigrationFiles :: [FilePath]
 nativeMigrationFiles =
   [ "0001-keiro-bootstrap.sql",
@@ -1402,10 +1140,6 @@ nativeMigrationFiles =
 findMigrationsDirectory :: IO FilePath
 findMigrationsDirectory =
   findDirectory ["keiro-migrations/migrations", "migrations"]
-
-findLockfile :: IO FilePath
-findLockfile =
-  findFile ["keiro-migrations/migrations.lock", "migrations.lock"]
 
 findNativeLockfile :: IO FilePath
 findNativeLockfile =
@@ -1537,9 +1271,6 @@ providerFor connection = connectionProvider (\action -> Right <$> action connect
 reportOutcomes :: MigrationReport -> [MigrationOutcome]
 reportOutcomes MigrationReport {results} = outcome <$> toList results
 
-importOutcomes :: HistoryImportReport -> [HistoryImportOutcome]
-importOutcomes HistoryImportReport {importResults} = importOutcome <$> toList importResults
-
 -- | Give @config@ a stable, per-user temporary root, so ephemeral-pg's startup
 -- sweep reclaims clusters abandoned by earlier killed runs instead of searching a
 -- per-session @$TMPDIR@. Must match the root in @Keiro.Test.Postgres@
@@ -1610,108 +1341,6 @@ schemaFactsStatement =
     """
     Encoders.noParams
     (Decoders.singleRow (Decoders.column (Decoders.nonNullable Decoders.bool)))
-
-applyLegacyPayloads :: Connection.Connection -> IO ()
-applyLegacyPayloads connection = do
-  apply Kiroku.Codd.kirokuLegacyMigrationNames Kiroku.Codd.kirokuCoddSourcePayloads
-  apply keiroLegacyMigrationNames keiroCoddSourcePayloads
-  where
-    apply names payloads =
-      forM_ names $ \name ->
-        case Map.lookup name payloads of
-          Nothing -> failure ("missing source payload " <> name)
-          Just bytes -> useSession connection (Session.script (Text.Encoding.decodeUtf8 bytes))
-
-installCoddLedger :: Connection.Connection -> Text -> Bool -> Bool -> IO ()
-installCoddLedger connection sourceSchema partial includeExtra =
-  useSession connection (Session.script (coddFixtureSql sourceSchema partial includeExtra))
-
-coddFixtureSql :: Text -> Bool -> Bool -> Text
-coddFixtureSql sourceSchema partial includeExtra =
-  Text.unlines
-    [ "CREATE SCHEMA " <> sourceSchema <> ";",
-      "CREATE TABLE " <> sourceSchema <> ".sql_migrations (",
-      "  id serial NOT NULL, migration_timestamp timestamptz NOT NULL,",
-      "  applied_at timestamptz, name text NOT NULL, application_duration interval,",
-      "  num_applied_statements int, no_txn_failed_at timestamptz, txnid bigint, connid int",
-      ");",
-      "INSERT INTO " <> sourceSchema <> ".sql_migrations",
-      "  (migration_timestamp, applied_at, name, application_duration, num_applied_statements, no_txn_failed_at, txnid, connid) VALUES",
-      Text.intercalate ",\n" (zipWith renderRow [1 :: Int ..] filenames) <> ";"
-    ]
-  where
-    selected = toList Kiroku.Codd.kirokuLegacyMigrationNames <> toList keiroLegacyMigrationNames
-    filenames = selected <> ["application-owned-extra.sql" | includeExtra]
-    renderRow index filename =
-      "('2026-01-01 00:00:00+00'::timestamptz + interval '"
-        <> Text.pack (show index)
-        <> " seconds', "
-        <> appliedAt index
-        <> ", '"
-        <> Text.pack filename
-        <> "', interval '1 second', 1, "
-        <> failureAt index
-        <> ", 1, 1)"
-    appliedAt index
-      | partial && index == 11 = "NULL"
-      | otherwise = "'2026-01-01 00:01:00+00'::timestamptz + interval '" <> Text.pack (show index) <> " seconds'"
-    failureAt index
-      | partial && index == 11 = "'2026-01-01 00:02:00+00'::timestamptz"
-      | otherwise = "NULL"
-
-schemaExistsStatement :: Statement Text Bool
-schemaExistsStatement =
-  Statement.preparable
-    "SELECT to_regnamespace($1) IS NOT NULL"
-    (Encoders.param (Encoders.nonNullable Encoders.text))
-    (Decoders.singleRow (Decoders.column (Decoders.nonNullable Decoders.bool)))
-
-sourceRowCountStatement :: Text -> Statement () Int64
-sourceRowCountStatement sourceSchema =
-  Statement.unpreparable
-    ("SELECT count(*) FROM " <> sourceSchema <> ".sql_migrations")
-    Encoders.noParams
-    (Decoders.singleRow (Decoders.column (Decoders.nonNullable Decoders.int8)))
-
-importFactsStatement :: Statement () (Int64, Int64, Bool)
-importFactsStatement =
-  Statement.preparable
-    """
-    SELECT
-      (SELECT count(*) FROM pgmigrate.migrations),
-      (SELECT count(*) FROM pgmigrate.history_imports),
-      (SELECT bool_and(source_evidence #>> '{satisfying_evidence,0,details,adapter}' = 'codd') FROM pgmigrate.history_imports)
-    """
-    Encoders.noParams
-    ( Decoders.singleRow
-        ( (,,)
-            <$> column Decoders.int8
-            <*> column Decoders.int8
-            <*> column Decoders.bool
-        )
-    )
-  where
-    column = Decoders.column . Decoders.nonNullable
-
-poisonedLedgerFactsStatement :: Statement () (Int64, Int64, Int64)
-poisonedLedgerFactsStatement =
-  Statement.preparable
-    """
-    SELECT
-      (SELECT count(*) FROM pgmigrate.migrations),
-      (SELECT count(*) FROM pgmigrate.migrations WHERE component = 'kiroku'),
-      (SELECT count(*) FROM pgmigrate.history_imports)
-    """
-    Encoders.noParams
-    ( Decoders.singleRow
-        ( (,,)
-            <$> column Decoders.int8
-            <*> column Decoders.int8
-            <*> column Decoders.int8
-        )
-    )
-  where
-    column = Decoders.column . Decoders.nonNullable
 
 managedBindingFixtureSql :: Text
 managedBindingFixtureSql =

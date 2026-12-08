@@ -6,6 +6,10 @@ All notable changes to `keiro-migrations` are recorded here. The format follows
 
 ## [Unreleased]
 
+- Removed the historical Codd ledger test fixtures and the opt-in
+  `keiro-migrations-legacy-test` suite. Run `keiro-migrations-test` to verify
+  the native migration plan, schema, and upgrades.
+
 ## 0.27.0.0 — 2026-12-05
 
 ### Other Changes

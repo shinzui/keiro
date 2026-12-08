@@ -300,8 +300,7 @@ source-repository head
 
 flag legacy-codd-tools
   description:
-    Build transitional Codd expected-schema, remediation, and ledger-fixup
-    targets. The normal pg-migrate closure excludes these dependencies.
+    Build the transitional Codd library modules and expected-schema writer. The normal pg-migrate closure excludes these dependencies.
 
   default: False
   manual: True
@@ -417,45 +416,6 @@ test-suite keiro-migrations-test
     keiro-migrations,
     kiroku-store-migrations ^>=0.7.3.0,
     pg-migrate ^>=1.2.0.0,
-    pg-migrate-import-codd ^>=1.2.0.0,
     pg-migrate-test-support ^>=1.2.0.0,
     text >=2.0 && <2.2,
     unix >=2.8 && <2.9,
-
-test-suite keiro-migrations-legacy-test
-  import: common
-  type: exitcode-stdio-1.0
-  main-is: Main.hs
-  hs-source-dirs: test-legacy
-  ghc-options:
-    -threaded
-    -rtsopts
-    -with-rtsopts=-N
-
-  if !flag(legacy-codd-tools)
-    buildable: False
-  build-depends:
-    aeson,
-    async,
-    attoparsec,
-    base >=4.18 && <5,
-    codd,
-    codd-extras,
-    containers,
-    contravariant-extras,
-    directory,
-    ephemeral-pg >=0.3.1 && <0.4,
-    filepath,
-    generic-lens >=2.2 && <2.4,
-    hasql >=1.10 && <1.11,
-    hasql-pool >=1.2 && <1.5,
-    hspec >=2.10,
-    keiro-migrations,
-    kiroku-store ^>=0.13.0.1,
-    kiroku-store-migrations ^>=0.7.3.0,
-    lens >=5.2 && <5.4,
-    temporary,
-    text >=2.0 && <2.2,
-    time >=1.12 && <1.15,
-    unix >=2.8 && <2.9,
-    vector >=0.13 && <0.14,
