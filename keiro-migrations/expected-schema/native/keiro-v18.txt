@@ -89,6 +89,7 @@ column	keiro_outbox.content_type	text not null
 column	keiro_outbox.correlation_id	uuid
 column	keiro_outbox.created_at	timestamp with time zone not null default now()
 column	keiro_outbox.destination	text not null
+column	keiro_outbox.enqueue_seq	bigint not null
 column	keiro_outbox.event_type	text not null
 column	keiro_outbox.last_error	text
 column	keiro_outbox.message_id	text not null
@@ -377,6 +378,7 @@ constraint	keiro_outbox.keiro_outbox_attempt_count_not_null	NOT NULL attempt_cou
 constraint	keiro_outbox.keiro_outbox_content_type_not_null	NOT NULL content_type
 constraint	keiro_outbox.keiro_outbox_created_at_not_null	NOT NULL created_at
 constraint	keiro_outbox.keiro_outbox_destination_not_null	NOT NULL destination
+constraint	keiro_outbox.keiro_outbox_enqueue_seq_not_null	NOT NULL enqueue_seq
 constraint	keiro_outbox.keiro_outbox_event_type_not_null	NOT NULL event_type
 constraint	keiro_outbox.keiro_outbox_message_id_not_null	NOT NULL message_id
 constraint	keiro_outbox.keiro_outbox_next_attempt_at_not_null	NOT NULL next_attempt_at
@@ -609,13 +611,13 @@ index	keiro_inbox_completed_idx	CREATE INDEX keiro_inbox_completed_idx ON keiro.
 index	keiro_inbox_pkey	CREATE UNIQUE INDEX keiro_inbox_pkey ON keiro.keiro_inbox USING btree (source, dedupe_key)
 index	keiro_managed_read_objects_contract_idx	CREATE INDEX keiro_managed_read_objects_contract_idx ON keiro.keiro_managed_read_objects USING btree (contract_id, contract_version)
 index	keiro_managed_read_objects_pkey	CREATE UNIQUE INDEX keiro_managed_read_objects_pkey ON keiro.keiro_managed_read_objects USING btree (object_schema, object_name, object_kind, object_signature)
-index	keiro_outbox_claim_order_idx	CREATE INDEX keiro_outbox_claim_order_idx ON keiro.keiro_outbox USING btree (created_at, outbox_id) WHERE (status = ANY (ARRAY['pending'::text, 'failed'::text]))
-index	keiro_outbox_head_of_line_idx	CREATE INDEX keiro_outbox_head_of_line_idx ON keiro.keiro_outbox USING btree (source, message_key, created_at) WHERE ((status <> ALL (ARRAY['sent'::text, 'dead'::text, 'rejected'::text])) AND (message_key IS NOT NULL))
+index	keiro_outbox_claim_order_idx	CREATE INDEX keiro_outbox_claim_order_idx ON keiro.keiro_outbox USING btree (enqueue_seq) WHERE (status = ANY (ARRAY['pending'::text, 'failed'::text]))
+index	keiro_outbox_head_of_line_idx	CREATE INDEX keiro_outbox_head_of_line_idx ON keiro.keiro_outbox USING btree (source, message_key, enqueue_seq) WHERE ((status <> ALL (ARRAY['sent'::text, 'dead'::text, 'rejected'::text])) AND (message_key IS NOT NULL))
 index	keiro_outbox_pending_idx	CREATE INDEX keiro_outbox_pending_idx ON keiro.keiro_outbox USING btree (status, next_attempt_at, created_at)
 index	keiro_outbox_pkey	CREATE UNIQUE INDEX keiro_outbox_pkey ON keiro.keiro_outbox USING btree (outbox_id)
 index	keiro_outbox_sent_gc_idx	CREATE INDEX keiro_outbox_sent_gc_idx ON keiro.keiro_outbox USING btree (published_at) WHERE (status = 'sent'::text)
 index	keiro_outbox_source_message_id_key	CREATE UNIQUE INDEX keiro_outbox_source_message_id_key ON keiro.keiro_outbox USING btree (source, message_id)
-index	keiro_outbox_source_order_idx	CREATE INDEX keiro_outbox_source_order_idx ON keiro.keiro_outbox USING btree (source, created_at, outbox_id) WHERE (status <> ALL (ARRAY['sent'::text, 'dead'::text, 'rejected'::text]))
+index	keiro_outbox_source_order_idx	CREATE INDEX keiro_outbox_source_order_idx ON keiro.keiro_outbox USING btree (source, enqueue_seq) WHERE (status <> ALL (ARRAY['sent'::text, 'dead'::text, 'rejected'::text]))
 index	keiro_projection_dedup_applied_at_idx	CREATE INDEX keiro_projection_dedup_applied_at_idx ON keiro.keiro_projection_dedup USING btree (applied_at)
 index	keiro_projection_dedup_pkey	CREATE UNIQUE INDEX keiro_projection_dedup_pkey ON keiro.keiro_projection_dedup USING btree (projection_name, event_id)
 index	keiro_projection_group_cursors_pkey	CREATE UNIQUE INDEX keiro_projection_group_cursors_pkey ON keiro.keiro_projection_group_cursors USING btree (group_id)

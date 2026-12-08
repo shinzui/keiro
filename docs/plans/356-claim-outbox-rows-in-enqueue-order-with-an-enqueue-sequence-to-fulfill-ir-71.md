@@ -21,6 +21,11 @@ provenance:
       at: 2026-12-07T22:34:05Z
       mode: "update"
       note: "Specify publisher cutover, producer and blocked-retry proofs, migrated-store publication, and current migration and release gates."
+    - model: "gpt-6.2-astra"
+      harness: "codex-cli"
+      at: 2026-12-08T23:44:21Z
+      mode: "implement"
+      note: "Implement and verify the outbox enqueue sequence and publisher cutover."
   reviews:
     - model: "gpt-6.2-astra"
       harness: "codex-cli"
@@ -72,10 +77,7 @@ The 0.26.x patch that IR-71 asked for was declined by the maintainer on 2026-12-
 
 ## Progress
 
-- [ ] Milestone 1: migration `0034` adds `enqueue_seq`, backfills existing rows in
-  `(created_at, source_global_position NULLS LAST, outbox_id)` order, and replaces the
-  three ordering indexes; `keiro-migrations-test` passes with a new upgrade test and a
-  regenerated expected-schema snapshot.
+- [x] Milestone 1 (2026-12-08). Migration 0034 passed the native CLI apply, ledger verification and schema verification. All 33 migration examples passed with the regenerated snapshot, including backfill, next insert and explicit-value rejection.
 - [ ] Milestone 2: the claim query, both head-of-line predicates and `listOutbox` order
   by `enqueue_seq`; `OutboxRow` carries `enqueueSeq` and the `keiro-ops` outbox listing
   shows it; new `keiro-test` cases for IR-71 AC-1, AC-2 and AC-3 fail before the
