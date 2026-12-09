@@ -7,6 +7,9 @@ description: >-
   actions over supported APIs, while metrics and traces stay in OpenTelemetry — so accepting
   the keiro-ui endpoint requests is an explicit architectural decision rather than drift.
 timestamp: 2026-09-10T03:35:00Z
+generated:
+  by: human:nadeem
+  at: 2026-08-19T00:00:00Z
 requestId: IR-32
 status: completed
 completedAt: 2026-09-10T03:30:21Z

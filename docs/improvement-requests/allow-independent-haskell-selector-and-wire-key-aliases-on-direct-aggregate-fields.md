@@ -5,6 +5,9 @@ description: >-
   Separate a direct aggregate field's DSL identity, generated Haskell selector, and serialized
   wire key so reserved names and brownfield contracts do not force domain renaming.
 timestamp: 2026-07-31T15:03:54Z
+generated:
+  by: human:nadeem
+  at: 2026-07-31T15:03:54Z
 requestId: IR-6
 status: completed
 origin: mori://shinzui/keiro

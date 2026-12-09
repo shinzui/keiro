@@ -6,6 +6,9 @@ description: >-
   owns it, migrate existing history loudly through the refuse-then-apply rail without losing it,
   and hold the conformance package record to the workspace record's forward-compatibility contract.
 timestamp: 2026-08-05T21:32:35Z
+generated:
+  by: human:nadeem
+  at: 2026-08-05T04:37:18Z
 requestId: IR-19
 status: completed
 origin: mori://shinzui/keiro

@@ -6,6 +6,9 @@ description: >-
   as a docs/terminology catalog of TERM-N terms with preferred and discouraged wording,
   relations, succession, and code anchors, so agents and authors can query and cite it.
 timestamp: 2026-09-18T22:19:42Z
+generated:
+  by: claude-code/claude-opus-5
+  at: 2026-09-18T22:19:42Z
 requestId: IR-41
 status: completed
 completedAt: 2026-09-19T03:09:21Z

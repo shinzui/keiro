@@ -4,6 +4,9 @@ title: Support structural set mappings
 description: >-
   Support structural set mappings while preserving explicit codec ownership and historical compatibility.
 timestamp: 2026-10-14T13:54:48Z
+generated:
+  by: process:codex-cli
+  at: 2026-09-19T21:32:21Z
 requestId: IR-44
 status: completed
 completedAt: 2026-10-14T13:54:48Z

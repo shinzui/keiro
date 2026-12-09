@@ -6,6 +6,9 @@ description: >-
   the same nominal identity and checked TypeID contract as direct aggregate fields,
   without requiring an opaque codec or a text-keyed replacement model.
 timestamp: 2026-10-14T13:54:48Z
+generated:
+  by: process:codex-cli
+  at: 2026-09-16T22:10:35Z
 requestId: IR-40
 status: in-progress
 origin: mori://tan/notification-render-service

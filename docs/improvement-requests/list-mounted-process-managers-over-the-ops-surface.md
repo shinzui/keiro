@@ -7,6 +7,9 @@ description: >-
   `aggregate types`, so a UI and an operator can discover managers instead of knowing their
   names in advance.
 timestamp: 2026-11-04T05:28:05Z
+generated:
+  by: human:nadeem
+  at: 2026-10-21T23:30:00Z
 requestId: IR-56
 status: completed
 completedAt: 2026-10-26T22:20:33Z

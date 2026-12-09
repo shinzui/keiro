@@ -5,6 +5,9 @@ description: >-
   Make direct aggregate timestamp and natural-number fields scaffold to their truthful Haskell
   types, and make keiro-dsl check reject every type the selected scaffold cannot lower.
 timestamp: 2026-07-31T13:41:01Z
+generated:
+  by: human:nadeem
+  at: 2026-07-31T12:41:30Z
 requestId: IR-4
 status: completed
 origin: mori://shinzui/mori

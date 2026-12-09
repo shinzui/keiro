@@ -8,6 +8,9 @@ description: >-
   jitsurei's AppHooks against the jitsurei database so UIs can be built and verified against
   real aggregate and process-manager responses.
 timestamp: 2026-11-04T14:46:41Z
+generated:
+  by: human:nadeem
+  at: 2026-10-21T21:00:00Z
 requestId: IR-55
 plan: docs/plans/328-serve-the-jitsurei-aggregate-and-process-manager-hooks-from-a-runnable-keiro-ops-http-host.md
 status: completed

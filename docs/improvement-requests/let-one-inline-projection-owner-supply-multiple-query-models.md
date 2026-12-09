@@ -6,6 +6,9 @@ description: >-
   catalogued inline projection owner can transactionally supply several separately typed query
   models without one legacy aggregate projection clause per model.
 timestamp: 2026-08-12T02:15:20Z
+generated:
+  by: human:nadeem
+  at: 2026-08-12T02:15:20Z
 requestId: IR-23
 status: completed
 plan: docs/masterplans/38-finalize-projection-ownership-and-query-freshness-before-stable-language-5.md

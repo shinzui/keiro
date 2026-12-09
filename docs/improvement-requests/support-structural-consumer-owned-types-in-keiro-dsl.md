@@ -5,6 +5,9 @@ description: >-
   Let checked Keiro specifications bind nested consumer-owned Haskell domain types to truthful
   structural wire contracts without lossy surrogates or duplicate business models.
 timestamp: 2026-07-28T16:54:33Z
+generated:
+  by: human:nadeem
+  at: 2026-07-28T00:11:06Z
 requestId: IR-1
 status: completed
 origin: mori://shinzui/mori

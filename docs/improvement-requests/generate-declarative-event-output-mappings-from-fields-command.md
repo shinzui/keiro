@@ -5,6 +5,9 @@ description: >-
   Keep identity event copies generated-owned when fields(Command) fully specifies their output,
   reserving hand-owned output holes for explicit transformations and external decisions.
 timestamp: 2026-08-01T15:58:47Z
+generated:
+  by: human:nadeem
+  at: 2026-07-31T23:44:22Z
 requestId: IR-13
 status: completed
 origin: mori://shinzui/mori

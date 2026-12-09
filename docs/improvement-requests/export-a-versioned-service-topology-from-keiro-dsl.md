@@ -7,6 +7,9 @@ description: >-
   dispatches, read models and operations, and the node-to-node edges between them. Mori would
   then ingest a committed export instead of reading .keiro sources.
 timestamp: 2026-11-17T16:14:02Z
+generated:
+  by: claude-code/claude-opus-5-5
+  at: 2026-11-16T21:41:12Z
 requestId: IR-62
 status: completed
 plan: docs/masterplans/48-export-a-keiki-verified-service-topology-from-keiro-dsl-and-declare-intake-sources.md

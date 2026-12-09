@@ -7,6 +7,9 @@ description: >-
   paired to an authoritative polling read because NOTIFY is a best-effort hint, so a UI stays
   fresh without polling storms and without ever trusting push as truth.
 timestamp: 2026-11-04T05:28:05Z
+generated:
+  by: human:nadeem
+  at: 2026-08-19T00:00:00Z
 requestId: IR-27
 status: completed
 origin: mori://shinzui/keiro-ui

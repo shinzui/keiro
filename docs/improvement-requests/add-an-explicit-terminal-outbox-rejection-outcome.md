@@ -5,6 +5,9 @@ description: >-
   Give outbox publishers a public, typed way to report an intentional terminal rejection that
   completes the item without retrying it or misreporting delivery success.
 timestamp: 2026-09-11T14:30:01Z
+generated:
+  by: human:nadeem
+  at: 2026-07-30T14:36:35Z
 requestId: IR-3
 status: completed
 origin: mori://shinzui/shikigami

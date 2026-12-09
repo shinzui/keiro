@@ -7,6 +7,9 @@ description: >-
   the owning library first, so the durable-execution screens can render and refresh
   incrementally against the keiro_workflows wake ledger.
 timestamp: 2026-11-04T05:28:05Z
+generated:
+  by: human:nadeem
+  at: 2026-08-19T00:00:00Z
 requestId: IR-30
 status: completed
 origin: mori://shinzui/keiro-ui

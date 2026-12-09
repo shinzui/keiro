@@ -6,6 +6,9 @@ description: >-
   page and mark counts as lower bounds. Add a bounded read returning the instance count per
   status class, optionally filtered by workflow name.
 timestamp: 2026-11-05T14:17:25Z
+generated:
+  by: human:nadeem
+  at: 2026-10-21T23:30:00Z
 requestId: IR-58
 status: completed
 completedAt: 2026-11-05T14:17:25Z

@@ -7,6 +7,9 @@ description: >-
   deliveries can use neither runner. It has to run the command and then record the inbox receipt
   in a separate step.
 timestamp: 2026-11-18T23:55:00Z
+generated:
+  by: claude-code/claude-opus-5-5
+  at: 2026-11-18T16:13:37Z
 requestId: IR-65
 status: completed
 origin: mori://tan/agent-reputation-service

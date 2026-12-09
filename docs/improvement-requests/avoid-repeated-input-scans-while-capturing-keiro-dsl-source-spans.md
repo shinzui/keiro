@@ -5,6 +5,9 @@ description: >-
   Keep exact source ownership without repeatedly traversing the remaining DSL input for every
   located production, so large specifications and workspaces retain predictable parse-time cost.
 timestamp: 2026-08-10T14:50:32Z
+generated:
+  by: human:nadeem
+  at: 2026-08-01T23:05:03Z
 requestId: IR-15
 status: completed
 origin: mori://shinzui/keiro

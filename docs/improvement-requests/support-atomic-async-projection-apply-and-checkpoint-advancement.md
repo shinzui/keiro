@@ -5,6 +5,9 @@ description: >-
   Close the async projection crash window by applying projection SQL and advancing its Kiroku
   subscription checkpoint in one transaction when the selected adapter supports that boundary.
 timestamp: 2026-09-11T14:30:01Z
+generated:
+  by: human:nadeem
+  at: 2026-07-31T15:03:58Z
 requestId: IR-10
 status: proposed
 origin: mori://shinzui/keiro

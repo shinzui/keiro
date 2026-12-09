@@ -7,6 +7,9 @@ description: >-
   surface under per-surface path prefixes, so an application serves its whole runtime's
   inspection API on one process and one port.
 timestamp: 2026-11-04T05:28:05Z
+generated:
+  by: human:nadeem
+  at: 2026-08-19T00:00:00Z
 requestId: IR-31
 status: completed
 origin: mori://shinzui/keiro-ui

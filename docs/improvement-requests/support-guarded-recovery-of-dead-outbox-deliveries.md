@@ -6,6 +6,9 @@ description: >-
   preserving identity and retry history while preventing stale or competing
   recovery requests from authorizing unintended additional attempts.
 timestamp: 2026-09-16T04:45:00Z
+generated:
+  by: human:nadeem
+  at: 2026-09-09T02:57:38Z
 requestId: IR-38
 status: proposed
 origin: mori://shinzui/koyomi

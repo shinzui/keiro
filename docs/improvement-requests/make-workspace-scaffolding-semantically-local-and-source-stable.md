@@ -5,6 +5,9 @@ description: >-
   Keep a local DSL change from rewriting generated harnesses and behavior contracts for unrelated
   aggregates, while preserving complete workspace conformance and source-located diagnostics.
 timestamp: 2026-08-10T03:36:12Z
+generated:
+  by: human:nadeem
+  at: 2026-08-09T18:41:22Z
 requestId: IR-21
 status: completed
 origin: mori://shinzui/mori

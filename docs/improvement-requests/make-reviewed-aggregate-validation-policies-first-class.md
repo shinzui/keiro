@@ -6,6 +6,9 @@ description: >-
   warnings, and generate matching runtime construction, harness assertions, diff evidence, and
   service conformance without weakening mandatory replay-contract checks.
 timestamp: 2026-08-05T04:15:24Z
+generated:
+  by: human:nadeem
+  at: 2026-08-04T16:24:05Z
 requestId: IR-17
 status: superseded
 supersededBy: mori://shinzui/keiki/okf/improvement-requests/concepts/IR-5

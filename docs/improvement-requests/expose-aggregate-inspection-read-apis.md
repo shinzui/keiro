@@ -7,6 +7,9 @@ description: >-
   machinery, and expose snapshot metadata — and only then endpoints wrapping them, so an
   operator can see what aggregates exist and what state they hold.
 timestamp: 2026-11-04T05:28:05Z
+generated:
+  by: human:nadeem
+  at: 2026-08-19T00:00:00Z
 requestId: IR-28
 status: completed
 origin: mori://shinzui/keiro-ui

@@ -5,6 +5,9 @@ description: >-
   Let one Keiro service keep complete aggregates in separate .keiro files while resolving shared
   declarations, validating the whole service, and scaffolding context-level outputs atomically.
 timestamp: 2026-08-01T15:50:45Z
+generated:
+  by: human:nadeem
+  at: 2026-07-29T13:44:00Z
 requestId: IR-2
 status: completed
 origin: mori://shinzui/mori

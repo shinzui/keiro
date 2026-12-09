@@ -5,6 +5,9 @@ description: >-
   Validate a sharded subscription's configured bucket count before inserting
   rows, so a misconfigured worker cannot prevent correct workers from starting.
 timestamp: 2026-10-14T13:54:48Z
+generated:
+  by: human:nadeem
+  at: 2026-09-24T13:34:00Z
 requestId: IR-49
 status: in-progress
 origin: mori://shinzui/keiro-runtime-kenshou

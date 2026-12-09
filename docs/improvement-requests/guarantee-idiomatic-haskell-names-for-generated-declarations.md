@@ -5,6 +5,9 @@ description: >-
   Make Keiro's checked naming model guarantee UpperCamelCase module/type names and lowerCamelCase
   value names, independently of DSL, wire, registry, schema, and table spellings.
 timestamp: 2026-10-14T13:54:48Z
+generated:
+  by: human:nadeem
+  at: 2026-08-04T04:14:15Z
 requestId: IR-16
 status: completed
 origin: mori://shinzui/mori

@@ -6,6 +6,9 @@ description: >-
   including derived and conditional values, while preserving Keiki's static output shape and
   replay-invertibility checks and reserving hand-owned output hooks for genuinely external work.
 timestamp: 2026-09-15T19:24:42Z
+generated:
+  by: human:nadeem
+  at: 2026-08-12T02:41:10Z
 requestId: IR-25
 status: proposed
 origin: mori://tan/notification-render-service

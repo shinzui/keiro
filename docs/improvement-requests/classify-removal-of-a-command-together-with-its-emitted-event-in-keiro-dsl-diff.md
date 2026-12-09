@@ -6,6 +6,9 @@ description: >-
   classification when one change removes a command, the event it emitted, and the state it led
   to, so a consumer's generated-code gate cannot run on that change until it is committed.
 timestamp: 2026-11-04T05:30:24Z
+generated:
+  by: claude-code/claude-fable-5-1
+  at: 2026-09-24T14:45:00Z
 requestId: IR-50
 status: completed
 completedAt: 2026-10-14T15:35:26Z

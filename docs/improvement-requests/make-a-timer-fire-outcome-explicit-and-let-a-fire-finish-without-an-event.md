@@ -7,6 +7,9 @@ description: >-
   Maybe with an explicit outcome and add a terminal state for a fire that completed with nothing to
   record.
 timestamp: 2026-09-27T20:30:00Z
+generated:
+  by: claude-code/claude-opus-5-5
+  at: 2026-09-27T20:30:00Z
 requestId: IR-51
 status: proposed
 origin: mori://shinzui/rei

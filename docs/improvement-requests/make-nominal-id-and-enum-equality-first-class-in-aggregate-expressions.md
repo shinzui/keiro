@@ -5,6 +5,9 @@ description: >-
   Let generated and consumer-bound IDs and enums participate in type-safe equality guards without
   forcing Text shadow registers or hand-owned behavior holes.
 timestamp: 2026-08-01T18:05:45Z
+generated:
+  by: human:nadeem
+  at: 2026-07-31T23:44:22Z
 requestId: IR-12
 status: completed
 origin: mori://shinzui/mori

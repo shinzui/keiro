@@ -5,6 +5,9 @@ description: >-
   Upgrade declared Keiro DSL source versions through checked sequential rewrites with dry-run,
   workspace atomicity, and fleet-wide reporting instead of blind syntax replacement.
 timestamp: 2026-10-14T13:54:48Z
+generated:
+  by: human:nadeem
+  at: 2026-07-31T15:03:53Z
 requestId: IR-5
 status: accepted
 origin: mori://shinzui/keiro

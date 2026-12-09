@@ -5,6 +5,9 @@ description: >-
   Preserve application-defined rejection/no-op reasons and emitted domain outcomes instead of
   reducing all unmatched business decisions to generic CommandRejected metadata.
 timestamp: 2026-09-11T14:30:01Z
+generated:
+  by: human:nadeem
+  at: 2026-07-31T15:03:55Z
 requestId: IR-7
 status: in-progress
 origin: mori://shinzui/keiro

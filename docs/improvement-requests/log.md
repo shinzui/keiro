@@ -1,5 +1,9 @@
 # Bundle Update Log
 
+## 2026-12-09
+
+* **Metadata**: Backfilled generated provenance on 63 requests using the timestamp from each first committed document. Eighteen requests identify their author in a self-review, including six that identify only Codex. The other 45 use the creation commit’s Git author.
+
 ## 2026-12-08
 
 * **Completion**: Complete IR-71 on master for 0.28.0.0 with the requested 0.26.x backport declined.

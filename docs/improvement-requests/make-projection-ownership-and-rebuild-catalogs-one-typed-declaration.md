@@ -6,6 +6,9 @@ description: >-
   targets and rebuild groups, then derives registration, live application, replay, and operator
   inventory wiring while rejecting structural drift before startup.
 timestamp: 2026-11-04T05:30:24Z
+generated:
+  by: human:nadeem
+  at: 2026-08-07T23:11:15Z
 requestId: IR-20
 status: completed
 origin: mori://shinzui/keiro

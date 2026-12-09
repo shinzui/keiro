@@ -5,6 +5,9 @@ description: >-
   Recognize a Keiro language-version preamble only in its grammar position so legal nested fields,
   strings, and identifiers cannot be mistaken for file-level feature declarations.
 timestamp: 2026-08-01T16:29:14Z
+generated:
+  by: human:nadeem
+  at: 2026-07-31T23:44:22Z
 requestId: IR-11
 status: completed
 origin: mori://shinzui/mori

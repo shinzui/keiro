@@ -7,6 +7,9 @@ description: >-
   manager's pending timers — then endpoints wrapping them — so an operator can see what a
   process manager last did and what it is waiting on.
 timestamp: 2026-11-04T05:28:05Z
+generated:
+  by: human:nadeem
+  at: 2026-08-19T00:00:00Z
 requestId: IR-29
 status: completed
 origin: mori://shinzui/keiro-ui

@@ -7,6 +7,9 @@ description: >-
   use Keiro's contract conventions. It must hand-write the payload decoder behind Keiro's
   envelope and inbox runner instead.
 timestamp: 2026-11-18T19:01:39Z
+generated:
+  by: claude-code/claude-opus-5-5
+  at: 2026-11-18T16:13:37Z
 requestId: IR-64
 status: completed
 plan: docs/plans/345-let-integration-contracts-declare-optional-fields-and-an-envelope-discriminator.md

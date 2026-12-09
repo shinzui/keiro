@@ -5,6 +5,9 @@ description: >-
   Give id prefixes a truthful runtime contract for generated and consumer-bound IDs while keeping
   legacy persisted events readable through explicit language-version and migration policy.
 timestamp: 2026-08-01T19:21:22Z
+generated:
+  by: human:nadeem
+  at: 2026-07-31T23:44:22Z
 requestId: IR-14
 status: completed
 origin: mori://shinzui/mori

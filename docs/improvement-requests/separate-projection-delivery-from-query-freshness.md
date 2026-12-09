@@ -6,6 +6,9 @@ description: >-
   let projection owners declare event-delivery mode and let query models declare an honestly named
   immediate, head-wait, or position-wait freshness policy.
 timestamp: 2026-08-12T02:19:21Z
+generated:
+  by: human:nadeem
+  at: 2026-08-12T02:19:21Z
 requestId: IR-24
 status: completed
 plan: docs/masterplans/38-finalize-projection-ownership-and-query-freshness-before-stable-language-5.md

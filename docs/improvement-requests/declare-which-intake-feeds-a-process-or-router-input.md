@@ -7,6 +7,9 @@ description: >-
   hand-written Haskell. Let a spec declare that source, check it, and expose it as a
   topology edge.
 timestamp: 2026-11-17T16:45:04Z
+generated:
+  by: claude-code/claude-opus-5-5
+  at: 2026-11-16T21:41:12Z
 requestId: IR-63
 status: completed
 plan: docs/plans/341-declare-and-check-the-intake-that-feeds-a-process-or-router-input-and-export-it-as-a-topology-edge.md

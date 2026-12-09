@@ -6,6 +6,9 @@ description: >-
   command a process manager dispatches, seeded from a correlation id the caller supplies, so an
   external verifier can retrieve a workflow's evidence by correlation instead of by business key.
 timestamp: 2026-10-01T03:04:45Z
+generated:
+  by: claude-code/claude-fable-5-1
+  at: 2026-10-01T03:04:45Z
 requestId: IR-52
 status: proposed
 origin: mori://shinzui/shoko

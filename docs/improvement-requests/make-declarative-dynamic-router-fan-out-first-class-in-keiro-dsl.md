@@ -5,6 +5,9 @@ description: >-
   Let checked specs describe common data-dependent recipient selection and dispatch policy instead
   of leaving every dynamic router as an unconstrained effectful resolver hole.
 timestamp: 2026-07-31T15:03:57Z
+generated:
+  by: human:nadeem
+  at: 2026-07-31T15:03:57Z
 requestId: IR-9
 status: completed
 origin: mori://shinzui/keiro

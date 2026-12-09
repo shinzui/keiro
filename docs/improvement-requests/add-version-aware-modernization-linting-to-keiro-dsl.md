@@ -6,6 +6,9 @@ description: >-
   provable replacements from consumer-evidence candidates, and emit stable actionable diagnostics
   without rewriting source or weakening compatibility guarantees.
 timestamp: 2026-10-14T13:54:48Z
+generated:
+  by: codex-cli/gpt-5.6-sol
+  at: 2026-09-22T00:58:20Z
 requestId: IR-48
 status: proposed
 origin: mori://shinzui/rei

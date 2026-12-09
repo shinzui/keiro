@@ -5,6 +5,9 @@ description: >-
   Expose recorded dead-letter reasons and filtered dead timer listings through the public
   timer API so consumers can inspect deferred work without querying Keiro-owned tables.
 timestamp: 2026-11-04T05:30:24Z
+generated:
+  by: human:nadeem
+  at: 2026-09-08T02:04:44Z
 requestId: IR-35
 status: completed
 origin: mori://shinzui/kioku

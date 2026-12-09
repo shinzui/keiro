@@ -5,6 +5,9 @@ description: >-
   Let an authorized consumer claim one dead timer by ID and expected reason atomically,
   preserving its identity and retry history while excluding competing resume attempts.
 timestamp: 2026-11-04T05:30:24Z
+generated:
+  by: human:nadeem
+  at: 2026-09-08T02:04:44Z
 requestId: IR-36
 status: completed
 origin: mori://shinzui/kioku

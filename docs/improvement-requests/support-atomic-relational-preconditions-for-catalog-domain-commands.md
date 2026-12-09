@@ -6,6 +6,9 @@ description: >-
   atomically with a domain command and its synchronous catalog projections, returning a typed
   refusal without committing events or bypassing rebuild and serving-revision guarantees.
 timestamp: 2026-11-04T05:30:24Z
+generated:
+  by: codex-cli/gpt-6-astra
+  at: 2026-10-11T20:40:58Z
 requestId: IR-53
 status: completed
 completedAt: 2026-10-12T18:26:16Z

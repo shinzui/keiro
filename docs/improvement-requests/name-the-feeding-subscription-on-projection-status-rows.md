@@ -7,6 +7,9 @@ description: >-
   the subscription name. Publish the sorted feeding subscription names beside the frozen
   projection_group_status_v1 row on bounded status pages and feeds.
 timestamp: 2026-11-05T12:24:50Z
+generated:
+  by: human:nadeem
+  at: 2026-10-21T23:30:00Z
 requestId: IR-57
 status: completed
 completedAt: 2026-11-05T12:24:50Z

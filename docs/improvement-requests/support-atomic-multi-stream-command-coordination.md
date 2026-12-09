@@ -5,6 +5,9 @@ description: >-
   Provide a first-class command API that hydrates, decides, and conditionally appends across
   multiple streams in one PostgreSQL transaction with deterministic locking and retry semantics.
 timestamp: 2026-07-31T15:03:56Z
+generated:
+  by: human:nadeem
+  at: 2026-07-31T15:03:56Z
 requestId: IR-8
 status: proposed
 origin: mori://shinzui/keiro

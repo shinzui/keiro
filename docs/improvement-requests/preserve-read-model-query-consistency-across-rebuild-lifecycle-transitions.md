@@ -5,6 +5,9 @@ description: >-
   Define and verify the consistency of native read-model queries when schema/liveness
   validation, freshness waits and SQL execution overlap projection rebuilds or promotion.
 timestamp: 2026-09-09T02:57:38Z
+generated:
+  by: human:nadeem
+  at: 2026-09-09T02:57:38Z
 requestId: IR-37
 status: proposed
 origin: mori://shinzui/koyomi

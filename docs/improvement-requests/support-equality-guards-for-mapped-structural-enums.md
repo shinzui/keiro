@@ -5,6 +5,9 @@ description: >-
   Allow a consumer-owned mapped structural enum to participate in exact, type-safe aggregate
   equality guards without introducing a second native enum and an exhaustive adapter.
 timestamp: 2026-11-04T05:28:05Z
+generated:
+  by: human:nadeem
+  at: 2026-10-25T17:44:19Z
 requestId: IR-60
 status: completed
 completedAt: 2026-10-26T23:43:06Z

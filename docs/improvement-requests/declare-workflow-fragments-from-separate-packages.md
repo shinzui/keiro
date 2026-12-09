@@ -7,6 +7,9 @@ description: >-
   Let a package declare a fragment of a host workflow's body, and classify a change to it like any
   other body change.
 timestamp: 2026-12-03T23:25:19Z
+generated:
+  by: claude-code/claude-fable-5-2
+  at: 2026-11-16T04:40:00Z
 requestId: IR-61
 status: completed
 completedAt: 2026-12-03T23:25:19Z

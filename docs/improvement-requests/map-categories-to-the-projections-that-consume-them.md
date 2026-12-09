@@ -6,6 +6,9 @@ description: >-
   aggregate browser cannot show which read models an aggregate's events feed. Expose, per
   projection group, the categories its subscription reads (or a reverse lookup by category).
 timestamp: 2026-11-05T15:25:38Z
+generated:
+  by: human:nadeem
+  at: 2026-10-21T23:30:00Z
 requestId: IR-59
 status: completed
 completedAt: 2026-11-05T15:25:38Z
