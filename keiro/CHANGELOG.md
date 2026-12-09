@@ -15,6 +15,7 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 
 ### Breaking Changes
 
+- Code constructing `OutboxRow` must supply the new `enqueueSeq :: EnqueueSeq` field after `outboxId`.
 - Dispatch uses the current UTF-8 positional manager, target-keyed router,
   and reaction IDs. First-time named awakeable allocations use random IDs in
   every generation.
@@ -36,6 +37,7 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 
 ### Bug Fixes
 
+- IR-71. Ordered outbox groups enqueued in one transaction now reach a serial publisher in enqueue order across claim batches.
 - Re-arming a scheduled timer without a trace context keeps its stored
   `traceparent`/`tracestate` pair instead of clearing it, so the `timer fire` span
   keeps its creation link; a supplied context still replaces the pair (BUG-14).

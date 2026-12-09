@@ -1,5 +1,9 @@
 # Bundle Update Log
 
+## 2026-12-08
+
+* **Completion**: Complete IR-71 on master for 0.28.0.0 with the requested 0.26.x backport declined.
+
 ## 2026-12-06
 
 * **Addition**: IR-71 requests that outbox claims and head-of-line checks order rows by an enqueue sequence instead of (created_at, outbox_id), after Meibo's 42-event backlog reached the Labs meibo.v1 topic in SHA-256 outbox-id order, with eight keys out of order.

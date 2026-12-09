@@ -2,6 +2,8 @@
 
 ## 2026-12-08
 
+* **Update**: Document outbox enqueue order, migration 0034 and publisher cutover.
+
 * **Update**: DOC-13 and DOC-14 now point migration verification to the native test suite.
 
 ## 2026-12-07

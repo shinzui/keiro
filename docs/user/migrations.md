@@ -2,7 +2,7 @@
 type: Runbook
 title: Database Migrations
 description: Install, upgrade, and verify Keiro framework database migrations.
-timestamp: 2026-12-08T23:11:35Z
+timestamp: 2026-12-08T23:45:18Z
 docId: DOC-14
 tags: [keiro, migrations, database, operations]
 generated:
@@ -42,13 +42,24 @@ files. Runtime code contains no second copy of the framework DDL.
 The old timestamped Codd files, expected-schema snapshot, and lock manifest are
 retained as historical cutover evidence.
 
+## Outbox enqueue order in 0.28.0.0
+
+Migration `0034` adds the outbox enqueue sequence. The composed
+plan has 51 migrations (17 Kiroku and 34 Keiro).
+
+Stop all outbox publishers and finish in-flight sends before applying migration
+`0034`. It rewrites every retained outbox row under an exclusive table lock.
+Run the normal sent-row retention GC beforehand for a large outbox. Start the
+0.28.0.0 readers and publishers after migration. Mixing publisher versions gives
+workers different definitions of the head of an ordered group.
+
 ## Durable tracing migration
 
 Migration `0033` adds nullable timer `traceparent` and `tracestate` columns and a nullable
 workflow `trace_awaited_step` attribution hint. It does not rewrite timer payloads, change
 workflow readiness, or alter journal replay. Apply it before enabling the new timer/workflow
 tracing APIs. Old inserts and reads name their columns and remain compatible; existing rows
-start with null trace fields. The current composed plan has 50 migrations (17 Kiroku, 33 Keiro).
+start with null trace fields.
 
 Before resuming tracing after an old-code rollback, stop workflow workers and clear trace hints
 as described in [Operations](operations.md). The hint is advisory and older binaries cannot

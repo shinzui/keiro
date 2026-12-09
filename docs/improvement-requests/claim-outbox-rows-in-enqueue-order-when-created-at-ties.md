@@ -5,12 +5,14 @@ description: >-
   Order outbox claims and head-of-line checks by an enqueue sequence instead of
   (created_at, outbox_id), so rows enqueued in one transaction publish in the order they
   were enqueued now that producer outbox ids are SHA-256-derived UUIDs.
-timestamp: 2026-12-06T05:45:00Z
+timestamp: 2026-12-08T23:45:18Z
 generated:
   by: claude-code/claude-opus-5-5
   at: 2026-12-06T05:45:00Z
 requestId: IR-71
-status: proposed
+status: completed
+plan: docs/plans/356-claim-outbox-rows-in-enqueue-order-with-an-enqueue-sequence-to-fulfill-ir-71.md
+completedAt: 2026-12-08T23:45:18Z
 origin: mori://shinzui/meibo
 acceptanceCriteria:
   - id: AC-1
@@ -50,7 +52,7 @@ reviews:
 
 ## Status
 
-Proposed.
+Completed on `master` for the upcoming 0.28.0.0 release. The maintainer declined the requested 0.26.x backport.
 
 Raised by `mori://shinzui/meibo` while deploying it on Labs under
 `mori://tan/tan-ng-labs/plans/27-deploy-meibo-as-the-labs-directory`. No `meibo.v1`

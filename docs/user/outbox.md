@@ -7,7 +7,7 @@ tags: [keiro, outbox, integration-events, reference]
 generated:
   by: human:nadeem
   at: 2026-09-18T04:06:27Z
-timestamp: 2026-12-06T14:22:55Z
+timestamp: 2026-12-08T23:45:18Z
 ---
 
 # Durable Outbox
@@ -87,6 +87,11 @@ note the tradeoff: a PGMQ enqueue is not atomic with the event append,
 while an outbox row is.
 
 ## Ordering policy
+
+The publisher claims rows in database-assigned `enqueue_seq` order. Within one
+transaction, this follows insertion order. Across concurrent transactions, a
+higher sequence can become visible first. Serialize enqueues to the same
+ordered group when commit order matters.
 
 The publisher worker enforces a configurable ordering policy at claim
 time. The default is **per-key head-of-line blocking**: within a
@@ -249,6 +254,7 @@ CREATE TABLE keiro.keiro_outbox (
   rejected_at TIMESTAMPTZ,
   rejection_code TEXT,
   rejection_detail TEXT,
+  enqueue_seq BIGINT GENERATED ALWAYS AS IDENTITY,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (source, message_id)
@@ -259,12 +265,12 @@ The supporting indexes:
 
 - `keiro_outbox_pending_idx` on `(status, next_attempt_at, created_at)`
   — backs the claim query's filter.
-- `keiro_outbox_head_of_line_idx` on `(source, message_key, created_at)`
+- `keiro_outbox_head_of_line_idx` on `(source, message_key, enqueue_seq)`
   partial `WHERE status NOT IN ('sent', 'dead', 'rejected') AND message_key IS NOT NULL`
   — backs the per-key head-of-line predicate.
-- `keiro_outbox_claim_order_idx` on `(created_at, outbox_id)` partial
+- `keiro_outbox_claim_order_idx` on `(enqueue_seq)` partial
   `WHERE status IN ('pending', 'failed')` — backs the claim ordering.
-- `keiro_outbox_source_order_idx` on `(source, created_at, outbox_id)` partial
+- `keiro_outbox_source_order_idx` on `(source, enqueue_seq)` partial
   `WHERE status NOT IN ('sent', 'dead', 'rejected')` — backs the `PerSourceStream`
   head-of-line predicate.
 - `keiro_outbox_sent_gc_idx` on `(published_at)` partial `WHERE status = 'sent'`
@@ -296,8 +302,7 @@ serializable isolation must retry serialization failures.
 
 The fresh insert needs one SQL statement. A replay adds a locking read through
 the two unique indexes and compares the retained envelope. It does not update
-`created_at`, status, retry counters, or rejection audit fields. Publisher
-ordering continues to use the original storage timestamp, not the hashed UUID.
+`created_at`, status, retry counters, or rejection audit fields. A duplicate keeps its original enqueue sequence.
 
 Suppression lasts while the row is retained. After successful-row garbage
 collection, replay can reinsert and republish with the same message ID;

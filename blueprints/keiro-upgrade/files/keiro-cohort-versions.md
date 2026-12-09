@@ -127,3 +127,8 @@ Keiro 0.27.0.0 retains the 0.26.0.0 upstream cohort, adapter requirements, and
 native migration sequence. The edge covers Language 6 stabilization, the
 deprecation and later removal of old source/runtime contracts, and DSL library
 and topology upgrades.
+
+Keiro 0.28.0.0 adds migration `0034`, bringing the composed plan to 51
+migrations (17 Store and 34 Keiro). Follow the
+[0.28.0.0 upgrade edge](../migrations/0.27.0.0-to-0.28.0.0.md) to cut over
+outbox publishers to enqueue sequence order.

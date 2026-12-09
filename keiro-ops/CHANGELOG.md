@@ -6,6 +6,8 @@ All notable changes to `keiro-ops` are recorded here. The format follows
 
 ## [Unreleased]
 
+- Outbox list and show expose publication order as a decimal `seq` column and numeric `enqueue_seq` JSON field.
+
 - Workflow inspection and mutations validate names and IDs before accessing
   the store. Invalid workflow coordinates return `invalid_workflow_identity`.
 

@@ -6,6 +6,12 @@ All notable changes to `keiro-migrations` are recorded here. The format follows
 
 ## [Unreleased]
 
+- Migration `0034` backfills the outbox enqueue sequence and rebuilds its three ordering indexes. Stop all outbox publishers and finish in-flight sends before applying migration
+  `0034`. It rewrites every retained outbox row under an exclusive table lock.
+  Run the normal sent-row retention GC beforehand for a large outbox. Start the
+  0.28.0.0 readers and publishers after migration. Mixing publisher versions gives
+  workers different definitions of the head of an ordered group.
+
 - Removed the historical Codd ledger test fixtures and the opt-in
   `keiro-migrations-legacy-test` suite. Run `keiro-migrations-test` to verify
   the native migration plan, schema, and upgrades.

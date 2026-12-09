@@ -79,9 +79,7 @@ The 0.26.x patch that IR-71 asked for was declined by the maintainer on 2026-12-
 
 - [x] Milestone 1 (2026-12-08). Migration 0034 passed the native CLI apply, ledger verification and schema verification. All 33 migration examples passed with the regenerated snapshot, including backfill, next insert and explicit-value rejection.
 - [x] Milestone 2 (2026-12-08). All 73 focused outbox examples passed, including the six red regressions, chronological publication after 0034, replay stability, terminal release and Kafka record conversion. Operator list and show expose the stored sequence in table and JSON output.
-- [ ] Milestone 3: haddock, user documentation, changelogs, a new ADR and the IR-71
-  status are updated; `just verify` passes and the `outbox` benchmark guard reports no
-  regression.
+- [x] Milestone 3 (2026-12-08). ADR-68, the upgrade edge, Haddock, release notes and IR-71 record the contract and cutover. The full Nix-shell `just verify` passed with Z3 4.16.0. The separate benchmark reported `GUARD(outbox)=0` and `BENCH_REGRESSION=PASSED`.
 
 
 ## Surprises & Discoveries
@@ -164,7 +162,25 @@ failure pass reported three successes instead of two.
 
 ## Outcomes & Retrospective
 
-(To be filled during and after implementation.)
+All five IR-71 acceptance criteria passed on master for the unreleased 0.28.0.0.
+The database assigns the order at insertion, and the claim limit, head-of-line
+checks, returned batch and operator listing now agree. Duplicate producer replay
+preserves the retained position. Existing rejection, contiguous-run, Kafka
+record and header tests passed in the 831-example library suite. The three row
+projections and decoder each append one value. Integration headers are unchanged.
+
+The native upgrade test applies the prior plan and upgrades with retained rows.
+The library test reconstructs the pre-0034 outbox column layout in an isolated
+suite clone, applies the embedded migration to due rows and observes a serial
+publish. The two operator suites passed all 145 examples with topology fixtures
+enabled. The separate outbox benchmark's candidate/reference mean ratios were
+0.819 for hot-key, 0.846 for hot-key without latency, and 1.228 for multi-key
+against a ceiling of 1.25.
+
+The publisher cutover is documented in [the 0.28 upgrade edge](../../blueprints/keiro-upgrade/migrations/0.27.0.0-to-0.28.0.0.md)
+and the ordering decision in [ADR-68](../adr/0068-outbox-publication-follows-enqueue-sequence.md).
+The extra Mori improvement-request bundle check reported missing `generated`
+metadata in 63 other requests. It reported no issue for IR-71.
 
 
 ## Context and Orientation

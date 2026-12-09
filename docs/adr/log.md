@@ -1,5 +1,9 @@
 # Bundle Update Log
 
+## 2026-12-08
+
+* **Addition**: Record enqueue sequence as the publication order for outbox rows (ADR-68).
+
 ## 2026-12-06
 
 * **Update**: Record the published deprecation version, removal candidate, and current support boundary in ADR-49.
