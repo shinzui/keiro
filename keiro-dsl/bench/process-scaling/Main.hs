@@ -10,7 +10,7 @@ import Keiro.Dsl.Parser (parseSource, renderParseFailure)
 import Keiro.Dsl.Scaffold (ScaffoldModule (..), defaultContext)
 import Keiro.Dsl.ScaffoldRun (scaffoldServiceModules)
 import Keiro.Dsl.SemanticContract (checkedSource)
-import Keiro.Dsl.Validate (validateService)
+import Keiro.Dsl.Validate (Diagnostic (..), Severity (..), validateService)
 import Test.Tasty.Bench (Benchmark, bench, defaultMain, whnf)
 
 data Fixture = Fixture
@@ -38,7 +38,9 @@ main = do
 fixture :: Int -> Fixture
 fixture count =
   let parsed = parseOrFail count (specification count)
-      diagnostics = validateService (checkedSource parsed)
+      -- Errors only: every dispatch here maps on-duplicate => AckOk, which
+      -- check reports as a ProcessBenignInversion warning.
+      diagnostics = [diagnostic | diagnostic <- validateService (checkedSource parsed), (.severity) diagnostic == Error]
       bytes = scaffoldBytes parsed
    in if null diagnostics
         then Fixture count parsed bytes

@@ -33,7 +33,7 @@ where
 import Data.Bits (xor)
 import Data.Char (isControl, isSpace, ord, toLower)
 import Data.Graph (SCC (..), stronglyConnComp)
-import Data.List (inits, nub, sortOn)
+import Data.List (inits, mapAccumL, nub, sortOn)
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -122,6 +122,10 @@ data DiagnosticCode
   | ProcessSilentArmMissing
   | ProcessAcceptedArmUnverified
   | ProcessBindingTypeMismatch
+  | -- Plan 357: binding defects of reaction processes no release checked.
+    ProcessBindingDuplicate
+  | ProcessCommandBindingIncomplete
+  | ProcessTimerPayloadDuplicateField
   | -- EP-4 (integration intake / inbox disposition).
     DispositionIncomplete
   | DispositionDuplicateRetry
@@ -4148,13 +4152,386 @@ validateInputSource spec owner input = case (.source) input of
         event `notElem` (.accept) intake
       ]
 
+-- | A reaction process is checked in two passes. 'reactionProcessSurfaceRules'
+-- resolves every name and bound and reports every wrong clause at once; the
+-- typed checker in "Keiro.Dsl.ProcessReaction" runs only when that pass found no
+-- error, so an unresolved name is never explained by a type-mismatch code.
 validateProcess :: EffectiveLanguageContract -> Either (NE.NonEmpty TypeGraphError) TypeGraph -> Spec -> ProcessNode -> [Diagnostic]
 validateProcess languageContract typeGraphResult spec p = case (.body) p of
-  ReactionProcessBody _ -> case typeGraphResult of
-    Left _ -> []
-    Right graph -> case ProcessReaction.checkProcessReaction languageContract graph spec p of
-      Right _ -> []
-      Left diagnostics -> map processReactionDiagnostic (NE.toList diagnostics)
+  ReactionProcessBody reaction
+    | any ((== Error) . (.severity)) surface -> surface
+    | otherwise -> surface ++ typed
+    where
+      surface = reactionProcessSurfaceRules spec p reaction
+      typed = case typeGraphResult of
+        Left _ -> []
+        Right graph -> case ProcessReaction.checkProcessReaction languageContract graph spec p of
+          Right _ -> []
+          Left diagnostics -> map processReactionDiagnostic (NE.toList diagnostics)
+
+-- | Name and bound checks for one reaction process; accumulates every failure.
+--
+-- Each rule exists because of what the generator in "Keiro.Dsl.Scaffold" does
+-- with the clause: it renders names it is given without resolving them, so a
+-- clause this function does not check becomes Haskell that fails in GHC, fails
+-- at run time, or silently differs from the source. One wrong clause gives one
+-- diagnostic: a rule that depends on a reference is skipped when the reference
+-- itself failed to resolve. Every lookup is built once per process, so the cost
+-- is O(n log n) in the size of the process (plan 357 measures it).
+reactionProcessSurfaceRules :: Spec -> ProcessNode -> ReactionBody -> [Diagnostic]
+reactionProcessSurfaceRules spec p reaction =
+  concat
+    [ correlateRules,
+      sagaRules,
+      targetRules,
+      projectionRules,
+      concatMap reactionRules (NE.toList ((.reactions) reaction)),
+      timerPolicyRules,
+      concatMap timerRules ((.timers) reaction),
+      policyRules
+    ]
+  where
+    pl = locLine ((.loc) p)
+    processId = (.id) p
+    sagaName = (.agg) ((.saga) p)
+    targetName = (.target) p
+
+    -- First declaration wins; duplicate names are reported by their own rules.
+    aggregates :: Map Name Aggregate
+    aggregates = Map.fromListWith (\_ older -> older) [((.name) aggregate, aggregate) | NAggregate aggregate <- (.nodes) spec]
+
+    -- Commands of the aggregates this process can address: the saga, the target
+    -- and every timer fire target. Built once; each lookup is O(log n).
+    commandIndex :: Map Name (Map Name Command)
+    commandIndex =
+      Map.fromList
+        [ (name, Map.fromListWith (\_ older -> older) [((.name) command, command) | command <- (.commands) aggregate])
+        | name <- Set.toList (Set.fromList (sagaName : targetName : map ((.target) . (.fire)) ((.timers) reaction))),
+          Just aggregate <- [Map.lookup name aggregates]
+        ]
+    lookupCommand aggregateName commandName = Map.lookup aggregateName commandIndex >>= Map.lookup commandName
+
+    inputFieldSets :: Map Name (Set Name)
+    inputFieldSets = Map.fromListWith (\_ older -> older) [((.name) input, Set.fromList (map (.name) ((.fields) input))) | input <- NE.toList ((.inputs) reaction)]
+    inputTimeFields :: Map Name (Set Name)
+    inputTimeFields = Map.fromListWith (\_ older -> older) [((.name) input, Set.fromList [(.name) field | field <- (.fields) input, (.valueType) field == Just "Time"]) | input <- NE.toList ((.inputs) reaction)]
+    timerIndex :: Map Name ReactionTimerNode
+    timerIndex = Map.fromListWith (\_ older -> older) [((.name) timer, timer) | timer <- (.timers) reaction]
+
+    projectionTables :: Set Text
+    projectionTables = Set.fromList [(.table) projection | aggregate <- Map.elems aggregates, Just projection <- [(.projection) aggregate]]
+
+    unresolvedAggregate role name =
+      [ mkErr pl ProcessUnresolvedRef $ role <> " '" <> name <> "' does not resolve to a declared aggregate"
+      | not (Map.member name aggregates)
+      ]
+
+    correlateRules =
+      [ mkErr pl ProcessKeyFieldUnknown $
+          "correlate references 'input." <> correlateField <> "' but input '" <> inputName <> "' does not declare that field; the correlation id is read from every input"
+      | (inputName, fields) <- Map.toList inputFieldSets,
+        not (Set.member correlateField fields)
+      ]
+        ++ [ mkErr pl ProcessUnresolvedRef $
+               "correlate derivation '" <> via <> "' is not one of idText, raw"
+           | via `notElem` ["idText", "raw"]
+           ]
+      where
+        correlateField = (.field) ((.correlate) p)
+        via = (.via) ((.correlate) p)
+
+    sagaRules =
+      unresolvedAggregate "saga" sagaName
+        ++ [ mkErr pl SagaCategoryIllegal $
+               "saga category " <> T.pack (show ((.category) ((.saga) p))) <> " " <> reason
+           | Just reason <- [sagaCategoryError ((.category) ((.saga) p))]
+           ]
+
+    targetRules = unresolvedAggregate "target" targetName
+
+    projectionRules =
+      [ mkErr pl ProcessUnresolvedRef $
+          "process '" <> processId <> "' references undeclared projection table '" <> projection <> "'"
+      | projection <- (.projections) p,
+        not (Set.member projection projectionTables)
+      ]
+
+    reactionRules reactionNode =
+      concatMap (armRules (Map.lookup ((.on) reactionNode) inputFieldSets) ((.on) reactionNode)) (NE.toList ((.arms) reactionNode))
+
+    -- An @on@ block whose input is undeclared is reported by the typed checker;
+    -- rules that need the input's fields are skipped for it.
+    armRules inputFields inputName arm = case (.body) arm of
+      NoAction -> []
+      ArmActions {advance, followUps} ->
+        maybe [] (advanceRules inputFields) advance
+          ++ concatMap (followUpRules inputFields inputName) (followUps ++ maybe [] (fromMaybe [] . (.accepted)) advance)
+
+    advanceRules inputFields advance =
+      commandRule
+        ++ bindingRules (locLine ((.loc) advance)) ("advance command '" <> (.command) advance <> "'") commandFields True (inputScope inputFields) ((.fields) advance)
+      where
+        sagaResolved = Map.member sagaName aggregates
+        resolved = lookupCommand sagaName ((.command) advance)
+        commandRule =
+          [ mkErr (locLine ((.loc) advance)) ProcessUnresolvedRef $
+              "advance command '" <> (.command) advance <> "' is not declared by saga aggregate '" <> sagaName <> "'"
+          | sagaResolved,
+            Nothing <- [resolved]
+          ]
+        commandFields = map (.name) . (.fields) <$> resolved
+
+    followUpRules inputFields inputName = \case
+      FollowDispatch dispatch -> dispatchRules inputFields inputName dispatch
+      FollowSchedule schedule -> scheduleRules inputFields inputName schedule
+      FollowCancel {} -> []
+
+    dispatchRules inputFields inputName dispatch =
+      targetRule
+        ++ commandRule
+        ++ keyRule
+        ++ bindingRules dispatchLine ("dispatch command '" <> (.command) dispatch <> "'") commandFields True (inputScope inputFields) ((.fields) dispatch)
+        ++ onAppendedRule
+        ++ duplicateNotice
+      where
+        dispatchLine = locLine ((.loc) dispatch)
+        targetResolved = Map.member targetName aggregates
+        onTarget = (.target) dispatch == targetName
+        resolved = if onTarget then lookupCommand targetName ((.command) dispatch) else Nothing
+        commandFields = map (.name) . (.fields) <$> resolved
+        -- Generated dispatch code always addresses the process target
+        -- ('Target.<Command>' on the target's command category).
+        targetRule =
+          [ mkErr dispatchLine ProcessUnresolvedRef $
+              "dispatch names aggregate '" <> (.target) dispatch <> "', but a reaction process dispatches only to its target '" <> targetName <> "'"
+          | targetResolved,
+            not onTarget
+          ]
+        commandRule =
+          [ mkErr dispatchLine ProcessUnresolvedRef $
+              "dispatch command '" <> (.command) dispatch <> "' is not declared by target aggregate '" <> targetName <> "'"
+          | targetResolved,
+            onTarget,
+            Nothing <- [resolved]
+          ]
+        keyRule = case inputFields of
+          Nothing -> []
+          Just fields ->
+            [ mkErr dispatchLine ProcessDispatchKeyUnresolved $
+                "dispatch to '" <> (.target) dispatch <> "' uses key '" <> (.key) dispatch <> "'; a dispatch key is input.<field> of the reacting input '" <> inputName <> "'"
+            | not (maybe False (`Set.member` fields) (T.stripPrefix "input." ((.key) dispatch)))
+            ]
+        onAppendedRule =
+          [ mkErr dispatchLine DispatchOnAppendedUnsupported $
+              "dispatch to '"
+                <> (.target) dispatch
+                <> "' maps on-appended => "
+                <> dispText ((.onAppended) ((.disposition) dispatch))
+                <> ", but a successful append is always acked: no runtime path retries or dead-letters an event it just appended. Write 'on-appended AckOk'"
+          | (.onAppended) ((.disposition) dispatch) /= DAckOk
+          ]
+        duplicateNotice =
+          [ Diagnostic dispatchLine Warning ProcessBenignInversion [] $
+              "dispatch to '" <> (.target) dispatch <> "' maps on-duplicate => AckOk (a duplicate is treated as benign success)"
+          | (.onDuplicate) ((.disposition) dispatch) == DAckOk
+          ]
+
+    scheduleRules inputFields inputName schedule =
+      bindingRules scheduleLine ("schedule of timer '" <> (.timer) schedule <> "'") payloadFields False (inputScope inputFields) ((.bindings) schedule)
+        ++ fireAtRule
+        ++ windowRule
+      where
+        scheduleLine = locLine ((.loc) schedule)
+        fireAt = (.fireAt) schedule
+        -- Only typed payload fields are supplied by a schedule; constants are
+        -- written by the generated request builder.
+        payloadFields = (\timer -> [name | PayloadTyped name _ <- (.payload) timer]) <$> Map.lookup ((.timer) schedule) timerIndex
+        fireAtRule = case Map.lookup inputName inputTimeFields of
+          Nothing -> []
+          Just timeFields ->
+            [ mkErr scheduleLine ProcessFireAtNotInjected $
+                "schedule of timer '" <> (.timer) schedule <> "' fireAt references 'input." <> (.field) fireAt <> "', which is not a declared :Time field of input '" <> inputName <> "'; time is injected, never sampled"
+            | not (Set.member ((.field) fireAt) timeFields)
+            ]
+        windowRule =
+          [ mkErr scheduleLine WindowOutOfRange $
+              "schedule of timer '" <> (.timer) schedule <> "' fireAt window '" <> (.window) fireAt <> "' " <> reason
+          | Left reason <- [windowSecondsBounded ((.window) fireAt)]
+          ]
+
+    timerPolicyRules = case (.timerPolicy) reaction of
+      Nothing -> []
+      Just policy ->
+        [ mkErr (locLine ((.loc) policy)) ProcessTimerCeilingInvalid $
+            "process '" <> processId <> "' timers max-attempts must be at least 1"
+        | (.maxAttempts) policy < 1
+        ]
+          ++ [ mkErr (locLine ((.loc) policy)) TimerDeadLetterTextInvalid $
+                 "process '" <> processId <> "' declares a blank timer dead-letter reason; the reason is the hand-owned text an operator passes to Keiro.Timer.deadLetterTimer, so it must say something"
+             | T.null (T.strip ((.deadLetter) policy))
+             ]
+
+    timerRules timer =
+      identityRules
+        ++ payloadDuplicates
+        ++ fireTargetRules
+        ++ fireKeyRule
+        ++ bindingRules timerLine ("timer '" <> timerName <> "' fire command '" <> (.command) fire <> "'") commandFields True timerScope ((.fields) fire)
+        ++ notMineRule
+        ++ decodeStatusRule
+        ++ rejectNotice
+      where
+        timerLine = locLine ((.loc) timer)
+        timerName = (.name) timer
+        fire = (.fire) timer
+        disposition = (.disposition) fire
+        payloadNames = [payloadFieldName field | field <- (.payload) timer]
+        payloadSet = Set.fromList payloadNames
+        fireTargetResolved = Map.member ((.target) fire) aggregates
+        resolved = lookupCommand ((.target) fire) ((.command) fire)
+        commandFields = map (.name) . (.fields) <$> resolved
+        -- The generated fire function reads omitted and bare values from the
+        -- decoded payload, and knows only these three runtime names.
+        timerScope binding = case (.value) binding of
+          Nothing -> Set.member ((.name) binding) payloadSet
+          Just value -> value `elem` ["timer.id", "timerId", "correlationId"] || Set.member value payloadSet
+        identityRules =
+          concat
+            [ [ mkErr timerLine TimerIdFieldNotCorrelation $
+                  "timer '" <> timerName <> "' " <> context <> " derives from '" <> (.field) expression <> "'; only correlationId is implemented by generated runtime code"
+              | (.field) expression /= "correlationId"
+              ]
+                ++ [ mkErr timerLine RuntimeIdentityInvalid $
+                       "timer '" <> timerName <> "' " <> context <> " has an empty prefix; the prefix separates this timer's identities from every other timer's"
+                   | T.null ((.prefix) expression)
+                   ]
+            | (context, expression) <- [("id", (.id) timer), ("fired-event-id", (.firedEventId) fire)]
+            ]
+        payloadDuplicates =
+          [ mkErr timerLine ProcessTimerPayloadDuplicateField $
+              "timer '" <> timerName <> "' payload declares field '" <> name <> "' more than once"
+          | name <- repeatedNames payloadNames
+          ]
+        fireTargetRules =
+          [ mkErr timerLine ProcessUnresolvedRef $
+              "timer '" <> timerName <> "' fire target '" <> (.target) fire <> "' does not resolve to a declared aggregate"
+          | not fireTargetResolved
+          ]
+            ++ [ mkErr timerLine ProcessUnresolvedRef $
+                   "timer '" <> timerName <> "' fire command '" <> (.command) fire <> "' is not declared by aggregate '" <> (.target) fire <> "'"
+               | fireTargetResolved,
+                 Nothing <- [resolved]
+               ]
+        -- The generated fire function writes to the correlation stream of the
+        -- fire target; any other key would be rendered as a string literal.
+        fireKeyRule =
+          [ mkErr timerLine ProcessDispatchKeyUnresolved $
+              "timer '" <> timerName <> "' fire dispatch uses key '" <> (.key) fire <> "'; a timer fire key is correlationId"
+          | (.key) fire /= "correlationId"
+          ]
+        notMineRule =
+          [ mkErr timerLine TimerNotMineUnsupported $
+              "timer '"
+                <> timerName
+                <> "' maps not-mine => Fired, but the timer worker marks a timer Fired only when the fire action returns the id of the event it appended; a dispatch that is not this timer's has no such id, so the row is requeued instead. Write 'not-mine Retry'"
+          | (.notMine) disposition == OFired
+          ]
+        decodeStatusRule =
+          [ mkErr timerLine TimerDecodeStatusUnknown $
+              "timer '"
+                <> timerName
+                <> "' maps decode unknown-status => '"
+                <> (.decodeUnknown) timer
+                <> "', which is not a timer status; a stored timer row is one of: "
+                <> T.intercalate ", " runtimeTimerStatuses
+          | (.decodeUnknown) timer `notElem` runtimeTimerStatuses
+          ]
+        rejectNotice =
+          [ Diagnostic timerLine Warning ProcessBenignInversion [] $
+              "timer '" <> timerName <> "' maps on-reject => Fired (a CommandRejected is treated as benign success)"
+          | (.onReject) disposition == OFired
+          ]
+
+    policyRules =
+      policyConsistency
+        processId
+        ((.loc) p)
+        ((.rejected) p)
+        [ ((.command) dispatch, (.loc) dispatch, (.disposition) dispatch)
+        | reactionNode <- NE.toList ((.reactions) reaction),
+          arm <- NE.toList ((.arms) reactionNode),
+          ArmActions {advance, followUps} <- [(.body) arm],
+          FollowDispatch dispatch <- followUps ++ maybe [] (fromMaybe [] . (.accepted)) advance
+        ]
+
+    -- Input scope: an omitted value whose name is a field of the reacting input,
+    -- a bare value or @input.<field>@ naming such a field, or a quoted literal.
+    -- An undeclared reacting input leaves the scope unknown and unchecked.
+    inputScope inputFields binding = case inputFields of
+      Nothing -> True
+      Just fields -> case (.value) binding of
+        Nothing -> Set.member ((.name) binding) fields
+        Just value
+          | isQuotedBinding value -> True
+          | Just field <- T.stripPrefix "input." value -> Set.member field fields
+          | otherwise -> Set.member value fields
+
+    payloadFieldName (PayloadConstant name _) = name
+    payloadFieldName (PayloadTyped name _) = name
+
+-- | The binding rules shared by advance, dispatch, schedule and timer fire. Per
+-- binding the first failing rule is reported: a runtime-owned id, a name that is
+-- not a field of the command (when the command resolved), a repeat, a value out
+-- of scope. With @requireAll@, every command field must be bound.
+bindingRules :: Int -> Text -> Maybe [Name] -> Bool -> (FieldBinding -> Bool) -> [FieldBinding] -> [Diagnostic]
+bindingRules diagnosticLine context commandFields requireAll inScope bindings =
+  concat perBinding ++ incomplete
+  where
+    fieldSet = Set.fromList <$> commandFields
+    (_, perBinding) = mapAccumL step Set.empty bindings
+    step seen binding
+      | name `elem` (["commandId", "id"] :: [Name]) =
+          (seen', [mkErr diagnosticLine ProcessDispatchIdSupplied $ context <> " supplies a runtime-owned id field '" <> name <> "'; remove it"])
+      | Just fields <- fieldSet,
+        not (Set.member name fields) =
+          (seen', [mkErr diagnosticLine ProcessFieldBindingUnresolved $ context <> " binds undeclared field '" <> name <> "'"])
+      | Set.member name seen =
+          (seen', [mkErr diagnosticLine ProcessBindingDuplicate $ context <> " binds field '" <> name <> "' more than once"])
+      | not (inScope binding) =
+          (seen', [mkErr diagnosticLine ProcessBindingUnscoped $ context <> " binding '" <> name <> maybe "" ("=" <>) ((.value) binding) <> "' is outside its scope"])
+      | otherwise = (seen', [])
+      where
+        name = (.name) binding
+        seen' = Set.insert name seen
+    bound = Set.fromList (map (.name) bindings)
+    incomplete =
+      [ mkErr diagnosticLine ProcessCommandBindingIncomplete $
+          context
+            <> " leaves field"
+            <> (if length missing == 1 then " " else "s ")
+            <> T.intercalate ", " ["'" <> name <> "'" | name <- missing]
+            <> " unbound; the generated command record needs every field"
+            <> ( if any (`elem` (["commandId", "id"] :: [Name])) missing
+                   then ", and a process cannot supply a runtime-owned id field, so remove it from the command"
+                   else ""
+               )
+      | requireAll,
+        Just fields <- [commandFields],
+        let missing = [name | name <- fields, not (Set.member name bound)],
+        not (null missing)
+      ]
+
+-- | Names that occur more than once, each reported once, in first-repeat order.
+repeatedNames :: [Name] -> [Name]
+repeatedNames = go Set.empty Set.empty
+  where
+    go _ _ [] = []
+    go seen reported (name : rest)
+      | Set.member name seen && not (Set.member name reported) = name : go seen (Set.insert name reported) rest
+      | otherwise = go (Set.insert name seen) reported rest
+
+isQuotedBinding :: Text -> Bool
+isQuotedBinding value = T.length value >= 2 && T.head value == '"' && T.last value == '"'
 
 processReactionDiagnostic :: ProcessReaction.ProcessReactionDiagnostic -> Diagnostic
 processReactionDiagnostic diagnostic =
@@ -4235,8 +4612,9 @@ validateRouter languageContract typeGraphResult spec router =
       onAppendedArm
     ]
   where
-    -- The process twin of this rule is in 'validateProcess'; both say the same
-    -- thing because both runtimes do: a successful append is always acked.
+    -- The process twin of this rule is in 'reactionProcessSurfaceRules'; both
+    -- say the same thing because both runtimes do: a successful append is
+    -- always acked.
     onAppendedArm =
       [ mkSurfaceRefusal languageContract dispatchLine DispatchOnAppendedUnsupported $
           "router dispatch '"

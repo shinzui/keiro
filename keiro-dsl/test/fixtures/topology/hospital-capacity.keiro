@@ -233,7 +233,7 @@ aggregate Hospital
   states HospitalUnreported HospitalOperational HospitalInSurge HospitalConstrained
 
   command ReportHospitalStatus { hospitalId commandId divertStatus capacityLevel activeRegionalDemand:Int }
-  command ActivateSurge { hospitalId commandId }
+  command ActivateSurge { hospitalId }
   command NoteSupplyLevel { hospitalId commandId supplyCode availableUnits:Int thresholdUnits:Int }
 
   event HospitalStatusReported = fields(ReportHospitalStatus)

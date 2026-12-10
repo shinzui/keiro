@@ -1082,7 +1082,10 @@ main = hspec $ do
           stderrText `shouldContain` code
           stderrText `shouldContain` "0.27.0.0"
       let stablePath = "test/fixtures/process-reactions-minimal.keiro"
-      runKeiroDsl ["check", stablePath, "--min-language", "6"] `shouldReturn` (ExitSuccess, "OK\n", "")
+      -- The fixture's dispatch maps on-duplicate => AckOk, the confirmed
+      -- benign inversion every reaction process reports as a warning.
+      runKeiroDsl ["check", stablePath, "--min-language", "6"]
+        `shouldReturn` (ExitSuccess, "OK\n", "test/fixtures/process-reactions-minimal.keiro:17: warning[ProcessBenignInversion]: dispatch to 'Incident' maps on-duplicate => AckOk (a duplicate is treated as benign success)\n")
       (unsupportedCode, _, unsupportedErr) <- runKeiroDsl ["check", stablePath, "--min-language", "9"]
       unsupportedCode `shouldBe` ExitFailure 1
       unsupportedErr `shouldContain` "supported versions: 6"
@@ -1647,12 +1650,12 @@ main = hspec $ do
       reparsed <- parseRight member (renderSource parsed)
       reparsed.spec `shouldBe` parsed.spec
       languageSupportForVersion (effectiveLanguageVersion reparsed.sourceLanguage) `shouldBe` Just Stable
-      validateService (checkedSource parsed) `shouldBe` []
+      [(d.severity == Error, d.code) | d <- validateService (checkedSource parsed)] `shouldBe` [(False, ProcessBenignInversion)]
       loaded <- loadWorkspace (memoryContentSource (Map.fromList [("service.keiro-workspace", manifest), (member, source)])) "service.keiro-workspace"
       case loaded of
         Right workspace -> do
           workspace.mergedSpec `shouldBe` parsed.spec
-          checkWorkspace workspace `shouldBe` []
+          [(d.severity == Error, d.code) | d <- checkWorkspace workspace] `shouldBe` [(False, ProcessBenignInversion)]
         Left failure -> expectationFailure (show failure)
 
     it "rejects a future version before parsing an invalid v1 body" $
@@ -7279,10 +7282,63 @@ main = hspec $ do
               ("accepted-requires-event", ProcessAcceptedArmRequiresEvent),
               ("silent-missing", ProcessSilentArmMissing),
               ("accepted-unverified", ProcessAcceptedArmUnverified),
-              ("badmapping", ProcessBindingTypeMismatch)
+              ("badmapping", ProcessBindingTypeMismatch),
+              -- Plan 357: every reference and bound of a reaction process.
+              ("correlate-field-unknown", ProcessKeyFieldUnknown),
+              ("correlate-via-unknown", ProcessUnresolvedRef),
+              ("saga-undeclared", ProcessUnresolvedRef),
+              ("saga-category-illegal", SagaCategoryIllegal),
+              ("target-undeclared", ProcessUnresolvedRef),
+              ("projection-undeclared", ProcessUnresolvedRef),
+              ("advance-command-undeclared", ProcessUnresolvedRef),
+              ("dispatch-not-target", ProcessUnresolvedRef),
+              ("dispatch-key-unresolved", ProcessDispatchKeyUnresolved),
+              ("dispatch-command-undeclared", ProcessUnresolvedRef),
+              ("fire-target-undeclared", ProcessUnresolvedRef),
+              ("fire-command-undeclared", ProcessUnresolvedRef),
+              ("fire-key-unresolved", ProcessDispatchKeyUnresolved),
+              ("advance-binding-unresolved", ProcessFieldBindingUnresolved),
+              ("advance-binding-unscoped", ProcessBindingUnscoped),
+              ("advance-id-supplied", ProcessDispatchIdSupplied),
+              ("binding-duplicate", ProcessBindingDuplicate),
+              ("advance-binding-incomplete", ProcessCommandBindingIncomplete),
+              ("dispatch-binding-unresolved", ProcessFieldBindingUnresolved),
+              ("dispatch-id-supplied", ProcessDispatchIdSupplied),
+              ("schedule-binding-unresolved", ProcessFieldBindingUnresolved),
+              ("fire-binding-unresolved", ProcessFieldBindingUnresolved),
+              ("fire-binding-unscoped", ProcessBindingUnscoped),
+              ("fire-id-supplied", ProcessDispatchIdSupplied),
+              ("timer-payload-duplicate", ProcessTimerPayloadDuplicateField),
+              ("dispatch-on-appended", DispatchOnAppendedUnsupported),
+              ("policy-contradiction", PolicyContradiction),
+              ("fire-at-not-time", ProcessFireAtNotInjected),
+              ("fire-at-window-overflow", WindowOutOfRange),
+              ("timer-ceiling-zero", ProcessTimerCeilingInvalid),
+              ("timer-dead-letter-blank", TimerDeadLetterTextInvalid),
+              ("timer-id-field", TimerIdFieldNotCorrelation),
+              ("timer-fired-id-field", TimerIdFieldNotCorrelation),
+              ("timer-id-prefix-empty", RuntimeIdentityInvalid),
+              ("timer-not-mine-fired", TimerNotMineUnsupported),
+              ("timer-decode-status-unknown", TimerDecodeStatusUnknown)
             ]
       forM_ cases $ \(suffix, expected) ->
         errorCodesOf ("test/fixtures/process-reactions-" <> suffix <> ".keiro") `shouldReturn` [expected]
+    it "requires the correlation field on every reaction input" $ do
+      source <- readTestText "test/fixtures/process-reactions-minimal.keiro"
+      let twoInputs =
+            T.replace
+              "  dispatch-id strategy"
+              "  on SecondInput\n    no-action\n  dispatch-id strategy"
+              (T.replace "  correlate input.incidentId" "  input SecondInput { observedAt:Time }\n  correlate input.incidentId" source)
+      twoInputs `shouldNotBe` source
+      spec <- parseInlineSpec "<two-inputs>" twoInputs
+      [(.code) d | d <- validateSpec spec, (.severity) d == Error] `shouldBe` [ProcessKeyFieldUnknown]
+    it "reports exactly the two confirmed benign inversions of the process starter" $ do
+      starter <- either (fail . T.unpack) pure (skeletonFor "process")
+      spec <- parseInlineSpec "<process-starter>" starter
+      let diagnostics = validateSpec spec
+      [(.code) d | d <- diagnostics, (.severity) d == Error] `shouldBe` []
+      [(.code) d | d <- diagnostics, (.severity) d == Warning] `shouldBe` [ProcessBenignInversion, ProcessBenignInversion]
     it "accepts the hospital-surge spec (no errors; benign-inversion warnings only)" $ do
       codes <- errorCodesOf "test/fixtures/hospital-surge.keiro"
       codes `shouldBe` []
@@ -7291,9 +7347,9 @@ main = hspec $ do
       parseInlineCurrentSpec "<process-saga>" (T.replace "saga Surge category \"hospitalSurge\"" "saga Surge stream=\"hospital-surge-\" <> correlationId" source)
         `shouldSatisfy` isLeft
     it "requires a declared Time input for a process timer schedule" $ do
-      errorCodesOf "test/fixtures/hospital-surge-clock.keiro" `shouldReturn` [ProcessStateAccessUnsupported]
+      errorCodesOf "test/fixtures/hospital-surge-clock.keiro" `shouldReturn` [ProcessFireAtNotInjected]
     it "rejects an unresolved saga used by a reaction advance" $ do
-      errorCodesOf "test/fixtures/hospital-surge-badref.keiro" `shouldReturn` [ProcessBindingTypeMismatch]
+      errorCodesOf "test/fixtures/hospital-surge-badref.keiro" `shouldReturn` [ProcessUnresolvedRef]
   describe "router (EP-108)" $ do
     it "checks nominal ID keys, recipients, comparisons, literals, and command mappings" $ do
       service <- checkedServiceOf "test/fixtures/structural-nominal-leaves.keiro"

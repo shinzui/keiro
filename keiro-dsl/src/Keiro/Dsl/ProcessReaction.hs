@@ -223,6 +223,10 @@ checkProcessReaction _languageContract graph spec process = case (.body) process
         [] -> pure ()
       traverse_ (checkPayloadBinding symbols input timer) ((.bindings) schedule)
 
+    -- The 'Nothing' branches below are unreachable for a source that passed
+    -- 'Keiro.Dsl.Validate.reactionProcessSurfaceRules', which refuses a binding
+    -- whose name is not a field of its command or payload before this checker
+    -- runs; they stay total so this module needs no such precondition.
     checkPayloadBinding symbols input timer binding = case find ((== (.name) binding) . payloadName) ((.payload) timer) of
       Nothing -> pure ()
       Just PayloadConstant {} -> pure ()
