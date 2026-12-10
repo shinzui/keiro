@@ -77,8 +77,10 @@ every rotation and shuffle to the same specification".
 
 ## Progress
 
-- [ ] M0. The parser benchmark builds again against Language 6 sources and a baseline CSV
-  is recorded at the commit before any behaviour change.
+- [x] M0. The parser benchmark builds again against Language 6 sources and a baseline CSV
+  is recorded at the commit before any behaviour change. (2026-12-10: stanza restored in
+  `bb166046`; baseline recorded at that commit, 32 rows, `surface-source` 256/128 = 1.94;
+  `keiro-dsl/bench/results/plan-358/`.)
 - [ ] M1. Bug reports for F2, F3 and F7 are filed as `confirmed` with evidence files, and
   `nix develop -c just bug-reports-validate` passes.
 - [ ] M2. (F2) Declarations parse in any order: the pair, rotation and shuffle examples
@@ -160,6 +162,23 @@ Found while drafting, by reading the code at commit `43edc0f6` and running the
 
 - F9's first two items and the compile failure in F7 were read, not run; the generated
   text for F7 was reproduced.
+
+Found while implementing.
+
+- M0: the three fixture generators needed only their preambles changed. Every fixture
+  passed the program's own preflight (parse, validate, scaffold) as Language 6 with no
+  other edit, and the program compiled against the current API unchanged.
+- M0: validation is super-linear in source size before any change of this plan. In the
+  baseline, `source-check` grows 2.35, 2.80 and 3.13 times per doubling (0.48, 1.14,
+  3.19, 9.98 ms for 32 to 256 transitions), while parsing grows 1.91 to 1.97 times. The
+  2.5 doubling check in M0 and M8 applies to `surface-source` only, as written, so this
+  is not a failure; it is a pre-existing cost that M8's per-row ceiling keeps from
+  growing, and it is reported to the MasterPlan for an owner decision on a follow-up.
+- M0: `workspace` rows take about 566 ms for 128 transitions whatever the member count,
+  against 10 ms to parse the same text as one source, so `loadWorkspace` spends almost
+  all its time outside parsing. Also pre-existing and out of scope here; M4's lowering
+  change is measured by this group, whose noise (2 stdev up to 3.3% of the mean) is well
+  inside the 10% ceiling.
 
 Found in the pre-implementation review round of 2026-12-09, by reading the tree at commit
 `7d410f36`. Nothing was built or run in that round.
@@ -284,6 +303,15 @@ Found in the pre-implementation review round of 2026-12-09, by reading the tree 
   MasterPlan has already restored the stanza when this plan starts, M0 reuses it and only
   records the baseline.
   Date: 2026-12-09
+
+- Decision: Record the M0 baseline on a loaded machine and make M8's acceptance the
+  paired comparison (the M0 commit rebuilt in a worktree and run back to back with the
+  candidate), not only a run against the committed CSV. The stanza commit and the
+  baseline commit are separate, so the README can name the exact commit measured.
+  Rationale: other projects' containers kept the machine loaded (load average about 7)
+  and keiro-runtime-kenshou does not cover `keiro-dsl`; the owner chose this option on
+  2026-12-10. The 10% per-row ceiling is unchanged.
+  Date: 2026-12-10
 
 - Decision: The F5 de-duplication and the F4 name filter use `Set` or `Map`, never a
   list scan.
