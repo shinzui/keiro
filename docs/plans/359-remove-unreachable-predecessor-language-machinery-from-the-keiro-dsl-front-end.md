@@ -11,6 +11,18 @@ provenance:
     model: "claude-fable-5-2"
     harness: "claude-code"
     at: 2026-12-10T00:27:36Z
+  reviews:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T01:25:51Z
+      verdict: "comments"
+      note: "Pre-implementation round: claims hold; no performance evidence; --deny notice not carriable as designed"
+  revisions:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T01:25:51Z
+      mode: "update"
+      note: "Applied review corrections; added paired capture timing as acceptance"
 ---
 
 # Remove unreachable predecessor-language machinery from the keiro-dsl front end
@@ -64,8 +76,9 @@ keeps exiting 0 and prints one notice saying the code is retired.
   shows only the two reworded refusal messages.
 - [ ] M4. Every `DiagnosticCode` constructor has an emitter, a test keeps it so, and
   `--deny` of a retired code is accepted with a notice.
-- [ ] M5. The frozen-surface ADR is accepted, changelogs and user pages are updated, and
-  `nix develop -c just verify` passes.
+- [ ] M5. The frozen-surface ADR is accepted, changelogs and user pages are updated,
+  `nix develop -c just verify` passes, and the paired timing of the baseline and final
+  binaries (Validation and Acceptance, Performance) is recorded in Outcomes.
 
 
 ## Surprises & Discoveries
@@ -116,6 +129,28 @@ binary. Each differs from, or sharpens, a statement in REV-21
 
 - ADR-18 says successor runtime profiles are monotone, "enforced by a registry test". No
   such test exists at this commit; with one registry entry it had nothing to compare.
+
+Found in the pre-implementation review of 2026-12-09, at commit `7d410f36`. The file,
+function, line and count claims above and in Context were rechecked against the tree and
+hold (498 constructors, 21 without an emitter, the 32/5/5/4/2/2 selector call sites, the
+46 occurrences of the three `Validate.hs` predicates, thirteen modules matching `EAtom`).
+
+- Nothing measures the cost of `keiro-dsl` today. `keiro-dsl/keiro-dsl.cabal` has no
+  `benchmark` stanza (`grep -n -i bench keiro-dsl/keiro-dsl.cabal` prints nothing; commit
+  `ab495156` removed them), so the three programs under `keiro-dsl/bench/`
+  (`parser-scaling`, `process-scaling`, `structural-codec`) are built and run by no
+  recipe, gate or CI step. `parser-scaling/Main.hs` also generates `language keiro-dsl 4`
+  and `language keiro-dsl 5` sources (lines 211, 284, 393), which 0.28.0.0 refuses, so it
+  would fail its own preflight if it were wired back in. The seven guards in
+  `scripts/bench-regression.sh` and the `inspection-interference` benchmark of
+  `keiro-ops-http` measure runtime packages only. The drafted sentence "no guard measures
+  `keiro-dsl`" was true but left the plan with no performance evidence at all; the
+  Performance part of Validation and Acceptance now supplies a paired measurement with
+  the capture script this plan already builds.
+
+- The drafted notice text hard-codes `0.28.0.0`. The MasterPlan allows this plan to land
+  in a release after 0.28.0.0, in which case `DeprecatedLanguageVersion` exists in
+  0.28.0.0 and the codes are retired by the later release. Milestone 4 now says so.
 
 
 ## Decision Log
@@ -181,6 +216,22 @@ binary. Each differs from, or sharpens, a statement in REV-21
   flag that asks for nothing is a poor trade; accepting it silently for ever contradicts
   the rule in `keiro-dsl/app/Main.hs` that a denial which can never match is refused.
   Date: 2026-12-10
+
+- Decision: Prove "no performance regression" for this plan with a paired wall-time
+  comparison of the baseline and candidate `keiro-dsl` binaries over the capture script,
+  three alternating pairs on one quiet machine, accepted when the median candidate to
+  baseline ratio is at most 1.10. Do not revive the orphaned `keiro-dsl/bench` programs
+  here.
+  Rationale: every path this plan changes runs once per `keiro-dsl` invocation at build
+  time, and generated code is proven byte-identical, so no runtime guard can move. But
+  "nothing measures it" is not evidence, and the owner asked for an explicit answer. The
+  capture script already runs `check`, `pretty`, `topology`, `inspect` and `scaffold` over
+  every fixture with both binaries, so timing it costs six runs of about 75 seconds and
+  measures exactly the changed code on identical inputs. Restoring a benchmark stanza
+  with Language 6 fixtures is a build-structure change outside a pure removal; the
+  MasterPlan decides which plan owns it. The 1.10 ceiling is the one ADR-58 uses for its
+  same-process paired guard.
+  Date: 2026-12-09
 
 
 ## Outcomes & Retrospective
@@ -350,8 +401,11 @@ Delete the parser branches listed in Context. Keep the two live refusals and rew
 them without a language number: "aggregate projections do not declare consistency; put
 `freshness` on the referenced readmodel" and "projection owners use `delivery = inline |
 subscription`; replace `feed`". Remove "(candidate Language 6)" from the message at
-`Validate.hs` 1120. Remove no word from `reservedWords` in `Parser/Core.hs`; the plan
-for finding F2 owns that list.
+`Validate.hs` 1120. Remove no word from `reservedWords` in `Parser/Core.hs`, and do not
+remove or bypass the declaration-header lookahead that
+`docs/plans/358-make-the-language-6-parser-order-independent-and-its-pretty-printer-and-diagnostics-exact.md`
+adds to the aggregate-body and result-type parsers; that plan owns both. If a branch to
+be deleted contains the lookahead, the lookahead moves to the surviving branch.
 
 In `Grammar.hs` delete `EAtom`, `Atom`, `Consistency`, `RmFeed` and
 `ProjectionSpec.consistency`; change `ReadModelNode.group` to `Name`; rename
@@ -400,7 +454,14 @@ check: --deny DeprecatedLanguageVersion names a diagnostic code retired in 0.28.
 ```
 
 The exit status and the check report are those of the same command without the flag. An
-unknown name is still rejected at option parsing.
+unknown name is still rejected at option parsing. The release in the notice is read from
+`retiredDiagnosticCodes` and is the release that ships this plan: `0.28.0.0` if it lands
+before that tag, otherwise the next version in `keiro-dsl/keiro-dsl.cabal`. Both readers
+are `eitherReader` functions returning `[DiagnosticCode]`, which cannot carry a notice;
+change their result to carry the retired names beside the selected codes (for example
+`([Text], [DiagnosticCode])`, concatenated in `denyCodesOptions` and
+`diffDenyCodesOptions`) so that `run` can print them. The lookup is one list search per
+`--deny` token at option parsing and adds nothing per diagnostic.
 
 Tests: a new module `keiro-dsl/test/Keiro/Dsl/DiagnosticCodeEmitters.hs`, added to the
 `keiro-dsl-test` `other-modules`, reads the sources under `keiro-dsl/src` and
@@ -523,6 +584,41 @@ After Milestone 3 `diff` lists only `.check`, `.pretty`, `.topology`, `.inspect`
 on a projection owner, and each hunk is the reworded sentence. The script masks its
 output directory because the `scaffold` log prints the `--out` path.
 
+Time the two binaries against each other (Milestone 5, and earlier whenever a comparison
+is wanted). Run it on a quiet machine with no build, test or benchmark alongside; the
+order alternates so that drift and cache warmth do not favour one side:
+
+```bash
+candidate="$(nix develop -c cabal list-bin exe:keiro-dsl)"
+: >"$work/timing.txt"
+for pair in 1 2 3; do
+  if [ $((pair % 2)) -eq 1 ]; then order="before after"; else order="after before"; fi
+  for side in $order; do
+    if [ "$side" = before ]; then bin="$work/keiro-dsl-before"; else bin="$candidate"; fi
+    rm -rf "$work/timed"; start="$(date +%s)"
+    bash "$work/capture.sh" "$bin" "$work/timed" >/dev/null 2>&1
+    echo "$pair $side $(( $(date +%s) - start ))" | tee -a "$work/timing.txt"
+  done
+done
+python3 - "$work/timing.txt" <<'PY'
+import statistics, sys
+rows = [line.split() for line in open(sys.argv[1])]
+ratios = []
+for pair in sorted({r[0] for r in rows}):
+    t = {r[1]: int(r[2]) for r in rows if r[0] == pair}
+    ratios.append(t["after"] / t["before"])
+print("ratios", " ".join(f"{x:.3f}" for x in ratios), "median", f"{statistics.median(ratios):.3f}")
+print("PAIRED_TIMING=" + ("PASSED" if statistics.median(ratios) <= 1.10 else "FAILED"))
+PY
+```
+
+Expected, with ratios near 1.0:
+
+```text
+ratios 0.990 1.010 1.000 median 1.000
+PAIRED_TIMING=PASSED
+```
+
 Derive the diagnostic codes with no emitter (Milestone 4):
 
 ```bash
@@ -587,10 +683,53 @@ Guarantees this change must not weaken, and what shows it:
   JSON; `topology-schema-validate` checks the topology goldens.
 - Refusal of predecessor input. `compatibility-retirement-policy` still refuses versions
   1 to 5, version 7 and unversioned source before any write.
-- Replay, snapshots, wire bytes and runtime performance. No runtime package changes; the
-  generated code that implements them is proven byte-identical above. No per-event,
-  per-step or per-request path is touched, and no guard in `scripts/bench-regression.sh`
-  measures `keiro-dsl`, which runs at build time.
+- Solver exactness. No finite-domain or symbolic rule changes; the only validator edits
+  delete arms that a profile containing the Language 6 floor cannot reach. The symbolic
+  conformance suites run under `nix develop -c cabal test keiro-dsl:tests` (they need Z3)
+  and the capture comparison shows the same diagnostics for every fixture.
+- Replay, stored data, snapshot admission and wire bytes. No runtime package changes and
+  no code that reads stored data is removed. The generated code that implements them is
+  proven byte-identical above, and the fold fingerprints that decide snapshot admission
+  are pinned by the fold goldens.
+
+Performance. The owner requires no regression, so each changed path is listed with how
+often it runs, what changes, and what measures it.
+
+- Registry construction (`languageRegistry`, Milestone 1). Once per process: it is a
+  top-level constant. Added: one subset test of the fifteen-capability floor against one
+  registered profile. Removed: nothing on a hot path.
+- Capability tests in `IdDomain.hs`, `Validate.hs`, `NominalType.hs`, `FoldEvidence.hs`,
+  `ExplainBindings.hs`, `ServiceHarness.hs` and `RouterSelection.hs` (Milestone 2). Once
+  per declaration per `keiro-dsl` invocation. Removed: a set-membership test and a
+  `Maybe` at about a hundred sites; the surviving arm is the one that runs today. No
+  traversal is added.
+- Parser branches (Milestone 3). Once per parsed construct per invocation. Removed: the
+  alternative taken only when a feature is absent; the Language 6 alternative and its
+  order of attempts are untouched, so no backtracking is added. Grammar type changes
+  (`ReadModelNode.group`, the deleted constructors) remove a wrapper and add none.
+- `--deny` parsing (Milestone 4). Once per `--deny` token: one extra search of a list of
+  at most about two dozen names. `parseDiagnosticCode` already scans all constructors per token and
+  gets shorter.
+- Generated code, and so every per-event, per-step and per-request path of a generated
+  service. Unchanged in bytes (corpus gates above), so the seven guards in
+  `scripts/bench-regression.sh` (`producer-identity`, `outbox`, `inbox`, `command`,
+  `projection`, `read-model`, `workflow`), which measure the `keiro` runtime library, and
+  the `inspection-interference` benchmark of `keiro-ops-http` cannot be moved by this
+  plan and are not rerun for it. The MasterPlan's release gate runs them regardless.
+
+No committed harness measures `keiro-dsl` itself: the programs under `keiro-dsl/bench/`
+have no cabal stanza (see Surprises). The evidence is therefore the paired timing in
+Concrete Steps: the baseline binary and the final binary each run the capture script three
+times in alternating order on one quiet machine, and the median of the three
+after-to-before wall-time ratios must be at most 1.10, printed as `PAIRED_TIMING=PASSED`.
+Record the three ratios, the machine and both commits in Outcomes & Retrospective. A
+median above 1.10 is not accepted and is not rerun until green: find the cause with
+per-command timing of the slowest fixtures, fix it, and record the finding in Surprises &
+Discoveries. The capture inputs are fixture-sized, so this bounds per-invocation cost,
+not growth with input size; growth cannot change here because no loop or traversal is
+added. If, when this plan starts, the MasterPlan has restored a `keiro-dsl` benchmark
+with Language 6 fixtures, also run it at the baseline commit and at the final commit on
+the same machine and record both.
 
 Not required here: removing `languageSupport` from ledgers, changing the ledger header,
 or moving modules between `exposed-modules` and `other-modules`; those belong to

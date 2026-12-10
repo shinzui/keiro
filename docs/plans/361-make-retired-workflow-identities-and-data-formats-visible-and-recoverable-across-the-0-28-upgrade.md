@@ -11,6 +11,23 @@ provenance:
     model: "claude-fable-5-2"
     harness: "claude-code"
     at: 2026-12-10T00:27:36Z
+  reviews:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T01:25:51Z
+      verdict: "changes-requested"
+      note: "Pre-implementation round: wrong module name, park rule overstated (hyphen-boundary collision), performance unevidenced"
+  revisions:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T01:25:51Z
+      mode: "update"
+      note: "Applied review corrections; per-path performance acceptance; rule scope stated"
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T03:15:36Z
+      mode: "update"
+      note: "Added dependency on new child plan 365 (EP-9)"
 ---
 
 # Make retired workflow identities and data formats visible and recoverable across the 0.28 upgrade
@@ -63,6 +80,10 @@ their identities unambiguously keep running exactly as they did on 0.27.0.0.
   manager form is no longer named "legacy" in the API.
 - [ ] M5. ADR-69, user documentation and changelogs are written and
   `nix develop -c just verify` passes.
+- [ ] Performance evidence (see "Performance: no regression" under Validation and
+  Acceptance) is recorded in Outcomes & Retrospective: the `workflow` guard result at the
+  final code commit, the paired `timer-100` drain timings from before and after M2, the
+  added-statement inventory, and the two collection plans.
 
 
 ## Surprises & Discoveries
@@ -109,6 +130,55 @@ or from this plan's brief and shapes the design.
 - The preflight cannot detect a retired dispatch dedupe id: it is a one-way UUID with no
   marker. ADR-49 already says no universal detector is claimed. The command prints that
   category as not detectable.
+
+Found in the pre-implementation review round of 2026-12-09, by reading the tree at
+`7d410f36`. Nothing was built or run in that round.
+
+- There is no module `Keiro.Ops.Command`. The top-level `Command` sum is declared in
+  `keiro-ops/src/Keiro/Ops.hs` (module `Keiro.Ops`, line 98), beside the top-level
+  `validateCommand`, `isMutation` and `runCommand`. M3 and Interfaces were corrected.
+
+- The park rule does not remove every stream-name collision, and cannot. The stream is
+  `"wf:" <> name <> "-" <> id` (`workflowStreamName`, `keiro/src/Keiro/Workflow/Types.hs`
+  line 108), `mkWorkflowDefinitionName` admits `-` in a name and `mkWorkflowId` admits `-`
+  in an id, so name `order-fulfillment` with id `x` and name `order` with id
+  `fulfillment-x` share `wf:order-fulfillment-x`. Both pairs pass `mkWorkflowIdentity`
+  today, so this is a hazard of current 0.28 identities, not of retired ones: it needs two
+  registered names where one is a hyphen-prefix of the other. REV-21 does not record it.
+  This plan does not park on it, because doing so would park identities 0.28 accepts. The
+  earlier sentences "the argument fails only for the three shapes" and "only the
+  `#<digits>` shape makes the stream name ambiguous" are true only for the shapes
+  `mkWorkflowIdentity` rejects. See the Decision Log entry of 2026-12-09.
+
+- One benchmark cell already exercises the code M2 wraps. `All.durable-tracing.timer-100`
+  in `keiro/bench/DurableTraceBench.hs` schedules 100 timers and drains them with
+  `Timer.drainDueTimersWith` and a constant fire action, so its cost is 100 passes through
+  `claimAndFireOne`. It has no row in any `keiro/bench/baseline-*.csv` and no guard
+  compares it. The four rows of `keiro/bench/baseline-workflow.csv` (`fresh.steps-16`,
+  `replay.steps-16`, `suspend.await-1`, `patch.steps-4`) call `runWorkflow` directly; none
+  runs the resume worker, a sleep, an awakeable signal, a child completion or collection.
+  `keiro-ops-http/bench/InspectionInterference.hs` is wired to no recipe or guard.
+
+- `Keiro.Ops.WorkflowHeaderCache.runHeaderCached` calls `validateWorkflowRef` on every
+  header request served by `keiro-ops-http` (line 61), then issues one conditional lookup.
+  It is a per-request path, so the resolver change in M3 must add no statement when
+  `mkWorkflowIdentity` succeeds.
+
+- `JournalAppendOutcome (..)` is re-exported from `Keiro.Workflow` (line 136) as well as
+  from `Keiro.Workflow.Instance`, so the new constructor breaks an exhaustive match in
+  any application that imports the umbrella module.
+
+- `catchSync` around a fire action also catches a `throwError` of an `Error e` effect
+  that the caller handles outside the timer worker, because effectful raises those as
+  synchronous exceptions. After M2 such an error no longer reaches the caller's handler;
+  it is recorded on the row like any other. This is within the existing decision that
+  fire exceptions do not leave the drain, and the changelog entry must say it.
+
+- During a rolling upgrade a 0.27 worker can still advance a row a 0.28 worker parked: its
+  next journal append sets the row `running`, and the 0.28 resume pass parks it again. Each
+  such round is one `UPDATE`, one log event and one increment of `keiro.workflow.parked`,
+  so the counter counts park transitions, not distinct workflows, and "parked once" holds
+  only when every worker runs 0.28.
 
 
 ## Decision Log
@@ -185,6 +255,30 @@ or from this plan's brief and shapes the design.
   unmanaged read models.
   Rationale: ADR-49 removed them on purpose; this plan adds detection.
   Date: 2026-12-10
+
+- Decision: the park rule stays at the three shapes and is not extended to the
+  hyphen-boundary collision between two identities that `mkWorkflowIdentity` accepts (see
+  Surprises). ADR-69 states the rule's scope accurately: it covers the stored shapes the
+  0.28 constructors refuse, and it names the hyphen-boundary collision as a known property
+  of accepted identities that this plan leaves unchanged. Owner may open a separate plan.
+  Rationale: parking an accepted identity would stop workflows 0.28 runs today, which is
+  outside F17 and would be a new behaviour change with no preflight of its own.
+  Date: 2026-12-09
+
+- Decision: performance evidence for this plan is three things, each recorded in Outcomes:
+  the `workflow` guard at the final code commit; a same-machine before-and-after pairing
+  of the existing `durable-tracing.timer-100` cell for the timer drain; and, for the paths
+  no harness measures (resume pass, collection, awakeable signal, child completion,
+  operator reference resolution), a mechanical inventory showing that no statement or
+  transaction was added on a branch a supported identity takes. No baseline CSV is added
+  or re-recorded and no guard threshold changes.
+  Rationale: the owner asked that the initiative introduce no performance regression.
+  The supported branches change only by replacing one pure text check with another, which
+  a timing harness over database round trips cannot resolve; the timer drain gains an
+  exception handler per fired timer, which the existing cell does measure. ADR-58 forbids
+  inventing a historical budget for a cell that has none, so the timer pairing is recorded
+  as plan evidence and not added to a guard.
+  Date: 2026-12-09
 
 
 ## Outcomes & Retrospective
@@ -461,6 +555,19 @@ FROM keiro.keiro_read_models
 WHERE rebuild_group_id LIKE '$legacy-read-model:%' ORDER BY name LIMIT $1;
 ```
 
+Cost and locking. Every statement is a plain `SELECT`: it takes only `ACCESS SHARE`
+locks, so it never blocks a worker's inserts, updates or deletes and is blocked only by a
+schema change, which is why the operations page says to run the preflight before starting
+the 0.28 migration and not during it. Run each statement, and its `count(*)`, as its own
+`runTransaction`, so no snapshot is held across the whole report and vacuum is not held
+back for longer than the slowest single statement. Query 1 and its count each read every
+row of `keiro_workflows`, terminal rows included; that is the largest cost and it grows
+with table size, not with the number of matches. Query 3 reads every step row of the
+current generation of every active workflow. Query 4 runs one step-index probe per
+pending awakeable. None of this is on a worker path: the command runs when an operator
+asks. The operations page states these costs so an operator with a very large instance
+table can choose a quiet moment or a replica.
+
 Query 4 is narrower than the brief's "generation-zero awakeable whose owner lacks an
 `awkid:` step": it matches the awakeable id against the recorded value, so an id recorded
 in an earlier generation is not reported and one that was never recorded is. Query 3
@@ -469,9 +576,12 @@ and lists retired dispatch dedupe ids as not detectable.
 
 Add `keiro-ops/src/Keiro/Ops/Preflight.hs` (`Command = StoredData { limit }`,
 `commandParser`, `isMutation = const False`, `runCommand`), a `Preflight` constructor in
-`Keiro.Ops.Command`, the subcommand `preflight` with child `stored-data` and option
-`--limit N` (default 20), and the corresponding arms in `isMutation`, `validateCommand`
-and `runCommand`. The result has one row per category (`category`, `count`, `blocking`,
+the `Command` sum of `keiro-ops/src/Keiro/Ops.hs` (module `Keiro.Ops`; there is no
+`Keiro.Ops.Command` module), the subcommand `preflight` with child `stored-data` and option
+`--limit N` (default 20), and the corresponding arms in that module's `isMutation`,
+`validateCommand` and `runCommand`. List `Keiro.Ops.Preflight` under `exposed-modules` in
+`keiro-ops/keiro-ops.cabal` and `Keiro.StoredDataPreflight` under `exposed-modules` in
+`keiro/keiro.cabal`. The result has one row per category (`category`, `count`, `blocking`,
 `sample`) and a JSON object with the same data; when any blocking count is non-zero it is
 returned as `SucceededWithExit result (ExitFailure 3)`. Blocking: active parked
 identities, unconstructible active names, categories 2 to 5. Terminal parked rows are
@@ -488,7 +598,11 @@ the parent is not parked, appends the parent's cancelled envelope. In
 `keiro-ops/src/Keiro/Ops/Workflow.hs`, `validateWorkflowRef` stops refusing on identity;
 `withWorkflowRef` uses `mkWorkflowIdentity` when it succeeds (no added statement) and
 `lookupStoredWorkflow` otherwise, answering "was not found" when there is no row.
-`Keiro.Ops.WorkflowHeaderCache` goes through the same resolver. `wf show` prints the
+`Keiro.Ops.WorkflowHeaderCache.runHeaderCached` goes through the same resolver; it is the
+per-request header path of `keiro-ops-http`, so the order matters: the pure
+`mkWorkflowIdentity` check runs first and a reference it accepts reaches the existing
+conditional lookup with no statement before it. Only a reference it refuses costs the one
+extra primary-key lookup, where today it costs none. `wf show` prints the
 parked reason; `wf cancel` on a parked identity previews and then calls
 `cancelParkedWorkflow`; `wf resurrect` on one fails with `parked_workflow_identity`; `wf
 journal` fails with the same code only for an id ending in `#<digits>`. Add `parked` to
@@ -542,7 +656,9 @@ Write `docs/adr/0069-stored-data-in-a-retired-format-is-counted-parked-and-repor
 (docId ADR-69, originating plan this file) recording: new admission is strict and stored
 reads are trusted unless derivations are ambiguous; the three parked shapes and why; a
 retired format is counted, parked or dead-lettered once with its reason, reported by a
-preflight, never retried for ever and never dropped; parking uses no schema change.
+preflight, never retried for ever and never dropped; parking uses no schema change; and
+the rule's scope, including the hyphen-boundary collision between accepted identities
+that it leaves unchanged (Decision Log, 2026-12-09).
 Update `docs/adr/index.md` and `docs/adr/log.md`.
 
 Update `docs/user/durable-workflows.md` (identity rules for stored rows, parking, the
@@ -552,8 +668,9 @@ the queries above, the timer runbook, both new counters in the metric catalogue)
 constructor; remove the sentence that the positional form retires). Add entries to
 `CHANGELOG.md`, `keiro/CHANGELOG.md`, `keiro-ops/CHANGELOG.md` and
 `keiro-ops-http/CHANGELOG.md` under Unreleased. Breaking Changes: `ResumeSummary.parked`,
-`JournalRefusedParked`, the rename, timer fire exceptions no longer propagating, the end
-of `invalid_workflow_identity`. New Features: the preflight command and module,
+`JournalRefusedParked`, the rename, timer fire exceptions no longer propagating
+(including an `Error e` effect thrown by a fire action and handled outside the worker),
+the end of `invalid_workflow_identity`. New Features: the preflight command and module,
 `lookupStoredWorkflow`, the two counters. Bug Fixes: F17, F18 and F20 behaviour. The
 existing Unreleased bullets about `invalid_workflow_identity` in `keiro-ops` and
 `keiro-ops-http` are superseded; leave them for plan 363, which alone rewrites entries.
@@ -597,6 +714,35 @@ exit=3
 ```
 
 
+Performance evidence. Timing commands need a quiet machine with no build, test or other
+benchmark running; they take the shared workspace lock themselves. Before starting M2,
+at the commit that ends M1, list the cell and time it as the baseline; time it again at
+the commit that ends M2. That is the first pair. For the second pair, in the opposite
+order, time the M2 commit first and then the M1 commit from a second worktree created
+with `git worktree add ../keiro-m1 <M1 commit>` (run the same command from that
+directory, and remove it afterwards with `git worktree remove ../keiro-m1`).
+
+```bash
+nix develop -c cabal bench keiro-bench --benchmark-options='-l -p timer-100'
+nix develop -c python3 scripts/release_workflow.py locked -- cabal bench keiro-bench --benchmark-options='-p timer-100 -j1 --time-mode wall --hide-progress --stdev 2 --timeout 120s +RTS -N2 -RTS'
+```
+
+The listing must show `All.durable-tracing.timer-100` and
+`All.durable-tracing.timer-100/tracer`; if the pattern selects anything else, narrow it
+before timing. At the final code commit (after M4, before the documentation-only M5):
+
+```bash
+nix develop -c scripts/bench-regression.sh workflow
+git diff <commit before M1>..HEAD -- keiro/src keiro-ops/src keiro-ops-http/src | grep -nE '^\+.*(Tx\.statement|Tx\.sql|runTransaction|Pool\.use)'
+```
+
+The first must end with `GUARD(workflow)=0` and `BENCH_REGRESSION=PASSED`. Every line the
+second prints is copied into Outcomes with the branch it sits on. For collection, seed a
+development database with a few thousand terminal rows, run `EXPLAIN` on the text of
+`eligibleWorkflowsStmt` (with literal values for `$1` and `$2`) at the commit before M1
+and at the commit after it, and copy both plans into Outcomes.
+
+
 ## Validation and Acceptance
 
 Required acceptance, as behaviour:
@@ -625,29 +771,81 @@ Guarantees this change must not weaken, with the evidence for each:
 - Generated and wire bytes. No `keiro-dsl` source changes. Evidence:
   `nix develop -c just conformance-corpus-policy` and `nix develop -c just
   generated-name-policy` pass with no tracked file modified.
-- Performance. Per step: nothing on the step, await or patch path changes; the `workflow`
-  guard in `scripts/bench-regression.sh` (`fresh.steps-16`, `replay.steps-16`,
-  `suspend.await-1`, `patch.steps-4`) measures it and is run once after M1 with
-  `nix develop -c scripts/bench-regression.sh workflow`, expecting
-  `BENCH_REGRESSION=PASSED`. Resume: per candidate, two text scans replace two text
-  scans; one `UPDATE` per parked row, once; no statement per pass. Collection: one regular
-  expression per candidate row inside the existing statement; no statement added. Timer:
-  one exception handler per fired timer and no statement on success; one `UPDATE` only
-  when an action throws or a row is dead-lettered. Awakeable signal and child completion:
-  a pure test replaces validation; no statement on the supported branch. No default guard
-  measures resume discovery, collection, timer claim and fire, awakeable signal or child
-  completion, as REV-21 notes, so the evidence for those is the diff (no `Tx.statement` or
-  `runTransaction` added on a non-parked branch), which the reviewer confirms by reading.
-  Adding guards for them is not in scope.
+- Performance. See the next subsection; it is part of acceptance.
 - Capability gating, solver exactness, fold identity and snapshot admission are untouched;
   `nix develop -c just verify` is the evidence.
+
+### Performance: no regression
+
+The owner requires that this plan slow no existing path. Each changed path is listed with
+how often it runs, what the change costs on the branch a supported identity takes, what
+measures it, and the acceptance for it. "Supported" means a pair `mkWorkflowIdentity`
+accepts or a stored pair that is not parked. The commands are in Concrete Steps.
+
+- Step, await and patch execution (per step). Not edited: `prepareJournalAppendWithMetadata`
+  and the `Keiro.Workflow` interpreter keep their statements; `JournalAppendOutcome` gains
+  a constructor no supported append returns. Measured by the `workflow` guard
+  (`fresh.steps-16`, `replay.steps-16`, `suspend.await-1`, `patch.steps-4`), which compares
+  the candidate with the pinned reference source on the same machine at the 1.25 ceiling of
+  ADR-58. Acceptance: `GUARD(workflow)=0` at the final code commit. A failed or
+  inconclusive result blocks this plan; it is not rerun until it passes.
+- Timer claim and fire (per fired timer; `claimAndFireOne` in `Timer.hs`). Adds one
+  `catchSync` frame around the fire action and no statement unless the action throws. The
+  sleep fire action reorders its pure checks and keeps its single `lookupInstance`.
+  Measured by the existing cell `All.durable-tracing.timer-100` (100 claims and fires per
+  sample), paired on one machine: the commit that ends M1 against the commit that ends M2,
+  two pairs in opposite orders. Acceptance: in both pairs the candidate mean is at most
+  1.10 times the baseline mean. If one pair passes and one fails, run a third pair; two
+  failures are a regression and M2 is reworked before it is committed as done. All means
+  and standard deviations are recorded in Outcomes. This cell has no historical budget and
+  this plan adds none (ADR-58).
+- Resume pass (per pass, and per discovered candidate; `resumeWorkflowsOnceUpTo`).
+  Discovery SQL is unchanged. Per candidate, `readStoredWorkflowIdentity` (two scans for
+  `:` and one suffix test) replaces `mkWorkflowIdentity` (two to four `Text.find` scans);
+  no statement is added. A parked row costs one `UPDATE` and afterwards leaves discovery,
+  because `findUnfinishedWorkflowIdsStmt` returns a `suspended` row only with a due
+  `wake_after`; today the same row is returned by every pass for ever, so the pass gets
+  cheaper where it changes at all. Nothing measures a resume pass. Acceptance: the
+  added-statement inventory shows no line in `Resume.hs` outside the `Left problem` arm
+  and the parked arms, and the M1 test's third pass discovers nothing.
+- Collection (per pass; `gcWorkflowsOnce`). `eligibleWorkflowsStmt` gains one regular
+  expression test on rows that already passed the status and cutoff tests; no statement is
+  added, and `deleteWorkflow` issues the statements it issues today. Terminal rows whose id
+  ends in `#<digits>` are never deleted, so every pass reads past them; their number
+  cannot grow on 0.28, which cannot create such an id, and today the same rows fill the
+  batch and stop collection entirely. Nothing measures collection. Acceptance: the two
+  recorded `EXPLAIN` plans use the same scan node and index, and the new test appears
+  only as a `Filter` line.
+- Awakeable signal and cancel, child completion and cancellation, failed-child wake (per
+  wake). A pure `readStoredWorkflowIdentity` replaces `decodeWorkflowIdentity` or
+  `mkWorkflowIdentity`; `parkInstanceTx` runs only on the parked arm, inside the
+  transaction the site already opens. Nothing measures these. Acceptance: the
+  added-statement inventory shows no line in `Awakeable.hs`, `Child.hs`, `Child/Cancel.hs`
+  or `Journal.hs` outside a parked arm.
+- Operator reference resolution (per `keiro-ops` invocation and per `keiro-ops-http`
+  workflow request, including the cached header path). No statement when
+  `mkWorkflowIdentity` accepts the reference; one primary-key lookup when it refuses it,
+  where today the request is refused without touching the store. Nothing measures it.
+  Acceptance: a `keiro-ops` test asserts that resolving an accepted reference does not
+  call `lookupStoredWorkflow` (resolve against an environment whose store cannot be
+  reached and expect `Right`), and the inventory shows the lookup only on the refused arm.
+- Preflight (one-off, on request). Cost and locking are stated in M3. No acceptance
+  threshold; it is not on a worker path.
+- `Keiro.Workflow.Recording`, the Haddock changes, the frozen literal and the rename (M4)
+  touch no stored-data path. `Recording` is a test-support interpreter.
+
+If the inventory shows a statement on a supported branch, or either timing acceptance
+fails, the plan is not complete; changing a threshold or a baseline is not a way to pass.
 
 
 ## Idempotence and Recovery
 
 Every step is additive or a pure code change; there is no migration. `parkInstanceTx` and
 `deadLetterTimer` match only non-terminal rows, so repeating them changes nothing. A
-concurrent wake that flips a parked row to `running` is parked again on the next pass.
+concurrent wake that flips a parked row to `running` is parked again on the next pass;
+during a rolling upgrade a 0.27 worker can cause this repeatedly, and each round
+increments `keiro.workflow.parked`, so finish the rollout before reading that counter as
+a number of workflows.
 The preflight only reads. To undo a park by hand, an operator sets the row back to
 `running`, which a worker of this release parks again; the supported exits are `wf
 cancel` or finishing the workflow on 0.27.0.0 before upgrading. If a milestone's tests
@@ -658,19 +856,25 @@ fail midway, revert that milestone's commit; milestones do not depend on later o
 
 No new library dependency. No prerequisite from another child plan.
 
+Added on 2026-12-09 when the parent MasterPlan gained a ninth child plan,
+`docs/plans/365-prevent-two-workflow-identities-from-sharing-one-journal-stream.md`, which stops two accepted workflow identities from sharing one journal stream
+(migration `0035`, a `stream_share` column, a `WorkflowStreamShared` start refusal, one new
+preflight category). That plan builds on this one: its M3 starts only after this plan's M1 is accepted and stops marked rows in the parked representation defined here, and its M4 adds a category to the preflight after this plan's M3 is accepted. Keep the parked representation, the classifier's entry point and the preflight's category list extensible by one case each, and do not fix the hyphen-boundary collision here; the ADR written in M5 describes it as fixed by that plan, not as a known property.
+
 New or changed in package `keiro`: `Keiro.Workflow.Types` exports
 `StoredIdentityProblem (..)`, `storedIdentityProblem`, `renderStoredIdentityProblem`;
 `Keiro.Workflow.Resume.ResumeSummary` gains `parked :: !Int` and `ResumeLogEvent` has
 `ResumeWorkflowParked` in place of `ResumeRetiredIdentity`;
 `Keiro.Workflow.Instance` exports `StoredWorkflow`, `lookupStoredWorkflow`,
-`cancelParkedWorkflow` and the `JournalRefusedParked` constructor; `Keiro.Timer` behaviour
+`cancelParkedWorkflow` and the `JournalRefusedParked` constructor (also visible through
+the `JournalAppendOutcome (..)` re-export of `Keiro.Workflow`); `Keiro.Timer` behaviour
 changes as in M2; `Keiro.Telemetry` gains `recordWorkflowParked` and
 `recordTimerFireErrors`; `Keiro.ProcessManager.Inspect` exports
 `ReadPositionalProvenance`; new module `Keiro.StoredDataPreflight` exports
 `StoredDataReport` and `runStoredDataPreflight`.
 
 New in package `keiro-ops`: module `Keiro.Ops.Preflight` and the `Preflight` constructor
-of `Keiro.Ops.Command`; `Keiro.Ops.Workflow.validateWorkflowRef` no longer returns
+of `Keiro.Ops.Command` (the sum in module `Keiro.Ops`); `Keiro.Ops.Workflow.validateWorkflowRef` no longer returns
 `invalid_workflow_identity`. `keiro-ops-http` changes only through the command tree.
 
 Consumed by plan 363: the SQL in M3 (kept in `Keiro.StoredDataPreflight` and in

@@ -11,6 +11,18 @@ provenance:
     model: "claude-fable-5-2"
     harness: "claude-code"
     at: 2026-12-10T00:27:36Z
+  reviews:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T01:25:51Z
+      verdict: "comments"
+      note: "Pre-implementation round: claims match the tree; three facts wrong and validator cost unmeasured"
+  revisions:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T01:25:51Z
+      mode: "update"
+      note: "Applied review corrections; added paired check timing as acceptance"
 ---
 
 # Validate every reference and safety rule in reaction processes
@@ -104,6 +116,41 @@ review record `docs/reviews/keiro-0-22-to-0-28-candidate-review.md`.
   generator imports any declared aggregate) and "a dispatch key may be `correlationId`"
   (the generator cannot render it).
 
+Found by the pre-implementation review round on 2026-12-09, reading the tree at `7d410f36`:
+
+- Nothing builds or runs the programs under `keiro-dsl/bench/`. Commit `ab495156`
+  ("test(dsl): retire superseded generated predecessor suites") deleted the three
+  `benchmark` stanzas (`keiro-dsl-codec-bench`, `keiro-dsl-parser-bench`,
+  `process-scaling`) from `keiro-dsl/keiro-dsl.cabal`; `grep -c '^benchmark'
+  keiro-dsl/keiro-dsl.cabal` prints 0, while
+  `git show keiro-dsl-0.27.0.0:keiro-dsl/keiro-dsl.cabal | grep '^benchmark'` prints all
+  three. The sources remain on disk uncompiled. So no harness in the repository measures
+  `keiro-dsl check` on a process, and this plan carries its own paired measurement (see
+  Validation and Acceptance). Restoring the stanzas is not this plan's work; it is reported
+  to the parent MasterPlan.
+- `keiro-dsl/bench/process-scaling/Main.hs` builds its fixture with
+  `if null diagnostics then … else error …`, where `diagnostics` is every diagnostic
+  including warnings, and its source uses `on-duplicate AckOk` on every dispatch. Once M4
+  emits `ProcessBenignInversion` again that program aborts at start-up. It is not compiled
+  today, so no gate would notice; M4 changes the test to errors only.
+- `windowRangeRule` takes an `EffectiveLanguageContract` and is guarded by
+  `enforcesSpecSurfaceClosures` (`Validate.hs`, `windowRangeRule`), which the second
+  decision below says new rules must not use, and `reactionProcessSurfaceRules` is given
+  no contract. The `fireAt` window row therefore calls `windowSecondsBounded` directly and
+  emits `WindowOutOfRange` with `mkErr`.
+- The timer attempt column is not narrower than `Int`: `attempts BIGINT NOT NULL DEFAULT 0`
+  in `keiro-migrations/migrations/0001-keiro-bootstrap.sql`, and `attempts :: !Int` in
+  `keiro/src/Keiro/Timer/Schema.hs`. No upper bound on `max-attempts` is added.
+- The baseline set is 45 `.keiro` files, all under `keiro-dsl/test/fixtures`; `jitsurei`
+  and `blueprints` contain none. In them every `correlate … via` is `idText` (44) or `raw`
+  (3), every fire key is `correlationId`, every `not-mine` is `Retry`, every `on-appended`
+  is `AckOk`, every id field after `<>` is `correlationId`, every dispatch names its
+  process's `target`, and `max-attempts` is 3 or 5, so none of those rows refuses an
+  existing fixture. Reaction sources also exist inline in
+  `keiro-dsl/test/Main.hs`, `keiro-dsl/test/Keiro/Dsl/FrontendProfiles.hs`,
+  `keiro-dsl/test/Keiro/Dsl/TopologySpec.hs` and `keiro-dsl/test/diff-test.sh`; the
+  baseline loop does not see those, the test suite does.
+
 
 ## Decision Log
 
@@ -174,6 +221,26 @@ review record `docs/reviews/keiro-0-22-to-0-28-candidate-review.md`.
   and compiles today, narrow the rule and record it here; do not edit the fixture.
   Rationale: the plan's contract is refusals for wrong sources only.
   Date: 2026-12-10
+
+- Decision: Accept the added validation cost only with a paired before/after measurement
+  of `keiro-dsl check` on a generated process of 128, 512 and 2048 dispatches, at a 1.25
+  ceiling on the median candidate/baseline ratio, and write every rule against a lookup
+  built once per process.
+  Rationale: the owner asked that this initiative cause no performance regression. The
+  change adds work to `check` and `scaffold` by design, on a path no benchmark in the
+  repository compiles any more (see Surprises & Discoveries), so "linear in its clauses"
+  was an unmeasured claim. 1.25 is the ceiling
+  `docs/adr/0058-benchmark-release-gates-require-isolated-fixed-workloads-and-attributed-baselines.md`
+  uses for fixed-workload means; three sizes a factor of four apart show whether the added
+  cost grows faster than the input. The owner may set a different ceiling.
+  Date: 2026-12-09
+
+- Decision: The `fireAt` window row calls `windowSecondsBounded` and `mkErr`, not
+  `windowRangeRule`.
+  Rationale: `windowRangeRule` needs a language contract and is gated by
+  `enforcesSpecSurfaceClosures`, which contradicts the second decision above. The message
+  text should match what `windowRangeRule` produces (`<context> window '<w>' <reason>`).
+  Date: 2026-12-09
 
 
 ## Outcomes & Retrospective
@@ -267,7 +334,9 @@ predecessor process form. Read them with
 reused here: `sagaCategoryError` (why a stream category is illegal), `runtimeTimerStatuses`
 (the five stored timer statuses), `windowRangeRule` (a duration fits the runtime range) and
 `policyConsistency` (a node's `rejected` policy agrees with its dispatches' `on-failed`
-arms; `validateRouter` uses it today). Fourteen `DiagnosticCode` constructors that named the
+arms; `validateRouter` uses it today). `windowRangeRule` is gated on the language contract,
+so this plan calls the function underneath it, `windowSecondsBounded :: Text -> Either Text
+Int`, directly. Fourteen `DiagnosticCode` constructors that named the
 deleted rules are declared and never emitted: `SagaCategoryIllegal`, `ProcessUnresolvedRef`,
 `ProcessFieldBindingUnresolved`, `ProcessKeyFieldUnknown`, `ProcessDispatchKeyUnresolved`,
 `ProcessBindingUnscoped`, `ProcessDispatchIdSupplied`, `ProcessFireAtNotInjected`,
@@ -349,7 +418,7 @@ the one edit described, saved as a file.
 | `on-failed` with `rejected` | `policyConsistency` holds | `PolicyContradiction`; warnings `PolicyDeadLetterUnused`, `AmbiguousFollowsRejectedPolicy` | `policy-contradiction` |
 | `schedule T` / `cancel T` | `T` is a declared timer | `ProcessScheduleUnknownTimer`, `ProcessCancelUnknownTimer` (existing) | existing |
 | `fireAt input.F` | `F` is a `:Time` field of the reacting input | `ProcessFireAtNotInjected` (recode) | `fire-at-not-time` |
-| `fireAt … + W` | `windowRangeRule` accepts `W` | `WindowOutOfRange` | `fire-at-window-overflow` |
+| `fireAt … + W` | `windowSecondsBounded W` is `Right` | `WindowOutOfRange` | `fire-at-window-overflow` |
 | `schedule` bindings | Each name is a typed payload field of the timer | `ProcessFieldBindingUnresolved` | `schedule-binding-unresolved` |
 | | Each value is in input scope; none twice; all typed fields bound | `ProcessBindingUnscoped`, `ProcessBindingDuplicate`, `ProcessSchedulePayloadIncomplete` (existing) | by mutation; existing |
 | `dispatch-id`, `rejected`, `poison` | Fixed by the parser | parse error (existing) | none; mutation asserts a parse failure |
@@ -369,9 +438,10 @@ the one edit described, saved as a file.
 
 Two clauses have no rule on purpose: the text after `on-failed DeadLetter` (documentation
 shared with routers, covered in meaning by `policyConsistency`) and the content of a
-non-empty identity prefix. An upper bound on `max-attempts` is added only if the timer
-table's attempt column is narrower than `Int`; read `keiro/src/Keiro/Timer/Schema.hs` and
-record what you find.
+non-empty identity prefix. No upper bound on `max-attempts` is added: the parser already
+requires the value to fit an `Int`, the runtime field is `attempts :: !Int`
+(`keiro/src/Keiro/Timer/Schema.hs`) and the column is `BIGINT`
+(`keiro-migrations/migrations/0001-keiro-bootstrap.sql`).
 
 ### Milestone 1: file the bug report
 
@@ -400,9 +470,21 @@ result of the existing `checkProcessReaction` call. Resolve aggregates against t
 `spec` value `checkProcessReaction` receives, so a process in a workspace member that
 targets an aggregate of another member behaves as it does today.
 
+Cost discipline, which the measurement in Validation and Acceptance checks. Build the
+lookups once per process in the function's `where` clause and share them between rules:
+a `Map` from name to declared aggregate, a `Map` from command name to field names for the
+saga and the target, a `Map` of the declared inputs and one of the timers. Do not call
+`find` or `elem` over `(.nodes) spec` or over a command list from inside a per-binding or
+per-dispatch comprehension, and find duplicates by sorting (the style of `duplicates` in
+`ProcessReaction.hs`) rather than with `nub` or pairwise comparison. Each rule then costs
+O(log n) per clause and the whole function O(n log n) in the size of the process.
+
 Before adding rules, take the baseline: build the tool and run `check` over every `.keiro`
-file that contains `reactions version` (about forty under `keiro-dsl/test/fixtures`, plus
-any under `jitsurei` and `blueprints`), saving path, exit code and codes. After the
+file that contains `reactions version` (45 under `keiro-dsl/test/fixtures` at `7d410f36`;
+`jitsurei` and `blueprints` have none, and the loop still searches them in case one is
+added), saving path, exit code and codes. In the same step copy the freshly built binary
+aside as the performance baseline and check the three generated sources against it, as
+Concrete Steps shows; it must be the binary from the commit before the first rule. After the
 milestone, the only differences allowed are the new fixtures, the two recoded `hospital-surge`
 fixtures, and added warnings. Any other newly refused file means a rule is too strict for
 what the generator supports: narrow it and record the case in the Decision Log.
@@ -440,6 +522,15 @@ call with the process `rejected` policy and every dispatch found in any arm, inc
 those under `accepted`. Emit the two `ProcessBenignInversion` warnings. Remove the
 now-misleading comment in `validateRouter` or make it true by pointing at the new rule.
 Change the expectation for `hospital-surge-clock.keiro` to `[ProcessFireAtNotInjected]`.
+In `keiro-dsl/bench/process-scaling/Main.hs`, change the fixture test from
+`null diagnostics` to "no diagnostic of severity `Error`": its source spells
+`on-duplicate AckOk` on every dispatch, so with the warning back the program would abort
+at start-up. No cabal stanza compiles that file today (see Surprises & Discoveries), so
+check the edit by reading it; `nix develop -c just extension-policy` still scans the file.
+Tests that assert an empty diagnostic list for a source containing a process (search
+`keiro-dsl/test` for `null diagnostics` and for `` `shouldBe` [] `` beside `validateSpec`
+or `validateService`) need the same change to errors only, or an explicit expected
+warning list; change no assertion about errors.
 Add a test that the starter produces exactly the warnings `ProcessBenignInversion` (twice)
 and no error, and update any stored check report whose warning list changes, naming each
 in the commit message. Acceptance: the test command passes; the baseline differs only by
@@ -530,6 +621,90 @@ Rerun into `after.txt` and `diff "$WORK/baseline.txt" "$WORK/after.txt"`. Files 
 to a workspace are checked through their `.keiro-workspace` manifest if `check` on the
 member alone fails at baseline.
 
+Record the performance baseline once, before the first rule is written, and compare at the
+end of M4. The generator below writes the same shape as
+`keiro-dsl/bench/process-scaling/Main.hs` (one process, `N` dispatches to one target):
+
+```bash
+cp "$DSL" "$WORK/keiro-dsl-baseline"
+git rev-parse HEAD > "$WORK/baseline-commit"
+gen() {
+  n="$1"
+  printf '%s\n' 'language keiro-dsl 6' 'context process-scaling' '' 'id ThingId prefix=thing' '' \
+    'process FanOut' '  name "fan-out"' '  reactions version 1' \
+    '  input Triggered { thingId:ThingId }' '  correlate input.thingId via idText' \
+    '  saga Coordinator category "coordinator"' '  target Target' '  projections [ ]' \
+    '  on Triggered' '    advance Record { thingId }'
+  i=0
+  while [ "$i" -lt "$n" ]; do
+    printf '%s\n' '    dispatch Target@input.thingId Touch { thingId }' \
+      '      on-appended AckOk ; on-duplicate AckOk ; on-failed Retry'
+    i=$((i + 1))
+  done
+  printf '%s\n' \
+    '  dispatch-id strategy=uuidv5 from=(name, correlationId, sourceEventId, targetStreamName, occurrence)' \
+    '  rejected => halt' '  poison => halt' '' \
+    'aggregate Coordinator' '  regs' '  states Open' '  command Record { thingId }' \
+    '  event Recorded = fields(Record)' '  Open -- Record --> emit Recorded ; goto Open' '' \
+    'aggregate Target' '  regs' '  states Open' '  command Touch { thingId }' \
+    '  event Touched = fields(Touch)' '  Open -- Touch --> emit Touched ; goto Open'
+}
+for n in 128 512 2048; do
+  gen "$n" > "$WORK/fanout-$n.keiro"
+  "$WORK/keiro-dsl-baseline" check "$WORK/fanout-$n.keiro" > /dev/null; echo "N=$n baseline exit $?"
+done
+```
+
+All three must exit 0 at baseline. If one does not, correct the generator until it does;
+that is a defect in this step, not a finding. After M4, with the machine otherwise idle
+(no compiler, test suite or benchmark running; the wrapper takes the same workspace lock
+the benchmark guards use), run the paired comparison:
+
+```bash
+cat > "$WORK/pair.py" <<'PY'
+import statistics, subprocess, sys, time
+base, cand, work = sys.argv[1], sys.argv[2], sys.argv[3]
+def run(binary, path):
+    start = time.perf_counter()
+    done = subprocess.run([binary, "check", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if done.returncode != 0:
+        sys.exit(f"{binary} check {path} exited {done.returncode}")
+    return time.perf_counter() - start
+worst = 0.0
+for n in (128, 512, 2048):
+    path = f"{work}/fanout-{n}.keiro"
+    run(base, path); run(cand, path)
+    ratios, b, c = [], [], []
+    for i in range(15):
+        order = (base, cand) if i % 2 == 0 else (cand, base)
+        t = {binary: run(binary, path) for binary in order}
+        b.append(t[base]); c.append(t[cand]); ratios.append(t[cand] / t[base])
+    m = statistics.median(ratios)
+    worst = max(worst, m)
+    print(f"N={n} baseline_median_s={statistics.median(b):.4f} candidate_median_s={statistics.median(c):.4f} median_ratio={m:.3f}")
+print("CHECK_PERF=" + ("PASSED" if worst <= 1.25 else "FAILED"))
+sys.exit(0 if worst <= 1.25 else 1)
+PY
+nix develop -c cabal build keiro-dsl:exe:keiro-dsl
+CAND="$(nix develop -c cabal list-bin keiro-dsl)"
+nix develop -c python3 scripts/release_workflow.py locked -- python3 "$WORK/pair.py" "$WORK/keiro-dsl-baseline" "$CAND" "$WORK"
+```
+
+Expected shape (the numbers are whatever the machine gives; the last line is the result):
+
+```text
+N=128 baseline_median_s=… candidate_median_s=… median_ratio=1.0…
+N=512 baseline_median_s=… candidate_median_s=… median_ratio=1.0…
+N=2048 baseline_median_s=… candidate_median_s=… median_ratio=1.…
+CHECK_PERF=PASSED
+```
+
+Copy the four lines, the baseline commit from `"$WORK/baseline-commit"` and the candidate
+commit into Outcomes & Retrospective. On `FAILED`, or if the ratio rises markedly from 512
+to 2048, a rule is doing a linear search per clause: find it, fix it, rerun. Do not raise
+the ceiling, drop a size or reduce the pair count to pass. If `$WORK` was lost, rebuild
+the baseline binary in a temporary `git worktree` at the commit before the first rule.
+
 Per milestone:
 
 ```bash
@@ -595,9 +770,43 @@ Capability gating is not extended: the new rules do not consult the language con
 Solver exactness is not involved; the symbolic lane is exercised only as part of
 `keiro-dsl:tests`, which needs `z3` from the dev shell.
 
-Performance. The change is in `keiro-dsl check`, a build-time tool. No per-event, per-step
-or per-request runtime path is touched, and no guard in `scripts/bench-regression.sh`
-measures `keiro-dsl`; none is needed. The added work per process is linear in its clauses.
+Performance. No runtime regression is possible from this plan, and one build-time path
+gains work; each is checked as follows.
+
+Runtime paths (per event, per step, per request, per poll): none changes. No file under
+`keiro/`, `keiro-core/`, `keiro-ops/`, `keiro-ops-http/`, `keiro-pgmq/` or
+`keiro-migrations/` is edited, and `Scaffold.hs` is not edited, so the generated process
+manager, timer worker and dispatch code that run per event are byte-identical for every
+accepted source. Evidence: `git diff --stat <commit before M1>..HEAD` lists only
+`keiro-dsl/src/Keiro/Dsl/Validate.hs`, a comment in
+`keiro-dsl/src/Keiro/Dsl/ProcessReaction.hs`, `keiro-dsl/bench/process-scaling/Main.hs`,
+files under `keiro-dsl/test/` and `docs/`, and the two changelogs; and the two corpus gates
+above pass with no generated file modified. The seven guards in
+`scripts/bench-regression.sh` (`producer-identity`, `outbox`, `inbox`, `command`,
+`projection`, `read-model`, `workflow`) measure `keiro` runtime workloads built from
+`keiro/bench`; none of them links `keiro-dsl`, so they neither measure this change nor can
+be moved by it, and this plan does not run them. They run for the whole release in the
+gate owned by
+`docs/plans/364-restore-the-evidence-behind-the-release-gates-before-the-0-28-0-0-tag.md`.
+
+Build-time path (once per `keiro-dsl check`, `scaffold` or other command that validates,
+once per process node): `validateProcess` gains `reactionProcessSurfaceRules`. Nothing in
+the repository measures it: the `process-scaling` program under `keiro-dsl/bench/` timed
+scaffolding, not validation, and has had no cabal stanza since `ab495156`. The acceptance
+is therefore the paired measurement in Concrete Steps: the binary from the commit before
+the first rule against the binary after M4, on the same machine in one session, 15
+alternating pairs of `keiro-dsl check` at 128, 512 and 2048 dispatches, median
+candidate/baseline ratio at most 1.25 at every size, final line `CHECK_PERF=PASSED`. The
+three sizes are the scaling check: a rule that searches a list per clause shows as a ratio
+that grows with `N`. The result lines and both commits are recorded in Outcomes &
+Retrospective. A typical process has under twenty dispatches, where process start-up
+dominates; the large sizes exist to expose growth, not because sources that large are
+expected.
+
+Test-suite time: the mutation block parses and validates the starter about sixty times in
+memory and the fixture list grows by about thirty-five small files. That is not separately
+measured; if `cabal test keiro-dsl:tests` becomes noticeably slower, say so in Surprises &
+Discoveries with the before and after wall times.
 
 The diagnostic codes are a public contract. The acceptance for that is the changelog: every
 recoded case and every new constructor is named under Breaking Changes or New Features in

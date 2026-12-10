@@ -11,6 +11,18 @@ provenance:
     model: "claude-fable-5-2"
     harness: "claude-code"
     at: 2026-12-10T00:27:36Z
+  reviews:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T01:25:51Z
+      verdict: "changes-requested"
+      note: "Pre-implementation round: health split breaks release proof, HTTP/2 Host refusal, outbox guard weak evidence for the fence"
+  revisions:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T01:25:51Z
+      mode: "update"
+      note: "Applied review corrections; release proof moves to /ready; query-plan and paired evidence"
 ---
 
 # Close the remaining HTTP and operator-surface hazards and document the outbox migration lock
@@ -66,9 +78,13 @@ when the `enqueue_seq` column has lost its identity sequence.
 - [ ] Milestone 4 (F27, BUG-5): finalization presents the claim's attempt count; the
   stale-publisher schedule leaves the second publisher's row `sent`; the bug report says
   `fixed`.
-- [ ] Milestone 5 (F26): the three cutover texts name enqueueing transactions, migration
+- [ ] Milestone 5 (F26): the four cutover texts name enqueueing transactions, migration
   `0034` sets a transaction-local `lock_timeout`, and the schema fingerprint includes
   column identity.
+- [ ] Performance evidence (Validation, "Performance"): the finalize and listing plan
+  shapes on the seeded 200,000-row table, the before and after `outbox` guard ratios, and
+  the paired HTTP medians are recorded in Surprises & Discoveries and retained under
+  `keiro/bench/results/outbox-finalize-fence-v1/`.
 
 
 ## Surprises & Discoveries
@@ -106,6 +122,75 @@ Found while drafting, by reading the code at commit `43edc0f6`.
 - F36 is as described. The neighbouring test "expires four blocked deliveries once,
   returns all permits, and recovers health" does not have the race: it joins its request
   threads before probing.
+
+Found in the pre-implementation review round of 2026-12-09, by reading the tree at commit
+`7d410f36`. No build, test or benchmark was run in that round.
+
+- `/health` has consumers this plan did not list. `scripts/release_consumer.py` lines 101
+  to 104 fetch `/keiro/health` from the staged release consumer and require the body to
+  equal `{"status": "ok", "schema_drift": [], "mutations_enabled": False}`; its result is
+  bound into the release readiness proof, and `agents/skills/release/SKILL.md` line 447
+  describes it. After Milestone 2 that request answers `{"status":"ok","mutations_enabled":false}`,
+  so the 0.28.0.0 release cut would fail with "Unexpected consumer health", and loosening
+  the comparison to match would stop the release proof from checking the migrated schema.
+  `jitsurei/ops-http/test/Main.hs` lines 45 to 48 read `schema_drift` from `/health` too.
+  Milestone 2 now moves both to `/ready`. `scripts/inspection-http-poll-client.py` line 22
+  only waits for a 200 from `/health` and needs no change.
+
+- The cutover paragraph exists in four places, not three: `docs/user/migrations.md` lines
+  50 to 54 carry the same "Stop all outbox publishers" text. Milestone 5 said to add a
+  paragraph there; it must replace the existing one.
+
+- The index list in Context and Orientation omitted `keiro_outbox_pending_idx`, a full
+  (not partial) index on `(status, next_attempt_at, created_at)`
+  (`keiro-migrations/expected-schema/native/keiro-v18.txt` line 616). It does not give
+  `enqueue_seq` order, so the listing analysis stands, but the planner can use it to find
+  the rows of one status, and because `status` is an indexed column no finalization was
+  ever a heap-only (HOT) update; the fence does not change that.
+
+- The benchmark evidence named for Milestone 4 is weaker than the plan said.
+  `keiro/bench/ProducerIdentityBench.hs` only enqueues and never finalizes. The `outbox`
+  guard's three rows (`hot-key`, `hot-key-nolatency`, `multi-key` in
+  `keiro/bench/Main.hs`) time `runScenario`: a `TRUNCATE`, seeding 2,000 rows, then a
+  drain in which `simulatedPublish` returns `PublishSucceeded` for every row. So the guard
+  runs `markSentBatchStmt` about 63 times per sample (batches of 32) on a table that never
+  exceeds 2,000 rows, inside an action that also pays the reset, the seeding and, in two
+  rows, a simulated broker sleep. It never runs `markFailedStmt`, `markRejectedStmt` or
+  `markSkippedStmt`, and its ceiling is a 1.25 ratio against a pinned reference source. A
+  slower batch statement could pass it. Validation now adds plan-shape evidence on a large
+  table and a before and after comparison of the guard's own ratios.
+
+- Over HTTP/2 Warp does not put the authority in `requestHeaders`. In
+  `mori://yesodweb/wai` (`wai/warp/Network/Wai/Handler/Warp/HTTP2/Request.hs`) the request
+  is built with `requestHeaderHost = mHost <|> mAuth`, and `:authority` is a pseudo-header
+  that never appears as a `Host` entry. A guard that requires exactly one `Host` entry in
+  `requestHeaders` would answer 421 to every HTTP/2 client that sends only `:authority`
+  (Warp accepts prior-knowledge HTTP/2 on a plain socket). Milestone 1 now falls back to
+  `requestHeaderHost`. Confirm against the Warp version in the build plan when
+  implementing.
+
+- Synthetic WAI requests without `Host` also appear outside the test suites:
+  `scripts/inspection-schema-cost-evidence.hs` line 92 and the retained drivers under
+  `keiro/bench/results/inspection/`. The retained drivers are evidence of past runs and
+  stay as they are; the live script gains the header in Milestone 1.
+
+- `mori://shinzui/pg-migrate` `docs/initial-spec.md` (design goal 6, "Apply transactional
+  SQL and its ledger row atomically", and the "BEGIN … transactionNoRetry" section) says
+  each transactional migration runs in its own transaction with its ledger row. So
+  `set_config('lock_timeout', '5s', true)` in `0034.sql` ends with that migration. Read the
+  runner's code once to confirm before relying on it.
+
+- The `inspection-interference` benchmark in `keiro-ops-http/keiro-ops-http.cabal` is a
+  manual writer-capacity harness behind the `compose-example` flag. No `justfile` recipe
+  or gate runs it, and its clients (`keiro-ops-http/bench/InspectionClients.hs`) request
+  `/keiro/wf/inspect/...`, `/keiro/pm/types` and `/keiro/projection/status`, never
+  `/health`, `outbox list` or `inbox list`. They address `127.0.0.1:<port>`, which the
+  default host list accepts.
+
+- `keiro-migrations/expected-schema/v18/schemas/keiro/tables/keiro_outbox/cols/` has no
+  `enqueue_seq` file: the Codd tree predates `0034`. That belongs to
+  `docs/plans/364-restore-the-evidence-behind-the-release-gates-before-the-0-28-0-0-tag.md`;
+  this plan regenerates only `native/keiro-v18.txt`.
 
 
 ## Decision Log
@@ -198,6 +283,34 @@ Found while drafting, by reading the code at commit `43edc0f6`.
   behind the request. Failing fast makes "stop the writers first" something the migration
   enforces. Five seconds is the owner's to tune.
   Date: 2026-12-10
+
+- Decision: the release consumer's HTTP proof moves from `/keiro/health` to `/keiro/ready`
+  and keeps its exact-body comparison; this plan edits `scripts/release_consumer.py`, its
+  unit test and the sentence in `agents/skills/release/SKILL.md`.
+  Rationale: the proof exists to show that the staged archives serve a schema-verified
+  surface against a freshly migrated database. After the health split only `/ready`
+  verifies the schema. Leaving the script alone breaks the release cut; matching the new
+  liveness body would keep it green while removing what it proves. The change lands with
+  Milestone 2 because that milestone is what breaks it. The MasterPlan gives release-gate
+  scripts to plan 364; this one script is edited here and plan 364 is told.
+  Date: 2026-12-09
+
+- Decision: the host guard reads the authority from the single `Host` entry of
+  `requestHeaders` and, when there is none, from WAI's `requestHeaderHost`.
+  Rationale: Warp fills only `requestHeaderHost` for an HTTP/2 request that carries
+  `:authority`. Without the fallback the guard would refuse every such client. More than
+  one `Host` entry is still refused, and a request with neither is still refused.
+  Date: 2026-12-09
+
+- Decision: "the `outbox` guard passed" is not accepted as the performance evidence for
+  this plan. Acceptance is the per-path table in Validation: plan shapes on a seeded
+  200,000-row table for the finalize and listing statements, the guard's ratios before
+  and after Milestone 4 compared with each other, and paired medians for one HTTP read.
+  Rationale: the owner asked that the initiative cause no performance regression. The
+  guard times a reset, a seeding and a drain on a 2,000-row table against a 1.25 ceiling
+  and runs only the success path, so on its own it cannot show that the changed finalize
+  statements cost the same, and nothing measures the HTTP surface or the listings.
+  Date: 2026-12-09
 
 
 ## Outcomes & Retrospective
@@ -310,7 +423,8 @@ on `(source, enqueue_seq)` for rows whose status is not `sent`, `dead` or `rejec
 `keiro_outbox_claim_order_idx` on `(enqueue_seq)` for `pending` and `failed`;
 `keiro_outbox_head_of_line_idx` on `(source, message_key, enqueue_seq)`;
 `keiro_outbox_source_message_id_key` unique on `(source, message_id)`;
-`keiro_outbox_sent_gc_idx` on `(published_at)` for `sent`; and the primary key. The inbox
+`keiro_outbox_sent_gc_idx` on `(published_at)` for `sent`; `keiro_outbox_pending_idx`, a
+full index on `(status, next_attempt_at, created_at)`; and the primary key. The inbox
 has its primary key `(source, dedupe_key)`, `keiro_inbox_backlog_idx` on `(status)` for
 `processing` and `failed`, and `keiro_inbox_completed_idx`.
 
@@ -361,6 +475,14 @@ with no CORS header, and otherwise calls the inner application. Entries are pars
 `opsApplicationPrepared` fails at mount with `userError` on an entry that does not parse
 or on an empty list, as `newInspectionBudget` does for limits.
 
+`hostGuard` builds the header list it hands to `hostAllowed` like this: if
+`requestHeaders` has one or more `Host` entries, use them as they are (two are refused);
+if it has none and `requestHeaderHost request` is `Just authority`, use the single entry
+`(hHost, authority)`; otherwise refuse. This is for HTTP/2, where Warp puts `:authority`
+in `requestHeaderHost` and adds no `Host` entry (see Surprises & Discoveries). The guard
+must stay pure: it parses one short header per request, takes no permit, and touches no
+pool, `IORef` or clock. That property is what the Performance section relies on.
+
 Change `originAllowed` to take the host list as its first argument and to use the
 fallback only when `hostAllowed` holds. Apply `hostGuard` outermost in three places: in
 `opsApplicationPrepared` outside `corsMiddleware`; in `feedsMiddleware` before the `/ws`
@@ -386,7 +508,12 @@ headers are not trusted. If the proxy forwards the public `Host`, also pass
 Tests, in `keiro-ops-http/test/Main.hs`. First add `Host: localhost` to the `call` helper
 and to each direct `setPath defaultRequest` construction there and in
 `test/Test/ComposeSpec.hs`, `TopologySpec.hs` and `WebSocketSpec.hs` (synthetic WAI
-requests carry no `Host`). Then add, under "HTTP boundary": a unit case for `hostAllowed`
+requests carry no `Host`). Add the same header to the synthetic request in
+`scripts/inspection-schema-cost-evidence.hs`; leave the retained drivers under
+`keiro/bench/results/inspection/` untouched. Add a case for the HTTP/2 form: a request
+with no `Host` entry and `requestHeaderHost = Just "evil.example:9092"` answers 421, and
+one with `requestHeaderHost = Just "localhost:9092"` is served. Then add, under "HTTP
+boundary": a unit case for `hostAllowed`
 (accepts `LOCALHOST`, `localhost:9092`, `127.0.0.1:1`, `[::1]:9092`, and `ops.example`
 only when listed; refuses none, two, `evil.example:9092`, `localhost.`,
 `localhost@evil.example`, and a listed `ops.example:8443` presented on another port); a
@@ -443,6 +570,18 @@ returns `Inspected False health`, the present behaviour and body. Neither word i
 command in `commandParser`. Both remain subject to the request-size cap and the host
 guard.
 
+Move the other readers of `/health` that need the schema answer. In
+`scripts/release_consumer.py`, `health_check` requests `/keiro/ready` instead of
+`/keiro/health` and keeps the exact comparison with
+`{"status": "ok", "schema_drift": [], "mutations_enabled": False}`; the function name,
+the `"health"` key in the proof record and the log line stay, so stored proofs keep their
+shape. Update `scripts/tests/test_release_workflow.py` where it names the path, and the
+sentence "builds and serves `/keiro/health`" in `agents/skills/release/SKILL.md` to say
+`/keiro/ready`. In `jitsurei/ops-http/test/Main.hs` the case that reads `status`,
+`schema_drift` and `mutations_enabled` from `/health` reads them from `/ready`, and gains
+one assertion that `/health` answers 200 with `status` `ok`. Do not weaken either
+comparison to fit the liveness body.
+
 Read the confirmation before admission. Move `readConfirmation` out of the `Inspected`
 action into `dispatch`, after the origin and `mutations_disabled` refusals, wrapped in
 `withInspectionDeadline limits.readDeadlineSeconds`; on expiry answer `408` with code
@@ -471,8 +610,9 @@ was not admitted); and `POST` with `Content-Type: text/plain` answers 415 in the
 state. In `keiro-ops/test/Main.hs` add that the CLI still prints the detail for
 `InternalFailure`.
 
-Acceptance: the two test suites pass, and the repeat loop in Concrete Steps passes 200
-runs.
+Acceptance: the two test suites pass, `nix develop -c python3 -m unittest discover -s
+scripts/tests -p 'test_release_workflow.py'` passes, and the repeat loop in Concrete Steps
+passes 200 runs.
 
 ### Milestone 3: page `outbox list` and `inbox list` in SQL (F23)
 
@@ -532,10 +672,13 @@ honours `after`, each status, destination and their combination, and equals the 
 Haskell filter over `listOutbox` for a mixed fixture; the same for `listInboxPage`. In
 `keiro-ops/test/Main.hs` under "outbox handlers": parse cases for `--after` (accepts `0`
 and `41`, rejects `-1` and `x`); a case that inserts 5,000 rows for one source with
-`generate_series`, runs `outbox list --source s --limit 2 --status pending` and asserts
-two rows and, through `pg_stat_xact_user_tables` or `EXPLAIN (ANALYZE, FORMAT JSON)` of
-the same statement text, that fewer than 100 rows were read; and a paging case that walks
-the source with `--after` and sees every row once.
+`generate_series`, of which the 4,900 with the lowest sequences are `sent` and the last
+100 `pending`, runs `ANALYZE keiro.keiro_outbox` (an unanalyzed table makes the plan
+choice arbitrary), then runs `outbox list --source s --limit 2 --status pending` and
+asserts two rows and, through `pg_stat_xact_user_tables` or `EXPLAIN (ANALYZE, FORMAT
+JSON)` of the same statement text, that fewer than 100 rows were read (with the `sent`
+rows first, only the partial index can meet that bound); and a paging case that walks the
+source with `--after` and sees every row once.
 
 Acceptance: `nix develop -c cabal test keiro:keiro-test --test-show-details=direct
 --test-options='--match "Page"'` and `nix develop -c cabal test keiro-ops:keiro-ops-test
@@ -572,12 +715,25 @@ WHERE o.outbox_id = claim.outbox_id
 `markOutboxFailedTx` no longer runs `readAttemptCountStmt`: the claim carries the count,
 so `shouldDie = claim.attempt >= maxAttempts`; delete that statement. In
 `keiro/src/Keiro/Outbox.hs`, `markProcessedOutcomes` builds claims with `outboxClaim` from
-the batch rows it already holds. Update the Haddocks that describe the status-only guard,
-and `keiro/bench/ProducerIdentityBench.hs` if it finalizes.
+the batch rows it already holds: the `sentIds` and `rejectedRows` fields of its internal
+marks record, filled by `groupMarks` from `row ^. #outboxId`, carry `outboxClaim row`
+instead. The publisher callback keeps its type, `[OutboxRow] -> Eff es [(OutboxId,
+PublishOutcome)]`, so no publisher outside this repository changes. Update the Haddocks
+that describe the status-only guard. No benchmark source calls a finalize function
+(`keiro/bench/ProducerIdentityBench.hs` only enqueues; `keiro/bench/Main.hs` and
+`keiro/retention/Retention/Legs.hs` go through `publishClaimedOutbox`), so none needs an
+edit.
 
 Cost on the publish path, per row: one more `bigint` array element sent and one integer
 comparison on a row already located by primary key; no new statement, index, column or
-write. The failed path sends one statement fewer.
+write. The failed path sends one statement fewer. One thing does change shape: the batch
+statement goes from `outbox_id = ANY($1)` to a join against `unnest`, and the planner
+estimates the two differently. The join must still be a nested loop that probes
+`keiro_outbox_pkey` once per claim, also under a generic plan (hasql prepares the
+statement, and PostgreSQL may switch a prepared statement to a generic plan after five
+executions). Validation, "Performance", says how to show that. If the generic plan scans
+the table instead, keep the statement text and report it in Surprises & Discoveries before
+going further; do not ship it.
 
 Tests in `keiro/test/Main.hs`, a new group "stale publisher": enqueue one row; claim it
 (P1, attempt 1); set `updated_at` an hour back with raw SQL; run `requeueStuckOutbox`;
@@ -600,8 +756,8 @@ that column; an operator replay must not lower it.
 
 Acceptance: `nix develop -c cabal test keiro:keiro-test --test-show-details=direct
 --test-options='--match "stale publisher"'` passes, `nix develop -c just
-bug-reports-validate` and `adr-validate` pass, and the `outbox` benchmark guard does not
-regress (Validation).
+bug-reports-validate` and `adr-validate` pass, and the finalization rows of the
+Performance table in Validation have their evidence.
 
 ### Milestone 5: the migration lock, said and enforced (F26)
 
@@ -609,9 +765,10 @@ At the end the cutover text is correct, the migration fails fast, and identity i
 the schema fingerprint.
 
 Text. The same paragraph appears in the Unreleased section of `CHANGELOG.md`, the
-Unreleased section of `keiro-migrations/CHANGELOG.md`, and the Preconditions of
-`blueprints/keiro-upgrade/migrations/0.27.0.0-to-0.28.0.0.md`. Replace it in all three
-with text that says: migration `0034` takes an exclusive lock on `keiro.keiro_outbox`
+Unreleased section of `keiro-migrations/CHANGELOG.md`, the Preconditions of
+`blueprints/keiro-upgrade/migrations/0.27.0.0-to-0.28.0.0.md`, and the section "Outbox
+enqueue order in 0.28.0.0" of `docs/user/migrations.md`. Replace it in all four with text
+that says: migration `0034` takes an exclusive lock on `keiro.keiro_outbox`
 with its first statement and holds it while it rewrites every retained row and rebuilds
 three indexes; for that whole time every transaction that enqueues an outbox row (command
 handlers, process managers and routers that publish, as well as publishers, the
@@ -637,7 +794,10 @@ the output of `shasum -a 256 keiro-migrations/migrations/0034.sql`. Before relyi
 "transaction-local", confirm in the `mori://shinzui/pg-migrate` source (find it with
 `mori registry show shinzui/pg-migrate --full`) that a transactional migration runs in
 its own transaction; if several run in one, add `SELECT set_config('lock_timeout', '0',
-true);` as the last statement.
+true);` as the last statement. Its `docs/initial-spec.md` says it does (design goal 6 and
+the section on transactional SQL), so expect to need no reset. The timeout bounds only the
+wait for the lock. It does not shorten the time the lock is held, which is the rewrite of
+every retained row plus three index builds and is the same as before this plan.
 
 Fingerprint. In `schemaSnapshotStatement`, append to the column line, after the `not
 null` fragment, `' generated always as identity'` when `a.attidentity = 'a'` and
@@ -658,8 +818,8 @@ keiro.keiro_outbox IN ROW EXCLUSIVE MODE` on a database migrated through `0033`,
 column, and succeeds after the lock is released. The existing case "0034 numbers retained
 rows by timestamp, source position and ID" must still pass.
 
-Add a paragraph on the lock and the timeout to `docs/user/migrations.md` and to the
-migration-lock consequence in ADR-68.
+Add the lock and the timeout to the migration-lock consequence in ADR-68
+(`docs/user/migrations.md` is covered by the text replacement above).
 
 Acceptance: `nix develop -c cabal test keiro-migrations:keiro-migrations-test
 --test-show-details=direct` passes and `git diff --stat
@@ -734,12 +894,135 @@ kill "$(cat /tmp/keiro-ops-http.pid)"
 421
 ```
 
+Performance evidence (Milestones 3 and 4; the acceptance rules are in Validation,
+"Performance"). Run on a quiet machine with no build, test or other benchmark alongside.
+Create the evidence directory `keiro/bench/results/outbox-finalize-fence-v1/` and save
+every output named below into it with a `README.md` that records the machine, the
+PostgreSQL version, the two commits compared and the verdict for each row of the table in
+Validation.
+
+First, before starting Milestone 4, record the guard at the commit this plan starts from,
+and after Milestone 4 record it again. `KEIRO_BENCH_OUTPUT_DIRECTORY` is where
+`scripts/bench_guard.py` writes `result.json`, which holds for each case the candidate
+over reference `ratio` and its `lower` and `upper` bounds:
+
+```bash
+KEIRO_BENCH_OUTPUT_DIRECTORY="$PWD/keiro/bench/results/outbox-finalize-fence-v1/guard-before" \
+  nix develop -c scripts/bench-regression.sh outbox
+# ... implement Milestone 4 ...
+KEIRO_BENCH_OUTPUT_DIRECTORY="$PWD/keiro/bench/results/outbox-finalize-fence-v1/guard-after" \
+  nix develop -c scripts/bench-regression.sh outbox
+```
+
+Second, the plan shapes on a large retained table. Create and migrate a scratch database,
+seed 200,000 outbox rows for one source (190,000 `sent`, then 10,000 `pending`, so the
+terminal rows have the lowest sequences) and 200,000 inbox rows, and analyze. Save this as
+`keiro/bench/results/outbox-finalize-fence-v1/seed.sql`:
+
+```sql
+INSERT INTO keiro.keiro_outbox
+  (outbox_id, message_id, source, destination, event_type, schema_version, content_type,
+   payload_bytes, occurred_at, status, attempt_count, published_at)
+SELECT gen_random_uuid(), 'perf-' || i, 'perf.source', 'perf.events.v1', 'PerfEvent', 1,
+       'application/json', decode(repeat('41', 256), 'hex'), now(),
+       CASE WHEN i <= 190000 THEN 'sent' ELSE 'pending' END,
+       CASE WHEN i <= 190000 THEN 1 ELSE 0 END,
+       CASE WHEN i <= 190000 THEN now() END
+FROM generate_series(1, 200000) AS i;
+INSERT INTO keiro.keiro_inbox (source, dedupe_key, content_type, payload_bytes, status, completed_at)
+SELECT 'perf.source', 'key-' || lpad(i::text, 7, '0'), 'application/json',
+       decode(repeat('41', 256), 'hex'),
+       CASE WHEN i % 2000 = 0 THEN 'failed' ELSE 'completed' END,
+       CASE WHEN i % 2000 = 0 THEN NULL ELSE now() END
+FROM generate_series(1, 200000) AS i;
+ANALYZE keiro.keiro_outbox;
+ANALYZE keiro.keiro_inbox;
+```
+
+and run:
+
+```bash
+nix develop -c bash -c '
+  just postgres-start &&
+  createdb -h "$PWD/db" keiro_perf_362 &&
+  cabal run keiro-migrate -- up --database-url "host=$PWD/db dbname=keiro_perf_362 user=$(whoami)" &&
+  psql -h "$PWD/db" -d keiro_perf_362 -v ON_ERROR_STOP=1 -f keiro/bench/results/outbox-finalize-fence-v1/seed.sql'
+```
+
+If an `INSERT` is refused by a constraint this plan did not anticipate, satisfy the
+constraint in the seed and note the change in the `README.md`; the row counts and the
+status split are what matter. Then, in `psql` against that database, capture the plans.
+For the finalize statements claim 32 rows first, and wrap each `EXPLAIN` of an `UPDATE` in
+a transaction that is rolled back, because `ANALYZE` executes it:
+
+```sql
+SET plan_cache_mode = force_generic_plan;
+
+UPDATE keiro.keiro_outbox SET status = 'publishing', attempt_count = attempt_count + 1
+WHERE outbox_id IN (SELECT outbox_id FROM keiro.keiro_outbox
+                    WHERE status = 'pending' ORDER BY enqueue_seq LIMIT 32);
+
+-- old batch statement
+PREPARE old_batch(uuid[], timestamptz) AS
+  UPDATE keiro.keiro_outbox
+  SET status = 'sent', published_at = $2, last_error = NULL, updated_at = $2
+  WHERE outbox_id = ANY($1) AND status = 'publishing';
+-- new batch statement: paste the text of markSentBatchStmt as implemented
+PREPARE new_batch(uuid[], bigint[], timestamptz) AS
+  UPDATE keiro.keiro_outbox AS o
+  SET status = 'sent', published_at = $3, last_error = NULL, updated_at = $3
+  FROM unnest($1::uuid[], $2::bigint[]) AS claim(outbox_id, attempt_count)
+  WHERE o.outbox_id = claim.outbox_id
+    AND o.attempt_count = claim.attempt_count
+    AND o.status = 'publishing';
+
+SELECT array_agg(outbox_id) AS ids, array_agg(attempt_count) AS attempts
+FROM keiro.keiro_outbox WHERE status = 'publishing' \gset
+
+BEGIN; EXPLAIN (ANALYZE, BUFFERS) EXECUTE old_batch(:'ids', now()); ROLLBACK;
+BEGIN; EXPLAIN (ANALYZE, BUFFERS) EXECUTE new_batch(:'ids', :'attempts', now()); ROLLBACK;
+```
+
+Do the same for one single-row statement, old text against new text (`markSentStmt` is
+enough; the others differ only in the `SET` list). For the listings, `EXPLAIN (ANALYZE,
+BUFFERS)` the old statement text (`listOutboxStmt`, `listBySourceStmt`) and the new page
+statement for these cases with `LIMIT 100`: outbox with status `pending`, with status
+`sent`, and with no status; inbox with no status, with status `completed`, and with status
+`failed`; and one outbox and one inbox case with `after` set to a value in the middle of
+the source. Save each plan. Drop the scratch database afterwards with
+`dropdb -h "$PWD/db" keiro_perf_362`.
+
+Third, the paired HTTP medians (Milestones 1 and 2). Build `keiro-ops-http` at the commit
+this plan starts from and at the candidate, and for each start it against the migrated
+development database as in the manual check above, saving its process id. Against each
+running server, time 2,000 sequential `GET /wf/list` requests on one kept-alive
+connection and print the median:
+
+```bash
+python3 - <<'PY'
+import http.client, statistics, time
+c = http.client.HTTPConnection("127.0.0.1", 9092, timeout=10)
+samples = []
+for _ in range(2200):
+    started = time.perf_counter()
+    c.request("GET", "/wf/list")
+    r = c.getresponse(); r.read()
+    assert r.status == 200, r.status
+    samples.append(time.perf_counter() - started)
+print("median_us", round(statistics.median(samples[200:]) * 1e6, 1))
+PY
+```
+
+Run it in the order base, candidate, candidate, base, and save the four medians.
+
 Final gate, before marking the plan complete:
 
 ```bash
 nix develop -c just verify
-nix develop -c scripts/bench-regression.sh outbox
 ```
+
+The `outbox` guard's "after" run above is the guard run for this plan; run it again only
+if a commit after it changed `keiro/src/Keiro/Outbox/` or `keiro/src/Keiro/Outbox.hs`.
 
 
 ## Validation and Acceptance
@@ -751,8 +1034,9 @@ request with `Host: localhost:<port>` and `Origin: http://localhost:<port>` stil
 a confirmed mutation. F24: no response body in the new tests contains the injected secret
 text, and the server's standard error does. F25: `/health` is 200 with all permits held.
 F36: 200 passes under load. F23: the 5,000-row case reads fewer than 100 rows. F27: the
-stale-publisher cases fail before and pass after. F26: the three texts name enqueueing
-transactions; the lock-timeout and dropped-identity cases pass.
+stale-publisher cases fail before and pass after. F26: the four texts name enqueueing
+transactions; the lock-timeout and dropped-identity cases pass. Release proof:
+`scripts/release_consumer.py` requests `/keiro/ready` and still compares the whole body.
 
 Guarantees this plan must not weaken, and the evidence for each:
 
@@ -785,17 +1069,72 @@ agreement" case in `keiro-ops-http/test/Main.hs` must pass. Changed on purpose a
 as breaking: inbox row order, `/health`'s body, and the status code and body of
 database-failure responses.
 
-Performance. The per-row publish path is touched by Milestone 4. The `outbox` guard in
-`scripts/bench-regression.sh` (run as `nix develop -c scripts/bench-regression.sh
-outbox`; it compares against a recorded reference with a 1.25 ceiling) measures claim and
-finalize and must report `GUARD(outbox)=0`. REV-21 notes that this guard truncates the
-table before each scenario, so it does not measure a large retained population; the fence
-adds no population-dependent work, since it compares a column of a row already fetched by
-primary key. Milestones 1 and 2 touch the per-request inspection path only: no guard in
-`scripts/bench-regression.sh` measures HTTP inspection, and the change is one header
-comparison per request and one fewer schema check per `/health`. Milestone 3 changes an
-operator read; no guard measures it and the 5,000-row test is its evidence. No command,
-step, event or enqueue path gains a statement, an index or a column.
+Performance. The requirement is no regression on any path this plan changes. No command,
+step, event, enqueue or claim path changes: the claim statement, the enqueue statements,
+every index and every column are as they were, and no migration adds work to a writer.
+The changed paths, how often each runs, what measures it, and what must be shown:
+
+Outbox finalization on success (`markSentBatchStmt`, once per published batch; Milestone
+4). Change: a second array parameter and a join against `unnest` in place of `= ANY`.
+Measured by the `outbox` guard (`hot-key`, `hot-key-nolatency`, `multi-key`) and exercised
+by the `tracing` publish cells, but only on a table of at most 2,000 rows inside an action
+that also truncates and seeds, against a 1.25 ceiling. Required: (a) `GUARD(outbox)=0`
+after Milestone 4; (b) for each of the three cases the "after" `ratio` in `result.json`
+is at most the "before" `ratio` times 1.05, or the two runs' `lower` to `upper` intervals
+overlap; if neither holds, repeat both runs once and require it of the repeat; (c) on the
+200,000-row table under `plan_cache_mode = force_generic_plan`, the new statement's plan
+probes `keiro_outbox_pkey` (an index scan inside a nested loop), contains no sequential
+scan of `keiro_outbox`, and reports shared buffers read plus hit of at most 1.1 times the
+old statement's.
+
+Outbox finalization on failure, rejection and skip (`markFailedStmt`, `markRejectedStmt`,
+`markSkippedStmt`, and `markSentStmt` for direct callers; once per row on those
+outcomes). Change: one more equality on a row found by primary key; the failed path loses
+its `readAttemptCountStmt` round trip. No guard runs these. Required: the single-row
+old and new plans on the 200,000-row table are both an index scan on `keiro_outbox_pkey`
+with equal buffer counts, and `grep -n readAttemptCountStmt keiro/src` prints nothing.
+
+`outbox list` and `inbox list` (once per operator invocation or HTTP request; Milestone
+3). Change: one bounded page in SQL in place of loading the source. No guard measures
+them. Required, from the plans on the 200,000-row table: outbox with status `pending`
+uses `keiro_outbox_source_order_idx` and reads fewer than 1,000 buffers; inbox with no
+status and with `completed` uses `keiro_inbox_pkey` and reads fewer than 1,000 buffers;
+every new case, including outbox `sent`, outbox with no status and inbox `failed`, reads
+no more buffers than the old statement for the same source and returns at most `limit`
+rows (the old statements return and decode all 200,000). A case that reads more buffers
+than its old statement is a regression: stop and record it. Inbox row order changes on
+purpose, which is a behaviour change and not a cost.
+
+Every HTTP request (the host guard, Milestone 1; up to three guards on a composed mount).
+Change: one parse of a short header per guard, pure, no permit, no SQL. `GET /health`
+(per probe; Milestone 2) drops from a permit plus a schema-verification query to neither.
+`GET /ready` costs what `/health` cost. Mutations read at most 1 KiB of body before
+admission instead of after it. Schema verification itself gains one `CASE` on
+`pg_attribute.attidentity` in a query that already scans that catalog (Milestone 5); it
+runs once per inspected request, as today. No guard in `scripts/bench-regression.sh`
+measures the HTTP surface, the `inspection-interference` benchmark is manual and requests
+none of the changed routes, and
+`docs/adr/0040-inspection-surfaces-are-a-bounded-exception-to-the-no-ui-stance.md` sets
+no percentage target for inspection latency; its requirement is that inspection adds no
+cost to writers, which holds because this plan adds no index, column or writer statement.
+Required: the counting-seam cases show that a refused host and `/health` run no
+verification; and of the four `GET /wf/list` medians, the mean of the two candidate
+medians is at most the mean of the two base medians times 1.05, or the candidate medians
+fall inside the spread of the base medians.
+
+One accepted cost, stated so it is not mistaken for a regression later: because the
+confirmation body is read before admission, the number of mutation requests that can be
+reading a body at once is no longer capped at the permit count. Each is bounded by 1 KiB
+and `readDeadlineSeconds`, holds no database connection, and is reached only after the
+host, origin and `mutations_disabled` checks. A failure storm also writes one line of at
+most 4,096 characters to standard error per failed request.
+
+Migration `0034` (one-off). The `set_config` line adds no work. The time the table lock
+is held is unchanged; only the wait for it is bounded.
+
+Record each "Required" result, with the numbers, in Surprises & Discoveries and in
+`keiro/bench/results/outbox-finalize-fence-v1/README.md`. The plan is not complete while
+any row lacks its evidence. A passing release gate alone is not that evidence.
 
 Not required, proposals only: a structured logging hook for `keiro-ops-http`; an
 "any host" switch; an index for terminal-status listings; pinning the listening port in
@@ -862,7 +1201,10 @@ policy and its proxy and wildcard-bind guidance, `/health` and `/ready`, the err
 the "Health shares admission" paragraph); `docs/guides/compose-runtime-inspection-surfaces.md`
 (`ComposeConfig`, `/keiro/ready`); `docs/user/outbox.md` and `docs/user/inbox.md`
 (`--after`, which filters are index-served, the claim fence); `docs/user/api-reference.md`
-(the new and changed exports); `docs/user/migrations.md` (the `0034` lock). ADRs: amend
+(the new and changed exports); `docs/user/migrations.md` (the `0034` lock);
+`agents/skills/release/SKILL.md` (the consumer proof reads `/keiro/ready`). Scripts:
+`scripts/release_consumer.py` and `scripts/tests/test_release_workflow.py` (the path),
+`scripts/inspection-schema-cost-evidence.hs` (the `Host` header). ADRs: amend
 `docs/adr/0053-the-http-operational-surface-is-a-transport-over-the-ops-command-tree.md`
 (Host allow-list before the origin rule, liveness outside admission, confirmation read
 before admission, fixed failure bodies, and the replaced sentence about `/health` sharing

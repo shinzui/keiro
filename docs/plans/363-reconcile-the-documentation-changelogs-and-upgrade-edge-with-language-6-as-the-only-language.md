@@ -11,6 +11,23 @@ provenance:
     model: "claude-fable-5-2"
     harness: "claude-code"
     at: 2026-12-10T00:27:36Z
+  reviews:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T01:25:51Z
+      verdict: "comments"
+      note: "Pre-implementation round: inventories match; command and gate-wiring defects"
+  revisions:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T01:25:51Z
+      mode: "update"
+      note: "Applied review corrections; checker cannot mask rejections; cost statements required"
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T03:15:36Z
+      mode: "update"
+      note: "Added dependency on new child plan 365 (EP-9)"
 ---
 
 # Reconcile the documentation, changelogs and upgrade edge with Language 6 as the only language
@@ -45,7 +62,8 @@ language with a checked example, instead of indexing what Language 6 added to La
   predecessor source still executes, says positional managers retire, or quotes 0.22.0.0 as
   the current release; the M1 greps print nothing and the documentation gate passes.
 - [ ] M2 Examples: `scripts/check-doc-keiro-examples.py` exists with its unit test, every
-  fenced `keiro` block is complete or marked, and the script reports `0 failed`.
+  fenced `keiro` block is complete or marked, and the script reports `0 failed`, with its block
+  count and elapsed time recorded in Surprises.
 - [ ] M3 Removed APIs: no user page or guide presents an export removed since the
   `keiro-0.27.0.0` tag; the M3 grep prints nothing.
 - [ ] M4 Reference: `docs/user/keiro-dsl-reference.md` describes Language 6 directly, with a
@@ -55,7 +73,9 @@ language with a checked example, instead of indexing what Language 6 added to La
   MasterPlan 45 and `docs/backlog.md` agree with the code; `bug-reports-validate` passes.
 - [ ] M6 Final reconciliation (blocked until plans 357, 358, 361 and 362 are Complete): each
   Unreleased changelog section names every removed, changed and added export under the four
-  headings, and the edge and migration guide carry the preflight and operator actions.
+  headings, the edge and migration guide carry the preflight and operator actions with
+  their operational cost as plans 361 and 362 state it, and the performance-wording check
+  has been worked through.
 
 
 ## Surprises & Discoveries
@@ -89,6 +109,45 @@ by `git diff keiro-0.27.0.0..HEAD`. None reverses a REV-21 finding; each changes
   did not exist yet. M6 reads them from that plan when it is Complete.
 - Plan 345 (path in inventory 7) leaves "Release" unchecked, but `discriminator from
   envelope` is in the `## 0.26.0.0` section of `keiro-dsl/CHANGELOG.md` (line 131).
+
+Found by the pre-implementation review round on 2026-12-09, at commit `7d410f36` (no file
+this plan names changed between `43edc0f6` and that commit). The inventories were
+spot-checked against the tree and matched except as follows.
+
+- Only one of the two message strings has an assertion. `keiro-dsl/test/Main.hs:5083`
+  asserts the text of the message built at `Validate.hs` 1120. `grep -rn 'nominal leaves
+  require' keiro-dsl jitsurei` finds only `Validate.hs:1413`, so the second message has no
+  assertion to update. M1 and Validation said "two assertions".
+- The M3 grep alternative `WorkflowId \(` also matches `mkWorkflowId (`, the replacement M3
+  itself prescribes for `docs/guides/durable-workflows.md:159`, so the grep as drafted
+  could not print nothing after a correct edit. No page uses `mkWorkflowId (` today
+  (`grep -rnE 'mkWorkflow(Id|Name) \(' README.md docs/user docs/guides` prints nothing).
+  The pattern now requires a non-letter before `WorkflowId`.
+- `keiro-dsl/test/conformance-baseline.json` has 16 `"reason"` strings that begin
+  "candidate Language 6 …" (`grep -c -i candidate` prints 16). The file is outside the M1
+  greps and inventory 1. Plan 364 (M2) edits the same file's `primaryLanguageVersions`, so
+  the reasons are listed in inventory 1 with a coordination rule.
+- This plan contradicted itself about where the example script may run: Validation proposed
+  `release-static`, Interfaces said "not in `release-static`". `justfile` lines 17-28 show
+  why Interfaces is right: `release-static` runs before compilation ("need no build") and
+  `user-documentation-validate` is one of its dependencies. Plan 364 (M8, lines 523-524)
+  currently says to add the script to the `user-documentation-validate` recipe, which
+  would put a step needing a built executable into the no-build stage. Plan 364 must
+  choose a post-build recipe; this plan now states the constraint consistently.
+- No gate discovers the new unit test. `release-static` runs `unittest discover` only with
+  the patterns `test_release*.py` and `test_bench_guard.py` (`justfile` 30-31), so
+  `scripts/tests/test_doc_keiro_examples.py` runs only when invoked by hand until plan 364
+  adds a line for it.
+- The note above that plan 361 was an unfilled skeleton is out of date: its M3 now defines
+  `runStoredDataPreflight`, numbered SQL statements whose comments state their cost (for
+  example "One-off sequential scan of keiro_workflows; no index can serve a text-shape
+  test"), and a read-only `keiro-ops` command. M6 still reads them when plan 361 is
+  Complete, because implementation may change them.
+- No sentence about performance exists today in any Unreleased changelog section, the edge
+  or the migration guide (a grep for perform, faster, slower, overhead, bench, latency and
+  throughput prints nothing), so the M6 performance-wording check starts clean.
+- The per-block cost of the example check was not measured in the review round: no built
+  `keiro-dsl` executable was available without a build, so M2 measures it.
 
 
 ## Decision Log
@@ -145,6 +204,33 @@ by `git diff keiro-0.27.0.0..HEAD`. None reverses a REV-21 finding; each changes
   Rationale: it indexes 47 plans audited on 2026-09-15 for the release after 0.16.0.0; an
   honest header costs one edit, a re-audit is a project.
   Date: 2026-12-10
+
+
+- Decision: The example check has a stated cost and no silent skips. The script runs one
+  `keiro-dsl` process per runnable block, prints the block counts and the elapsed seconds,
+  treats malformed markers as failures, and with `--max-clause N` fails when more than N
+  blocks are marked `clause`. M2 records the measured count and time; plan 364 uses them
+  to place the script after the Haskell build.
+  Rationale: the owner asked in the 2026-12-09 review round that the initiative cause no
+  performance regression; for this plan the only added cost is gate time. A `clause` block
+  is the one class the script does not execute, so it is the one place a rejected example
+  could hide.
+  Date: 2026-12-09
+- Decision: No performance statement is written into a page, changelog or the edge without
+  naming its evidence, and the edge states the operational cost of the preflight and of
+  migration `0034` in the words of plans 361 and 362.
+  Rationale: same owner request. A changelog line such as "no overhead" that no guard
+  measures is an unsupported claim of the kind REV-21 F34 records for gates. The guards in
+  `scripts/bench-regression.sh` are `producer-identity`, `outbox`, `inbox`, `command`,
+  `projection`, `read-model` and `workflow`; none measures `keiro-dsl`, HTTP inspection,
+  resume discovery, collection or timers.
+  Date: 2026-12-09
+- Decision: Update one test assertion, not two, for the reworded diagnostics, and reword
+  the 16 `reason` strings in `keiro-dsl/test/conformance-baseline.json` in whichever of
+  this plan and plan 364 edits that file second.
+  Rationale: see the 2026-12-09 entries in Surprises. Two plans rewriting one JSON file in
+  parallel is a merge conflict with no benefit.
+  Date: 2026-12-09
 
 
 ## Outcomes & Retrospective
@@ -270,7 +356,12 @@ Regenerate with the M1 grep before editing; line numbers are at commit `43edc0f6
   `Parser/Aggregate.hs` 272 and `Parser/ProjectionCatalog.hs` 157 (dead branches, plan 359)
   and the `-Wno-deprecations` comment at `keiro-dsl.cabal` 78-82 (F15, plan 360). "candidate
   language" in `Diff.hs` 1856 and `DiffReport.hs` 287 means the language of the revision
-  being compared and stays.
+  being compared and stays. Test data: the 16 `"reason"` strings in
+  `keiro-dsl/test/conformance-baseline.json` that begin "candidate Language 6". Whether a
+  gate compares them with other text was not established in the review round. Drop the
+  word "candidate" in M1 if plan 364's M2 has not started editing the file, otherwise
+  after it lands, and confirm with `nix develop -c just conformance-corpus-policy`. If
+  that gate fails on the reworded reasons, revert them and record why in Surprises.
 - Stays (correct or historical): `docs/user/keiro-dsl-cli.md` 104,
   `keiro-dsl-reference.md` 51-53, `keiro-dsl-validation-and-evolution.md` 53-55,
   `keiro-dsl-workspaces-and-generated-code.md` 152-154, `keiro-dsl-service-topology.md` 70,
@@ -445,7 +536,9 @@ them and update the seven inbound links (`keiro-dsl-reference.md` 46-47,
 `mapped-consumer-adoption.md` 131 and 151, `keiro-dsl-types-and-mappings.md` 564 and 640,
 `docs/guides/checked-mapping-adoption.md` 193). Apply the version decision to inventory 4.
 In `keiro-dsl/src` change the listed comments and the two message strings (drop the word
-"candidate"), and update the two assertions on those strings in `keiro-dsl/test/Main.hs`.
+"candidate"), and update the one assertion on those strings, at `keiro-dsl/test/Main.hs`
+5083 (the message built at `Validate.hs` 1120; the message at 1413 has no assertion). Also
+change the two cabal comments, which no grep below covers; read them after editing.
 
 OKF duties for every edited page under `docs/user` or `docs/guides`: keep `docId`, `type` and
 `generated`; set `timestamp` to the UTC time of the edit; if `title` or `description` changes
@@ -472,7 +565,12 @@ by the line above the fence. With no marker the block must begin (after comments
 -->` it is part of a declaration and is counted, not run. With `<!-- keiro-example: rejected
 CODE -->` `check` must exit non-zero and print `CODE`. The script prints one line per
 failure as `path:line: <first diagnostic line>`, then `N blocks: a complete, b fragment, c
-clause, d rejected, F failed`, and exits 1 when F is not 0. With `--require-top-level FILE`
+clause, d rejected, F failed`, then `elapsed: S.S s (P processes)`, and exits 1 when F is
+not 0. It starts one `keiro-dsl` process per complete, fragment and rejected block and none
+per clause block, sequentially, so its cost is linear in the number of runnable blocks. A
+marker it does not recognise, a marker not followed by a `keiro` fence, and a fence that is
+never closed are failures, not skips; `--max-clause N` makes more than N clause blocks a
+failure. With `--require-top-level FILE`
 it also asks the parser for its top-level keywords (it parses a `new aggregate` starter with
 the word `zzz` appended and reads the `expecting` list of the parse error, which today names
 23 keywords; if plan 358 changes that message, read the list from a constant in the script
@@ -480,7 +578,10 @@ that a unit test compares with the error text) and fails unless FILE holds a pas
 each keyword other than `language`. Add `scripts/tests/test_doc_keiro_examples.py` with a
 stub binary and fixtures under `scripts/tests/fixtures/doc-keiro-examples/`: a passing
 complete block, an unmarked block without a preamble (fails), a fragment, a clause, a
-rejected block whose code matches, one whose code differs (fails), and an indented fence.
+rejected block whose code matches, one whose code differs (fails), an indented fence, an
+unknown marker (fails), a marker with no fence after it (fails), an unclosed fence (fails)
+and a file over `--max-clause` (fails). The test also asserts that the stub was started
+once per runnable block and never for a clause block.
 
 Then fix the documentation. Retag the 17 `text` fences in `NOTATION.md` that hold `.keiro`
 source as `keiro` (lines 770 and 789 are a CLI synopsis and a workspace manifest and stay
@@ -493,10 +594,19 @@ at `NOTATION.md` 435-437 and correct 806-807. Rewrite `NOTATION.md` 510 in the m
 `order_summary`) or mark them `fragment`. Mark the remaining clause-level blocks. Prefer
 making an example complete over marking it.
 
+Record in Surprises the summary line and the `elapsed` line of the final run (expect about
+84 blocks after the retag, 67 plus 17, before M4 adds roughly 22 reference examples), and
+put `--max-clause` with the final clause count in the invocation reported to plan 364, so
+a later edit cannot turn a failing example into an unexecuted clause without changing that
+number. If the elapsed time exceeds 60 seconds, say so in that report: the comment above
+`release-static` in `justfile` says its checks "take under a minute".
+
 Acceptance: the script prints `0 failed`; the unit test passes; the documentation gate
 passes (which also shows OKF accepts the HTML comments; if it does not, switch to a manifest
 `scripts/doc-keiro-examples.markers` keyed by file and block ordinal and record the change).
-Report the script path and invocation to plan 364 through the MasterPlan's Surprises.
+Report the script path, the invocation, the block counts, the elapsed time and the name of
+the unit test (which no gate discovers today) to plan 364 through the MasterPlan's
+Surprises.
 
 ### M3: removed APIs
 
@@ -586,10 +696,34 @@ part in the migration guide, recast its opening in the past tense, and mark the
 `--deny DeprecatedLanguageVersion` command as a 0.27.0.0 command. Link the known-issues
 section. If M4 documented an order restriction, replace it now and rerun the M2 script.
 
+Operational cost and performance wording. The edge and the guide tell an operator what the
+upgrade costs to run, taken from the two plans that define it and from nowhere else. For
+the preflight, copy from plan 361 what each statement scans (its SQL comments say, for
+example, that the workflow-identity statement is a one-off sequential scan of
+`keiro.keiro_workflows` that no index can serve) and that the command is read-only. For
+migration `0034`, copy from plan 362 that it takes an exclusive lock on
+`keiro.keiro_outbox`, holds it while every retained row is rewritten and three indexes are
+rebuilt, that every transaction that enqueues waits for that time, that `keiro-ops outbox
+gc-sent --force` beforehand shrinks the table, and that the migration waits at most five
+seconds for the lock and then fails with `55P03` having changed nothing. Do not add a
+duration, row rate or size threshold that neither plan measured; where an operator needs
+one and it does not exist, write that it must be measured on a copy of their data and
+record the gap in Outcomes. Then apply one rule to every Unreleased section, the edge, the
+guide and the pages edited in M1 to M4: a sentence that says a path is faster, slower,
+unchanged in cost, cheap, bounded or free of overhead either names the guard in
+`scripts/bench-regression.sh` or the retained measurement that shows it, or is reworded to
+say what the code does (for example "adds no statement on the supported branch") with no
+claim about time. A code plan's changelog entry that makes such a claim without evidence
+is reworded here and the change reported in the MasterPlan's Surprises.
+
 Acceptance: for every name in the regenerated removed and added lists, `grep -c` in the
 package's Unreleased section is at least 1; no bullet in any Unreleased section precedes a
 heading; every statement in the edge's Preflight section appears verbatim in plan 361; the
-M1 greps, the M2 script and all three documentation gates pass again.
+edge names the scan each preflight statement performs and the lock, wait bound and failure
+code of migration `0034`, each traceable to a sentence in plan 361 or 362; every line the
+M6 performance-wording check prints has been read and either cites its evidence or was
+reworded, with the surviving lines listed in Outcomes; the M1 greps, the M2 script and all
+three documentation gates pass again.
 
 
 ## Concrete Steps
@@ -640,6 +774,7 @@ before `NOTATION.md` is retagged, and 36 of them fail when run unmarked):
 
 ```text
 N blocks: a complete, b fragment, c clause, d rejected, 0 failed
+elapsed: S.S s (P processes)
 ```
 
 M3 and M6 removed-export derivation, per package (shown for `keiro`); compare the export
@@ -654,13 +789,23 @@ nix develop -c git diff keiro-0.27.0.0..HEAD -- keiro/src | grep -E "^[-+][a-z][
 M3 grep, with the names of inventory 3 (extend with any newly removed name):
 
 ```bash
-nix develop -c grep -rnE 'Awakeable\.Compatibility|unmanagedReadModel|startRebuild|finishRebuild|abandonRebuild|Legacy Rebuild Lifecycle|WorkflowId \(|runQueryWith\b|recordProjectionLag|mintIntegrationEvent|keiro\.projection\.lag' \
+nix develop -c grep -rnE 'Awakeable\.Compatibility|unmanagedReadModel|startRebuild|finishRebuild|abandonRebuild|Legacy Rebuild Lifecycle|(^|[^A-Za-z])WorkflowId \(|runQueryWith\b|recordProjectionLag|mintIntegrationEvent|keiro\.projection\.lag' \
   README.md docs/user docs/guides agents/skills/keiro-dsl-authoring \
   | grep -vE '/log\.md:|migrating-keiro-pre-1\.0-compatibility\.md:|read-models-and-projections\.md:10[0-9][0-9]:'
 ```
 
 The last exclusion keeps the "former default to current freshness" translation table, which
 names old constructors on purpose; tighten it to that table's lines after editing.
+
+M6 performance-wording check. It prints sentences for a person to read against the rule in
+M6; it is a worklist, not a pass or fail. At `7d410f36` it prints nothing.
+
+```bash
+nix develop -c grep -nEi 'perform|faster|slower|overhead|bench|latency|throughput|cheap|no cost' \
+  blueprints/keiro-upgrade/migrations/0.27.0.0-to-0.28.0.0.md \
+  docs/guides/migrating-keiro-pre-1.0-compatibility.md
+nix develop -c bash -c 'for f in CHANGELOG.md keiro*/CHANGELOG.md; do awk -v f="$f" "/^## \[Unreleased\]/{u=1;next} /^## /{u=0} u&&tolower(\$0)~/perform|faster|slower|overhead|bench|latency|throughput|cheap|no cost/{print f\":\"NR\": \"\$0}" "$f"; done'
+```
 
 M6 heading check (prints the first offending line of each file, or nothing):
 
@@ -694,13 +839,39 @@ by `nix develop -c just conformance-corpus-policy` and `nix develop -c just
 generated-name-policy`, both inside `just verify`. Capability gating, solver exactness, fold
 identity, wire bytes, snapshot admission and the replay and identity vectors are untouched;
 `just verify` running the unchanged suites is the evidence, and no assertion other than the
-two message strings may be edited to make it pass. No per-event, per-step or per-request
-path is touched, so no guard in `scripts/bench-regression.sh` measures this change and none
-needs to run for it. The JSON check report keeps its schema; consumers that match on message
+one assertion on a reworded message (`keiro-dsl/test/Main.hs` 5083) may be edited to make
+it pass. The example script cannot hide a rejection by skipping: unknown markers, orphan
+markers and unclosed fences fail, `rejected` blocks must fail with the named code, and
+`clause` blocks, the only class not executed, are counted and capped by `--max-clause`.
+The JSON check report keeps its schema; consumers that match on message
 text rather than code see the two changed strings, which M6 records under `keiro-dsl` "Other
 Changes".
 
-Proposed, not required: plan 364 wiring the example script into `release-static`; renaming
+Performance. Required acceptance, in four checkable parts.
+
+1. No runtime path changes. `git diff --stat <commit before M1>..HEAD -- keiro keiro-core
+   keiro-ops keiro-ops-http keiro-pgmq keiro-migrations keiro-test-support`, restricted to
+   this plan's commits, lists only `CHANGELOG.md` files, and for `keiro-dsl/src` only the
+   files of inventory 1, with comment and string-literal lines changed. No per-event,
+   per-step, per-request or per-generation path is touched, so no guard in
+   `scripts/bench-regression.sh` (`producer-identity`, `outbox`, `inbox`, `command`,
+   `projection`, `read-model`, `workflow`) measures this plan and none is run for it. The
+   Phase 1 release gate that plan 364 runs at the commit to be tagged covers the tree as a
+   whole.
+2. Gate time. The final run of the example script prints its `elapsed` line, the process
+   count equals the count of runnable blocks, and both are recorded in Surprises and
+   handed to plan 364. The script is not added to `release-static` or to a recipe it
+   depends on (`user-documentation-validate` is one), because it needs a built executable
+   and that stage runs before compilation.
+3. Operational cost is stated, not invented. The edge names what each preflight statement
+   scans and the lock, wait bound and failure code of migration `0034`, each traceable to
+   plan 361 or plan 362, and contains no duration or size figure absent from those plans.
+4. No unsupported claim. Every line printed by the M6 performance-wording check cites a
+   guard or a retained measurement, or was reworded to describe the code without a claim
+   about time.
+
+Proposed, not required: plan 364 wiring the example script and its unit test into a recipe
+that runs after the Haskell build (see Interfaces); renaming
 the "legacy" API spellings (plan 361); deleting the vacuous `languageSupport` field (plan
 359).
 
@@ -721,12 +892,27 @@ in the Decision Log and the MasterPlan, then reconcile against what actually lan
 
 ## Interfaces and Dependencies
 
+Added on 2026-12-09 when the parent MasterPlan gained a ninth child plan,
+`docs/plans/365-prevent-two-workflow-identities-from-sharing-one-journal-stream.md`, which stops two accepted workflow identities from sharing one journal stream
+(migration `0035`, a `stream_share` column, a `WorkflowStreamShared` start refusal, one new
+preflight category). This plan's final milestone (M6) also waits on that plan being Complete, in addition to the child plans named elsewhere in this document: its changelog entries, its edge section and its performance evidence are inputs to M6 exactly as those of plans 357, 358, 361 and 362 are.
+When reconciling, check three things that plan adds against the code: a breaking-change
+entry for the start refusal (`WorkflowStreamShared`) of an identity 0.27.0.0 accepted; a
+breaking-change entry saying stored identities that share a stream are marked and stopped
+by migration `0035`, including pairs whose step names never overlapped; and an instruction
+in the edge to stop workflow workers before the migration, because its table lock blocks
+every step append for its duration. Quote that plan's measured lock duration; do not
+estimate one.
+
 New file `scripts/check-doc-keiro-examples.py` with the command line `[--keiro-dsl PATH]
-[--require-top-level FILE] [PATH…]`, exit status 0 or 1, and the summary line shown above;
+[--require-top-level FILE] [--max-clause N] [PATH…]`, exit status 0 or 1, and the summary
+and `elapsed` lines shown above;
 new test `scripts/tests/test_doc_keiro_examples.py`; the marker comment `<!-- keiro-example:
 fragment|clause|rejected CODE -->`. Plan 364 may wrap the script in a `just` recipe; it
 needs a built `keiro-dsl` executable (`cabal list-bin exe:keiro-dsl`), so it belongs after
-the Haskell build, not in `release-static`.
+the Haskell build, not in `release-static` and not in `user-documentation-validate`, which
+`release-static` depends on. The unit test needs no build and can join the
+`unittest discover` lines of `release-static`.
 
 Consumed: the `keiro-dsl` CLI (`check`, `parse`, `new`, `inspect`); `okf` and `mori` through
 the `just` recipes `user-documentation-validate`, `terminology-validate` and

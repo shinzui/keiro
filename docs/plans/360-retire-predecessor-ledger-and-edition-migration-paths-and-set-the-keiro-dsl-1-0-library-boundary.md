@@ -11,6 +11,18 @@ provenance:
     model: "claude-fable-5-2"
     harness: "claude-code"
     at: 2026-12-10T00:27:36Z
+  reviews:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T01:25:51Z
+      verdict: "comments"
+      note: "Pre-implementation round: design holds; bench claim false; one broken test unnamed"
+  revisions:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T01:25:51Z
+      mode: "update"
+      note: "Applied review corrections; paired corpus-check timing; keep EP-2 bench stanza building"
 ---
 
 # Retire predecessor ledger and edition migration paths and set the keiro-dsl 1.0 library boundary
@@ -58,6 +70,9 @@ the committed Language 6 corpus is rewritten to the same bytes.
   rewritten `dsl-api-boundaries` gate; the stale `-Wno-deprecations` allowance is resolved.
 - [ ] Milestone 4: the decision record, both changelogs and the user pages agree with the
   code, and `nix develop -c just verify` passes.
+- [ ] Performance evidence: corpus-check baseline recorded before Milestone 1; candidate
+  medians after Milestones 2 and 3 are each at most 1.10 times it, with raw numbers
+  recorded (Validation and Acceptance, Performance).
 
 
 ## Surprises & Discoveries
@@ -119,6 +134,61 @@ REV-21 (`docs/reviews/keiro-0-22-to-0-28-candidate-review.md`).
   `keiki` deprecates `mkInCtor`, `mkInCtor0`, `mkWireCtor` and `mkWireCtor0`; neither the
   generator sources nor the committed generated tree mention them. Nothing found by reading
   needs `-Wno-deprecations`; only a build can confirm it.
+
+Findings of the pre-implementation review round on 2026-12-09, each checked against the
+tree at `7d410f36`.
+
+- Nothing builds or runs the programs under `keiro-dsl/bench/`. Commit `ab495156`
+  ("retire superseded generated predecessor suites") deleted the three stanzas
+  `benchmark keiro-dsl-codec-bench`, `benchmark keiro-dsl-parser-bench` and
+  `benchmark process-scaling` from `keiro-dsl/keiro-dsl.cabal`; `grep -i bench
+  keiro-dsl/keiro-dsl.cabal` now prints nothing, and no recipe or script names them. The
+  sources remain. `bench/parser-scaling/Main.hs` generates `language keiro-dsl 4` and
+  `language keiro-dsl 5` sources (lines 211, 284, 393), which this release refuses, and it
+  and `bench/process-scaling/Main.hs` import the back-end modules `Keiro.Dsl.Scaffold` and
+  `Keiro.Dsl.ScaffoldRun`. The earlier draft of this plan said these programs "must still
+  build"; they are not built today. So no harness measures any `keiro-dsl` path, and this
+  plan carries its own paired measurement (Validation and Acceptance, Performance).
+
+- No runtime path can be affected by the library split. No other package's cabal file
+  depends on the `keiro-dsl` library (`git grep -ln keiro-dsl -- '*.cabal'` lists only this
+  package, its corpus tool and the two conformance runtime packages, which name it in a
+  package name or a banner, not in `build-depends`). Generated modules import nothing from
+  `Keiro.Dsl.*`; the only such imports under `keiro-dsl/test/conformance*` are in
+  hand-written test `Main.hs` files (`Validate`, `Topology`, `Parser`, `LanguageVersion`,
+  `Diff`), all boundary modules.
+
+- The retired-sidecar check adds no filesystem walk. Today every single-specification
+  scaffold already calls `planSidecarMigrations` (`ScaffoldRun.hs` line 1165), which runs
+  the bounded three-level search in `SidecarMigration.hs` (`descend`, lines 82 to 106).
+  `findRetiredSidecars` must keep the same bound and the same single call per run.
+
+- The 48 committed scaffold ledgers already satisfy every Milestone 2 rule: each has
+  exactly one `semantic-impact ` row and one `naming-edition idiomatic-v2` row; in each
+  context ledger the number of `module-role ` rows equals the number of `generated ` plus
+  `hole ` rows; all 46 `module ` rows across the three workspace ledgers carry role keys; no
+  `process-reaction ` row holds a null (the three `"version":null` rows in the corpus are
+  `router-selection` rows, which this plan does not tighten); and no ledger has a
+  `query-contract ` row without `query-contract-baseline v1`. The largest ledger is 228
+  lines and 33 kB.
+
+- One existing test builds exactly the ledger Milestone 2 starts to refuse. Near line
+  10635 of `keiro-dsl/test/Main.hs` a case deletes the `semantic-impact ` row from a fresh
+  ledger, scaffolds again and asserts the line "baseline: unavailable (legacy ledger)"
+  (line 10642). It is the only test assertion of that text.
+
+- `queryBaselineUnavailable` and the report field `queryContractBaselineUnavailable`
+  (`ScaffoldRun.hs` lines 1273, 289 and 2083; `WorkspaceScaffold.hs` lines 621, 435 and
+  946) are deleted by
+  `docs/plans/358-make-the-language-6-parser-order-independent-and-its-pretty-printer-and-diagnostics-exact.md`,
+  a Phase 1 plan expected to land first. They are a different line from the
+  semantic-impact "baseline: unavailable (legacy ledger)" text at `ScaffoldRun.hs` line
+  1940, which this plan rewords.
+
+- `scripts/check-compatibility-retirement.py` compares the cabal file's test components
+  with `testComponents` in the retirement manifest (line 101), so the new suite must be
+  registered there in the same commit; `scripts/measure-conformance.py` only counts
+  `test-suite` stanzas and pins no number.
 
 
 ## Decision Log
@@ -184,6 +254,26 @@ REV-21 (`docs/reviews/keiro-0-22-to-0-28-candidate-review.md`).
   manual flag instead of giving it a second ledger parser or a public ledger API.
   Rationale: the corpus gates rely on it reading ledgers exactly as the tool does.
   Date: 2026-12-10
+
+- Decision: prove "no performance regression" with a paired wall-time measurement of the
+  whole-corpus check, taken before Milestone 1 and after Milestones 2 and 3, with a 1.10
+  ceiling on the ratio of medians.
+  Rationale: the only path this plan changes that scales with input is the scaffold run's
+  ledger read and pre-write checks, and no harness in the repository measures it (see the
+  2026-12-09 discoveries). The corpus check runs the built `keiro-dsl` once per corpus
+  directory, 48 ledgers in all, so it exercises exactly that path end to end with a fixed
+  workload. 1.10 is the ceiling the producer guard uses for a same-machine paired ratio
+  (`docs/adr/0058-benchmark-release-gates-require-isolated-fixed-workloads-and-attributed-baselines.md`).
+  Date: 2026-12-09
+
+- Decision: leave the orphaned sources under `keiro-dsl/bench/` untouched and do not
+  register them as components in this plan.
+  Rationale: whether to restore or delete them is evidence policy, which belongs to
+  `docs/plans/364-restore-the-evidence-behind-the-release-gates-before-the-0-28-0-0-tag.md`
+  or to the owner. If they are registered again after Milestone 3 they must depend on
+  `keiro-dsl:keiro-dsl-internal`, because they import `Keiro.Dsl.Scaffold` and
+  `Keiro.Dsl.ScaffoldRun`.
+  Date: 2026-12-09
 
 
 ## Outcomes & Retrospective
@@ -423,7 +513,13 @@ reason), `test/Keiro/Dsl/MappedRegisterConstruction.hs`, and about 75 call sites
 `test/Main.hs` that compare with `Just`. `renderSemanticImpactReport` prints "baseline:
 unavailable (legacy ledger)" when there is no previous snapshot; after this milestone that
 happens only when there is no previous ledger, so reword it to "baseline: none (no previous
-ledger)". Do not change `queryBaselineUnavailable`; see the Decision Log.
+ledger)". The case near line 10635 of `test/Main.hs` that deletes the `semantic-impact `
+row and asserts the old sentence is split in two: scaffolding over the edited ledger is now
+a `LedgerMalformed` refusal with an unchanged tree, and the new sentence is asserted on a
+first scaffold into an empty directory. Do not touch the query-contract baseline report
+(`queryBaselineUnavailable`), which is a different line; if
+`docs/plans/358-make-the-language-6-parser-order-independent-and-its-pretty-printer-and-diagnostics-exact.md`
+has landed it is already gone. See the Decision Log.
 
 Rewrite the module header comments of `ScaffoldRecord.hs`, `WorkspaceRecord.hs` and
 `SidecarNames.hs`, which still describe old readers and legacy records.
@@ -478,6 +574,18 @@ unchanged, so `just corpus-regen`, `scripts/check-conformance-corpus.sh` and
 file's library stanza and adjust them: `scripts/generate-record-migration-manifests.py`
 splits on `exposed-modules:` and `other-modules:` near line 146, and
 `scripts/run-buck2-conformance.py` and `scripts/measure-conformance.py` parse components.
+
+The internal library keeps the stanza's `import: warnings, shared` line and every
+`ghc-options` and extension field unchanged, so each module is compiled with the same flags
+as before and stays in one library with the modules it is inlined into; the public library
+contributes names only and compiles nothing. Do not register the sources under
+`keiro-dsl/bench/` as components (see the Decision Log). One exception is decided by the
+parent MasterPlan: M0 of
+`docs/plans/358-make-the-language-6-parser-order-independent-and-its-pretty-printer-and-diagnostics-exact.md`
+restores the `benchmark keiro-dsl-parser-bench` stanza in Phase 1. If that stanza exists
+when this milestone starts, keep it building: its program imports `Keiro.Dsl.Scaffold` and
+`Keiro.Dsl.ScaffoldRun`, so add `keiro-dsl:keiro-dsl-internal` to its `build-depends`, and
+confirm with `nix develop -c cabal build keiro-dsl:keiro-dsl-parser-bench`.
 
 Add the test suite `keiro-dsl-public-api-test` (`keiro-dsl/test/public-api/Main.hs`), which
 depends on `base`, `text` and `keiro-dsl` only. Move
@@ -548,7 +656,8 @@ top of `docs/guides/adopting-keiro-dsl-idiomatic-v2.md` saying its commands exis
 `docs/plans/363-reconcile-the-documentation-changelogs-and-upgrade-edge-with-language-6-as-the-only-language.md`
 is already complete; otherwise that plan picks them up from the changelog.
 
-Acceptance: `nix develop -c just verify` passes.
+Acceptance: `nix develop -c just verify` passes, and the two performance ratios from
+Validation and Acceptance are recorded and within the ceiling.
 
 
 ## Concrete Steps
@@ -564,6 +673,21 @@ MasterPlan: docs/masterplans/49-address-the-rev-21-review-findings-and-stabilize
 ExecPlan: docs/plans/360-retire-predecessor-ledger-and-edition-migration-paths-and-set-the-keiro-dsl-1-0-library-boundary.md
 Intention: intention_01m9enj4v5e5z8ek8vm51j02wy
 ```
+
+Before Milestone 1, on a clean tree and a quiet machine (no other build, test or
+benchmark running), record the performance baseline. The first command builds everything
+the loop needs, so the loop times only the corpus check:
+
+```bash
+git rev-parse HEAD
+nix develop -c cabal build exe:keiro-dsl keiro-dsl-corpus-regen
+nix develop -c bash -c 'for i in 1 2 3 4 5; do /usr/bin/time -p scripts/check-conformance-corpus.sh 2>&1 | grep "^real"; done'
+```
+
+Each iteration prints one line such as `real 41.20` (the number depends on the machine).
+Write the commit and the five numbers into Surprises & Discoveries and take the median.
+Repeat the same three commands after Milestone 2 and after Milestone 3 and record them
+beside the baseline. The check in Validation and Acceptance uses these numbers.
 
 After each of Milestones 1 to 3:
 
@@ -680,11 +804,46 @@ additive semantic impact ledger rows and rejects known-row corruption" and the
 `process-reaction` drift cases) must pass with only the `Maybe`/`Either` adjustments. The
 one deliberate change is that a null process-reaction version is refused instead of compared.
 
-Performance. No per-event, per-step or per-request path is touched: the change is confined
-to the `keiro-dsl` command-line tool's start-up reading of at most three small files, and to
-build structure. `scripts/bench-regression.sh` has no guard that measures `keiro-dsl`, and
-none is needed; the programs under `keiro-dsl/bench/` measure parsing and module planning,
-which are unchanged, and must still build.
+Performance. Required: no path gets measurably slower. The paths this plan changes, how
+often each runs, and what measures it:
+
+- Runtime packages and generated services (per event, per step, per request, per poll):
+  not touched. No runtime package depends on the `keiro-dsl` library and no generated
+  module imports it, and no generator output changes, so the seven guards in
+  `scripts/bench-regression.sh` (`producer-identity`, `outbox`, `inbox`, `command`,
+  `projection`, `read-model`, `workflow`) and the `inspection-interference` benchmark of
+  `keiro-ops-http` measure nothing this plan can move. They are not run for this plan and
+  no claim is made from them. The byte-identity evidence above is what shows generated
+  run-time code is the same code.
+- Ledger reading in `keiro-dsl scaffold` (once per command-line invocation; cost linear in
+  ledger rows, at most 228 rows and 33 kB in the corpus). Added: one exactly-once count per
+  scalar row kind, one comparison of `module-role` rows with `generated` and `hole` rows,
+  and line numbers in failures; all single passes over rows already in memory. JSON rows
+  are decoded once, as today (`eitherDecodeStrict'` in place of `decodeStrict'`). Do not
+  introduce a second decode of any row or a per-row scan of the whole ledger.
+- Pre-write checks in `scaffold` (once per invocation). Removed: sidecar-rename planning,
+  source-move planning and the edition scan of hand-written files. Kept at the same bound:
+  one three-level search for an orphaned conformance record, now in `findRetiredSidecars`.
+  No new directory walk is added.
+- `keiro-dsl check`, `pretty`, `diff`, `topology`: no code changes; the modules are the
+  same compilation units with the same flags, re-exported by name.
+- Build: the public library compiles no module. One small test suite is added and the
+  corpus tool becomes a component of this package; neither is on a user's build path
+  (`corpus-tools` defaults off).
+
+Nothing in the repository measures the two `scaffold` paths: `keiro-dsl.cabal` declares no
+benchmark, and the sources under `keiro-dsl/bench/` have had no component since `ab495156`.
+The evidence is therefore the paired measurement in Concrete Steps: same machine, same
+command, baseline at the commit before Milestone 1 and candidate after Milestones 2 and 3,
+five runs each. Acceptance: the candidate median `real` time is at most 1.10 times the
+baseline median, at both points. If a point exceeds 1.10, rerun baseline and candidate
+back to back (a second checkout made with `git worktree add` at the baseline commit, each
+built first, five runs each, alternating); exceeding 1.10 again is a regression that must
+be found and removed before the milestone is accepted, not explained away. Record the
+commits, all raw numbers and both medians in Surprises & Discoveries and state the two
+ratios in Outcomes & Retrospective. This is a whole-process measure on one machine; it
+bounds end-to-end scaffold time over the corpus and is not a statement about any runtime
+path.
 
 Not required, and not to be added without a scope decision: a ledger migration command, a
 `v2` header, provenance rows in the conformance ledger, or a public generation API.

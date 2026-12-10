@@ -11,6 +11,23 @@ provenance:
     model: "claude-fable-5-2"
     harness: "claude-code"
     at: 2026-12-10T00:27:36Z
+  reviews:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T01:25:51Z
+      verdict: "changes-requested"
+      note: "Pre-implementation round: final gate not at tagged commit; changelog check red at cut; gate alone not no-regression evidence"
+  revisions:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T01:25:51Z
+      mode: "update"
+      note: "Applied review corrections; paired comparison and coverage table in M8; doc-example check wired post-build"
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T03:15:36Z
+      mode: "update"
+      note: "Added dependency on new child plan 365 (EP-9)"
 ---
 
 # Restore the evidence behind the release gates before the 0.28.0.0 tag
@@ -41,7 +58,12 @@ the failure was not a regression, and `just release-ready` refuses a manifest re
 commit whose tested files differ from `HEAD`. A new benchmark guard measures the outbox
 claim against a table that already holds 200,000 published rows. The last milestone is the
 gate itself: one `nix develop -c just verify` and one `nix develop -c just release-gate` on
-a quiet machine at the commit to be tagged, with the accepted manifest committed.
+a quiet machine at the commit to be tagged, with the accepted manifest committed. Beside
+it the same milestone records a paired, same-machine comparison of that commit with the
+commit this initiative started from (`7d410f36`), and a table naming every run-time path
+the initiative changed and the harness that measured it, because the gate alone compares
+with sources months older at a 1.25 ceiling and cannot show that this initiative cost
+nothing.
 
 
 ## Progress
@@ -63,6 +85,8 @@ a quiet machine at the commit to be tagged, with the accepted manifest committed
 - [ ] M8. After plans 357, 358, 361, 362 and 363 are Complete: `changelog-exports` is wired
   into `release-static`, and one `just verify` and one `just release-gate` pass at the
   commit to be tagged with the manifest committed.
+- [ ] M8. The paired comparison of `7d410f36` with the candidate reports no case over 1.10
+  in both pairs, and the path-coverage table is filled in and committed.
 
 
 ## Surprises & Discoveries
@@ -117,7 +141,79 @@ Found while drafting, by reading the code at `43edc0f6`. Each differs from REV-2
 
 - `docs/plans/363-reconcile-the-documentation-changelogs-and-upgrade-edge-with-language-6-as-the-only-language.md`
   was still a skeleton when this plan was drafted, so whether it produces a script that
-  extracts documentation examples is not known. M8 handles both cases.
+  extracts documentation examples is not known. M8 handles both cases. (Second review
+  round: plan 363 now defines `scripts/check-doc-keiro-examples.py` in its M2; M8 keeps the
+  conditional wording in case that milestone changes.)
+
+Found in the second review round on 2026-12-09, by reading the tree at `7d410f36`.
+
+- The release cut edits tracked files after the point where M8 first placed its gate.
+  Step 3 of `agents/skills/release/SKILL.md` ("leave `## [Unreleased]` in place and insert a
+  new" version section; "Existing `[Unreleased]` content becomes that section's body")
+  rewrites all nine changelogs, and `excluded_source` in `scripts/release_workflow.py`
+  excludes only the evidence directory and Markdown plan documents. A gate accepted before
+  that step has a different `source` digest from the commit that is tagged, so it is not
+  the tag's evidence. M8 now runs after that step.
+
+- For the same reason a changelog check that reads only `## [Unreleased]` would fail at the
+  release cut and stay red afterwards: step 3 empties Unreleased, and the default `--since`
+  rule in the first draft ("the highest tag below the current cabal version") keeps
+  comparing with `keiro-0.27.0.0` after `keiro-0.28.0.0` exists. The recipe is in
+  `release-static`, which `preflight` runs before every gate and every `release-ready`.
+  M5 now says which section is read in each state.
+
+- The gate's `identity` is not a stable key for "the same candidate". `identity()` in
+  `scripts/release_workflow.py` digests `pg_postmaster_start_time()`, every `PG*`, `NIX*`
+  and `PATH` variable and the machine name with the source. Restarting PostgreSQL or
+  re-entering the shell after a flake change gives a new identity for unchanged source, so
+  a rerun rule keyed on `identity` is bypassed by a reboot. `manifest["inputs"]["source"]`
+  is the stable part. M6 keys on it.
+
+- `just release-ready` needs more than the manifest. The `ready` command runs
+  `check_artifacts`, which requires `dist-release/<version>/artifacts.json` and a passing
+  staged-consumer result less than 24 hours old (`just release-artifacts`, `just
+  release-consumer`, step 5 of the release skill), and `check_manifest` requires every
+  receipt to be under 24 hours old with an identical `identity`, PostgreSQL start time
+  included. M8's first acceptance text asked for `RELEASE_READY`, which this plan cannot
+  produce; it is now the release cut's check.
+
+- A passing gate is not evidence that this initiative caused no slowdown.
+  `scripts/bench_guard.py` compares the candidate with `REFERENCE_SOURCES`, a module
+  constant (`b8695a0d` for five families, `cadfa6ab` for workflow) with no flag or
+  environment override, at `CEILING = 1.25`. A change that costs 20% passes, and so does a
+  smaller one stacked on headroom spent before this initiative. Nor do the guards reach
+  most of what the initiative changes. Read from `keiro/bench/Main.hs`,
+  `WorkflowBench.hs`, `DurableTraceBench.hs` and the baseline CSVs:
+  the `outbox` family (3 cases) times enqueue, claim, a publisher that always answers
+  `PublishSucceeded`, and `markOutboxSentBatchTx`, from a truncated table, so it reaches
+  the sent finalize statement and never the rejected, failed or skipped ones; `workflow`
+  (4 cases) times `runWorkflow` fresh, replay, suspend and patch in process and never the
+  resume worker, the timer worker or collection; `inbox` (38), `command` (15),
+  `projection` (12) and `read-model` (10) do not touch anything this initiative changes;
+  `producer-identity` times enqueue only and calls `Schema.listOutbox` outside timing. The
+  group `durable-tracing` in `keiro-bench` (`timer-100`, `resume-snapshot-1`,
+  `resume-snapshot-1000`, each with and without a tracer) does time
+  `Timer.drainDueTimersWith` and a resume from a snapshot, but no guard pattern selects it
+  and it has no baseline. Nothing times `outbox list` or `inbox list`, and nothing in a
+  recipe times an HTTP request: `inspection-interference` in `keiro-ops-http` is a manual
+  program that needs an output directory and a rate as arguments, is built only under the
+  `compose-example` flag, and is named by no recipe or script.
+
+- `keiro-dsl` has no benchmark that builds. Commit `ab495156` removed the stanzas
+  `keiro-dsl-codec-bench`, `keiro-dsl-parser-bench` and `process-scaling` from
+  `keiro-dsl/keiro-dsl.cabal` and left their sources under `keiro-dsl/bench/`;
+  `docs/user/keiro-dsl-reference.md` ("Parser scaling") still tells the reader to run
+  `cabal bench keiro-dsl:keiro-dsl-parser-bench`. Plans 357 to 360 are right that no guard
+  measures the DSL, and there is no manual program to fall back on either. This plan
+  records the fact in M8's table and leaves the stanzas and the page to the owner.
+
+- The `retained-sent` design has two limits it did not state. A flagged case is confirmed
+  by four more processes inside `CONFIRM_SECONDS = 240`, "including fixture setup", so a
+  200,000-row setup that takes a minute per process can never be confirmed and the family
+  would be inconclusive for ever. And tasty-bench doubles its iteration count until the 5%
+  target is met or the 10-second timeout passes, so a growth bound of 200 invocations is
+  reached before the timeout whenever one invocation takes under about 50 ms, turning
+  noise into an assertion failure, which blocks immediately. M7 now measures both first.
 
 
 ## Decision Log
@@ -187,6 +283,50 @@ Found while drafting, by reading the code at `43edc0f6`. Each differs from REV-2
   Rationale: see the sixth discovery. This follows the precedent of the `workflow` family,
   whose reference is the commit that added its workloads.
   Date: 2026-12-10
+
+
+- Decision: M8 runs as step 4 of `agents/skills/release/SKILL.md`, after that skill's steps
+  1 to 3 (version confirmation and the changelog version sections) and `just
+  release-prepare` are committed. Owner may overturn.
+  Rationale: see the first discovery of the second review round. The alternative keeps the
+  release cut wholly outside this plan; then M8's gate is a rehearsal, the release cut runs
+  the gate again at the tagged commit, and `accepted-gate.json` and the paired comparison
+  are recorded there instead. Both are honest; this one runs the gate once. Steps 5 to 7
+  (archives, Hackage, the GitHub release) stay outside this plan either way.
+  Date: 2026-12-09
+
+- Decision: The rerun rule is keyed on `inputs.source`, not on `identity`.
+  Rationale: see the third discovery of the second review round. A reboot must not turn a
+  rejected candidate into a new one.
+  Date: 2026-12-09
+
+- Decision: `changelog-exports` reads the Unreleased section together with the section
+  headed by the current cabal version when no tag for that version exists, and compares
+  with the tag of the current version once it exists.
+  Rationale: see the second discovery of the second review round.
+  Date: 2026-12-09
+
+- Decision: M8 adds a paired comparison of `7d410f36` with the candidate for the six CSV
+  families and `durable-tracing`, accepted at a mean ratio of 1.10 in both of two
+  opposite-order pairs. It is evidence for this initiative, not a stage of the release
+  gate. Owner may overturn the ceiling.
+  Rationale: the owner asked that the initiative cause no performance regression, and the
+  gate cannot show that (fifth discovery of the second review round). `bench_guard.py`
+  cannot take another reference without an edit, so the comparison runs the two
+  `keiro-bench` executables directly with the guard's own options and reads the CSVs with
+  the guard's own `estimates`. 1.10 is the tightest ceiling ADR-58 already uses for
+  adjacent pairs (the producer guard); each mean is sampled to a 5% relative deviation, so
+  a tighter ceiling on a ratio of two means would fail on noise. No baseline CSV,
+  `REFERENCE_SOURCES` entry, ceiling or confirmation rule changes.
+  Date: 2026-12-09
+
+- Decision: M7 should land before milestone 4 of
+  `docs/plans/362-close-the-remaining-http-and-operator-surface-hazards-and-document-the-outbox-migration-lock.md`.
+  Rationale: the `retained-sent` reference is pinned to the commit that adds the workload.
+  If that commit precedes the finalize fence, the new guard measures the fence against
+  retained rows in every later gate; if it follows, only M8's paired comparison does, and
+  only from an empty table.
+  Date: 2026-12-09
 
 
 ## Outcomes & Retrospective
@@ -368,7 +508,12 @@ among these as evidence (and `mapped-register-construction-mutation-test.sh` and
 none has run in a gate since the Language 6 rename, so expect to repair paths or expected
 strings. The two structural-nominal scripts were last touched on 2026-09-17 and are the
 likeliest to need it. Each script must leave `git status --porcelain -- keiro-dsl/test`
-empty; make the recipe assert that after each one. Record the added wall time in Outcomes.
+empty; make the recipe assert that after each one. Have the recipe print each script's
+elapsed seconds, and record the fifteen figures and the total in Outcomes. `_verify` is
+also the gate's correctness stage, so this time is paid on every gate and every rerun. If
+the total exceeds fifteen minutes on the recording machine, say so in Surprises with the
+per-script figures and ask the owner whether the slowest move to a recipe that only
+`release-gate` runs; do not drop or shorten a proof to meet the figure.
 
 Delete `keiro-dsl/test/mutation-test.sh`: its single mutation, breaking a generated guard
 in a transducer of `keiro-dsl-conformance-aggregates-language6`, is the case "generated
@@ -389,7 +534,9 @@ compiled suite in `conformance-baseline.json` or a `keiro-dsl/test/*.sh` script 
 from the page, or when the page contains "Language 1", "Languages 1", "compatibility-only"
 or "deprecation warning". Add unit tests in `scripts/tests/test_corpus_document.py`, run
 both from a new recipe `corpus-document-policy` listed in `release-static`, and rewrite the
-page until it passes.
+page until it passes. `release-static` runs in the preflight of every gate and every
+`release-ready`, so the script reads files only and must finish in under five seconds;
+record its elapsed time in Outcomes.
 
 ### M4. Compile the comparison module and test two diagnostics
 
@@ -427,9 +574,22 @@ Surprises section that the code is unreachable and that the refusal message says
 ### M5. The changelog and export check
 
 Add `scripts/check-changelog-exports.py` and a recipe `changelog-exports`. Given `--since
-TAG` (default: the highest `keiro-X.Y.Z.W` tag below the current cabal version, computed as
-`blueprint_preflight` does), it reads each package's cabal file and exposed modules at the
-tag with `git show` and at the working tree, with no build.
+TAG` (default: the highest `keiro-X.Y.Z.W` tag not above the current cabal version, parsed
+as `blueprint_preflight` parses tags), it reads each package's cabal file and exposed
+modules at the tag and at the working tree, with no build. Read the tag's files through one
+`git archive TAG` into a temporary directory or one `git cat-file --batch` process, not one
+`git show` per module: the recipe joins `release-static` in M8 and must stay under ten
+seconds.
+
+Which changelog section must name a change depends on the release state, because step 3
+of the release skill moves the Unreleased entries under a `## <version> — <date>` heading
+before the gate runs. Call the section headed by the current cabal version the version
+section. When the default tag is below the current version (a candidate), a name may
+appear in `## [Unreleased]` or in the version section, and the heading rule below applies
+to both. When the default tag equals the current version (released, version not yet
+bumped), the comparison is from that tag and names must appear in `## [Unreleased]`; the
+version section is then a published section and falls under the byte-identity rule.
+Wherever the rest of this milestone says "Unreleased", read it with this rule.
 
 For each package it computes: exposed modules removed (including modules listed under a
 flag conditional); and, for each module exposed at both ends, the names removed from the
@@ -455,20 +615,31 @@ the tag, which catches an entry added under a published version. Unit tests go i
 `scripts/tests/test_changelog_exports.py`, using small temporary git repositories: a
 removed module, a removed name, a narrowed wildcard, a removed constructor, a same-package
 `module` re-export, a changed signature, a stray bullet, an edited published section, and
-a passing case. Plan 363 uses this recipe as the acceptance of its reconciliation.
+a passing case, a candidate whose entries sit in the version section, and a released tree
+whose tag equals the cabal version. Plan 363 uses this recipe as the acceptance of its
+reconciliation.
 
 ### M6. Rerun policy and commit binding
 
-In `scripts/release_workflow.py`: when `gate` starts and the newest manifest with the same
-`identity` has `accepted: false`, require a file `<rejected-run-id>-attribution.json`
-beside it, or stop before any stage with a message naming the file to write. The record
+In `scripts/release_workflow.py`: when `gate` starts and the newest manifest whose
+`inputs.source` equals the current `source_identity()` is rejected, require a file
+`<rejected-run-id>-attribution.json` beside it, or stop before any stage with a message
+naming the file to write. Compare `inputs.source` and not `identity`: `identity` also
+digests the PostgreSQL start time and the shell environment, so it changes on a reboot
+while the candidate does not. A manifest is rejected when it has `accepted: false`, or has
+no `accepted` key and at least one stage with a non-zero status; a manifest with no
+`accepted` key and no failed stage is an interrupted run and needs no attribution, which
+is what `20261115T163643Z-2dadcb44` is. The record
 names the rejected manifest and its SHA-256 and, for each failed stage, the guard or
 "correctness", a classification (`environmental`, `harness-defect`, `flaky-test`), a
 one-sentence statement, and at least one evidence path that exists under the evidence
 directory. A stage whose guard result was `regression` (both confirmations over the
 ceiling) may be classified `environmental` only if the evidence includes a same-source
 control: the guard run with candidate and reference built from the same commit. A changed
-candidate has a new identity and needs no attribution; that is a fix, not a rerun. The new
+candidate has a new `inputs.source` and needs no attribution; that is a fix, not a rerun.
+The rule adds a refusal and removes none: receipts are reused exactly as before, a later
+failed or interrupted receipt still voids an older pass in `check_manifest`, and no
+ceiling, confirmation count or baseline is read or written by this code. The new
 manifest records `supersedes`: each rejected manifest and attribution with checksums.
 `check_manifest` verifies those checksums, and additionally requires `manifest["commit"]`
 to be an ancestor of `HEAD` with `git diff --name-only <commit> HEAD` listing only paths
@@ -498,12 +669,21 @@ action: enqueue 500 pending events with fresh identifiers (the existing scenario
 identifiers because they truncate) and drain them with `drainOutbox`. Nothing is truncated
 or deleted inside the action, so each invocation adds 500 sent rows; bound the growth at
 100,000 rows, check the row count and a zero backlog after measuring, and fail the case if
-the bound is exceeded. The name must not contain another family's name, because
+the bound is exceeded. Before fixing these numbers, measure two things at the intended
+population and write them in the README. First, the wall time of one process's fixture
+setup (migrate, insert, `ANALYZE`): four confirmation processes must fit in
+`CONFIRM_SECONDS` (240) with their measurements, so if setup exceeds 30 seconds, lower the
+population until it does not and record the population chosen. Second, the time of one
+timed invocation and the number of invocations tasty-bench makes at `--stdev 5 --timeout
+10s`, warm-up included: the growth bound must be at least twice the largest count
+observed in five runs, so that the bound catches a harness fault and never ordinary
+sampling. The name must not contain another family's name, because
 `-p outbox` matches by substring; confirm with `--list-tests` that `-p retained-sent`
 selects exactly the two cases.
 
-Register the family: add `"retained-sent"` to `REFERENCE_SOURCES` in
-`scripts/bench_guard.py` pinned to the commit that adds the workload, to `GUARDS` in
+Register the family in a second commit, because the pin is the hash of the first: commit
+the workload, then add `"retained-sent"` to `REFERENCE_SOURCES` in
+`scripts/bench_guard.py` pinned to that commit's full hash, to `GUARDS` in
 `scripts/release_workflow.py`, and to the case list in `scripts/bench-regression.sh`.
 Record `keiro/bench/baseline-retained-sent.csv` as ADR-58 prescribes: five serial runs on
 a quiet machine with the options the guard uses, the median of the five means and of the
@@ -518,11 +698,25 @@ That number is evidence for the outbox change, not a gate. Update `REGRESSION.md
 
 ### M8. The gate at the commit to be tagged
 
-Start only when plans 357, 358, 361, 362 and 363 are Complete in the MasterPlan registry.
+Start only when plans 357, 358, 361, 362 and 363 are Complete in the MasterPlan registry,
+and only after steps 1 to 3 of `agents/skills/release/SKILL.md` and `just release-prepare`
+have been carried out and committed by whoever is cutting the release, with the owner's
+version confirmation that skill requires. Step 3 moves every Unreleased changelog entry
+under a version heading; a gate run before it is evidence for a different source digest
+than the one tagged. This milestone is that skill's step 4. If the owner keeps the release
+cut wholly separate, run this milestone anyway as a rehearsal, say so in Outcomes, and
+leave the MasterPlan's Phase 1 box to be checked with the manifest of the release cut's
+own gate.
+
 Add `changelog-exports` to the dependency list of `release-static` and confirm it passes.
-If plan 363 produced a script that extracts and checks documentation examples, add it to
-the `user-documentation-validate` recipe; if it did not, record that in Outcomes and
-change nothing. In `docs/maintenance/pre-1.0-compatibility-retirement.json` set
+If plan 363 produced a script that extracts and checks documentation examples
+(`scripts/check-doc-keiro-examples.py`), wire it into a new `doc-keiro-examples` recipe
+listed in `_verify` after `haskell-verify`, and add its unit test to a `unittest discover`
+line that a gate runs. Do not add it to `user-documentation-validate`: that recipe is a
+dependency of `release-static`, which runs before anything is compiled, and the script
+needs a built `keiro-dsl` (the parent MasterPlan's Integration Points record this
+constraint). If plan 363 did not produce the script, record that in Outcomes and change
+nothing. In `docs/maintenance/pre-1.0-compatibility-retirement.json` set
 `candidateRevision` to the full hash of the current `HEAD` and add
 `releases.removal.gateEvidence` with the fixed path
 `keiro/bench/results/release-gates/0.28.0.0-candidate/accepted-gate.json`; commit. This
@@ -532,7 +726,76 @@ the gate's source identity excludes. Remove the stale files in `0.28.0.0-candida
 the same commit. Then, on a quiet machine with no compiler, test or other benchmark
 running, run the two commands in Concrete Steps. Write `accepted-gate.json` with the
 manifest path, its SHA-256 and its `commit`, and commit it with the manifest and every
-receipt and log it references. The tag goes on that evidence commit.
+receipt and log it references. The tag goes on that evidence commit. `just release-ready`
+is not part of this milestone: it needs the archives and the staged consumer of the
+release skill's step 5, and it accepts the manifest only within 24 hours of the gate and
+with the same PostgreSQL server still running, so do not restart the database or re-enter
+a changed shell between the gate and that step.
+
+The paired comparison. After the gate has passed and before the evidence commit, on the
+same quiet machine, compare the candidate with the commit this initiative started from,
+`7d410f36` (the last commit before any child plan of the MasterPlan changed code; confirm
+with `git log --oneline 7d410f36..HEAD -- keiro keiro-core keiro-pgmq keiro-ops
+keiro-ops-http keiro-migrations` that the first code change comes after it). The release
+gate cannot do this: its reference revisions are fixed in `scripts/bench_guard.py` and its
+ceiling is 1.25. Save the driver in Concrete Steps as
+`keiro/bench/results/release-gates/0.28.0.0-candidate/initiative-pair/run.sh` and run it
+under the workspace lock. It builds `keiro-bench` from a `git archive` of the base in
+`dist-newstyle/initiative-base`, exactly as `reference_binary` builds a reference, and
+runs the two executables with the guard's options for seven groups: the six CSV families
+and `durable-tracing`, the only group that times timer draining and snapshot resume. Each
+group is run as two adjacent pairs in opposite orders (candidate, base, base, candidate).
+
+First check that the comparison is like for like: `git diff --stat 7d410f36 HEAD --
+keiro/bench keiro-test-support/src` must show no change to the timed action or fixture of
+an existing case. `retained-sent` is new and has no base; a changed existing case is
+excluded from the verdict, named in the README with the reason, and counted as "not
+measured" in the table below.
+
+The verdict, per case, from the mean ratio candidate over base in each pair. Passed: both
+ratios are at most 1.10. Regression: both ratios exceed 1.10 and both lower bounds,
+(candidate mean minus its spread) over (base mean plus its spread), exceed 1.10.
+Inconclusive: anything else, including a case missing from any of the four CSVs because a
+run timed out. The spread is the CSV's `2*Stdev` column, as the guard uses it. An
+inconclusive group may be measured once more, all four runs, keeping the first attempt's
+files in `attempt-1/`; there is no third attempt. A regression stops the milestone: find
+the commit with `git bisect` over the child plans' commits using the same two-pair
+measurement of the one case, and fix it in the plan that owns the path, which makes a new
+candidate and a new gate. A regression may stand only if the owning plan's Decision Log
+already records the cost as intended (for example an added predicate in a finalize
+statement) and the owner accepts the measured ratio in writing in the README. A case
+still inconclusive after the second attempt is reported to the owner with both attempts'
+ratios and is not called a pass. Also list, without a verdict, every case whose ratio is
+above 1.05 in both pairs, so a real but small cost is visible.
+
+Write `initiative-pair/README.md` (machine, compiler, PostgreSQL version and durable
+settings, both commit hashes, both executable hashes, the load averages `run.sh`
+recorded, the per-case table of four means and two ratios, the verdicts) and
+`initiative-pair/verdict.json`, and commit them with the CSVs and logs in the evidence
+commit. The directory is under the evidence path, so it does not change the gate's source
+digest.
+
+The coverage table. Fill in the table below in Outcomes & Retrospective and copy it into
+the README. The first two columns are what the second review round read from the tree;
+correct them from `git diff --stat 7d410f36 HEAD` if a child plan changed something else,
+and add a row for every run-time path any Phase 1 plan changed that is not listed. A row
+with no harness must say "not measured by any harness" in so many words and quote the
+substitute evidence the owning plan recorded (a statement count, an `EXPLAIN` plan, an
+argument that the path is not per-event); if the owning plan recorded none, say "none
+recorded" and tell the owner. Do not write "no regression" against such a row.
+
+| Path changed | Owning plan | Harness that times it | Result |
+|---|---|---|---|
+| Outbox claim, publish, sent finalize (`markOutboxSentBatchTx`) | 362 M4 | `outbox` guard (3 cases, empty table); `retained-sent` guard (2 cases, 200,000 sent rows); paired comparison `outbox` | to fill in |
+| Outbox rejected, failed and skipped finalize statements | 362 M4 | none: the bench publisher always succeeds | not measured by any harness; substitute: to fill in |
+| `outbox list` and `inbox list` paging SQL | 362 M3 | none | not measured by any harness; substitute: to fill in |
+| HTTP `Host` check on every request; `/health` and `/ready` | 362 M1, M2 | none in a gate; `inspection-interference` is manual and unrun | not measured by any harness; substitute: to fill in |
+| Workflow step, await, patch, replay | 361 (states it changes none) | `workflow` guard (4 cases); paired comparison `workflow` | to fill in |
+| Timer worker claim and fire | 361 M2 | paired comparison `durable-tracing` (`timer-100`); no guard | to fill in |
+| Workflow resume from snapshot | 361 M1 | paired comparison `durable-tracing` (`resume-snapshot-1`, `-1000`); no guard | to fill in |
+| Resume worker candidate scan, collection, identity classifier | 361 M1 | none | not measured by any harness; substitute: to fill in |
+| `keiro-dsl` parse, check, scaffold (build time, not run time) | 357, 358 | none: the three programs under `keiro-dsl/bench/` have had no cabal stanza since `ab495156` | not measured by any harness; substitute: to fill in |
+| Inbox, command, projection, read-model paths | none expected | their guards; paired comparison | to fill in |
 
 
 ## Concrete Steps
@@ -611,6 +874,85 @@ The last line of the gate is `RELEASE_GATE=PASSED manifest=keiro/bench/results/r
 If it is `FAILED`, do not run it again: read the failed stage's log, write the attribution
 record M6 defines or fix the cause, and only then rerun.
 
+M8, the paired comparison, after the gate, same machine, still quiet. Save this as
+`keiro/bench/results/release-gates/0.28.0.0-candidate/initiative-pair/run.sh`:
+
+```bash
+#!/usr/bin/env bash
+# Two adjacent opposite-order pairs per group: candidate, base, base, candidate.
+set -uo pipefail
+base=7d410f36
+root=$PWD
+out=$root/keiro/bench/results/release-gates/0.28.0.0-candidate/initiative-pair
+scratch=$root/dist-newstyle/initiative-base
+rm -rf "$scratch" && mkdir -p "$scratch" "$out"
+git archive "$base" | tar -x -C "$scratch" || exit 1
+(cd "$scratch" && cabal build keiro:bench:keiro-bench) > "$out/base-build.log" 2>&1 || exit 1
+cabal build keiro:bench:keiro-bench > "$out/candidate-build.log" 2>&1 || exit 1
+base_bin=$(cd "$scratch" && cabal list-bin keiro:bench:keiro-bench)
+cand_bin=$(cabal list-bin keiro:bench:keiro-bench)
+{ git rev-parse "$base" HEAD; shasum -a 256 "$base_bin" "$cand_bin"; } > "$out/identity.txt"
+measure() { # role group pair
+  local bin=$cand_bin dir=$root/keiro p95=0
+  if [ "$1" = base ]; then bin=$base_bin; dir=$scratch/keiro; fi
+  if [ "$2" = projection ]; then p95=1; fi   # as scripts/bench-regression.sh sets it
+  (cd "$dir" && if [ "$p95" = 1 ]; then export KEIRO_READ_MODEL_P95=1; fi
+   "$bin" -p "$2" -j1 --time-mode wall --hide-progress --stdev 5 --timeout 10s \
+     --csv "$out/$2-$3-$1.csv" +RTS -N2 -RTS) > "$out/$2-$3-$1.log" 2>&1
+  echo "$2 $3 $1 exit=$? load=$(uptime | sed 's/.*averages*: //')" >> "$out/runs.txt"
+}
+for group in "${@:-outbox workflow durable-tracing inbox command projection read-model}"; do
+  for g in $group; do
+    measure candidate "$g" 1; measure base "$g" 1
+    measure base "$g" 2; measure candidate "$g" 2
+  done
+done
+```
+
+Run it, then compute the verdict:
+
+```bash
+chmod +x keiro/bench/results/release-gates/0.28.0.0-candidate/initiative-pair/run.sh
+nix develop -c python3 scripts/release_workflow.py locked -- \
+  keiro/bench/results/release-gates/0.28.0.0-candidate/initiative-pair/run.sh
+nix develop -c python3 - <<'PY'
+import json, sys
+sys.path.insert(0, "scripts")
+import bench_guard as g                      # only its CSV reader; nothing is modified
+out = g.ROOT / "keiro/bench/results/release-gates/0.28.0.0-candidate/initiative-pair"
+CEILING, verdict = 1.10, {}
+for group in ("outbox", "workflow", "durable-tracing", "inbox", "command", "projection", "read-model"):
+    runs = {}
+    for pair in "12":
+        for role in ("candidate", "base"):
+            path = out / f"{group}-{pair}-{role}.csv"
+            runs[pair, role] = g.estimates(path, allow_empty=True) if path.exists() else {}
+    for name in sorted(set().union(*runs.values())):
+        if any(name not in run for run in runs.values()):
+            verdict[name] = {"status": "inconclusive", "reason": "missing from a run"}
+            continue
+        ratios, lowers = [], []
+        for pair in "12":
+            c, b = runs[pair, "candidate"][name], runs[pair, "base"][name]
+            ratios.append(c.mean / b.mean)
+            lowers.append(max(0, c.mean - c.spread) / (b.mean + b.spread))
+        status = ("passed" if max(ratios) <= CEILING
+                  else "regression" if min(ratios) > CEILING and min(lowers) > CEILING
+                  else "inconclusive")
+        verdict[name] = {"status": status, "ratios": ratios, "lower_bounds": lowers,
+                         "above_1.05_in_both": min(ratios) > 1.05}
+(out / "verdict.json").write_text(json.dumps(verdict, indent=2, sort_keys=True) + "\n")
+for state in ("regression", "inconclusive", "passed"):
+    print(state, sum(v["status"] == state for v in verdict.values()))
+PY
+```
+
+Expect `regression 0` and `inconclusive 0`. The required names are the rows of the six
+`keiro/bench/baseline-<family>.csv` files (82 cases) and the six `durable-tracing` cases;
+check that each has an entry in `verdict.json`, because a group that failed to start
+writes no CSV and would otherwise contribute nothing. To repeat one inconclusive group,
+move its twelve files into `attempt-1/` and run `run.sh <group>` under the lock again.
+
 
 ## Validation and Acceptance
 
@@ -633,9 +975,14 @@ whose commit differs from `HEAD` in a tracked source file and accepts one that d
 only in evidence. M7 is accepted when the guard passes at the recording revision and a
 deliberate slowdown (a `pg_sleep(0.002)` per claimed batch, applied and reverted) ends in
 `GUARD(retained-sent)=1`. M8 is accepted when the committed manifest has `accepted: true`
-and eight guard stages plus correctness, `nix develop -c just release-ready <manifest>`
-prints `RELEASE_READY` at the evidence commit, and the MasterPlan's Phase 1 gate box is
-checked with the manifest path.
+and eight guard stages plus correctness; `git diff --name-only <manifest commit> HEAD` at
+the evidence commit lists only paths under `keiro/bench/results/release-gates/` and
+Markdown plan documents; `initiative-pair/verdict.json` has an entry for every required
+case with no `regression`, and no `inconclusive` that the owner has not accepted in the
+README; the coverage table in Outcomes has a result or the words "not measured by any
+harness" in every row; and the MasterPlan's Phase 1 gate box is checked with the manifest
+path and the comparison's README path. `RELEASE_READY` is checked by the release cut at
+its step 5, not here.
 
 Guarantees this plan must not weaken, and the evidence for each. Generated bytes for
 existing sources: the plan changes no emitter; the only new generated file is the
@@ -648,14 +995,27 @@ so `CurrentEventReplaySpec`, `WorkflowContinuationSpec` and the fold fingerprint
 `keiro-dsl:tests` pass as before; `just verify` in M8 is the evidence. Capability gating,
 solver exactness and snapshot admission are untouched. Migration safety: M1 adds tests
 only; the migration files and `migrations.native.lock` do not change, and "matches the
-manifest, directory membership, and every payload byte" continues to pass. Performance: no
-per-event, per-step or per-request path changes. The existing `outbox` guard in
+manifest, directory membership, and every payload byte" continues to pass. Performance of
+this plan's own changes: no per-event, per-step or per-request path changes; the only
+library-adjacent code it adds is a benchmark group. What it adds to gate time is the
+fifteen falsification proofs and M4's two modules in `_verify`, two read-only scripts in
+`release-static`, and one guard family in the gate; M3, M5 and M7 bound or record each.
+Performance of the initiative: the release gate at M8 shows that no guarded case is more
+than 1.25 times its pinned reference, which is ADR-58's rule and not a statement about
+this initiative; the paired comparison at M8 is the evidence that the candidate is not
+slower than `7d410f36` where a harness exists, and the coverage table says where none
+does. Neither replaces the other. The existing `outbox` guard in
 `scripts/bench-regression.sh` measures enqueue, claim and publish from an empty table and
 keeps its three cases and baseline untouched; `retained-sent` is added beside it and is
 the only guard that measures a claim against retained rows. No guard measures timer
-claim, awakeable signal or child completion, and this plan does not add one. The 1.25
-ceiling, the producer guard's 1.10 ceiling and every existing baseline CSV stay as they
-are.
+claim, awakeable signal or child completion, and this plan does not add one; the paired
+comparison reads the unguarded `durable-tracing` group for timer firing and snapshot
+resume, once, without giving it a baseline. The 1.25 ceiling, the producer guard's 1.10
+ceiling, the two-confirmation rule, the 24-hour reuse rule, `REFERENCE_SOURCES` for the
+six existing families and every existing baseline CSV stay as they are. M6 adds a
+refusal (no rerun of a rejected source without an attribution) and a check (the
+manifest's commit against `HEAD`) and relaxes nothing: an attribution permits a rerun, it
+never turns a rejected manifest into an accepted one.
 
 
 ## Idempotence and Recovery
@@ -669,11 +1029,19 @@ sample is disturbed, discard all five and record again, keeping the discarded sa
 the README as rejected. The gate is resumable by design: receipts under 24 hours old for
 the same inputs are reused, and after M6 a rerun following a failure needs the attribution
 record. If any tracked source file changes after M8's gate, the manifest is void: repeat
-M8 from the `candidateRevision` step. If the owner chooses to remove the Codd import
+M8 from the `candidateRevision` step, the paired comparison included, since its candidate
+executable is then a different one. `run.sh` deletes and rebuilds
+`dist-newstyle/initiative-base` each time and overwrites its CSVs, so move an attempt's
+files aside before repeating it. If the owner chooses to remove the Codd import
 instead of testing it, revert M1's commit and follow the alternative in the Decision Log.
 
 
 ## Interfaces and Dependencies
+
+Added on 2026-12-09 when the parent MasterPlan gained a ninth child plan,
+`docs/plans/365-prevent-two-workflow-identities-from-sharing-one-journal-stream.md`, which stops two accepted workflow identities from sharing one journal stream
+(migration `0035`, a `stream_share` column, a `WorkflowStreamShared` start refusal, one new
+preflight category). This plan's final milestone (M8) also waits on that plan being Complete, in addition to the child plans named elsewhere in this document: its changelog entries, its edge section and its performance evidence are inputs to M8 exactly as those of plans 357, 358, 361 and 362 are.
 
 No library API changes. New command-line interfaces, all Python 3 standard library only:
 `scripts/check-changelog-exports.py [--since TAG]`, exit 0 or 1 with one line per finding
@@ -699,6 +1067,11 @@ evidence file shapes, both JSON under `keiro/bench/results/release-gates/`:
 for `<run>-attribution.json`, and `{"manifest": …, "manifest_sha256": …, "commit": …}` for
 `0.28.0.0-candidate/accepted-gate.json`. The gate manifest gains an optional `supersedes`
 list; manifests without it remain valid, so the 23 retained manifests are not rewritten.
+M8 also writes `0.28.0.0-candidate/initiative-pair/`: `run.sh`, `identity.txt`,
+`runs.txt`, two build logs, one CSV and one log per group, pair and role, `verdict.json`
+(case name to `status`, `ratios`, `lower_bounds`, `above_1.05_in_both`) and `README.md`.
+Nothing reads these files mechanically; they are evidence for the MasterPlan's statement
+that the initiative caused no measured slowdown.
 
 This plan adds changelog entries under `### Other Changes` in the Unreleased sections of
 `CHANGELOG.md` (the rerun rule, the eighth guard, the changelog check),

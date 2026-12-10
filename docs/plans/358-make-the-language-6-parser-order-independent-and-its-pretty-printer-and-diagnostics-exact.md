@@ -11,6 +11,18 @@ provenance:
     model: "claude-fable-5-2"
     harness: "claude-code"
     at: 2026-12-10T00:27:36Z
+  reviews:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T01:25:51Z
+      verdict: "changes-requested"
+      note: "Pre-implementation round: parser unmeasured, F4 incomplete in Harness.hs, F5 de-duplication unbounded"
+  revisions:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T01:25:51Z
+      mode: "update"
+      note: "Added M0 parser benchmark baseline, shared clock rule, performance acceptance"
 ---
 
 # Make the Language 6 parser order-independent and its pretty-printer and diagnostics exact
@@ -65,6 +77,8 @@ every rotation and shuffle to the same specification".
 
 ## Progress
 
+- [ ] M0. The parser benchmark builds again against Language 6 sources and a baseline CSV
+  is recorded at the commit before any behaviour change.
 - [ ] M1. Bug reports for F2, F3 and F7 are filed as `confirmed` with evidence files, and
   `nix develop -c just bug-reports-validate` passes.
 - [ ] M2. (F2) Declarations parse in any order: the pair, rotation and shuffle examples
@@ -81,7 +95,8 @@ every rotation and shuffle to the same specification".
 - [ ] M7. (F9) `--topology-out` refuses the `--comparison-out` path, no temporary file
   survives a failed run, and the first query contract is reported as an addition.
 - [ ] M8. Changelogs, user documentation, the ADR and the three bug reports are updated,
-  and `nix develop -c just verify` passes with no unexpected corpus change.
+  and `nix develop -c just verify` passes with no unexpected corpus change. The candidate
+  benchmark run passes against the M0 baseline and both CSVs are committed.
 
 
 ## Surprises & Discoveries
@@ -146,6 +161,61 @@ Found while drafting, by reading the code at commit `43edc0f6` and running the
 - F9's first two items and the compile failure in F7 were read, not run; the generated
   text for F7 was reproduced.
 
+Found in the pre-implementation review round of 2026-12-09, by reading the tree at commit
+`7d410f36`. Nothing was built or run in that round.
+
+- Nothing can measure the parser today. `keiro-dsl/bench/parser-scaling/Main.hs`,
+  `keiro-dsl/bench/process-scaling/Main.hs` and `keiro-dsl/bench/structural-codec/Main.hs`
+  are still checked in, but commit `ab495156` ("test(dsl): retire superseded generated
+  predecessor suites") deleted their three `benchmark` stanzas
+  (`keiro-dsl-parser-bench`, `process-scaling`, `keiro-dsl-codec-bench`) from
+  `keiro-dsl/keiro-dsl.cabal`, so no Cabal target builds them:
+
+  ```text
+  $ grep -i -c bench keiro-dsl/keiro-dsl.cabal
+  0
+  ```
+
+  That commit is not an ancestor of the tag `keiro-dsl-0.27.0.0`, so 0.27.0.0 shipped
+  with the benchmarks and the 0.28.0.0 candidate does not. The parser program's fixtures
+  also declare `language keiro-dsl 4` (line 211) and `language keiro-dsl 5` (lines 284 and
+  393), which the current front end refuses, so restoring the stanza alone is not enough.
+  `docs/user/keiro-dsl-reference.md` (section "Parser scaling") still tells the reader to
+  run `cabal bench keiro-dsl:keiro-dsl-parser-bench`. No `just` recipe, script or release
+  gate ever ran these programs; `scripts/bench-regression.sh` covers only `keiro-bench`.
+  The earlier Performance paragraph of this plan ("nothing measures it and the unit
+  suite's duration is the only observation") is replaced by M0 and the comparison in M8.
+
+- F4 has a second copy of the rule. `specIsClockFree` in
+  `keiro-dsl/src/Keiro/Dsl/Harness.hs` (lines 970 to 976) keeps its own `clockAtoms` list
+  and its own `exprNames`, and when it answers false the generated harness gets the row
+  `("clock-free: spec samples no wall clock", False)` (line 837), a row that fails when
+  the harness runs. Narrowing only the validator would let `cmd.now` pass `check` and then
+  generate a harness that fails. No committed corpus has that row, because every such
+  source is refused by `check` today.
+
+- F5: `surfaceSourceEntries` yields entries only for aggregate states, aggregate
+  transitions and process reactions (`SurfaceField` and `SurfaceExpression` yield none),
+  and `checkedIndex` compares expected and actual subjects as sets, so dropping a repeated
+  entry cannot produce `MissingSourceSubject`. The entry list still grows with the source
+  (one entry per state, transition and reaction), so a quadratic de-duplication (`nub`,
+  `nubBy`, `elem` on a list) would add a super-linear term that the old code did not
+  have. The benchmark fixtures are too small to show it (the largest has 256 transitions
+  and 264 states), so this is enforced by construction in M4, not by the measurement.
+  `SourceSubject` derives `Ord`.
+
+- The classifier changed by F7 is called only for a selected silent edge
+  (`classifySilent` in `keiro/src/Keiro/Command.hs`); an aggregate with no silent
+  transition never calls it. The repair has no cost on the command path.
+
+- The MasterPlan's Dependency Graph already says this plan "makes declaration keywords
+  contextual"; the rewording asked for in the first Decision Log entry is done.
+
+- `keiro-dsl/test/conformance-corpus-manifest.txt` has no row for any fragment unit
+  (`keiro-dsl/test/conformance-workflow-fragment` is maintained outside it), so whether a
+  `skeleton fragment` row can generate a compilable directory is not established. M6 says
+  what to do in either case.
+
 
 ## Decision Log
 
@@ -155,10 +225,9 @@ Found while drafting, by reading the code at commit `43edc0f6` and running the
   sources that two fixtures pin as valid and that the reference documents as contextual
   words, and it would not help `rebuild-group` or `external-read`, whose first segments
   (`rebuild`, `external`) would have to be reserved instead. A header lookahead rejects
-  nothing that parses today. The MasterPlan's Dependency Graph says this plan "adds the
-  missing words to the parser's reserved list"; that sentence should be reworded to "makes
-  declaration keywords contextual" when this plan is accepted. Ownership of
-  `reservedWords` is unchanged and no word is removed.
+  nothing that parses today. The MasterPlan's Dependency Graph was reworded to say this
+  plan "makes declaration keywords contextual". Ownership of `reservedWords` is unchanged
+  and no word is removed.
   Date: 2026-12-10
 
 - Decision: Report duplicate states and duplicate node names through the validator, by
@@ -204,6 +273,28 @@ Found while drafting, by reading the code at commit `43edc0f6` and running the
 - Decision: No change for the fragment-only topology document.
   Rationale: ADR-62 decided it and a golden document pins it.
   Date: 2026-12-10
+
+- Decision: Add M0, which restores the `keiro-dsl-parser-bench` stanza with Language 6
+  fixtures and records a baseline before any behaviour change, and make a paired
+  candidate run part of acceptance.
+  Rationale: the owner requires evidence of no performance regression. M2 adds a
+  lookahead at every state and transition, M4 adds a pass over lowering entries and
+  changes two validator rules, and all three scale with source size; the only harness
+  that ever measured them was unbuildable (see Surprises). If another plan under the
+  MasterPlan has already restored the stanza when this plan starts, M0 reuses it and only
+  records the baseline.
+  Date: 2026-12-09
+
+- Decision: The F5 de-duplication and the F4 name filter use `Set` or `Map`, never a
+  list scan.
+  Rationale: both run once per source over lists that grow with it; a quadratic pass
+  would be a regression the old code did not have.
+  Date: 2026-12-09
+
+- Decision: `specIsClockFree` in `Harness.hs` uses the same clock rule as the validator.
+  Rationale: `check` and the generated harness must agree on what samples the clock;
+  see Surprises. Generated bytes change only for sources that `check` refuses today.
+  Date: 2026-12-09
 
 
 ## Outcomes & Retrospective
@@ -328,6 +419,75 @@ The profile is `mori/bug-reports-profile.dhall`.
 
 ## Plan of Work
 
+### M0. A performance baseline before any behaviour change
+
+The parser, lowering and validator run once per `keiro-dsl` invocation and once per
+workspace member; their cost grows with the source. This milestone makes that cost
+measurable and records it before M2 to M7 change anything. It changes no library module.
+
+If `keiro-dsl/keiro-dsl.cabal` already has a `benchmark keiro-dsl-parser-bench` stanza
+when this plan starts (another plan under the MasterPlan may have restored it), skip to
+"Record the baseline". Otherwise:
+
+1. Restore the stanza. Its last text is in the parent of commit `ab495156`:
+
+   ```bash
+   git show ab495156^:keiro-dsl/keiro-dsl.cabal | sed -n '/^benchmark keiro-dsl-parser-bench/,/^$/p'
+   ```
+
+   ```text
+   benchmark keiro-dsl-parser-bench
+     import: warnings, shared
+     type: exitcode-stdio-1.0
+     hs-source-dirs: bench/parser-scaling
+     main-is: Main.hs
+     build-depends:
+       base >=4.21 && <5,
+       containers >=0.6 && <0.8,
+       deepseq >=1.5 && <1.6,
+       keiro-dsl,
+       tasty-bench >=0.5 && <0.6,
+       text >=2.1 && <2.2,
+   ```
+
+   Restore only this stanza. `process-scaling` and `keiro-dsl-codec-bench` measure code
+   this plan does not change.
+
+2. In `keiro-dsl/bench/parser-scaling/Main.hs` change the three preambles (`language
+   keiro-dsl 4` in `nestedSpecification`, `language keiro-dsl 5` in `outcomeSpecification`
+   and `typeGraphSpecification`) to `language keiro-dsl 6`. The program's own
+   `preflightFixtures` parses, validates and scaffolds every fixture before timing and
+   stops with the diagnostic if one is not valid Language 6; repair the fixture text until
+   it passes (for example, a Language 6 rule the old fixtures predate). Fix any compile
+   error from API drift since the stanza was removed. Do not change fixture sizes or
+   benchmark names beyond what that requires.
+
+3. Add one group so the validator is measured on a guard-heavy source, which no existing
+   row does (`domain-outcomes/check` has no guards): `bgroup "source-check"` with one row
+   per `sourceFixtures` entry, labelled by `sourceLabel`, timing `whnf (length .
+   validateService . checkedSource)` over a `ParsedSource` parsed and forced before
+   `defaultMain`, as `TypeGraphFixture` does.
+
+Record the baseline. On a quiet machine (no compiler, test suite or other benchmark
+running), at the commit that contains only the steps above:
+
+```bash
+mkdir -p keiro-dsl/bench/results/plan-358
+nix develop -c cabal bench keiro-dsl:keiro-dsl-parser-bench \
+  --benchmark-options='-j1 --stdev 2 --csv bench/results/plan-358/baseline.csv'
+```
+
+Cabal runs the program from the package directory, so the CSV path is relative to
+`keiro-dsl/`. Write `keiro-dsl/bench/results/plan-358/README.md` naming the machine, OS,
+GHC version, optimisation level, the baseline commit and the command, and commit the
+stanza, the fixture edits, the CSV and the README together.
+
+Acceptance: the benchmark builds and exits 0; `baseline.csv` has one row for every
+benchmark in the groups `surface-source`, `compatibility-source`, `workspace`,
+`source-check`, `domain-outcomes` and `type-graph`; and within `surface-source` the mean
+of the 256-transition row is at most 2.5 times the mean of the 128-transition row (the
+source doubles; this is the linear-scaling check the candidate must also pass).
+
 ### M1. File the bug reports
 
 Reproduce F2, F3 and F7 with a `keiro-dsl` built from the current tree and file one report
@@ -391,6 +551,15 @@ Apply `notFollowedBy atContextualDeclaration` in three places: at the start of
 `pStateDecl`, before the transition alternative in `pBodyItem`, and in `pTypeExpr` in
 place of its private `fragmentHeader`. Add nothing to `reservedWords`.
 
+Cost. The guard now runs once per state, once per transition and once per result-type
+word, so it must be constant-time: a `choice` of `try`-wrapped alternatives, each of
+which begins with its literal word, so that an ordinary identifier fails every
+alternative within its first few characters. No alternative may call a recursive parser
+(an expression, a type expression, a block body); the longest successful match is three
+tokens, or a string literal on one line. Written this way the guard cannot backtrack over
+more than one header and parsing stays linear in the source. M8's benchmark comparison is
+the measurement.
+
 Tests. Create `keiro-dsl/test/Keiro/Dsl/DeclarationOrderSpec.hs`, list it under
 `other-modules` of the `keiro-dsl-test` suite in `keiro-dsl/keiro-dsl.cabal`, and call it
 from `keiro-dsl/test/Main.hs` the way `workflowFragmentSpec` is. It holds a list of small
@@ -448,8 +617,15 @@ Acceptance: the example fails before the printer change (one file) and passes af
 F4. In `Validate.hs` add a helper that returns only names written without a root (the head
 of an `EPath` whose root is `UnqualifiedRoot`, and `EAtom (AName …)`), and use it in
 `transitionClock` and in the rule-body clock check. In `transitionClock` also drop any
-name that is a register of the aggregate or a field of the transition's command. Leave
-`exprNames` and its other callers alone;
+name that is a register of the aggregate or a field of the transition's command; test
+membership against a `Set` (the aggregate rule already has `registerNames`), not a list.
+Export the resulting per-transition predicate from `Validate.hs`, or put it in a module
+both can import, and make `specIsClockFree` in `keiro-dsl/src/Keiro/Dsl/Harness.hs` use it
+in place of its private `clockAtoms` and `exprNames` copy (see Surprises): the generated
+harness must not emit the row `("clock-free: spec samples no wall clock", False)` for a
+source `check` accepts. Add an example that scaffolds `clock-named-fields.keiro` and
+asserts the harness text contains `-- clock-free: spec samples no wall clock` and not the
+`False` row. Leave the validator's `exprNames` and its other callers alone;
 `docs/plans/359-remove-unreachable-predecessor-language-machinery-from-the-keiro-dsl-front-end.md`
 rewrites that walk when it removes `EAtom`. Fixture
 `keiro-dsl/test/fixtures/clock-named-fields.keiro`: a command `Close { now:Time }`, a
@@ -459,7 +635,10 @@ ClockSampled" and `keiro-dsl/test/fixtures/reservation-clock.keiro` must still r
 code.
 
 F5. In `lowerSurfaceDocument` drop, before calling `exactSemanticSourceIndex`, every
-entry of `surfaceSourceEntries` whose subject already appeared, keeping the first.
+entry of `surfaceSourceEntries` whose subject already appeared, keeping the first. Do it
+in one pass with a `Set SourceSubject` of subjects seen (or `Map.fromListWith` keeping
+the first span); never with `nub`, `nubBy` or `elem` on the list, which is quadratic in
+the number of states and transitions.
 `exactSemanticSourceIndex` and `checkedIndexWithPositions` stay strict, so the example
 "refuses incomplete and duplicate semantic source indices" in
 `keiro-dsl/test/Keiro/Dsl/FrontendSurface.hs` is unchanged. This is sound only because
@@ -545,7 +724,12 @@ must be the hash `check` computes; `RmShapeHashDrift` prints the expected value.
 existing examples over `skeletonKinds` then check and scaffold them. Add `skeleton
 readmodel Skel6Readmodel …/readmodel` and `skeleton fragment Skel6Fragment …/fragment` rows
 to `keiro-dsl/test/conformance-corpus-manifest.txt`, regenerate, and add the directories
-and modules to the `keiro-dsl-conformance-skeletons-language6` stanza.
+and modules to the `keiro-dsl-conformance-skeletons-language6` stanza. The manifest has no
+fragment unit today (see Surprises). If `corpus-regen` cannot produce a compilable
+directory from a fragment-only unit, omit the `skeleton fragment` row, keep the
+`skeletonKinds` examples (parse, validate, plan a scaffold) as the evidence for that
+kind, and record the reason in Surprises; do not change the generator to make the row
+work.
 
 Examples, in `keiro-dsl/test/Main.hs` with `runKeiroDsl`: one per source-refusal code
 (`UnsupportedLanguageVersion` for version 7, `InvalidLanguageVersion` for `x` and for
@@ -593,6 +777,26 @@ Add changelog entries, update the documentation named in Interfaces and Dependen
 write the ADR, set the three bug reports to `fixed` with `fixedVersion: "unreleased"` and
 a `resolution` naming this plan, and run the full gate.
 
+Then compare performance with the M0 baseline, on the same machine, in the same shell
+and under the same quiet conditions, at the commit that contains M2 to M7:
+
+```bash
+nix develop -c cabal bench keiro-dsl:keiro-dsl-parser-bench \
+  --benchmark-options='-j1 --stdev 2 --csv bench/results/plan-358/candidate.csv --baseline bench/results/plan-358/baseline.csv --fail-if-slower 10'
+```
+
+`--baseline` and `--fail-if-slower` are `tasty-bench` options: the run exits non-zero if
+any row's mean is more than 10% above its baseline row. Benchmark names embed the source
+size and the generated byte count, so a missing or renamed row also means a fixture or a
+generated byte changed and must be explained. If a row fails, rebuild the baseline
+commit in a separate worktree (`git worktree add ../keiro-358-baseline <M0 commit>`),
+rerun baseline and candidate back to back, candidate first, and compare again; a row that
+is over 10% in both pairs is a regression to fix before this plan is complete, not a
+number to re-record. Commit `candidate.csv` and add the candidate commit, the largest
+observed ratio and the 256-to-128 scaling ratio to the README. Replace the measured
+figures in the "Parser scaling" section of `docs/user/keiro-dsl-reference.md` only if the
+section is otherwise edited; the command it names is valid again after M0.
+
 
 ## Concrete Steps
 
@@ -602,6 +806,8 @@ toolchain is not a substitute. Enter the shell from the root, not from `keiro-ds
 
 ```bash
 nix develop -c z3 --version
+nix develop -c cabal bench keiro-dsl:keiro-dsl-parser-bench \
+  --benchmark-options='-j1 --stdev 2 --csv bench/results/plan-358/baseline.csv'
 okf id next docs/bug-reports BUG --profile mori/bug-reports-profile.dhall
 nix develop -c just bug-reports-validate
 nix develop -c cabal build exe:keiro-dsl
@@ -615,7 +821,12 @@ nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-skeletons-languag
 nix develop -c just conformance-corpus-policy generated-name-policy topology-schema-validate
 nix develop -c cabal test keiro-dsl:tests --test-show-details=direct
 nix develop -c just verify
+nix develop -c cabal bench keiro-dsl:keiro-dsl-parser-bench \
+  --benchmark-options='-j1 --stdev 2 --csv bench/results/plan-358/candidate.csv --baseline bench/results/plan-358/baseline.csv --fail-if-slower 10'
 ```
+
+The first `cabal bench` line belongs to M0 and runs before any behaviour change; the last
+belongs to M8. Run neither while a build, a test suite or `just release-gate` is running.
 
 If `okf id next` rejects the argument form, `okf id next --help` prints it. After
 `corpus-regen`, `git status --short keiro-dsl/test` must list changes only under
@@ -700,12 +911,40 @@ Guarantees this plan must not weaken, and the evidence for each:
 - Check report contract. `keiro-dsl/check-report/1` gains no key; more refusals produce a
   document of the existing shape. The fixtures under
   `keiro-dsl/test/fixtures/check-report/` pass unchanged.
-- Performance. This plan edits no per-event, per-step or per-request path in a runtime
-  package, and no guard in `scripts/bench-regression.sh` measures `keiro-dsl`, so no
-  benchmark is run or claimed. The only generated run-time text that changes is the
-  classifier of an aggregate with no silent transition, where two unused binders become
-  wildcards. The parser gains one bounded lookahead per state, body item and type word;
-  nothing measures it and the unit suite's duration is the only observation.
+- Performance. No regression is accepted, and each changed path has a stated measure.
+  - No runtime package is edited. The seven guards in `scripts/bench-regression.sh`
+    (`producer-identity`, `outbox`, `inbox`, `command`, `projection`, `read-model`,
+    `workflow`) measure `keiro-bench` only and are neither affected nor evidence here;
+    the release gate still runs them at the tag commit under
+    `docs/plans/364-restore-the-evidence-behind-the-release-gates-before-the-0-28-0-0-tag.md`.
+  - Generated run-time code. Only the classifier of an aggregate with `domain-outcomes`
+    and no silent transition changes (two unused binders and a one-arm `case` are
+    removed). The runtime calls a classifier only for a selected silent edge, so that
+    function is never called for such an aggregate. Every other generated byte is
+    unchanged; the corpus policy gate is the evidence.
+  - Parsing (once per invocation and per workspace member; grows with the source): the
+    declaration-header guard at each state, transition and result-type word, and the
+    one-character source-start skip. Measured by the `surface-source`,
+    `compatibility-source` and `workspace` groups.
+  - Lowering (same frequency): the F5 de-duplication, one `Set` pass over state,
+    transition and reaction entries. Measured by the `workspace` group, whose
+    `loadWorkspace` builds the source index.
+  - Validation (same frequency): the narrowed clock rule. Measured by the `source-check`
+    group added in M0 and by `domain-outcomes/check` and `type-graph/service-check`. The
+    F6 search of fragment awaits runs only when a signal already fails to resolve.
+  - Generation (once per `scaffold`): the F7 branch and the harness clock predicate.
+    Measured by `domain-outcomes/generate` and `type-graph/service-scaffold-plan`.
+  - Refusal and report paths (F8, F9) do constant work per invocation and are not
+    measured.
+  - Acceptance: the M8 command exits 0, that is, every row of `candidate.csv` is within
+    10% of the same row of `baseline.csv` recorded in M0 on the same machine; the
+    256-transition `surface-source` row is at most 2.5 times the 128-transition row in the
+    candidate; and both CSVs and the README are committed under
+    `keiro-dsl/bench/results/plan-358/`.
+  - Test-suite duration. The round-trip example parses, validates and prints about 400
+    fixtures twice and the order examples parse a few hundred small sources. Record the
+    wall time of `cabal test keiro-dsl:test:keiro-dsl-test` before M2 and after M7 in
+    Outcomes; this is information for `just verify`, not a gate.
 
 Proposals, not required: resolving fragment awaits for signal operations; retiring the
 ledger baseline row.
@@ -722,6 +961,10 @@ with no validator error, restore the strict path for that subject kind and add t
 validator rule first. `okf id next` only prints; a handle is taken when the file is
 committed, so re-run it if another plan files a report in between. The milestones are
 independent after M1; M2 to M7 can land in any order and each leaves the suite passing.
+M0 must land first, because a baseline recorded after a behaviour change measures
+nothing. Rerunning either benchmark command overwrites its CSV; keep the committed
+`baseline.csv` unless the fixtures or the machine change, and if they do, re-record
+baseline and candidate as a pair.
 
 
 ## Interfaces and Dependencies
@@ -750,6 +993,10 @@ Interfaces at the end of the plan:
   breaking change to the library API.
 - `Keiro.Dsl.Skeleton.skeletonKinds` gains `readmodel`, `target`, `rebuild-group`,
   `projection-owner` and `fragment`.
+- `keiro-dsl/keiro-dsl.cabal`: the `benchmark keiro-dsl-parser-bench` stanza exists
+  again (M0), with a `source-check` group added to its program. It is run by hand; this
+  plan wires it into no recipe or gate.
+- `Keiro.Dsl.Harness.specIsClockFree` follows the validator's clock rule.
 - Command line: `check --report-out` is written for every coded source refusal;
   `language keiro-dsl 06` and `--min-language 06` are refused; `scaffold` refuses equal
   `--topology-out` and `--comparison-out`.

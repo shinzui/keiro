@@ -10,6 +10,28 @@ provenance:
     model: "claude-fable-5-2"
     harness: "claude-code"
     at: 2026-12-10T00:27:36Z
+  reviews:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T01:25:51Z
+      verdict: "changes-requested"
+      note: "Pre-implementation round over all eight children: coordination sound; performance evidence and four cross-plan conflicts missing"
+  revisions:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T01:25:51Z
+      mode: "update"
+      note: "Recorded review round, performance evidence ownership, new integration points and open owner decisions"
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T03:15:36Z
+      mode: "update"
+      note: "Added EP-9 for the hyphen-boundary stream collision; recorded owner decisions on the fix and one-way parking"
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-10T21:45:46Z
+      mode: "update"
+      note: "Recorded the EP-9 review results and its integration with EP-5 and EP-7"
 ---
 
 # Address the REV-21 review findings and stabilize Language 6 for Keiro 1.0
@@ -44,20 +66,33 @@ contains only what Language 6 uses, with the retired-language machinery either d
 kept by a recorded decision. An operator upgrading from 0.27.0.0 can run one documented
 preflight that lists every stored workflow, timer, child result and awakeable the new release
 will refuse, and a row that slips through is counted and parked rather than retried for
-ever. Stored identities whose text cannot collide with another workflow's stream or timer
-ids keep running; the ambiguous ones (an id containing `:` or ending in `#` and digits) are
-parked with a reason, because trusting them could let one workflow's collection delete
-another's journal. A browser page whose name was rebound to the loopback address cannot run a confirmed
+ever. Stored identities in a retired format that the 0.27.0.0 separators cannot confuse
+with another workflow's stream or timer ids keep running; the ambiguous ones (an id
+containing `:` or ending in `#` and digits) are parked with a reason, because trusting them
+could let one workflow's collection delete another's journal. Two identities that
+0.28.0.0 itself accepts can also share one stream, because the name and the id may both
+contain `-`; after EP-9 the second such workflow is refused at start with a named error,
+pairs already stored are marked, stopped and reported, and collecting one never deletes a
+stream another still uses. A browser page whose name was rebound to the loopback address cannot run a confirmed
 mutation or read operational data. A reader of the README, the user reference, the authoring
 skill, the changelogs and the 0.27.0.0 to 0.28.0.0 edge is told the same thing the code
 does. And the release gate evidence for 0.28.0.0 is recorded at the commit that is tagged.
+Nothing the initiative changes is slower afterwards without that being measured and
+accepted: every changed path that runs per event, step, request, poll or command-line
+invocation has named evidence, and a passing release gate alone is not counted as that
+evidence (see "Performance evidence" under Integration Points).
 
-Included: every finding in REV-21 that requests a change. Excluded: the release cut itself
-(tags, Hackage uploads, the GitHub release), which follows `agents/skills/release/SKILL.md`
-after Phase 1 below; new language features; the open bug reports BUG-3, BUG-4, BUG-6 to
+Included: every finding in REV-21 that requests a change, and the evidence that the changes
+cause no performance regression. Excluded: the publishing half of the release cut (tags,
+Hackage uploads, the GitHub release), which follows `agents/skills/release/SKILL.md`. The
+preparing half is not separable: steps 1 to 3 of that skill (versions, moving `[Unreleased]`
+changelog entries under a version heading, `release-prepare`) change tracked source, so
+EP-8's final gate runs as step 4, after them, or it is not at the commit that is tagged.
+Also excluded: new language features; the open bug reports BUG-3, BUG-4, BUG-6 to
 BUG-9 and BUG-13, which keep their own fix plans, except BUG-5, which EP-6 fixes because it
-sits in the outbox statements this initiative already reviews; and performance work, which
-REV-21 did not measure. Declaring 1.0.0.0 is a separate decision the owner takes after this
+sits in the outbox statements this initiative already reviews; and performance
+optimization, which REV-21 did not measure (proving no regression is in scope, making
+anything faster is not). Declaring 1.0.0.0 is a separate decision the owner takes after this
 initiative; EP-3 and EP-4 produce the frozen-surface statement that decision needs.
 
 
@@ -93,7 +128,13 @@ release gate run at the commit to be tagged (F32 to F34). They are separate beca
 prose that must wait for the code plans to settle, while EP-8 is scripts and tests that can
 start immediately.
 
-Phase 1 is what the 0.28.0.0 tag waits on: EP-1, EP-2, EP-5, EP-6, EP-7 and EP-8. Phase 2 is
+One plan was added after the pre-implementation review. EP-9 stops two accepted workflow
+identities from sharing a journal stream. It is separate from EP-5 because EP-5 deals with
+identities in retired formats and adds no migration, while EP-9 deals with identities valid
+today and adds a migration, a unique index and a start refusal; it reuses EP-5's parked
+representation and preflight instead of defining its own.
+
+Phase 1 is what the 0.28.0.0 tag waits on: EP-1, EP-2, EP-5, EP-6, EP-7, EP-8 and EP-9. Phase 2 is
 what the 1.0 freeze waits on and may land in 0.28.0.0 or in a following 0.x release: EP-3 and
 EP-4. The split exists because Phase 1 fixes behaviour that is wrong today, while Phase 2
 removes code that is unreachable today; shipping 0.28.0.0 with the residue is safe, freezing
@@ -139,14 +180,15 @@ report; never retry for ever and never drop).
 
 | # | Title | Path | Hard Deps | Soft Deps | Status |
 |---|-------|------|-----------|-----------|--------|
-| 1 | Validate every reference and safety rule in reaction processes | docs/plans/357-validate-every-reference-and-safety-rule-in-reaction-processes.md | None | None | Not Started |
+| 1 | Validate every reference and safety rule in reaction processes | docs/plans/357-validate-every-reference-and-safety-rule-in-reaction-processes.md | None | EP-2 M0 | Not Started |
 | 2 | Make the Language 6 parser order-independent and its pretty-printer and diagnostics exact | docs/plans/358-make-the-language-6-parser-order-independent-and-its-pretty-printer-and-diagnostics-exact.md | None | None | Not Started |
 | 3 | Remove unreachable predecessor-language machinery from the keiro-dsl front end | docs/plans/359-remove-unreachable-predecessor-language-machinery-from-the-keiro-dsl-front-end.md | EP-1, EP-2 | None | Not Started |
 | 4 | Retire predecessor ledger and edition migration paths and set the keiro-dsl 1.0 library boundary | docs/plans/360-retire-predecessor-ledger-and-edition-migration-paths-and-set-the-keiro-dsl-1-0-library-boundary.md | None | EP-3 | Not Started |
 | 5 | Make retired workflow identities and data formats visible and recoverable across the 0.28 upgrade | docs/plans/361-make-retired-workflow-identities-and-data-formats-visible-and-recoverable-across-the-0-28-upgrade.md | None | None | Not Started |
 | 6 | Close the remaining HTTP and operator-surface hazards and document the outbox migration lock | docs/plans/362-close-the-remaining-http-and-operator-surface-hazards-and-document-the-outbox-migration-lock.md | None | None | Not Started |
-| 7 | Reconcile the documentation, changelogs and upgrade edge with Language 6 as the only language | docs/plans/363-reconcile-the-documentation-changelogs-and-upgrade-edge-with-language-6-as-the-only-language.md | Final milestone: EP-1, EP-2, EP-5, EP-6 Complete | EP-3, EP-4, EP-8 | Not Started |
-| 8 | Restore the evidence behind the release gates before the 0.28.0.0 tag | docs/plans/364-restore-the-evidence-behind-the-release-gates-before-the-0-28-0-0-tag.md | Final milestone (gate run at the tag commit): EP-1, EP-2, EP-5, EP-6, EP-7 Complete | None | Not Started |
+| 7 | Reconcile the documentation, changelogs and upgrade edge with Language 6 as the only language | docs/plans/363-reconcile-the-documentation-changelogs-and-upgrade-edge-with-language-6-as-the-only-language.md | Final milestone: EP-1, EP-2, EP-5, EP-6, EP-9 Complete | EP-3, EP-4, EP-8 | Not Started |
+| 8 | Restore the evidence behind the release gates before the 0.28.0.0 tag | docs/plans/364-restore-the-evidence-behind-the-release-gates-before-the-0-28-0-0-tag.md | Final milestone (gate run at the tag commit): EP-1, EP-2, EP-5, EP-6, EP-7, EP-9 Complete | M7 before EP-6 M4 | Not Started |
+| 9 | Prevent two workflow identities from sharing one journal stream | docs/plans/365-prevent-two-workflow-identities-from-sharing-one-journal-stream.md | M3: EP-5 M1; M4: EP-5 M3 | EP-5 M5 (ADR), EP-6 (schema regeneration) | Not Started |
 
 Status values: Not Started, In Progress, Complete, Cancelled.
 Hard Deps and Soft Deps reference other rows by their # prefix (e.g., EP-1, EP-3).
@@ -168,14 +210,22 @@ parsers and repairs the expression-name walk that EP-3's removal of `EAtom` rewr
 the repairs on the old shape first keeps EP-3 a pure removal with no behaviour change to
 verify.
 
+EP-9's first two milestones (reproduction, migration `0035` and the named start refusal)
+depend on nothing. Its M3 needs EP-5 M1's accepted parked representation and classifier,
+because marked rows are stopped in that representation; its M4 needs EP-5 M3's accepted
+preflight command, to which it adds one category. It soft-depends on EP-5 M5 for the ADR it
+amends (it writes its own if that ADR does not exist yet) and on EP-6, because both
+regenerate `keiro-migrations/expected-schema/native/keiro-v18.txt` and whichever lands
+second regenerates from the other's result.
+
 EP-4 has no hard dependency. It soft-depends on EP-3 because both shrink the public surface
 and the ADR that records the library boundary reads better written once; if EP-4 runs
 first it records its own half and EP-3 appends.
 
 EP-7's early milestones (the candidate wording, the rejected syntax examples, the stale
 version statements, the tracking records) depend on nothing and should start at once. Its
-final milestone, the changelog and edge reconciliation, hard-depends on EP-1, EP-2, EP-5
-and EP-6 being Complete, because each of those adds entries the reconciliation must check
+final milestone, the changelog and edge reconciliation, hard-depends on EP-1, EP-2, EP-5,
+EP-6 and EP-9 being Complete, because each of those adds entries the reconciliation must check
 against the code, and EP-5 defines the preflight the edge must document. It soft-depends on
 EP-8 for the mechanical changelog check, which it should use if it exists.
 
@@ -184,8 +234,16 @@ Its final milestone, the accepted release gate at the commit to be tagged, hard-
 every Phase 1 plan being Complete, because a gate run before the last behaviour change is
 the defect F34 records.
 
-Suggested order for one contributor: EP-1, EP-2, EP-5, EP-6, EP-8 early milestones, EP-7,
-EP-8 final milestone, then the release cut, then EP-3 and EP-4.
+Two soft orderings inside Phase 1 came from the pre-implementation review. EP-2's M0
+(restore the parser benchmark and record its baseline) should land before any other
+`keiro-dsl` behaviour change, EP-1's included, because a baseline recorded after a change
+measures the change. EP-8's M7 (the guard for claims against retained rows) should land
+before EP-6's M4 (the finalize fence), so the fence is measured by a guard that existed
+before it.
+
+Suggested order for one contributor: EP-2 M0, EP-1, the rest of EP-2, EP-5, EP-9, EP-8
+early milestones, EP-6, EP-7, release-skill steps 1 to 3, EP-8 final milestone, the publishing
+steps of the release cut, then EP-3 and EP-4.
 
 
 ## Integration Points
@@ -218,13 +276,27 @@ inside modules but moves no module between exposed and other.
 
 Generated output. EP-1 adds refusals only and must leave generated bytes for valid sources
 unchanged. EP-2's F7 repair changes generated bytes only for aggregates with
-`domain-outcomes` and no silent transition, which no fixture has today. EP-3 and EP-4 must
+`domain-outcomes` and no silent transition, which no fixture has today, and its F4 repair
+changes the generated harness's clock row only for sources `check` refuses today. EP-3 and EP-4 must
 change no generated byte. Each plan proves this with the corpus policy gates.
 
 The stored-data preflight. EP-5 owns its definition (the SQL and the `keiro-ops` command).
 EP-7 documents it in the edge and the migration guide and must quote EP-5's queries rather
 than restate them. EP-6 does not add a second preflight; its outbox migration guidance goes
-in the same edge section.
+in the same edge section. EP-9 adds one category (identities sharing a stream) to EP-5's
+command and module (`Keiro.StoredDataPreflight`, `RetiredStoredDataSpec.hs`) after EP-5 M3
+is accepted, and changes none of EP-5's categories.
+
+The workflow start, discovery and collection code (`keiro/src/Keiro/Workflow/Instance.hs`,
+`Gc.hs`, the discovery statement in `Resume.hs`). EP-5 owns the parked representation and
+the identity classifier. EP-9 edits the same files after EP-5 M1 and adds only the
+`stream_share` handling and the `WorkflowStreamShared` refusal; it defines no second way to
+stop a row. Both plans edit the `claimInstance` statement: EP-5's edit lands first and EP-9
+adds one predicate to the result.
+
+Migrations. `0034` is unreleased and EP-6 edits it in place. EP-9 adds `0035`. EP-5 adds
+none. Whichever of EP-6 and EP-9 lands second regenerates the expected schema and lock
+files from the other's result.
 
 `CHANGELOG.md` files, `blueprints/keiro-upgrade/migrations/0.27.0.0-to-0.28.0.0.md` and
 `docs/guides/migrating-keiro-pre-1.0-compatibility.md`. Every code plan adds its own
@@ -243,9 +315,73 @@ leaves the `query-contract-baseline` row as it is. EP-3 keeps the serialized
 `languageSupport` and `sourceForm` values byte-for-byte; removing a field from a ledger is
 EP-4's decision alone.
 
-`scripts/check-doc-keiro-examples.py`. EP-7 writes it; EP-8 wires it into a gate.
+`scripts/check-doc-keiro-examples.py`. EP-7 writes it; EP-8 wires it into a gate. The
+script needs a built `keiro-dsl`, so the gate must be a recipe in `_verify` after
+`haskell-verify`, never `user-documentation-validate` or anything else `release-static`
+depends on, because `release-static` runs before compilation.
 `scripts/check-changelog-exports.py`. EP-8 writes it and wires it into `release-static`
 only in its final milestone, after EP-7's reconciliation, because it fails on today's tree.
+
+Performance evidence. Each child plan owns the evidence for the paths it changes and
+states it as a checkable acceptance in its Validation and Acceptance section; EP-8's final
+milestone owns the initiative-wide comparison and the coverage table that quotes the
+children. The facts every plan relies on, read from the tree at `7d410f36`:
+
+- The seven guards of `scripts/bench-regression.sh` compare the candidate with sources
+  pinned months ago (`REFERENCE_SOURCES` in `scripts/bench_guard.py`) at a 1.25 ceiling, so
+  a slowdown under 25% against an old source passes. A passing `release-gate` is therefore
+  necessary and is not sufficient evidence for any plan here.
+- `outbox` reaches only the batch "sent" finalize statement, never the failed, rejected or
+  skipped ones. `workflow` runs `runWorkflow` in process (fresh, replay, suspend, patch) and
+  never the resume worker, the timer worker, collection or the identity classifier.
+  `inbox`, `command`, `projection`, `read-model` and `producer-identity` exercise nothing
+  this initiative changes. The `durable-tracing` group in `keiro-bench` times
+  `drainDueTimersWith`, but no guard selects it and it has no baseline.
+- Nothing measures the HTTP surface (`inspection-interference` in `keiro-ops-http` is
+  manual, built only under a flag, and has no pass criterion), the `outbox list` and
+  `inbox list` statements, or `keiro-dsl`: commit `ab495156` deleted the three `benchmark`
+  stanzas from `keiro-dsl/keiro-dsl.cabal` and left their sources under `keiro-dsl/bench/`
+  uncompiled, two of them generating Language 4 and 5 text the front end now refuses.
+
+The substitute evidence, by owner. EP-2 M0 restores `benchmark keiro-dsl-parser-bench`
+against Language 6 sources and records a baseline before any behaviour change; EP-2 is the
+only plan that adds a `benchmark` stanza, and EP-4 keeps that stanza building when it moves
+the back end into the internal library. EP-1, EP-3 and EP-4 each run a same-machine paired
+timing of the `keiro-dsl` binary before and after their change. EP-9 runs six alternating pairs of the `fresh`, `suspend` and `patch` workflow cells before
+and after its index, bounds the extra buffers per start and per status transition on a
+seeded 1,000,000-row instance table, and shows by a heap-only-update probe that the
+per-step upsert gains no index write.
+EP-5 pairs the `timer-100`
+cell before and after its timer change and records a statement inventory and query plans
+for resume, collection and wakes. EP-6 records query plans on a seeded 200,000-row table
+for the finalize and listing statements and a paired HTTP timing for the Host guard. EP-8
+M7 adds a guard for claims against retained rows, and EP-8 M8 runs a paired comparison of
+`7d410f36` against the tag candidate for the six CSV families and `durable-tracing` at a
+1.10 ceiling, without changing any ADR-58 rule, baseline or threshold. EP-7 writes no
+performance claim into a changelog, the edge or a guide without citing one of these, and
+states the operational cost of EP-5's preflight and EP-6's migration lock in those plans'
+words. The paired thresholds (1.05 to 1.25, per plan) were confirmed by the owner on
+2026-12-10 as acceptance ceilings. A result above a ceiling stops the plan: the implementer
+records it and asks, and never raises the ceiling or re-records a baseline to pass. A result between "pass" and "regression" is inconclusive and blocks acceptance,
+as ADR-58 has it for the guards.
+
+`scripts/release_consumer.py`, its unit test, `agents/skills/release/SKILL.md` and
+`jitsurei/ops-http/test/Main.hs`. EP-6 owns their move from `/keiro/health` to
+`/keiro/ready`, because its health split removes `schema_drift` from the body the release
+proof compares exactly; the comparison stays exact. EP-8 edits none of them.
+
+`keiro-ops/src/Keiro/Ops.hs` holds the `Command` sum (there is no `Keiro.Ops.Command`
+module). EP-5 adds the preflight command and EP-6 changes the listing commands; each adds
+constructors and neither reorders or renames the other's.
+
+`keiro-dsl/test/conformance-baseline.json`. EP-8 M2 owns the file. EP-7 rewords its
+sixteen "candidate Language 6" `reason` strings only in a change that follows EP-8 M2, or
+hands the list to EP-8 if EP-8 M2 has not landed.
+
+`docs/user/migrations.md` carries a fourth copy of the outbox cutover paragraph. EP-6
+rewrites all four copies; EP-7 reconciles and does not restate them. The "Parser scaling"
+section of `docs/user/keiro-dsl-reference.md` names a benchmark that does not exist until
+EP-2 M0; EP-7 checks it against the tree at its final milestone.
 
 Document handles. EP-1 and EP-2 file bug reports, and EP-2, EP-3, EP-4 and EP-5 each
 write an ADR. A handle number written in a child plan (for example BUG-20 or ADR-69) is the
@@ -258,12 +394,25 @@ Decisions that should become ADRs are listed at the end of Decomposition Strateg
 
 ## Progress
 
-REV-21 is recorded and all eight child plans are drafted. No child plan has started. Two
-cross-plan gates are not represented by a single child:
+REV-21 is recorded and all eight child plans are drafted. No child plan has started. A
+pre-implementation review round on 2026-12-09 read every child plan against the tree at
+`7d410f36` and corrected the plans in place; its verdicts are in each file's provenance and
+its cross-plan results are below. Cross-plan gates not represented by a single child:
 
+- [x] Review gate (2026-12-09): each child plan reviewed against the code, with a per-path
+  performance audit, before any implementation. Verdicts on the plans as drafted: EP-2,
+  EP-5, EP-6 and EP-8 changes-requested, the other four comments. All findings the
+  reviewers could verify in the tree were applied. Nothing was built or run in the round.
+- [x] Owner decisions the review left open (2026-12-10): the owner chose the recommended
+  default for every one, with the instruction to be careful with performance regressions.
+  They are in the Decision Log; the lists under Surprises & Discoveries are kept as the
+  record of what was asked.
 - [ ] Phase 1 gate: `nix develop -c just verify` and `nix develop -c just release-gate`
-  pass at one commit that contains EP-1, EP-2, EP-5, EP-6, EP-7 and EP-8, and the manifest
-  is committed (owned by EP-8's final milestone).
+  pass at the commit to be tagged, which contains EP-1, EP-2, EP-5, EP-6, EP-7, EP-8 and
+  EP-9 and
+  release-skill steps 1 to 3; the manifest is committed; and EP-8's paired comparison and
+  coverage table show no regression and no changed runtime path without named evidence
+  (owned by EP-8's final milestone).
 - [ ] Phase 2 gate: after EP-3 and EP-4, the Language 6 corpus scaffolds to byte-identical
   output and ledgers, and the frozen-surface ADRs are accepted.
 
@@ -293,6 +442,81 @@ interactions between child plans. Provide concise evidence.
   deleted (EP-4); the Codd import stays and gets its tests back (EP-8); a rejected release
   gate stage needs a written attribution before a rerun counts (EP-8).
 
+- The pre-implementation review round of 2026-12-09 (eight reviewers, one per child plan,
+  reading the code and running nothing) found the following that crosses plans.
+
+  No harness measured most of what the initiative changes; the details are under
+  "Performance evidence" in Integration Points. Every child plan's Performance paragraph
+  had rested on "no guard measures this" or "the guard passes", and each now carries a
+  concrete measurement.
+
+  The park rule in EP-5 does not remove every stream collision. `workflowStreamName` is
+  `"wf:" <> name <> "-" <> id` (`keiro/src/Keiro/Workflow/Types.hs`), and both
+  `mkWorkflowDefinitionName` and `mkWorkflowId` admit `-`, so name `order-fulfillment` with
+  id `x` and name `order` with id `fulfillment-x` share one stream and collecting one
+  hard-deletes the other's journal. Both identities are valid in 0.28.0.0; REV-21 does not
+  record this. EP-5 documents it in its ADR as a known property and does not fix it.
+
+  The health split in EP-6 would have broken the release proof, which compares the
+  `/keiro/health` body exactly; EP-6 now moves the proof to `/keiro/ready`. EP-6's "exactly
+  one `Host` header" rule would have refused HTTP/2 clients, whose authority Warp exposes
+  only as `requestHeaderHost`; the plan now falls back to it. That was read in the local
+  corpus copy of Warp, not the pinned version.
+
+  EP-2's F4 repair was incomplete: `specIsClockFree` in `Harness.hs` keeps its own clock
+  rule, so a source could pass `check` and generate a failing harness. EP-2 now shares one
+  rule. This changes the generated harness only for sources refused today.
+
+  EP-8's final gate was not at the commit that gets tagged, because the release skill's
+  changelog step changes the source digest afterwards, and its changelog check would have
+  gone red at the release cut and stayed red. Both are corrected in EP-8.
+
+  One reviewer, trying to time `keiro-dsl check`, ran a wrapper under
+  `dist-newstyle/benchmark-reference/` that started a cabal build in the cached reference
+  checkout; it was stopped at its 120-second timeout and left no tracked change. The next
+  guard run may rebuild that reference.
+
+- Drafting EP-9 (2026-12-09) showed the collision is worse than the review stated. Journal
+  appends use `AnyVersion` and `loadJournal` folds the whole stream into a map keyed by
+  step name only, so two identities sharing a stream replay each other's step results while
+  both run, not only at collection. More than two identities can share one stream. Timer
+  ids, journal event ids, awakeable and child keys are not ambiguous. How a unique
+  violation surfaces through the store was not established by reading; EP-9 M2 starts with
+  a prototype. EP-9's own open decisions: one transactional migration with a five-second
+  `lock_timeout` or a concurrent index build; that a rolling upgrade across `0035` is
+  unsupported; whether `keiro-dsl check` should warn about hyphen-prefix names.
+
+- EP-9 had its own review on 2026-12-10 (verdict on the draft: changes-requested; the
+  index design held). As drafted it would have shipped a retry-for-ever path: the resume
+  worker turns any `StoreError` into a transient failure that never consumes the crash
+  budget (`keiro/src/Keiro/Workflow/Resume.hs`), so an unmapped unique violation loops. The
+  named error is now mandatory, converted once around `runWorkflowWith` and
+  `runChildWorkflow`, with a test that the transient counter stays at zero; for a child
+  collision the error can name only the parent. The migration's lock blocks every step
+  append, not only starts, so the edge must tell operators to stop workflow workers, which
+  it does not today. Pairs whose step names are disjoint replay correctly today and are
+  stopped anyway, so both that and the new start refusal are breaking changes EP-7 must
+  list. The draft's performance acceptance could not fail (baseline spreads of 33 to 46% of
+  the mean made "intervals overlap" always true, and `replay.steps-16` never runs the
+  changed statement); it is now six alternating pairs with the guard's own options and a
+  heap-only-update probe showing the per-step upsert gains no index write. Further open
+  decisions for EP-9: whether a direct `runWorkflow` call on a marked row is refused (one
+  lookup per run) or only documented, and whether active members with disjoint step names
+  are stopped or only marked.
+
+- Owner decisions the review round left open. Two were answered on 2026-12-09 and are in
+  the Decision Log: the hyphen-boundary collision is fixed in this initiative (EP-9), and
+  one-way parking of ids containing `:` is accepted (EP-5). Before implementation: whether
+  EP-8's final milestone is release-skill step 4 or a rehearsal followed by a
+  second gate at the cut; whether the other two `keiro-dsl/bench` programs
+  (`process-scaling`, the codec bench) are restored or deleted. Before the plan concerned
+  completes: the paired-comparison ceilings (EP-1 1.25; EP-2 10% per row and 2.5 for
+  doubling; EP-3, EP-4, EP-5 and EP-8 1.10; EP-6 1.05); whether fire exceptions in the
+  timer worker are swallowed or re-thrown after the batch (EP-5); whether the uncapped
+  pre-admission confirmation reads are acceptable and whether the Host fallback is
+  confirmed against the pinned Warp (EP-6); whether the conformance-baseline `reason`
+  strings are reworded and whether the doc-example check gets a wall-time budget (EP-7).
+
 
 ## Decision Log
 
@@ -314,6 +538,71 @@ interactions between child plans. Provide concise evidence.
   Rationale: BUG-5 is in the outbox finalize statements beside the listing statement EP-6
   already changes and the claim SQL this review read; the others are in code this
   initiative does not otherwise touch.
+  Date: 2026-12-10
+
+
+- Decision: Hold implementation for one review round in which each child plan is read
+  against the code by a separate reviewer, and apply verified corrections before starting.
+  Rationale: the owner asked for it. The plans were drafted and checked by the same
+  session; an independent read found four plans that would have failed as written (EP-2,
+  EP-5, EP-6, EP-8).
+  Date: 2026-12-09
+
+- Decision: "No performance regression" is an acceptance criterion of the initiative, owned
+  per path by the child plan that changes the path and summed up by EP-8's final milestone;
+  a passing `release-gate` is required and is not accepted as that evidence on its own.
+  Rationale: the owner asked for it, and the guards compare against old pinned sources at
+  1.25 and do not reach most changed paths. No ADR-58 rule, baseline or threshold changes;
+  the paired comparisons are additional evidence beside the gate.
+  Date: 2026-12-09
+
+- Decision: EP-2 M0 owns restoring the `keiro-dsl` parser benchmark; no other plan adds a
+  `benchmark` stanza, and the remaining two orphaned programs wait for the owner.
+  Rationale: EP-2 is the plan that changes parser lookahead, it lands in Phase 1, and its
+  baseline must precede every other `keiro-dsl` change. EP-1, EP-3 and EP-4 time the built
+  binary instead, which needs no stanza.
+  Date: 2026-12-09
+
+- Decision: EP-8's final gate runs after release-skill steps 1 to 3, as that skill's step 4.
+  Rationale: those steps edit tracked changelogs and versions, which the gate's source
+  digest covers, so a gate run before them is not evidence for the tagged commit (the
+  defect F34 records). The owner may instead choose a rehearsal plus a second gate.
+  Date: 2026-12-09
+
+- Decision: Fix the hyphen-boundary stream collision in this initiative, as a ninth child
+  plan (EP-9) in Phase 1.
+  Rationale: the owner decided it on 2026-12-09. Two identities that 0.28.0.0 accepts can
+  share one journal stream and collection of one deletes the other's journal; freezing
+  Language 6 and tagging with a known data-loss path is not acceptable.
+  Date: 2026-12-09
+
+- Decision: A stored workflow whose id contains `:` is parked with no un-park command. Its
+  exits are `wf cancel` or finishing on 0.27.0.0 before the upgrade.
+  Rationale: the owner accepted this on 2026-12-09. The preflight reports such workflows
+  before the upgrade, and an un-park path would need an operator to vouch that an id is
+  unambiguous, which nothing can check. EP-7 states the consequence in the edge.
+  Date: 2026-12-09
+
+- Decision: Every decision the review rounds left open takes its recommended default.
+  EP-8's final gate is release-skill step 4. The paired-comparison ceilings stand as
+  written in each child plan (EP-1 1.25; EP-2 10% per row and 2.5 for doubling; EP-3, EP-4,
+  EP-5 and EP-8 1.10; EP-6 and EP-9 1.05). The `process-scaling` and codec benchmark
+  sources stay as they are, neither restored nor deleted: `process-scaling` times
+  scaffolding, which EP-3's and EP-4's paired corpus timings already cover, EP-1 reuses its
+  fixture generator, and no plan changes the codec. For EP-5: fire exceptions in the timer
+  worker follow the plan's default. For EP-6: the pre-admission confirmation read is
+  accepted, and the `Host` fallback is confirmed against the pinned Warp before M1 lands.
+  For EP-7: the conformance-baseline `reason` strings are reworded after EP-8 M2, and the
+  doc-example check gets a wall-time budget once M2 has measured it. For EP-9: a direct
+  `runWorkflow` on a marked row is documented and not refused, active members of a shared
+  group are stopped, the migration is transactional with a five-second `lock_timeout`, a
+  rolling upgrade across `0035` is unsupported, and `keiro-dsl check` gains no warning.
+  Rationale: the owner said "go with your defaults" on 2026-12-10 and asked for care with
+  performance regressions. Where a default had a faster and a safer-but-costlier form (the
+  direct-run refusal in EP-9), the form that adds no statement to a per-step or per-run
+  path was taken, and its residual risk is documented, not hidden. A child plan's entry
+  that still says "owner may overturn" describes a decision that remains reversible, not
+  one that is still open.
   Date: 2026-12-10
 
 
