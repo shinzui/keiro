@@ -30,6 +30,13 @@ data SourceFixture = SourceFixture
     fixtureSource :: !Text
   }
 
+-- | A source fixture parsed once before timing, so the @source-check@ group
+-- measures validation of a guard-heavy source and nothing else.
+data CheckFixture = CheckFixture
+  { checkSourceFixture :: !SourceFixture,
+    checkParsed :: !ParsedSource
+  }
+
 data WorkspaceFixture = WorkspaceFixture
   { fixtureMemberCount :: !Int,
     fixtureAggregateCount :: !Int,
@@ -54,6 +61,7 @@ main = do
   let sourceFixtures = map (uncurry sourceFixture) sourceShapes
       outcomeFixtures = map outcomeFixture outcomeShapes
       typeGraphFixtures = map (uncurry typeGraphFixture) typeGraphShapes
+      checkFixtures = map checkFixture sourceFixtures
       workspaceFixtures =
         [ workspaceFixture memberCount aggregateCount transitionsPerAggregate
         | (memberCount, aggregateCount, transitionsPerAggregate) <- workspaceShapes
@@ -62,8 +70,10 @@ main = do
   -- tasty-bench's env accessor is deliberately unnecessary here and would
   -- reintroduce a lazy resource thunk around these already prepared values.
   forceFixtures sourceFixtures workspaceFixtures outcomeFixtures typeGraphFixtures
+  forM_ checkFixtures $ \CheckFixture {checkParsed} -> evaluate checkParsed
   preflightFixtures sourceFixtures workspaceFixtures outcomeFixtures typeGraphFixtures
-  defaultMain (benchmarks sourceFixtures workspaceFixtures outcomeFixtures typeGraphFixtures)
+  forM_ checkFixtures $ \fixture -> evaluate (checkSourceOrFail fixture)
+  defaultMain (benchmarks sourceFixtures workspaceFixtures checkFixtures outcomeFixtures typeGraphFixtures)
 
 sourceShapes :: [(Int, Int)]
 sourceShapes = [(8, 4), (8, 8), (8, 16), (8, 32)]
@@ -124,8 +134,8 @@ preflightFixtures sourceFixtures workspaceFixtures outcomeFixtures typeGraphFixt
     _ <- evaluate (scaffoldTypeGraphBytes fixture)
     pure ()
 
-benchmarks :: [SourceFixture] -> [WorkspaceFixture] -> [OutcomeFixture] -> [TypeGraphFixture] -> [Benchmark]
-benchmarks sourceFixtures workspaceFixtures outcomeFixtures typeGraphFixtures =
+benchmarks :: [SourceFixture] -> [WorkspaceFixture] -> [CheckFixture] -> [OutcomeFixture] -> [TypeGraphFixture] -> [Benchmark]
+benchmarks sourceFixtures workspaceFixtures checkFixtures outcomeFixtures typeGraphFixtures =
   -- Weak-head evaluation is sufficient: producing the outer Right requires
   -- each Megaparsec route to consume its explicit eof, and loadWorkspace does
   -- all member reads, parses, and composition before returning its Either.
@@ -133,6 +143,7 @@ benchmarks sourceFixtures workspaceFixtures outcomeFixtures typeGraphFixtures =
   [ bgroup "surface-source" (map surfaceBenchmark sourceFixtures),
     bgroup "compatibility-source" (map compatibilityBenchmark sourceFixtures),
     bgroup "workspace" (map workspaceBenchmark workspaceFixtures),
+    bgroup "source-check" (map sourceCheckBenchmark checkFixtures),
     bgroup
       "domain-outcomes"
       [ bgroup "check" (map outcomeCheckBenchmark outcomeFixtures),
@@ -169,6 +180,11 @@ workspaceBenchmark fixture@WorkspaceFixture {fixtureMemberCount, fixtureAggregat
     )
     (whnfIO (loadWorkspaceOrFail fixture))
 
+sourceCheckBenchmark :: CheckFixture -> Benchmark
+sourceCheckBenchmark CheckFixture {checkSourceFixture, checkParsed} =
+  bench (sourceLabel checkSourceFixture) $
+    whnf (length . validateService . checkedSource) checkParsed
+
 outcomeCheckBenchmark :: OutcomeFixture -> Benchmark
 outcomeCheckBenchmark fixture =
   bench (outcomeLabel fixture) $ whnf checkOutcomeOrFail fixture
@@ -193,6 +209,21 @@ sourceFixture fixtureAggregateCount fixtureTransitionsPerAggregate =
       fixtureSource = nestedSpecification "parser-bench" 0 fixtureAggregateCount fixtureTransitionsPerAggregate
     }
 
+checkFixture :: SourceFixture -> CheckFixture
+checkFixture fixture@SourceFixture {fixtureSource} =
+  CheckFixture
+    { checkSourceFixture = fixture,
+      checkParsed = parseCompatibilityOrFail (sourcePath fixture) fixtureSource
+    }
+
+-- | The guard-heavy source fixtures are valid Language 6; a diagnostic here
+-- means the fixture text drifted and the timing would measure an error path.
+checkSourceOrFail :: CheckFixture -> Int
+checkSourceOrFail CheckFixture {checkSourceFixture, checkParsed} =
+  case validateService (checkedSource checkParsed) of
+    [] -> (.fixtureConstructCount) checkSourceFixture
+    diagnostics -> error ("source-check benchmark validation failed: " <> show diagnostics)
+
 sourceLabel :: SourceFixture -> String
 sourceLabel SourceFixture {fixtureAggregateCount, fixtureConstructCount, fixtureSource} =
   "aggregates-"
@@ -208,7 +239,7 @@ sourcePath SourceFixture {fixtureConstructCount} = "parser-bench-" <> show fixtu
 nestedSpecification :: Text -> Int -> Int -> Int -> Text
 nestedSpecification contextName firstAggregate aggregateCount transitionsPerAggregate =
   T.unlines
-    [ "language keiro-dsl 4",
+    [ "language keiro-dsl 6",
       "context " <> contextName
     ]
     <> T.concat
@@ -281,7 +312,7 @@ outcomePath OutcomeFixture {fixtureSilentEdgeCount} =
 outcomeSpecification :: Int -> Text
 outcomeSpecification silentEdgeCount =
   T.unlines
-    [ "language keiro-dsl 5",
+    [ "language keiro-dsl 6",
       "context domain-outcome-bench",
       "",
       "enum BenchRejection { Rejected=rejected }",
@@ -390,7 +421,7 @@ typeGraphSpecification mappedCount routerCount
   | routerCount < 1 = error "type-graph fixture needs at least one router"
   | otherwise =
       T.unlines
-        [ "language keiro-dsl 5",
+        [ "language keiro-dsl 6",
           "context type-graph-bench",
           ""
         ]

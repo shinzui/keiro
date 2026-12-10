@@ -1952,3 +1952,18 @@ test-suite keiro-dsl-conformance-projections-language6
     keiro-pgmq,
     kiroku-store,
     text >=2.1 && <2.2,
+
+-- Restored by docs/plans/358-make-the-language-6-parser-order-independent-and-its-pretty-printer-and-diagnostics-exact.md
+-- (milestone M0) with Language 6 fixtures. Run by hand; no recipe or gate runs it.
+benchmark keiro-dsl-parser-bench
+  import: warnings, shared
+  type: exitcode-stdio-1.0
+  hs-source-dirs: bench/parser-scaling
+  main-is: Main.hs
+  build-depends:
+    base >=4.21 && <5,
+    containers >=0.6 && <0.8,
+    deepseq >=1.5 && <1.6,
+    keiro-dsl,
+    tasty-bench >=0.5 && <0.6,
+    text >=2.1 && <2.2,
