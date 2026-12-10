@@ -56,8 +56,9 @@ added later without a validation rule fails that test.
 
 ## Progress
 
-- [ ] M1. The defect is filed as a bug report with a reproduction transcript, and
-  `nix develop -c just bug-reports-validate` passes.
+- [x] M1. The defect is filed as a bug report with a reproduction transcript, and
+  `nix develop -c just bug-reports-validate` passes. (2026-12-10: BUG-20, `confirmed`;
+  the fixture and performance baselines were taken with the binary built at `959ec787`.)
 - [ ] M2. Every name a reaction process refers to (saga, target, category, correlation
   field and derivation, projections, dispatch and fire targets, commands and keys) is
   resolved by `check`; the reference fixtures fail with their codes and every existing

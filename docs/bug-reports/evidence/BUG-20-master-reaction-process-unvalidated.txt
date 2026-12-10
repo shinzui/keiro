@@ -1,0 +1,124 @@
+# BUG-20 reproduction: keiro-dsl check accepts reaction processes with unresolved references
+# keiro-dsl 0.28.0.0 built from keiro master at 959ec7874b5bf0696a8a846176b6d096eb153cdd, Nix dev shell, GHC 9.12.4, aarch64-darwin, 2026-12-10.
+
+$ keiro-dsl new process > starter.keiro
+$ cat starter.keiro
+language keiro-dsl 6
+context my-service
+
+id IncidentId prefix=inc
+
+process IncidentProcess
+  name "incident-process"
+  reactions version 1
+  input IncidentInput { incidentId:IncidentId observedAt:Time }
+  correlate input.incidentId via idText
+  saga IncidentSaga category "incidentSaga"
+  target Incident
+  projections [ ]
+
+  on IncidentInput
+    advance NoteIncident { incidentId }
+    dispatch Incident@input.incidentId AcknowledgeIncident { incidentId }
+      on-appended AckOk ; on-duplicate AckOk ; on-failed Retry
+    schedule followUp fireAt input.observedAt + 5m { incidentId }
+
+  dispatch-id strategy=uuidv5 from=(name, correlationId, sourceEventId, targetStreamName, occurrence)
+  rejected => halt
+  poison => halt
+
+  timers max-attempts 5 dead-letter "incident follow-up exceeded ceiling"
+
+  timer followUp
+    id uuidv5 "incident-follow-up-timer:" <> correlationId
+    payload { kind="incident-follow-up" incidentId:IncidentId }
+    fire dispatch IncidentSaga@correlationId MarkTimerFired { incidentId timerId=timer.id }
+      fired-event-id uuidv5 "incident-follow-up-fired:" <> correlationId
+      on-ok Fired ; on-reject Fired ; on-ambiguous Retry ; on-error Retry ; not-mine Retry
+    decode unknown-status => Cancelled
+
+aggregate IncidentSaga
+  regs
+  states Open
+  command NoteIncident { incidentId }
+  command MarkTimerFired { incidentId timerId:Text }
+  event IncidentNoted = fields(NoteIncident)
+  event TimerMarked = fields(MarkTimerFired)
+  Open -- NoteIncident --> emit IncidentNoted ; goto Open
+  Open -- MarkTimerFired --> emit TimerMarked ; goto Open
+
+aggregate Incident
+  regs
+  states Open
+  command AcknowledgeIncident { incidentId }
+  event IncidentAcknowledged = fields(AcknowledgeIncident)
+  Open -- AcknowledgeIncident --> emit IncidentAcknowledged ; goto Open
+
+$ keiro-dsl check starter.keiro
+OK
+exit 0
+
+## Two edits at once: an undeclared target and an illegal saga category
+$ sed 's/^  target Incident$/  target Nope/; s/category "incidentSaga"/category "incident-saga:x y"/' starter.keiro > both.keiro
+$ keiro-dsl check both.keiro
+OK
+exit 0
+$ keiro-dsl scaffold both.keiro --out out-both
+exit 0
+$ grep -n 'Nope\|x y' out-both/Generated/MyService/IncidentProcess/Process.hs
+36:import Generated.MyService.Nope.Domain qualified as Target
+37:import Generated.MyService.Nope.EventStream (nopeCommandCategory, nopeEventStream)
+72:incidentProcessCategory = Stream.categoryUnsafe "incident-saga:x y"
+102:incidentProcessReact :: IncidentProcessInput -> Reaction.ReactionPlan Saga.IncidentSagaCommand Target.NopeCommand
+
+## Single edits, each accepted
+$ sed 's/correlate input.incidentId via idText/correlate input.nope via idText/' starter.keiro > m-correlate-field.keiro
+$ keiro-dsl check m-correlate-field.keiro
+OK
+exit 0
+
+$ sed 's/via idText/via bogus/' starter.keiro > m-via.keiro
+$ keiro-dsl check m-via.keiro
+OK
+exit 0
+
+$ sed 's/saga IncidentSaga category/saga NoSaga category/' starter.keiro > m-saga-undeclared.keiro
+$ keiro-dsl check m-saga-undeclared.keiro
+m-saga-undeclared.keiro:16: error[ProcessBindingTypeMismatch]: aggregate 'NoSaga' is unavailable for reaction type checking
+exit 1
+
+$ sed 's/max-attempts 5/max-attempts 0/' starter.keiro > m-ceiling-zero.keiro
+$ keiro-dsl check m-ceiling-zero.keiro
+OK
+exit 0
+
+$ sed 's/dead-letter "incident follow-up exceeded ceiling"/dead-letter " "/' starter.keiro > m-dead-letter-blank.keiro
+$ keiro-dsl check m-dead-letter-blank.keiro
+OK
+exit 0
+
+$ sed 's/fireAt input.observedAt + 5m/fireAt input.observedAt + 9000000000000000h/' starter.keiro > m-fire-at-overflow.keiro
+$ keiro-dsl check m-fire-at-overflow.keiro
+OK
+exit 0
+
+$ sed 's/not-mine Retry/not-mine Fired/' starter.keiro > m-not-mine.keiro
+$ keiro-dsl check m-not-mine.keiro
+OK
+exit 0
+
+$ sed 's/unknown-status => Cancelled/unknown-status => Bogus/' starter.keiro > m-decode-status.keiro
+$ keiro-dsl check m-decode-status.keiro
+OK
+exit 0
+
+$ sed 's/on-appended AckOk/on-appended Retry/' starter.keiro > m-on-appended.keiro
+$ keiro-dsl check m-on-appended.keiro
+OK
+exit 0
+
+$ sed 's/advance NoteIncident { incidentId }/advance NoteIncident { incidentId nope=input.bogus }/' starter.keiro > m-binding-unknown.keiro
+$ keiro-dsl check m-binding-unknown.keiro
+OK
+exit 0
+

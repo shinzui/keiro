@@ -23,6 +23,7 @@ okf_version: "0.2"
 - [A transducer with only register-rooted nominal comparisons imports names it does not use](17-transducer-imports-unused-names-for-register-rooted-nominal-guards.md) - The generated transducer imports RegFieldsOf, and parse<Id> for a guard literal, when no command-rooted alias or parsed literal uses them, so it fails to compile under -Werror.
 - [Two guarded transitions for one command out of the initial state are refused by a generated-name collision](18-initial-state-guarded-pair-refused-by-harness-name-collision.md) - check refuses two transitions for one command out of the initial state with a harness name collision and an internal planning invariant, while the same pair out of any other state passes.
 - [A transition that reads only registers binds the command payload unused](19-transducer-binds-the-command-payload-unused-for-a-register-only-transition.md) - The generated transducer names the payload binder d for any guarded or writing transition, so one that never reads the command fails to compile under -Werror.
+- [keiro-dsl check accepts reaction processes with unresolved references and unsafe values](20-check-accepts-reaction-processes-with-unresolved-references.md) - check validates a reaction process only through the typed reaction checker, so an undeclared target, an illegal saga category or a zero timer ceiling passes and scaffold generates wrong code.
 
 ## Status and plan coverage
 
@@ -55,6 +56,7 @@ steps in plans 299, 300, and 301 are still unchecked.
 | [BUG-17](17-transducer-imports-unused-names-for-register-rooted-nominal-guards.md) | `fixed` | [354](../plans/354-emit-transducer-imports-only-for-names-the-module-uses-to-fix-bug-17.md) | Imports follow use; compiled regression in `keiro-dsl-conformance-initial-guarded-pair`. [Reproduction](evidence/BUG-17-master-unused-transducer-imports.txt). |
 | [BUG-18](18-initial-state-guarded-pair-refused-by-harness-name-collision.md) | `fixed` | [355](../plans/355-probe-an-initial-state-command-once-so-guarded-initial-pairs-scaffold-to-fix-bug-18.md) | One probe per command; a hole-owned transition sharing its command is still refused. [Reproduction](evidence/BUG-18-master-initial-state-pair-harness-collision.txt). |
 | [BUG-19](19-transducer-binds-the-command-payload-unused-for-a-register-only-transition.md) | `fixed` | [354](../plans/354-emit-transducer-imports-only-for-names-the-module-uses-to-fix-bug-17.md) | Found by the BUG-17/18 regression suite and fixed with it. [Reproduction](evidence/BUG-19-master-unused-payload-binder.txt). |
+| [BUG-20](20-check-accepts-reaction-processes-with-unresolved-references.md) | `confirmed` | [357](../plans/357-validate-every-reference-and-safety-rule-in-reaction-processes.md) | REV-21 finding F1, reproduced on master with the starter and ten single-clause edits. [Owner reproduction](evidence/BUG-20-master-reaction-process-unvalidated.txt). |
 
 BUG-10 was added on 2026-10-13 after the historical audit above. Its two failing
 assertions share one reproduction. Later that day the owning repository validated the
@@ -95,3 +97,7 @@ replay disjointness characterization suite of plan 353. Both reproduce from redu
 specifications. Both were fixed the same day under plans 354 and 355, whose regression
 suite found BUG-19, fixed under plan 354. One part of BUG-18 remains: a hole-owned
 initial transition that shares its command with another is still refused.
+
+BUG-20 comes from review REV-21 (finding F1) and was reproduced on master on 2026-12-10
+(UTC) with the reaction process starter and ten single-clause edits, nine of which
+`check` accepts. Plan 357, under MasterPlan 49, plans the repair.

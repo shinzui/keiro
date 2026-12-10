@@ -180,7 +180,7 @@ report; never retry for ever and never drop).
 
 | # | Title | Path | Hard Deps | Soft Deps | Status |
 |---|-------|------|-----------|-----------|--------|
-| 1 | Validate every reference and safety rule in reaction processes | docs/plans/357-validate-every-reference-and-safety-rule-in-reaction-processes.md | None | EP-2 M0 | Not Started |
+| 1 | Validate every reference and safety rule in reaction processes | docs/plans/357-validate-every-reference-and-safety-rule-in-reaction-processes.md | None | EP-2 M0 | In Progress |
 | 2 | Make the Language 6 parser order-independent and its pretty-printer and diagnostics exact | docs/plans/358-make-the-language-6-parser-order-independent-and-its-pretty-printer-and-diagnostics-exact.md | None | None | In Progress |
 | 3 | Remove unreachable predecessor-language machinery from the keiro-dsl front end | docs/plans/359-remove-unreachable-predecessor-language-machinery-from-the-keiro-dsl-front-end.md | EP-1, EP-2 | None | Not Started |
 | 4 | Retire predecessor ledger and edition migration paths and set the keiro-dsl 1.0 library boundary | docs/plans/360-retire-predecessor-ledger-and-edition-migration-paths-and-set-the-keiro-dsl-1-0-library-boundary.md | None | EP-3 | Not Started |

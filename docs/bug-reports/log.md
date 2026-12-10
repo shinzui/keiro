@@ -1,5 +1,9 @@
 # Bundle Update Log
 
+## 2026-12-10
+
+* **Addition**: BUG-20 from REV-21 finding F1, reproduced on master: check accepts a reaction process with an undeclared target, an illegal saga category and other unresolved or unsafe clauses; plan 357 plans the repair.
+
 ## 2026-12-03
 
 * **Update**: BUG-10, BUG-11 and BUG-12 fixedVersion unreleased → 0.21.0.0: the plan 309, 310 and 311 fix commits (dd7244f4, 3081a9b2, b13d814d/943a2a09) are contained in the 0.21.0.0 tags of keiro-dsl, keiro-migrations and keiro-ops, the keiro-dsl and keiro-ops changelogs record the fixes, and keiro-dsl 0.21.0.0 is on Hackage. Current-status prose and the index table now say so.
