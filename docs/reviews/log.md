@@ -1,5 +1,8 @@
 # Bundle Update Log
 
+## 2026-12-10
+* **Addition**: REV-21 requests changes before the 0.28.0.0 tag and before Language 6 is frozen, after reviewing 0.22.0.0 through 0.27.0.0 and the unreleased removal candidate: data written in current formats keeps every identity, replay and wire guarantee, but reaction processes pass `check` and `scaffold` with undeclared targets and illegal stream categories, a `target` or `rebuild-group` declaration after an aggregate does not parse, `pretty` turns one invalid source into a valid one, stored workflow identities that 0.27.0.0 accepted are skipped by resume and never collected, the HTTP mutation gate trusts the request's own `Host`, predecessor-language gating, diagnostics and ledger migration code remain in the public library, and the documentation, changelogs and upgrade edge still call Language 6 a candidate and omit most removed exports. MasterPlan 49 owns the fixes.
+
 ## 2026-10-21
 * **Addition**: REV-20 requests changes before the next tag after reviewing 0.20.0.0, 0.21.0.0 and the unreleased inspection cohort: no per-event Keiro code on a hot path changed and every repository gate passes at HEAD, but the committed command benchmark guard is red at HEAD and was already red at 0.19.0.1, with append-heavy scenarios 25% to 239% slower than their August baseline, the default workflow listing scans the whole ledger per page under a withdrawn index design, the HTTP surface admits cross-site confirmed mutations and lets slow readers exhaust every permit, process-manager inspection ships only for the legacy API the 1.0 plan retires, 0.21.0.0 regenerated published-language output beyond what its edge states, and the version bump, edge and reconciled changelogs for the next release are not in the tree.
 
