@@ -1,0 +1,13 @@
+# BUG-22 reproduction on keiro master at f84460d6 (keiro-dsl 0.28.0.0 candidate), 2026-12-10 (UTC).
+# The source is keiro-dsl/test/fixtures/process-reactions-silent-missing.keiro.
+
+$ keiro-dsl check process-reactions-silent-missing.keiro
+process-reactions-silent-missing.keiro:13: error[ProcessSilentArmMissing]: accepted follow-ups require silent no-action
+exit 1
+$ keiro-dsl pretty process-reactions-silent-missing.keiro > pretty.keiro
+exit 0
+$ keiro-dsl check pretty.keiro
+OK
+exit 0
+$ grep -n "silent" process-reactions-silent-missing.keiro pretty.keiro
+pretty.keiro:19:      silent no-action

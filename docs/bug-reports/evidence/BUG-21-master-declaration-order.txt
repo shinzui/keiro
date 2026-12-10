@@ -1,0 +1,34 @@
+# BUG-21 reproduction on keiro master at f84460d6 (keiro-dsl 0.28.0.0 candidate), 2026-12-10 (UTC).
+# Project Nix shell, GHC 9.12.4, aarch64-darwin.
+
+$ keiro-dsl new aggregate > f2.keiro && echo "rebuild-group things { }" >> f2.keiro
+$ keiro-dsl check f2.keiro
+f2.keiro:19:8:
+   |
+19 | rebuild-group things { }
+   |        ^^
+unexpected "-g"
+expecting "--" or '_'
+
+exit 1
+
+# f2.keiro
+language keiro-dsl 6
+context my-service
+
+id ThingId prefix=thing
+
+aggregate Thing
+  regs
+    thingId ThingId = placeholder
+  states Pending Done!
+
+  command DoThing { thingId attempt:Int }
+  event ThingCompleted { thingId attempt:Int }
+
+  Pending -- DoThing -->
+    emit ThingCompleted
+    goto Done
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
+rebuild-group things { }

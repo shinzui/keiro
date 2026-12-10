@@ -2,6 +2,7 @@
 
 ## 2026-12-10
 
+* **Addition**: BUG-21, BUG-22 and BUG-23 from REV-21 findings F2, F3 and F7, reproduced on master: declaration order changes whether a source parses, pretty adds silent no-action, and an all-accepted domain-outcomes aggregate generates a classifier with unused bindings; plan 358 plans the repairs.
 * **Update**: BUG-20 fixed on master under plan 357: check resolves every reference and bound of a reaction process before the typed checker and reports one error per wrong clause; fixedVersion is unreleased.
 * **Addition**: BUG-20 from REV-21 finding F1, reproduced on master: check accepts a reaction process with an undeclared target, an illegal saga category and other unresolved or unsafe clauses; plan 357 plans the repair.
 

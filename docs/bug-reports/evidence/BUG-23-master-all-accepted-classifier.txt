@@ -1,0 +1,44 @@
+# BUG-23 reproduction on keiro master at f84460d6 (keiro-dsl 0.28.0.0 candidate), 2026-12-10 (UTC).
+
+# all-accepted.keiro
+language keiro-dsl 6
+context all-accepted
+
+enum ThingRejection { Never=never }
+enum ThingNoOp { Nothing=nothing }
+
+aggregate Thing
+  domain-outcomes rejection=ThingRejection no-op=ThingNoOp
+  regs
+    note Text = "none"
+  states Open Done
+
+  command Finish { note:Text }
+  event Finished = fields(Finish)
+
+  Open -- Finish -->
+    write note := cmd.note
+    outcome accepted
+    emit Finished
+    goto Done
+
+$ keiro-dsl check all-accepted.keiro
+OK
+exit 0
+$ keiro-dsl scaffold all-accepted.keiro --out out
+    Pending (BehaviorKey "behavior-v1-a10266506904139c")
+obsolete identity-copy output hooks (if still present, they are unused and may be removed):
+  Thing.Holes.transition1OpenFinishOutput1Finished
+exit 0
+$ sed -n 67,77p out/Generated/AllAccepted/Thing/EventStream.hs
+thingSilentDecision
+  :: SilentCommandContext ThingRegs ThingVertex ThingCommand
+  -> SilentDomainDecision
+       ThingRejection
+       ThingNoOp
+thingSilentDecision (SilentCommandContext _ registers command (EdgeRef edgeSource edgeIndex)) =
+  case edgeSource of
+    _ -> outcomeInvariant edgeSource edgeIndex
+ where
+  outcomeInvariant source index =
+    error ("generated domain outcome invariant failed for aggregate Thing edge " <> show source <> "#" <> show index)
