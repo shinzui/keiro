@@ -309,7 +309,63 @@ Compare the result against the original purpose. Before marking the plan complet
 distill durable project context from the Decision Log, Surprises & Discoveries, and
 this section into docs/adr/. Keep task-local execution details here.
 
-(To be filled during and after implementation.)
+Completed 2026-12-10 (commits `80a80d45`, `ac5c5588`, `f84460d6`).
+
+Every clause of a reaction process is now checked. `keiro-dsl new process` with
+`target Nope` prints `error[ProcessUnresolvedRef]: target 'Nope' does not resolve to
+a declared aggregate` and exits 1. Thirty-six one-edit fixtures of the starter each
+give exactly one error and `scaffold` writes no module for any of them; the
+51-row starter mutation test, 38 rows of which fail on the pre-plan binary, and its
+line-coverage guard (checked by deleting a row) keep a new clause from arriving
+without a rule.
+
+The fourteen constructors that had no emitter, and where each is emitted now (all
+in `reactionProcessSurfaceRules`, `keiro-dsl/src/Keiro/Dsl/Validate.hs`):
+`SagaCategoryIllegal` (saga category), `ProcessUnresolvedRef` (correlate derivation,
+saga, target, projections, advance command, dispatch target and command, fire target
+and command), `ProcessFieldBindingUnresolved` and `ProcessBindingUnscoped` and
+`ProcessDispatchIdSupplied` (the shared binding rules), `ProcessKeyFieldUnknown`
+(correlation field), `ProcessDispatchKeyUnresolved` (dispatch and fire keys),
+`ProcessFireAtNotInjected` (`fireAt` field), `ProcessTimerCeilingInvalid` and
+`TimerDeadLetterTextInvalid` (timer policy), `ProcessBenignInversion` (warning;
+`on-duplicate AckOk`, `on-reject Fired`), `TimerNotMineUnsupported`,
+`TimerDecodeStatusUnknown` and `TimerIdFieldNotCorrelation` (timer block). None of
+the fourteen is left without an emitter, so
+`docs/plans/359-remove-unreachable-predecessor-language-machinery-from-the-keiro-dsl-front-end.md`
+deletes none of them. Three constructors were added: `ProcessBindingDuplicate`,
+`ProcessCommandBindingIncomplete`, `ProcessTimerPayloadDuplicateField`.
+
+Baseline comparison over the 45 reaction sources and 3 workspace manifests: the only
+changes are the added warnings, the two `hospital-surge` recodes, the workspace
+member `topology/workspace/coordination/reaction.keiro` (refused alone before and
+after, now as `ProcessUnresolvedRef` because its aggregates are in another member;
+its workspace passes), and `topology/hospital-capacity.keiro`, a valid source whose
+generated code did not compile (see Surprises).
+
+Performance. The paired timing of `keiro-dsl check`, baseline binary from
+`959ec787` against the candidate at `f84460d6`, 15 alternating pairs under
+`scripts/release_workflow.py locked`:
+
+```text
+N=128 baseline_median_s=0.0499 candidate_median_s=0.0488 median_ratio=0.989
+N=512 baseline_median_s=0.0854 candidate_median_s=0.0847 median_ratio=1.010
+N=2048 baseline_median_s=0.2407 candidate_median_s=0.2495 median_ratio=1.050
+CHECK_PERF=PASSED
+```
+
+The first run failed (1.532, 2.387, 3.054) because of how warnings were printed, not
+because of the rules; the cause, the owner's decision and the one-line fix are in
+Surprises and the Decision Log. `Scaffold.hs` is unedited and no runtime package
+changed.
+
+Projections. `projections [ … ]` names are resolved and the generated
+`targetProjections = const []` is unchanged. Whether a resolved projection should be
+wired into the generated manager, or a non-empty clause refused, remains a language
+decision for the owner.
+
+Lesson. A paired timing of a command-line tool measures its output path too; a rule
+that adds diagnostics can look like a validator regression when it is an I/O one.
+Timing with and without the diagnostic separated the two in one run.
 
 
 ## Context and Orientation
