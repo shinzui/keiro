@@ -97,8 +97,9 @@ uses the named timer's deterministic id. The timer id and fired-event id are
 UUIDv5 over the UTF-8 bytes of separately
 length-prefixed prefix and correlation fields. This preserves non-ASCII text
 without the code-point truncation that could alias distinct correlations.
-A timer's constant and typed payload
-fields must be supplied exactly once by every schedule. Deadlines must derive
+A timer's typed payload fields must be
+supplied exactly once by every schedule; its constant fields are written by the
+generated request builder, and a schedule cannot bind them. Deadlines must derive
 from an injected `:Time` input field. Timer and fired-event prefixes must be
 unique within the process, and each id ends in `correlationId`. Cancellation
 does not create a tombstone, revive terminal rows, or revoke a callback that
@@ -129,6 +130,55 @@ Reaction validation adds these source-local errors:
   `ProcessAcceptedArmUnverified` enforce durable acceptance ownership.
 - `ProcessBindingTypeMismatch` rejects command, dispatch, and timer mappings
   whose source and destination types differ.
+
+### What `check` resolves in a reaction process
+
+Every clause of a reaction process is checked before any code is generated, and
+`scaffold` writes nothing for a source with an error. One wrong clause gives one
+error; a rule that depends on a reference is skipped when that reference itself
+does not resolve. These rules run before the type checks above, which run only
+when every name resolves.
+
+| Clause | What must hold | Code |
+|---|---|---|
+| `correlate input.F` | `F` is a field of every declared input | `ProcessKeyFieldUnknown` |
+| `correlate ... via V` | `V` is `idText` or `raw` | `ProcessUnresolvedRef` |
+| `saga A category C` | `A` is a declared aggregate; `C` is a legal stream category (no `-`, `:`, whitespace or `$all`) | `ProcessUnresolvedRef`, `SagaCategoryIllegal` |
+| `target T` | `T` is a declared aggregate | `ProcessUnresolvedRef` |
+| `projections [ P ]` | each `P` is the projection table of a declared aggregate | `ProcessUnresolvedRef` |
+| `advance Cmd` | `Cmd` is a command of the saga | `ProcessUnresolvedRef` |
+| `dispatch A@K Cmd` | `A` is the process `target`; `K` is `input.<field>` of the reacting input; `Cmd` is a command of the target | `ProcessUnresolvedRef`, `ProcessDispatchKeyUnresolved` |
+| `on-appended` | is `AckOk`: a successful append is always acknowledged | `DispatchOnAppendedUnsupported` |
+| `on-failed` | agrees with the process `rejected` policy across every dispatch | `PolicyContradiction` |
+| `schedule T fireAt input.F + W` | `F` is a `:Time` field of the reacting input; `W` fits the runtime range | `ProcessFireAtNotInjected`, `WindowOutOfRange` |
+| `timers max-attempts N dead-letter S` | `N` is at least 1; `S` is not blank | `ProcessTimerCeilingInvalid`, `TimerDeadLetterTextInvalid` |
+| timer `id` and `fired-event-id` | the field after `<>` is `correlationId`; the prefix is not empty | `TimerIdFieldNotCorrelation`, `RuntimeIdentityInvalid` |
+| timer `payload` | no field is declared twice | `ProcessTimerPayloadDuplicateField` |
+| `fire dispatch A@K Cmd` | `A` is a declared aggregate; `Cmd` is one of its commands; `K` is `correlationId` | `ProcessUnresolvedRef`, `ProcessDispatchKeyUnresolved` |
+| `not-mine` | is `Retry`: a timer is marked fired only by its own event | `TimerNotMineUnsupported` |
+| `decode unknown-status => S` | `S` is one of `Scheduled`, `Firing`, `Fired`, `Cancelled`, `Dead` | `TimerDecodeStatusUnknown` |
+
+Every binding list (`advance`, `dispatch`, `schedule` and `fire`) follows the same
+rules, reported in this order for one binding: a binding named `commandId` or `id`
+supplies a runtime-owned id (`ProcessDispatchIdSupplied`); a name that is not a
+field of the command, or for `schedule` not a typed payload field of the timer,
+is unresolved (`ProcessFieldBindingUnresolved`); a name bound twice is
+`ProcessBindingDuplicate`; and a value outside its scope is
+`ProcessBindingUnscoped`. An `advance`, `dispatch` or `fire` must bind every field
+of its command (`ProcessCommandBindingIncomplete`), because the generated command
+record needs each one; a command dispatched by a process therefore cannot declare
+a field named `commandId` or `id`.
+
+The scope of an `advance`, `dispatch` or `schedule` value is the reacting input:
+an omitted value whose name is one of its fields, a bare value or
+`input.<field>` naming one, or a quoted literal. The scope of a `fire` value is
+the timer: an omitted or bare value naming a payload field, `timer.id`,
+`timerId`, or `correlationId`.
+
+Two confirmed benign inversions are reported as `ProcessBenignInversion`
+warnings: a dispatch mapping `on-duplicate AckOk` and a timer mapping
+`on-reject Fired`. The process starter has both, so a process service checked
+with `--deny-warnings` fails; deny specific codes with `--deny` instead.
 
 Reaction evolution adds `ProcessReactionAdded`, `ProcessReactionRemoved`,
 `ProcessReactionFanOutChanged`, `ProcessReactionGuardChanged`,

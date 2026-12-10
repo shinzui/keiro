@@ -56,7 +56,7 @@ steps in plans 299, 300, and 301 are still unchecked.
 | [BUG-17](17-transducer-imports-unused-names-for-register-rooted-nominal-guards.md) | `fixed` | [354](../plans/354-emit-transducer-imports-only-for-names-the-module-uses-to-fix-bug-17.md) | Imports follow use; compiled regression in `keiro-dsl-conformance-initial-guarded-pair`. [Reproduction](evidence/BUG-17-master-unused-transducer-imports.txt). |
 | [BUG-18](18-initial-state-guarded-pair-refused-by-harness-name-collision.md) | `fixed` | [355](../plans/355-probe-an-initial-state-command-once-so-guarded-initial-pairs-scaffold-to-fix-bug-18.md) | One probe per command; a hole-owned transition sharing its command is still refused. [Reproduction](evidence/BUG-18-master-initial-state-pair-harness-collision.txt). |
 | [BUG-19](19-transducer-binds-the-command-payload-unused-for-a-register-only-transition.md) | `fixed` | [354](../plans/354-emit-transducer-imports-only-for-names-the-module-uses-to-fix-bug-17.md) | Found by the BUG-17/18 regression suite and fixed with it. [Reproduction](evidence/BUG-19-master-unused-payload-binder.txt). |
-| [BUG-20](20-check-accepts-reaction-processes-with-unresolved-references.md) | `confirmed` | [357](../plans/357-validate-every-reference-and-safety-rule-in-reaction-processes.md) | REV-21 finding F1, reproduced on master with the starter and ten single-clause edits. [Owner reproduction](evidence/BUG-20-master-reaction-process-unvalidated.txt). |
+| [BUG-20](20-check-accepts-reaction-processes-with-unresolved-references.md) | `fixed` | [357](../plans/357-validate-every-reference-and-safety-rule-in-reaction-processes.md) | Every reference and bound of a reaction process is checked before the typed checker; one error per wrong clause. `fixedVersion: unreleased`. [Owner reproduction](evidence/BUG-20-master-reaction-process-unvalidated.txt). |
 
 BUG-10 was added on 2026-10-13 after the historical audit above. Its two failing
 assertions share one reproduction. Later that day the owning repository validated the
@@ -100,4 +100,4 @@ initial transition that shares its command with another is still refused.
 
 BUG-20 comes from review REV-21 (finding F1) and was reproduced on master on 2026-12-10
 (UTC) with the reaction process starter and ten single-clause edits, nine of which
-`check` accepts. Plan 357, under MasterPlan 49, plans the repair.
+`check` accepts. It was fixed the same day under plan 357, under MasterPlan 49.

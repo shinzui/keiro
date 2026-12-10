@@ -21,6 +21,42 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
   workspace adoption or to convert a historical conformance package record.
 - The `LanguageBodyParser` alias and `LanguageDefinition.bodyParser` field are
   removed. Use the source parser to select the semantic contract and grammar.
+- `check` resolves every clause of a reaction process (BUG-20) and refuses
+  sources it accepted before: an undeclared saga, target, projection, command
+  or fire target; a dispatch to an aggregate other than the process `target`;
+  a correlation field missing from an input or a derivation other than
+  `idText` or `raw`; an illegal saga category; a dispatch key other than
+  `input.<field>` or a fire key other than `correlationId`; a binding that is
+  unknown, out of scope, repeated or runtime-owned, or a command field left
+  unbound; a `fireAt` field that is not an injected `:Time` field or a window
+  outside the runtime range; `max-attempts 0`; a blank dead-letter reason; a
+  timer id not derived from `correlationId` or with an empty prefix; a payload
+  field declared twice; `on-appended` other than `AckOk`; `not-mine Fired`; an
+  unknown `decode unknown-status`; and an `on-failed` arm that contradicts the
+  `rejected` policy. Each such source generated code that failed to compile,
+  failed at run time or differed from the source.
+- Three refusals report a different code in `check` output and the JSON check
+  report: an undeclared aggregate or command in an advance, dispatch or fire is
+  `ProcessUnresolvedRef` (was `ProcessBindingTypeMismatch`); a `fireAt` field
+  that is missing or not `:Time` is `ProcessFireAtNotInjected` (was
+  `ProcessStateAccessUnsupported` or `ProcessReactionGuardNotBoolean`); a
+  binding value outside the input scope is `ProcessBindingUnscoped` (was
+  `ProcessStateAccessUnsupported`).
+- Reaction processes report the warnings `ProcessBenignInversion` (for
+  `on-duplicate AckOk` and `on-reject Fired`), `PolicyDeadLetterUnused` and
+  `AmbiguousFollowsRejectedPolicy` again. A process service that passed
+  `check --deny-warnings` fails it now; deny specific codes with `--deny`.
+
+### New Features
+
+- `DiagnosticCode` gains `ProcessBindingDuplicate`,
+  `ProcessCommandBindingIncomplete` and `ProcessTimerPayloadDuplicateField`.
+  Exhaustive matches on `DiagnosticCode` must handle them.
+
+### Bug Fixes
+
+- `check` accepted reaction processes with unresolved references and unsafe
+  values, and `scaffold` generated wrong code for them (BUG-20).
 
 ## 0.27.0.0 — 2026-12-05
 

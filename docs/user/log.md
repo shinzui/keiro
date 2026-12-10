@@ -1,5 +1,9 @@
 # Keiro User Documentation Log
 
+## 2026-12-10
+
+* **Update**: DOC-28 lists every reference and bound check reaction processes get from check, the binding scopes and the benign-inversion warnings, and corrects which payload fields a schedule supplies.
+
 ## 2026-12-08
 
 * **Update**: Document outbox enqueue order, migration 0034 and publisher cutover.

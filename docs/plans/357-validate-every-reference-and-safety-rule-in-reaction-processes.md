@@ -152,6 +152,40 @@ Found by the pre-implementation review round on 2026-12-09, reading the tree at 
   `keiro-dsl/test/Keiro/Dsl/TopologySpec.hs` and `keiro-dsl/test/diff-test.sh`; the
   baseline loop does not see those, the test suite does.
 
+Found while implementing (2026-12-10).
+
+- The paired `check` timing failed its 1.25 ceiling. Baseline binary from `959ec787`,
+  candidate from `ac5c5588`, 15 alternating pairs under `release_workflow.py locked`,
+  load average about 2.7:
+
+  ```text
+  N=128 baseline_median_s=0.0480 candidate_median_s=0.0733 median_ratio=1.532
+  N=512 baseline_median_s=0.0756 candidate_median_s=0.1795 median_ratio=2.387
+  N=2048 baseline_median_s=0.2155 candidate_median_s=0.6494 median_ratio=3.054
+  CHECK_PERF=FAILED
+  ```
+
+  The rules cost nothing measurable: with `on-duplicate Retry` (no warning) both
+  binaries take 0.22 to 0.23 s at N=2048. The whole difference is printing the
+  restored `ProcessBenignInversion` warning, one per dispatch, at about 0.2 ms each:
+  `app/Main.hs` writes every diagnostic with `TIO.hPutStrLn stderr`, `stderr` is
+  unbuffered, and `text` writes to an unbuffered handle one character at a time.
+  A prototype that only sets `hSetBuffering stderr LineBuffering` in `main` (not
+  committed) passes: median ratios 0.972, 1.047 and 1.016, `CHECK_PERF=PASSED`.
+  Stopped for the owner's decision, as the MasterPlan requires for a result above a
+  ceiling. The owner chose line buffering (see the Decision Log).
+- `topology/hospital-capacity.keiro` was refused by `ProcessCommandBindingIncomplete`:
+  its process dispatched `ActivateSurge { hospitalId }` while the command declared
+  `commandId`, and the generated `Target.ActivateSurgeData { Target.hospitalId =
+  hospitalId }` omits a record field (an error under this repository's
+  `-Werror=missing-fields`, a run-time error wherever the field is forced). The source
+  was valid but did not compile, so the rule was kept and `commandId` removed from the
+  command; the golden topology document changed only in its member `sha256`.
+- Mutating the starter one clause at a time with the baseline binary: 38 of the 51
+  mutation rows are accepted or misreported; the other 13 are rules that already
+  existed (parser refusals, unknown input or timer, payload completeness, prefix
+  collision, payload type, `on-ambiguous`).
+
 
 ## Decision Log
 
@@ -235,6 +269,30 @@ Found by the pre-implementation review round on 2026-12-09, reading the tree at 
   uses for fixed-workload means; three sizes a factor of four apart show whether the added
   cost grows faster than the input. The owner may set a different ceiling.
   Date: 2026-12-09
+
+- Decision: Line-buffer `stderr` in `keiro-dsl/app/Main.hs` so that the restored
+  warnings do not slow `check`; keep the warnings.
+  Rationale: the paired timing failed only because each diagnostic was written to an
+  unbuffered handle one character at a time; with `hSetBuffering stderr
+  LineBuffering` the pair passes (0.989, 1.010, 1.050) and no output byte changes.
+  The owner chose this on 2026-12-10 over dropping the warnings. It is the one file
+  this plan edits outside the list in Validation and Acceptance.
+  Date: 2026-12-10
+
+- Decision: Keep `ProcessCommandBindingIncomplete` for a command that declares a
+  runtime-owned field (`commandId`, `id`) and make the message say to remove the
+  field; edit `topology/hospital-capacity.keiro` rather than narrow the rule.
+  Rationale: the binding rule refuses supplying that field and the generated record
+  needs it, so such a command cannot be dispatched by a process; the fixture's
+  generated code omitted the field. The rule to narrow only a source that compiles
+  does not apply.
+  Date: 2026-12-10
+
+- Decision: Implement M2 to M4 in one change and commit it once.
+  Rationale: the rules share the per-process lookups and the binding helper; one
+  function written in one pass was simpler to keep O(n log n) than three partial
+  ones. The milestones' acceptance was checked together.
+  Date: 2026-12-10
 
 - Decision: The `fireAt` window row calls `windowSecondsBounded` and `mkErr`, not
   `windowRangeRule`.

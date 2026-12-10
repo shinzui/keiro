@@ -7350,6 +7350,23 @@ main = hspec $ do
       errorCodesOf "test/fixtures/hospital-surge-clock.keiro" `shouldReturn` [ProcessFireAtNotInjected]
     it "rejects an unresolved saga used by a reaction advance" $ do
       errorCodesOf "test/fixtures/hospital-surge-badref.keiro" `shouldReturn` [ProcessUnresolvedRef]
+  describe "reaction process starter mutations" $ do
+    it "each one-clause mutation of the starter gives exactly its diagnostic" $ do
+      starter <- either (fail . T.unpack) pure (skeletonFor "process")
+      forM_ reactionStarterMutations $ \(label, search, replacement, expected) -> do
+        (label, T.count search starter) `shouldBe` (label, 1)
+        case (parseInlineCurrentSpec "<starter-mutation>" (T.replace search replacement starter), expected) of
+          (Left _, Nothing) -> pure ()
+          (Left failure, Just code) -> expectationFailure (label <> ": expected " <> show code <> " but the source does not parse: " <> T.unpack failure)
+          (Right _, Nothing) -> expectationFailure (label <> ": expected a parse failure")
+          (Right spec, Just code) ->
+            (label, [(.code) diagnostic | diagnostic <- validateSpec spec, (.severity) diagnostic == Error]) `shouldBe` (label, [code])
+    it "covers every line of the starter's process block with a mutation" $ do
+      starter <- either (fail . T.unpack) pure (skeletonFor "process")
+      let blockLines = reactionStarterProcessLines starter
+          covered line = any (\(_, search, _, _) -> T.strip search `T.isInfixOf` line) reactionStarterMutations
+      length blockLines `shouldSatisfy` (> 20)
+      [line | line <- blockLines, not (covered line)] `shouldBe` []
   describe "router (EP-108)" $ do
     it "checks nominal ID keys, recipients, comparisons, literals, and command mappings" $ do
       service <- checkedServiceOf "test/fixtures/structural-nominal-leaves.keiro"
@@ -17314,3 +17331,76 @@ wireArmWithTag tag (WireArm ctor _ payload loc) = WireArm ctor tag payload loc
 
 wireEnumWithTag :: T.Text -> WireEnum -> WireEnum
 wireEnumWithTag tag (WireEnum ctor _ loc) = WireEnum ctor tag loc
+
+-- | One-clause mutations of the reaction process starter (plan 357). Each row
+-- is a label, a search text that must occur exactly once in the starter, its
+-- replacement, and the single error code expected ('Nothing' when the parser
+-- refuses the mutated source). The coverage example requires every line of the
+-- starter's process block to carry at least one search text, so a clause added
+-- to the starter without a mutation, and so without a rule, fails the suite.
+reactionStarterMutations :: [(String, T.Text, T.Text, Maybe DiagnosticCode)]
+reactionStarterMutations =
+  [ ("name", "name \"incident-process\"", "name \"incident process\"", Just RuntimeIdentityInvalid),
+    ("reactions version", "reactions version 1", "reactions version x", Nothing),
+    ("input renamed", "input IncidentInput {", "input OtherInput {", Just ProcessReactionUnknownInput),
+    ("correlate field", "correlate input.incidentId", "correlate input.nope", Just ProcessKeyFieldUnknown),
+    ("correlate via", "via idText", "via bogus", Just ProcessUnresolvedRef),
+    ("saga undeclared", "saga IncidentSaga category", "saga NoSaga category", Just ProcessUnresolvedRef),
+    ("saga category", "category \"incidentSaga\"", "category \"incident-saga\"", Just SagaCategoryIllegal),
+    ("target undeclared", "target Incident\n", "target Nope\n", Just ProcessUnresolvedRef),
+    ("projection undeclared", "projections [ ]", "projections [ nope ]", Just ProcessUnresolvedRef),
+    ("on unknown input", "on IncidentInput", "on OtherInput", Just ProcessReactionUnknownInput),
+    ("advance command", "advance NoteIncident", "advance NoSuchCommand", Just ProcessUnresolvedRef),
+    ("advance binding unresolved", "advance NoteIncident { incidentId }", "advance NoteIncident { incidentId nope }", Just ProcessFieldBindingUnresolved),
+    ("advance binding unscoped", "advance NoteIncident { incidentId }", "advance NoteIncident { incidentId=input.nope }", Just ProcessBindingUnscoped),
+    ("advance id supplied", "advance NoteIncident { incidentId }", "advance NoteIncident { incidentId commandId }", Just ProcessDispatchIdSupplied),
+    ("advance duplicate", "advance NoteIncident { incidentId }", "advance NoteIncident { incidentId incidentId }", Just ProcessBindingDuplicate),
+    ("advance incomplete", "advance NoteIncident { incidentId }", "advance NoteIncident { }", Just ProcessCommandBindingIncomplete),
+    ("dispatch not target", "dispatch Incident@", "dispatch IncidentSaga@", Just ProcessUnresolvedRef),
+    ("dispatch key", "@input.incidentId AcknowledgeIncident", "@input.nope AcknowledgeIncident", Just ProcessDispatchKeyUnresolved),
+    ("dispatch command", "@input.incidentId AcknowledgeIncident", "@input.incidentId NoSuchCommand", Just ProcessUnresolvedRef),
+    ("dispatch binding unresolved", "Incident@input.incidentId AcknowledgeIncident { incidentId }", "Incident@input.incidentId AcknowledgeIncident { incidentId nope }", Just ProcessFieldBindingUnresolved),
+    ("dispatch binding unscoped", "Incident@input.incidentId AcknowledgeIncident { incidentId }", "Incident@input.incidentId AcknowledgeIncident { incidentId=input.nope }", Just ProcessBindingUnscoped),
+    ("on-appended", "on-appended AckOk", "on-appended Retry", Just DispatchOnAppendedUnsupported),
+    ("on-failed contradiction", "on-failed Retry", "on-failed DeadLetter \"refused\"", Just PolicyContradiction),
+    ("schedule unknown timer", "schedule followUp", "schedule other", Just ProcessScheduleUnknownTimer),
+    ("fireAt not time", "fireAt input.observedAt", "fireAt input.incidentId", Just ProcessFireAtNotInjected),
+    ("fireAt window", "+ 5m", "+ 9000000000000000h", Just WindowOutOfRange),
+    ("schedule binding unresolved", "+ 5m { incidentId }", "+ 5m { incidentId nope }", Just ProcessFieldBindingUnresolved),
+    ("schedule binding unscoped", "+ 5m { incidentId }", "+ 5m { incidentId=input.nope }", Just ProcessBindingUnscoped),
+    ("schedule payload incomplete", "+ 5m { incidentId }", "+ 5m { }", Just ProcessSchedulePayloadIncomplete),
+    ("dispatch-id", "targetStreamName, occurrence)", "targetStreamName, bogus)", Nothing),
+    ("rejected", "rejected => halt", "rejected => bogus", Nothing),
+    ("poison", "poison => halt", "poison => bogus", Nothing),
+    ("timer ceiling", "max-attempts 5", "max-attempts 0", Just ProcessTimerCeilingInvalid),
+    ("dead-letter blank", "dead-letter \"incident follow-up exceeded ceiling\"", "dead-letter \" \"", Just TimerDeadLetterTextInvalid),
+    ("timer renamed", "timer followUp\n", "timer other\n", Just ProcessScheduleUnknownTimer),
+    ("timer id field", "\"incident-follow-up-timer:\" <> correlationId", "\"incident-follow-up-timer:\" <> incidentId", Just TimerIdFieldNotCorrelation),
+    ("timer id prefix", "\"incident-follow-up-timer:\" <> correlationId", "\"\" <> correlationId", Just RuntimeIdentityInvalid),
+    ("timer prefix collision", "\"incident-follow-up-timer:\"", "\"incident-follow-up-fired:\"", Just ProcessTimerPrefixCollision),
+    ("payload duplicate", "incidentId:IncidentId }", "incidentId:IncidentId incidentId:IncidentId }", Just ProcessTimerPayloadDuplicateField),
+    ("payload type", "payload { kind=\"incident-follow-up\" incidentId:IncidentId }", "payload { kind=\"incident-follow-up\" incidentId:Nope }", Just ProcessBindingTypeMismatch),
+    ("fire target", "fire dispatch IncidentSaga@", "fire dispatch Nope@", Just ProcessUnresolvedRef),
+    ("fire command", "@correlationId MarkTimerFired", "@correlationId NoSuchCommand", Just ProcessUnresolvedRef),
+    ("fire key", "IncidentSaga@correlationId", "IncidentSaga@input.incidentId", Just ProcessDispatchKeyUnresolved),
+    ("fire binding unresolved", "timerId=timer.id }", "timerId=timer.id nope }", Just ProcessFieldBindingUnresolved),
+    ("fire binding unscoped", "timerId=timer.id }", "timerId=input.incidentId }", Just ProcessBindingUnscoped),
+    ("fire id supplied", "timerId=timer.id }", "timerId=timer.id commandId }", Just ProcessDispatchIdSupplied),
+    ("fire binding incomplete", "{ incidentId timerId=timer.id }", "{ incidentId }", Just ProcessCommandBindingIncomplete),
+    ("fired-event-id field", "\"incident-follow-up-fired:\" <> correlationId", "\"incident-follow-up-fired:\" <> incidentId", Just TimerIdFieldNotCorrelation),
+    ("on-ambiguous", "on-ambiguous Retry", "on-ambiguous Fired", Just AmbiguousMarkedBenign),
+    ("not-mine", "not-mine Retry", "not-mine Fired", Just TimerNotMineUnsupported),
+    ("decode status", "unknown-status => Cancelled", "unknown-status => Bogus", Just TimerDecodeStatusUnknown)
+  ]
+
+-- | The non-blank lines of the starter's @process@ block after its header line,
+-- up to the next top-level declaration.
+reactionStarterProcessLines :: T.Text -> [T.Text]
+reactionStarterProcessLines starter =
+  filter (not . T.null . T.strip)
+    . takeWhile (not . isTopLevel)
+    . drop 1
+    . dropWhile (not . ("process " `T.isPrefixOf`))
+    $ T.lines starter
+  where
+    isTopLevel line = not (T.null line) && not (" " `T.isPrefixOf` line)

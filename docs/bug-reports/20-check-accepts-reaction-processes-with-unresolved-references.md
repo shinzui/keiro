@@ -6,7 +6,9 @@ generated:
   by: process:claude-code
   at: "2026-12-10T22:36:00Z"
 bugId: BUG-20
-status: confirmed
+status: fixed
+fixedVersion: "unreleased"
+resolution: "Plan 357 adds reactionProcessSurfaceRules to Validate.hs: every reference, binding list, bound and outcome arm of a reaction process is checked before the typed checker, with one diagnostic per wrong clause and scaffold writing nothing."
 severity: degraded
 origin: mori://shinzui/keiro
 affects: mori://shinzui/keiro/packages/keiro-dsl
@@ -61,5 +63,12 @@ fourteen process and timer diagnostic codes are declared and have no emitter.
 
 ## Resolution
 
-Planned under
+Fixed on master on 2026-12-10 (UTC) under
 [ExecPlan 357](../plans/357-validate-every-reference-and-safety-rule-in-reaction-processes.md).
+`validateProcess` first runs `reactionProcessSurfaceRules`, which resolves every
+name and bound of the process and accumulates one error per wrong clause; the
+typed reaction checker runs only when that pass finds no error. Thirty-six one-edit
+fixtures of the process starter each report exactly one code, and a mutation test
+over the starter, with a guard that every line of its process block carries a
+mutation, keeps a later clause from being added without a rule. Generated code for
+every source that was valid and compiled is unchanged.

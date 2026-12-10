@@ -52,7 +52,7 @@ import Options.Applicative
 import System.Directory (canonicalizePath, createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, removeDirectory, removeFile, renameFile)
 import System.Exit (ExitCode (..), exitFailure, exitSuccess, exitWith)
 import System.FilePath (addTrailingPathSeparator, isAbsolute, makeRelative, normalise, takeDirectory, takeFileName, (</>))
-import System.IO (hPutStrLn, stderr)
+import System.IO (BufferMode (..), hPutStrLn, hSetBuffering, stderr)
 import System.IO.Error (tryIOError)
 import System.Process (readProcessWithExitCode)
 import Text.Read (readMaybe)
@@ -95,7 +95,13 @@ data DiffCoverageOptions = DiffCoverageOptions
   }
 
 main :: IO ()
-main = run =<< execParser opts
+main = do
+  -- stderr is unbuffered by default and Data.Text.IO writes an unbuffered
+  -- handle one character at a time; a check that reports thousands of
+  -- diagnostics spent most of its time there (plan 357). Line buffering keeps
+  -- every line whole and in order and flushes each one.
+  hSetBuffering stderr LineBuffering
+  run =<< execParser opts
   where
     opts =
       info

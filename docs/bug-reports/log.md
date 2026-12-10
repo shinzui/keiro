@@ -2,6 +2,7 @@
 
 ## 2026-12-10
 
+* **Update**: BUG-20 fixed on master under plan 357: check resolves every reference and bound of a reaction process before the typed checker and reports one error per wrong clause; fixedVersion is unreleased.
 * **Addition**: BUG-20 from REV-21 finding F1, reproduced on master: check accepts a reaction process with an undeclared target, an illegal saga category and other unresolved or unsafe clauses; plan 357 plans the repair.
 
 ## 2026-12-03

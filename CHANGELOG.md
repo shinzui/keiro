@@ -40,6 +40,24 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
   provenance in scaffold ledgers. Use 0.27.0.0 to migrate incomplete ledgers,
   historical context records before workspace adoption, and historical
   conformance records before scaffolding.
+- **keiro-dsl** `check` resolves every reference and bound of a reaction
+  process and refuses sources whose generated code failed to compile, failed at
+  run time or differed from the source (BUG-20). Three refused cases change
+  code (`ProcessUnresolvedRef`, `ProcessFireAtNotInjected`,
+  `ProcessBindingUnscoped`), and the `ProcessBenignInversion`,
+  `PolicyDeadLetterUnused` and `AmbiguousFollowsRejectedPolicy` warnings return
+  for reaction processes, so `--deny-warnings` fails for a process service.
+  [keiro-dsl changelog](keiro-dsl/CHANGELOG.md)
+
+### New Features
+
+- **keiro-dsl** adds the diagnostic codes `ProcessBindingDuplicate`,
+  `ProcessCommandBindingIncomplete` and `ProcessTimerPayloadDuplicateField`.
+
+### Bug Fixes
+
+- **keiro-dsl** `check` no longer accepts reaction processes with unresolved
+  references and unsafe values (BUG-20).
 
 ## 0.27.0.0 — 2026-12-05
 
