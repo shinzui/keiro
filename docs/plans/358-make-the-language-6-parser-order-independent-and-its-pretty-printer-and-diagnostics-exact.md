@@ -1,0 +1,789 @@
+---
+id: 358
+slug: make-the-language-6-parser-order-independent-and-its-pretty-printer-and-diagnostics-exact
+title: "Make the Language 6 parser order-independent and its pretty-printer and diagnostics exact"
+kind: exec-plan
+created_at: 2026-12-10T00:27:36Z
+intention: "intention_01m9enj4v5e5z8ek8vm51j02wy"
+master_plan: "docs/masterplans/49-address-the-rev-21-review-findings-and-stabilize-language-6-for-keiro-1-0.md"
+provenance:
+  created_by:
+    model: "claude-fable-5-2"
+    harness: "claude-code"
+    at: 2026-12-10T00:27:36Z
+---
+
+# Make the Language 6 parser order-independent and its pretty-printer and diagnostics exact
+
+This ExecPlan is a living document. The sections Progress, Surprises & Discoveries,
+Decision Log, and Outcomes & Retrospective must be kept up to date as work proceeds.
+If durable project context changes, update or create ADRs in docs/adr/ in the same change.
+
+
+## Purpose / Big Picture
+
+`keiro-dsl` is the command-line tool that reads a `.keiro` specification, validates it
+(`check`), prints it in canonical form (`pretty`) and generates Haskell modules from it
+(`scaffold`). Language 6 is the only language it executes. Review REV-21
+(`docs/reviews/keiro-0-22-to-0-28-candidate-review.md`) found eight places, numbered F2 to
+F9 there, where the tool gives a wrong answer for a source that is valid, or a misleading
+answer for one that is not.
+
+After this plan an author can rely on the following, and can see each one by running the
+tool:
+
+1. Top-level declarations parse in any order. Today a `target`, `rebuild-group`,
+   `external-read` or `fragment` block written after an aggregate, or after a query
+   operation, is a parse error. Afterwards `keiro-dsl check` accepts it, and a test proves
+   that every rotation and several hundred shuffles of a source containing one of every
+   declaration kind parse to the same specification.
+2. `keiro-dsl pretty` never changes whether a source is valid. Today it turns one invalid
+   source into a valid one by inserting `silent no-action`.
+3. Four diagnostics say what is actually wrong: a command field called `now` is not
+   reported as sampling the clock, a repeated state or aggregate name is reported by name
+   instead of as an internal source-index failure, and a signal aimed at an await declared
+   in a fragment is told that, instead of "the workflow will wait forever".
+4. Generated code for an aggregate that declares `domain-outcomes` and has only accepted
+   transitions compiles under `-Wall -Werror`.
+5. Every coded source refusal writes `--report-out`, a byte-order mark and a leading-zero
+   version are handled deliberately, and `keiro-dsl new readmodel` and `keiro-dsl new
+   fragment` print starters.
+6. `scaffold --topology-out` cannot overwrite the `--comparison-out` module, cannot leave
+   a temporary file behind, and a service adding its first read-model query contract is
+   no longer told its previous ledger is unusable.
+
+The shortest demonstration, from the repository root after the work is done:
+
+```bash
+nix develop -c cabal test keiro-dsl:test:keiro-dsl-test --test-show-details=direct \
+  --test-options='--match "declaration order"'
+```
+
+prints passing examples named "parses every ordered pair of declaration kinds" and "parses
+every rotation and shuffle to the same specification".
+
+
+## Progress
+
+- [ ] M1. Bug reports for F2, F3 and F7 are filed as `confirmed` with evidence files, and
+  `nix develop -c just bug-reports-validate` passes.
+- [ ] M2. (F2) Declarations parse in any order: the pair, rotation and shuffle examples
+  pass, and `language`, `fragment` and `extension` are still usable as identifiers.
+- [ ] M3. (F3) `pretty` prints `silent no-action` only when the source has it, and the
+  round-trip example over every fixture under `keiro-dsl/test/fixtures` passes.
+- [ ] M4. (F4, F5, F6) `ClockSampled`, duplicate names and fragment await signals are
+  reported exactly; each has a negative fixture and an example.
+- [ ] M5. (F7) An all-accepted `domain-outcomes` aggregate compiles in
+  `keiro-dsl-conformance-initial-guarded-pair` under `-Wall -Werror`.
+- [ ] M6. (F8) Every `SourceLanguageFailure` writes `--report-out`; byte-order mark,
+  leading zero and unknown `--deny` names are pinned by examples; `new readmodel` and
+  `new fragment` exist and their output compiles in the skeleton suite.
+- [ ] M7. (F9) `--topology-out` refuses the `--comparison-out` path, no temporary file
+  survives a failed run, and the first query contract is reported as an addition.
+- [ ] M8. Changelogs, user documentation, the ADR and the three bug reports are updated,
+  and `nix develop -c just verify` passes with no unexpected corpus change.
+
+
+## Surprises & Discoveries
+
+Found while drafting, by reading the code at commit `43edc0f6` and running the
+`keiro-dsl` 0.28.0.0 binary built from it. Each differs from the wording of REV-21.
+
+- F2 is wider and narrower than stated. Wider: the same failure happens after an
+  aggregate that ends at its `states` line, because `pStateDecl` reads `target` and the
+  block name as two more states; the transition fallback is not the only swallower. A
+  later `language keiro-dsl 6` line after an aggregate or a query operation is a raw parse
+  error instead of `DuplicateLanguagePreamble`. Narrower: `extension` is a workflow body
+  item, never a top-level declaration, so it has no ordering defect; and `fragment` after
+  a query operation already parses. Evidence, for a valid aggregate followed by a block:
+
+  ```text
+  t.keiro:19:8:
+     |
+  19 | rebuild-group things { }
+     |        ^^
+  unexpected "-g" expecting "--" or '_'
+  ```
+
+- Reserving the words is ruled out by two checked-in fixtures that exist to pin the
+  opposite: `keiro-dsl/test/fixtures/language-identifier-language6.keiro` declares a
+  register and a command field named `language`, and
+  `keiro-dsl/test/fixtures/workflow-fragments/contextual-identifiers.keiro` uses
+  `fragment` as a type name and `extension` as a field and a step label.
+
+- F5 is wider. Two aggregates, or two processes, with one name produce the same internal
+  message as a repeated state, and `keiro-dsl/test/fixtures/duplicate-names.keiro` hits
+  it. The validator already has `AggregateDuplicateState` and `DuplicateNodeName`; neither
+  can be reached from the command line.
+
+- F6's limitation is already documented and decided.
+  `docs/user/keiro-dsl-workflows-and-operations.md` says "A DSL `signal` operation targets
+  an await declared by the host workflow", and ADR-66 says the composing executable owns
+  fragment await signals. What is wrong is the message.
+
+- F8: `--deny` already refuses an unknown code name (`parseDenyCodes` in
+  `keiro-dsl/app/Main.hs`). The codes it accepts but that can never fire are ones with no
+  emitter, which `docs/plans/359-remove-unreachable-predecessor-language-machinery-from-the-keiro-dsl-front-end.md`
+  deletes. `--report-out` is also missing for `InvalidLanguageVersion`,
+  `MisplacedLanguagePreamble` and `DuplicateLanguagePreamble`. `keiro-dsl new workqueue`
+  already prints `target`, `rebuild-group`, `projection-owner` and `readmodel` blocks, so
+  only the kind names are missing for those.
+
+- F9, fragment-only topology: the code agrees with ADR-62 ("An `extends` edge links two
+  nodes in one document. A fragment always carries the host's stable name"), with
+  `docs/user/keiro-dsl-service-topology.md` and with the golden document
+  `keiro-dsl/test/fixtures/topology/workflow-fragment-only.topology.golden.json`. It is
+  not a defect and this plan changes nothing there.
+
+- F9, query-contract baseline: the ledger row `query-contract-baseline v1` is written
+  only when the service has a query contract, and the committed corpus ledgers rely on its
+  absence, so "always write the row" would change their bytes. The row was introduced in
+  0.12.0.0 and Language 6 in 0.17.0.0; `parseRecord` accepts only a ledger whose
+  `semantic-contract` row equals the current Language 6 contract. So every ledger this
+  release can read was written by a generator that knew the row, and its absence means
+  "no query contracts", never "too old to know".
+
+- F9's first two items and the compile failure in F7 were read, not run; the generated
+  text for F7 was reproduced.
+
+
+## Decision Log
+
+- Decision: Fix F2 by making the three body parsers stop at a complete top-level
+  declaration header, and add no word to `reservedWords`.
+  Rationale: reserving `target`, `fragment`, `extension` and `language` would reject
+  sources that two fixtures pin as valid and that the reference documents as contextual
+  words, and it would not help `rebuild-group` or `external-read`, whose first segments
+  (`rebuild`, `external`) would have to be reserved instead. A header lookahead rejects
+  nothing that parses today. The MasterPlan's Dependency Graph says this plan "adds the
+  missing words to the parser's reserved list"; that sentence should be reworded to "makes
+  declaration keywords contextual" when this plan is accepted. Ownership of
+  `reservedWords` is unchanged and no word is removed.
+  Date: 2026-12-10
+
+- Decision: Report duplicate states and duplicate node names through the validator, by
+  letting source lowering keep the first source position of a repeated subject.
+  Rationale: the validator diagnostics already exist, name the aggregate and the state,
+  carry a stable code and reach `--report-out`. The strict index constructor keeps
+  refusing duplicates for other callers.
+  Date: 2026-12-10
+
+- Decision (owner may overturn): keep signal operations limited to awaits in the host
+  workflow body and make the diagnostic say so; do not resolve fragment awaits.
+  Rationale: ADR-66 assigns fragment await signals to the composing executable. Resolving
+  them inside one unit would make a source valid or invalid depending on which file the
+  fragment sits in, and the cross-unit case would need a new composition rule and a place
+  for the operation to live. Operations generate no module, so nothing is lost at run
+  time. If the owner prefers resolution, it is a new language capability and belongs in
+  its own plan.
+  Date: 2026-12-10
+
+- Decision (owner may overturn): accept and ignore one UTF-8 byte-order mark at the very
+  start of a source; refuse a version written with a leading zero.
+  Rationale: the mark is invisible, added by some editors, and carries no meaning, while
+  "missing declaration" sends the author to a migration tool for nothing. `06` is a
+  second spelling of a value that scaffold ledgers and reports print as `6`; a frozen
+  language should have one.
+  Date: 2026-12-10
+
+- Decision (owner may overturn): remove the "baseline unavailable" state from scaffold
+  reports and compare query contracts against whatever the previous ledger recorded.
+  Rationale: see Surprises; the state is unreachable for any ledger 0.28.0.0 can read and
+  is wrong in the one case that reaches it. The ledger row itself stays, written under
+  the same rule, so no ledger byte changes. Whether to retire the row is for
+  `docs/plans/360-retire-predecessor-ledger-and-edition-migration-paths-and-set-the-keiro-dsl-1-0-library-boundary.md`.
+  Date: 2026-12-10
+
+- Decision: `ClockSampled` applies only to a bare clock name that resolves to nothing
+  declared.
+  Rationale: the rule exists to stop a guard reading the wall clock. `cmd.now`,
+  `reg.today`, and a bare `now` that is a declared register or a field of the active
+  command are stored or injected values, which is what the message asks for.
+  Date: 2026-12-10
+
+- Decision: No change for the fragment-only topology document.
+  Rationale: ADR-62 decided it and a golden document pins it.
+  Date: 2026-12-10
+
+
+## Outcomes & Retrospective
+
+Summarize outcomes, gaps, and lessons learned at major milestones or at completion.
+Compare the result against the original purpose. Before marking the plan complete,
+distill durable project context from the Decision Log, Surprises & Discoveries, and
+this section into docs/adr/. Keep task-local execution details here.
+
+(To be filled during and after implementation.)
+
+
+## Context and Orientation
+
+This plan is EP-2 of the MasterPlan
+`docs/masterplans/49-address-the-rev-21-review-findings-and-stabilize-language-6-for-keiro-1-0.md`.
+It has no dependency and is in Phase 1, the work the 0.28.0.0 tag waits on.
+`docs/plans/359-remove-unreachable-predecessor-language-machinery-from-the-keiro-dsl-front-end.md`
+starts only after this plan is complete. The MasterPlan gives this plan ownership of
+`reservedWords`, allows it to add a diagnostic code for duplicate states (none is needed),
+forbids renaming an existing code, and says its F7 repair may change generated bytes only
+for a shape no fixture has today.
+
+Everything changed is in the package directory `keiro-dsl/`. The pieces, in the order a
+source travels through them:
+
+The parser is built on the `megaparsec` library. `keiro-dsl/src/Keiro/Dsl/Parser/Core.hs`
+holds the shared pieces: `keyword` (matches a literal word not followed by an identifier
+character or `-`), `ident` (an identifier, which fails on any word in `reservedWords`),
+and `sc` (skips spaces and `#` comments).
+`keiro-dsl/src/Keiro/Dsl/Parser/Preamble.hs` selects the language from the first line
+(`selectSourceLanguage`, `pDeclaredPreamble`).
+`keiro-dsl/src/Keiro/Dsl/Parser/Document.hs` parses the rest: `pTopItem` is a `choice`
+over every top-level declaration (a *top-level declaration* is a block that starts in
+column one: `id`, `enum`, `rule`, `mapped`, `router`, `process`, `contract`, `intake`,
+`emit`, `publisher`, `workqueue`, `dispatch`, `readmodel`, `target`, `rebuild-group`,
+`projection-revision`, `external-read`, `projection-owner`, `workflow`, `fragment`,
+`operation`, `aggregate`). Most are delimited by braces or end at a fixed last word. Three
+places read identifiers until they cannot: `pStatesLine` and the last alternative of
+`pBodyItem` (`pTransition`) in `keiro-dsl/src/Keiro/Dsl/Parser/Aggregate.hs`, and
+`pTypeExpr` inside `pOperation` in `keiro-dsl/src/Keiro/Dsl/Parser/Workflow.hs`. A word
+that `ident` accepts is taken by them even when it begins the next declaration. `target`,
+`fragment` and `language` are accepted by `ident`; `rebuild-group` and `external-read` are
+read as `rebuild` and `external` and fail at the hyphen. `pTypeExpr` already guards
+against one header, `fragment <name> name "<text>"`.
+
+Lowering turns the parsed surface into the semantic `Spec`
+(`keiro-dsl/src/Keiro/Dsl/Grammar.hs`) and a *source index*, a map from a semantic subject
+(an aggregate's state, a transition, a process reaction) to its exact source span.
+`lowerSurfaceDocument` in `keiro-dsl/src/Keiro/Dsl/Frontend/Internal.hs` builds it with
+`exactSemanticSourceIndex` (`keiro-dsl/src/Keiro/Dsl/SourceIndex.hs`), which refuses two
+entries for one subject. That refusal is the internal message of F5; it is a parse-stage
+failure, so it has no diagnostic code and writes no report.
+
+The validator is `keiro-dsl/src/Keiro/Dsl/Validate.hs`. `DiagnosticCode` is the closed
+list of stable codes printed as `error[Code]` and written to the JSON check report.
+Relevant here: `ClockSampled` (emitted in the aggregate rule `transitionClock` and in rule
+bodies, both using `exprNames`, which returns the first segment of any path whatever its
+root), `AggregateDuplicateState` and `DuplicateNodeName` (emitted, unreachable from the
+command line), and `AwaitSignalMismatch` (emitted by `validateOperation`).
+
+The pretty-printer is `keiro-dsl/src/Keiro/Dsl/PrettyPrint.hs`; `renderSource` is what
+`keiro-dsl pretty` prints. The generator is `keiro-dsl/src/Keiro/Dsl/Scaffold.hs`; the run
+logic that compares against the previous output is `keiro-dsl/src/Keiro/Dsl/ScaffoldRun.hs`
+(single source) and `keiro-dsl/src/Keiro/Dsl/WorkspaceScaffold.hs` (workspace). The
+command-line program is `keiro-dsl/app/Main.hs`. Starters printed by `keiro-dsl new` are in
+`keiro-dsl/src/Keiro/Dsl/Skeleton.hs`.
+
+Terms used below:
+
+- A *reaction process* is a `process` declaration whose body is `on <Input>` blocks; each
+  block may `advance` a saga aggregate and then `dispatch` commands or `schedule` timers.
+  After `advance … accepted` the author must also write `silent no-action`, stating that
+  a rejected or no-op advance does nothing; `ProcessSilentArmMissing` reports its absence.
+- `domain-outcomes` on an aggregate names two enums, one for rejections and one for
+  no-ops. Each transition then carries `outcome accepted`, `outcome rejected <reason>` or
+  `outcome no-op <reason>`. The last two are *silent* transitions: they emit nothing. The
+  generator writes a classifier function, `<aggregate>SilentDecision`, that maps a silent
+  edge to its reason (`outcomeHandlerLines`).
+- A *workflow* is a durable function whose steps are journalled under labels. `await
+  <label> -> <Type>` suspends it until a value is delivered; the waiting slot is an
+  *awakeable*, whose id is derived from the workflow id and the label. A `signal`
+  *operation* declares an application entry point that delivers that value.
+- A *fragment* is a workflow body fragment declared by another package and attached to a
+  named `extension` point of a host workflow. A *unit* is one source or workspace; a
+  *composition file* lists a host unit and fragment units to check together
+  (`keiro-dsl/src/Keiro/Dsl/Composition.hs`).
+- The *scaffold ledger* is the file `keiro-dsl-ledger.context.<name>.txt` that `scaffold`
+  writes beside the generated modules, recording what it generated so the next run can
+  report what changed (`keiro-dsl/src/Keiro/Dsl/ScaffoldRecord.hs`). A *query contract*
+  is the pair of types in a read model's `query input =` and `query result =` clauses.
+- The *topology document* is the JSON description of a service's declarations and
+  relations printed by `keiro-dsl topology` and optionally written by `scaffold
+  --topology-out`. `--codec-comparison NAME --comparison-out FILE` writes one extra
+  generated module used as migration evidence.
+- *Capability gating* is the rule that a syntax or generated feature is available only
+  when the declared language registers it (`keiro-dsl/src/Keiro/Dsl/LanguageVersion.hs`).
+  This plan changes no gate.
+- The *conformance corpus* is the set of directories `keiro-dsl/test/conformance*`, each
+  the committed output of scaffolding a fixture, compiled as a test suite with warnings as
+  errors (the `generated-output` stanza and the `werror-generated` flag in
+  `keiro-dsl/keiro-dsl.cabal`, switched on by `cabal.project`).
+
+Relevant ADRs.
+`docs/adr/0049-language-6-is-the-sole-pre-1-0-coverage-and-data-support-baseline.md`
+requires meaningful error paths to be preserved, which F5 and F8 are about.
+`docs/adr/0062-the-service-topology-is-a-versioned-keiro-owned-contract-emitted-under-the-lowest-sufficient-schema-id.md`
+makes any byte change to a golden topology document a contract change and decides the
+fragment-only case. `docs/adr/0066-workflow-fragments-declare-separately-owned-journal-labels.md`
+decides that the composing executable owns fragment await signals.
+`docs/adr/0004-evolution-changes-are-gated-at-the-earliest-sound-boundary.md` is why a
+refusal should be a coded diagnostic at `check` and not a later failure.
+`docs/adr/0022-generated-sidecars-use-role-bearing-names-and-forward-compatible-ledgers.md`
+describes the ledger rows. No cross-repository ADR applies.
+
+Bug reports live in `docs/bug-reports/`, one Markdown file per report named
+`<N>-<slug>.md` with YAML frontmatter, an `index.md` list and status table, a `log.md`,
+and transcripts under `evidence/`. The newest, to copy the shape from, is
+`docs/bug-reports/19-transducer-binds-the-command-payload-unused-for-a-register-only-transition.md`.
+The profile is `mori/bug-reports-profile.dhall`.
+
+
+## Plan of Work
+
+### M1. File the bug reports
+
+Reproduce F2, F3 and F7 with a `keiro-dsl` built from the current tree and file one report
+each, status `confirmed`, `affectedVersion: "0.27.0.0"` (the three defects are present in
+the sources at the tag `keiro-dsl-0.27.0.0`), `origin: mori://shinzui/keiro`, `affects:
+mori://shinzui/keiro/packages/keiro-dsl`. Allocate each handle with `okf id next`; do not
+assume numbers, because
+`docs/plans/357-validate-every-reference-and-safety-rule-in-reaction-processes.md` files
+its own report. Put each transcript in `docs/bug-reports/evidence/BUG-<N>-master-<slug>.txt`,
+add a line to the list and a row to the status table in `index.md` naming this plan, and
+an **Addition** entry under today's date in `log.md`.
+
+The reproductions. F2: `keiro-dsl new aggregate`, append the line `rebuild-group things {
+}`, run `check`; the error is the transcript in Surprises. F3: copy
+`keiro-dsl/test/fixtures/process-reactions-silent-missing.keiro`; `check` prints
+`error[ProcessSilentArmMissing]` and exits 1; `pretty` it into a second file; `check` of
+that file prints `OK`. F7: scaffold the source below and quote the generated
+`thingSilentDecision`, whose head binds `registers` and `command` and whose body is `case
+edgeSource of _ -> outcomeInvariant edgeSource edgeIndex`.
+
+```keiro
+language keiro-dsl 6
+context all-accepted
+
+enum ThingRejection { Never=never }
+enum ThingNoOp { Nothing=nothing }
+
+aggregate Thing
+  domain-outcomes rejection=ThingRejection no-op=ThingNoOp
+  regs
+    note Text = "none"
+  states Open Done
+
+  command Finish { note:Text }
+  event Finished = fields(Finish)
+
+  Open -- Finish -->
+    write note := cmd.note
+    outcome accepted
+    emit Finished
+    goto Done
+```
+
+Acceptance: `nix develop -c just bug-reports-validate` passes.
+
+### M2. Declarations parse in any order (F2)
+
+In `keiro-dsl/src/Keiro/Dsl/Parser/Core.hs`, beside `reservedWords`, add a parser (call it
+`atContextualDeclaration`) that succeeds without consuming input when the input is at a
+complete header of a top-level declaration whose first word `ident` would accept or
+partly accept. The headers are: `rebuild-group` and `external-read` as bare keywords
+(no identifier can be spelled with a hyphen); `target <ident> {`; `fragment <ident> name
+<string>` (the shape `pTypeExpr` already uses); and the full preamble `language keiro-dsl
+<digits>`, for which `pDeclaredPreamble` must move from `Parser/Preamble.hs` into `Core.hs`
+or be re-exported so the aggregate parser can use it. Document in a comment that the
+header shapes, not the bare words, are tested, so that the words stay usable as
+identifiers, and that a new top-level declaration whose first word is not reserved must be
+added here.
+
+Apply `notFollowedBy atContextualDeclaration` in three places: at the start of
+`pStateDecl`, before the transition alternative in `pBodyItem`, and in `pTypeExpr` in
+place of its private `fragmentHeader`. Add nothing to `reservedWords`.
+
+Tests. Create `keiro-dsl/test/Keiro/Dsl/DeclarationOrderSpec.hs`, list it under
+`other-modules` of the `keiro-dsl-test` suite in `keiro-dsl/keiro-dsl.cabal`, and call it
+from `keiro-dsl/test/Main.hs` the way `workflowFragmentSpec` is. It holds a list of small
+literal blocks with distinct names, one for every alternative of `pTopItem`, with these
+variants because the defect depends on how a block ends: an aggregate ending in `wire`,
+one ending in a transition, one ending at its `states` line, one with an empty `states`
+line, one ending in an `event`; and the operation shapes `command` (with and without
+`project [...]`), `query` (with and without `consistency`), `signal` and `run`. The blocks
+need only parse; `keiro-dsl new <kind>` and
+`keiro-dsl/test/fixtures/projection-catalog-language6.keiro` are sources for them. The
+examples, under a `describe "declaration order"`:
+
+- "parses every ordered pair of declaration kinds": for every ordered pair of distinct
+  blocks, the source `preamble + A + B` parses and its `Spec`, with source lines zeroed by
+  `relocateLocs (const 0)`, contains both declarations equal to their single-block parse.
+  Before the fix exactly the pairs whose first block is an aggregate variant or the query
+  operation and whose second is `target`, `rebuild-group`, `external-read` or (aggregates
+  only) `fragment` fail.
+- "parses every rotation and shuffle to the same specification": take one block per kind;
+  for every rotation of the list, and for 200 QuickCheck shuffles, the parsed `Spec` with
+  lines zeroed and each of `ids`, `enums`, `rules`, `mapped` and `nodes` sorted by a (kind,
+  name) key equals that of the original order, and the sorted list of validator codes is
+  equal too.
+- "reports a later preamble as DuplicateLanguagePreamble after every declaration kind".
+- "keeps declaration words usable as identifiers": the two fixtures named in Surprises
+  still parse, and a new fixture
+  `keiro-dsl/test/fixtures/contextual-declaration-words.keiro` with an aggregate whose
+  states are `target` and `fragment`, a register `language`, a command field `target`,
+  and a transition `target -- Move --> … goto fragment` passes `check`.
+
+Acceptance: the four examples pass; `nix develop -c cabal test keiro-dsl:test:keiro-dsl-test`
+passes.
+
+### M3. `pretty` is exact (F3)
+
+In `docAdvanceReaction` (`keiro-dsl/src/Keiro/Dsl/PrettyPrint.hs`) print the line `silent
+no-action` only when `AdvanceReaction.silentNoAction` is true. `CanonicalEncoding.hs`
+already encodes the flag and is not touched.
+
+Test, in `keiro-dsl/test/Main.hs` beside the other round-trip examples: "pretty preserves
+the diagnostics of every fixture". Enumerate every `*.keiro` file under
+`keiro-dsl/test/fixtures` recursively. For each file that `parseSourceDocument` accepts:
+`renderSource` must parse; the rendered parse must give the same sorted list of (severity,
+code) from `validateService . checkedSource` as the original; and rendering the reparse
+must give the same text (idempotence). Files that do not parse are skipped, and the
+example asserts that at least 300 files were compared and that
+`process-reactions-silent-missing.keiro` was one of them, so it cannot pass by skipping.
+Any other fixture the example exposes is a defect of the same class: fix it in this
+milestone and record it in Surprises.
+
+Acceptance: the example fails before the printer change (one file) and passes after.
+
+### M4. Exact diagnostics (F4, F5, F6)
+
+F4. In `Validate.hs` add a helper that returns only names written without a root (the head
+of an `EPath` whose root is `UnqualifiedRoot`, and `EAtom (AName …)`), and use it in
+`transitionClock` and in the rule-body clock check. In `transitionClock` also drop any
+name that is a register of the aggregate or a field of the transition's command. Leave
+`exprNames` and its other callers alone;
+`docs/plans/359-remove-unreachable-predecessor-language-machinery-from-the-keiro-dsl-front-end.md`
+rewrites that walk when it removes `EAtom`. Fixture
+`keiro-dsl/test/fixtures/clock-named-fields.keiro`: a command `Close { now:Time }`, a
+register `deadline Time`, and guards `cmd.now > reg.deadline` and bare `now > deadline`;
+it must pass `check`. The existing example "rejects a wall-clock guard atom as
+ClockSampled" and `keiro-dsl/test/fixtures/reservation-clock.keiro` must still report the
+code.
+
+F5. In `lowerSurfaceDocument` drop, before calling `exactSemanticSourceIndex`, every
+entry of `surfaceSourceEntries` whose subject already appeared, keeping the first.
+`exactSemanticSourceIndex` and `checkedIndexWithPositions` stay strict, so the example
+"refuses incomplete and duplicate semantic source indices" in
+`keiro-dsl/test/Keiro/Dsl/FrontendSurface.hs` is unchanged. This is sound only because
+every repeated subject is also a validator error, so nothing is generated from the index:
+a repeated state gives `AggregateDuplicateState`, and a repeated aggregate or process name
+gives `DuplicateNodeName`. Confirm both fire for Language 6; if one does not, make it. The
+existing example "rejects duplicate aggregate source subjects before semantic
+duplicate-name validation" in `keiro-dsl/test/Main.hs` pins the old order on purpose; it
+was a guard against an ambiguous index, not a language rule. Rewrite it to assert that
+`duplicate-names.keiro` lowers, and that `check` reports `DuplicateNodeName` for `Thing`.
+Add `keiro-dsl/test/fixtures/duplicate-state.keiro` (`states Pending Done! Pending`) and a
+command-line example: exit 1, stderr contains `error[AggregateDuplicateState]: aggregate
+'T' declares state 'Pending' more than once`, and `--report-out` is written with that
+code.
+
+F6. In the `SignalOp` arm of `validateOperation`, when no await in the host body matches,
+look for the label among the awaits of fragments in the same `Spec` whose `host` equals
+the workflow's stable name. If found, report `AwaitSignalMismatch` with: "signal '<label>'
+of <Workflow> names an await declared by fragment '<Fragment>'; a signal operation can
+target only an await in the host workflow body, and the composing executable signals
+fragment awaits in application code". Otherwise keep the current text, and when the
+workflow declares an extension point append the sentence about fragments so the
+cross-unit case is explained too. The code is unchanged. Fixture
+`keiro-dsl/test/fixtures/workflow-fragments/signal-fragment-await.keiro` and an example in
+`keiro-dsl/test/Keiro/Dsl/WorkflowFragmentSpec.hs`.
+
+Acceptance: the three fixtures behave as stated through `keiro-dsl check`.
+
+### M5. All-accepted `domain-outcomes` compiles (F7)
+
+In `outcomeHandlerLines` (`keiro-dsl/src/Keiro/Dsl/Scaffold.hs`), when `silentOutcomes` is
+empty, emit the classifier as one equation that binds neither name and has no `case`:
+
+```haskell
+thingSilentDecision (SilentCommandContext _ _ _ (EdgeRef edgeSource edgeIndex)) =
+  outcomeInvariant edgeSource edgeIndex
+```
+
+keeping the `where` clause. When it is not empty the emitted text must be byte-identical
+to today's; every silent arm uses both names through `renderOutcomeReasonEvaluation`. If
+`Validate.hs` plans names for this function, keep the planner in step.
+
+Add an aggregate `AllAccepted` with the shape of M1's source (and the two enums) to
+`keiro-dsl/test/fixtures/initial-guarded-pair.keiro`, the fixture that already collects
+generator-warning regressions, regenerate that corpus directory, add the new modules to
+the `keiro-dsl-conformance-initial-guarded-pair` stanza in `keiro-dsl/keiro-dsl.cabal`
+and its harness to `keiro-dsl/test/conformance-initial-guarded-pair/Main.hs`. Compiling
+the suite is the assertion. Add a unit example beside the `domain-command-outcomes`
+examples in `keiro-dsl/test/Main.hs` that pins both spellings of the head.
+
+Acceptance: before the generator change the regenerated suite fails to compile with
+`-Wunused-matches`; after it, the suite prints `PASS` for every `AllAccepted` row.
+
+### M6. Command-line refusals (F8)
+
+Reports. In `run (Check …)` in `keiro-dsl/app/Main.hs` write
+`CheckReport.sourceRefusalReport` for every `SourceLanguageFailure`, not only
+`MissingLanguageDeclaration` and `RetiredLanguageVersion`. A `BodyGrammarFailure` (a plain
+syntax error) still writes none, because it has no code; say so in the CLI page. Check
+that the workspace path (`writeWorkspaceRefusalReport`) already covers a member refused
+for the same reasons, and extend it if not.
+
+Byte-order mark. Add to `Core.hs` a source-start parser that skips one optional U+FEFF and
+then `sc`, and use it at the three places a parse begins: `pInitialLanguageClause` in
+`Preamble.hs`, and the main parser and `misplacedPreamble` in
+`Parser/Document.hs`. The mark stays in the input, so offsets and member digests are
+unchanged.
+
+Leading zero. In `parsePreamble` (`Preamble.hs`) treat a version token longer than one
+character that starts with `0` as `InvalidLanguageVersion`; do the same in
+`parseMinimumLanguage` for `--min-language`.
+
+`--deny`. Behaviour is already correct for an unknown name; add an example that pins exit
+1 and the text "unknown diagnostic code `NoSuchCode`". Codes that exist but cannot fire
+are removed by the plan named in Surprises; do not special-case them here.
+
+Starters. In `Skeleton.hs` add kinds `readmodel`, `target`, `rebuild-group` and
+`projection-owner`, all printing one coupled starter (two-line header, one `target`, one
+`rebuild-group`, one `projection-owner`, one `readmodel` with `group` and `targets`), and
+`fragment`, printing a fragment-only unit like
+`keiro-dsl/test/fixtures/topology/workflow-fragment-only.keiro`. The read model's `shape`
+must be the hash `check` computes; `RmShapeHashDrift` prints the expected value. The
+existing examples over `skeletonKinds` then check and scaffold them. Add `skeleton
+readmodel Skel6Readmodel …/readmodel` and `skeleton fragment Skel6Fragment …/fragment` rows
+to `keiro-dsl/test/conformance-corpus-manifest.txt`, regenerate, and add the directories
+and modules to the `keiro-dsl-conformance-skeletons-language6` stanza.
+
+Examples, in `keiro-dsl/test/Main.hs` with `runKeiroDsl`: one per source-refusal code
+(`UnsupportedLanguageVersion` for version 7, `InvalidLanguageVersion` for `x` and for
+`06`, `MisplacedLanguagePreamble`, `DuplicateLanguagePreamble`, `ProcessReactionsRequired`,
+`ReadModelGroupRequired`) asserting the report file exists and holds the code; a source
+with a leading mark checks `OK`; `new readmodel` and `new fragment` exit 0.
+
+### M7. Scaffold and topology outputs (F9)
+
+Write the failing examples first; none of these was executed during the review.
+
+Collision. `prepareTopologyOut` protects scaffold inputs and planned modules but not the
+comparison module, which is planned separately. Pass it the requested `--comparison-out`
+path and refuse when the two canonical paths are equal, with the existing "nothing was
+written" message extended to name `--comparison-out`. Do it in `run (Scaffold …)` and in
+`runWorkspaceScaffold`.
+
+Leaked temporary file. In both functions `preflightComparison` runs after
+`prepareTopologyOut` has written `<target>.keiro-dsl-tmp` and outside
+`discardTopologyOutOnFailure`; it reads an existing file and can throw. Run
+`preflightComparison` first, since it writes nothing, and make the discard wrapper cover
+everything after the temporary file exists. Example: a comparison target that exists and
+is not valid UTF-8; after the failed run no `.keiro-dsl-tmp` file exists and a second run
+does not print "its temporary file … already exists". The existing `--codec-comparison`
+examples in `keiro-dsl/test/Main.hs` show how to set one up.
+
+Query-contract baseline. In `ScaffoldRun.hs` and `WorkspaceScaffold.hs` compute the drift
+as `queryContractDrift current previous.queryContracts` whenever a previous record
+exists, and delete the field `queryContractBaselineUnavailable` from `ScaffoldReport` and
+the workspace report together with the "baseline unavailable" line in
+`renderScaffoldReport`. Keep `queryContractBaseline` in the record types and keep writing
+the ledger row under today's rule. The example "reports a retained legacy query hole
+until the application adopts the generated aliases" asserts the removed field and text;
+change it to assert two drift entries with an absent previous value, and keep its
+assertions about `queryContractMigrations`, which do not depend on the baseline. Add an
+example: scaffold a service whose read model has no `query` clauses, add them, scaffold
+again; the report lists the two positions as "previous: (absent)" and the word "baseline"
+does not appear.
+
+Fragment-only topology. No change; see Surprises.
+
+### M8. Records and full verification
+
+Add changelog entries, update the documentation named in Interfaces and Dependencies,
+write the ADR, set the three bug reports to `fixed` with `fixedVersion: "unreleased"` and
+a `resolution` naming this plan, and run the full gate.
+
+
+## Concrete Steps
+
+All commands run from the repository root, through the Nix development shell; the shell
+provides GHC, Cabal, PostgreSQL and the Z3 solver the DSL tests need, and a host
+toolchain is not a substitute. Enter the shell from the root, not from `keiro-dsl/`.
+
+```bash
+nix develop -c z3 --version
+okf id next docs/bug-reports BUG --profile mori/bug-reports-profile.dhall
+nix develop -c just bug-reports-validate
+nix develop -c cabal build exe:keiro-dsl
+nix develop -c cabal test keiro-dsl:test:keiro-dsl-test --test-show-details=direct \
+  --test-options='--match "declaration order"'
+nix develop -c cabal test keiro-dsl:test:keiro-dsl-test --test-show-details=direct
+nix develop -c just corpus-regen
+git status --short keiro-dsl/test
+nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-initial-guarded-pair --test-show-details=direct
+nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-skeletons-language6 --test-show-details=direct
+nix develop -c just conformance-corpus-policy generated-name-policy topology-schema-validate
+nix develop -c cabal test keiro-dsl:tests --test-show-details=direct
+nix develop -c just verify
+```
+
+If `okf id next` rejects the argument form, `okf id next --help` prints it. After
+`corpus-regen`, `git status --short keiro-dsl/test` must list changes only under
+`keiro-dsl/test/conformance-initial-guarded-pair/` (M5) and
+`keiro-dsl/test/conformance-skeletons-language6/` (M6), plus the files this plan adds.
+Anything else is a regression to fix, not a diff to commit.
+
+To check behaviour by hand, write scratch sources outside the repository and run the
+built tool, for example:
+
+```bash
+nix develop -c cabal run -v0 keiro-dsl -- check /tmp/after-aggregate.keiro
+```
+
+```text
+OK
+```
+
+Commit at each milestone. Messages follow Conventional Commits (for example
+`fix(keiro-dsl): parse declarations in any order`) and every commit carries these
+trailers:
+
+```text
+MasterPlan: docs/masterplans/49-address-the-rev-21-review-findings-and-stabilize-language-6-for-keiro-1-0.md
+ExecPlan: docs/plans/358-make-the-language-6-parser-order-independent-and-its-pretty-printer-and-diagnostics-exact.md
+Intention: intention_01m9enj4v5e5z8ek8vm51j02wy
+```
+
+
+## Validation and Acceptance
+
+Required behaviour, each checked by a named example and visible by hand:
+
+- A valid aggregate, or a query operation, followed by `target things { … }`,
+  `rebuild-group …`, `external-read …` or `fragment …` passes `check` when the whole
+  source is valid. The pair, rotation and shuffle examples pass.
+- `check` of `process-reactions-silent-missing.keiro` and `check` of its `pretty` output
+  print the same `error[ProcessSilentArmMissing]`. The fixture round-trip example passes
+  over at least 300 files.
+- `clock-named-fields.keiro` prints `OK`; `reservation-clock.keiro` still prints
+  `error[ClockSampled]`.
+- `duplicate-state.keiro` prints `error[AggregateDuplicateState]` naming aggregate and
+  state, exits 1 and writes the report.
+- `signal-fragment-await.keiro` prints the new `AwaitSignalMismatch` text naming the
+  fragment.
+- `keiro-dsl-conformance-initial-guarded-pair` compiles and passes with `AllAccepted`.
+- Each source-refusal code writes `--report-out`; a marked source checks `OK`; `language
+  keiro-dsl 06` is refused with `InvalidLanguageVersion`; `--deny NoSuchCode` exits 1;
+  `new readmodel` and `new fragment` print sources that check `OK`.
+- `scaffold` with equal `--topology-out` and `--comparison-out` writes nothing and exits
+  1; no `.keiro-dsl-tmp` file survives any failed run; the first query contract is
+  reported as an addition.
+
+Guarantees this plan must not weaken, and the evidence for each:
+
+- Generated bytes for existing sources. `nix develop -c just conformance-corpus-policy`
+  and `nix develop -c just generated-name-policy` pass, and after `corpus-regen` the only
+  changed corpus directories are the two named in Concrete Steps. Within
+  `conformance-initial-guarded-pair`, the modules of the five existing aggregates are
+  unchanged; only the service-wide files (source map, inspection, replay audit, ledger,
+  Cabal fragment) gain rows for `AllAccepted`. The classifier of every aggregate that has
+  a silent transition is byte-identical; the unit example in M5 pins that.
+- Fold identity and replay. No fold input changes: `CanonicalEncoding.hs`,
+  `FoldFingerprint.hs` and the runtime profile identifier are untouched. The goldens
+  `keiro-dsl/test/fixtures/fold-identity-baseline.golden` and
+  `fold-identity-diff-replay.golden` and their examples pass unchanged, as do the
+  replay suites under `keiro-dsl:tests`.
+- Wire bytes and snapshots. No codec, event-stream or snapshot generator is edited; the
+  corpus policy gate is the measurement, since every committed `Codec` module is compared.
+- Scaffold ledgers. `query-contract-baseline v1` is written under the same condition, so
+  every committed ledger is byte-identical (same gate), and the example asserting a
+  workspace ledger without the row still passes.
+- Topology. No golden under `keiro-dsl/test/fixtures/topology/` changes;
+  `nix develop -c just topology-schema-validate` and `Keiro.Dsl.TopologySpec` pass.
+- Capability gating. No `LanguageFeature` or `RuntimeCapability` test is added, removed
+  or changed; the contextual-identifier examples in `FrontendProfiles.hs` pass unchanged.
+- Exactness of refusals. Nothing that `check` refused is now accepted except the sources
+  this plan names as valid: declarations in another order, rooted or declared clock-named
+  fields, and a source with a leading byte-order mark. The duplicate-state and
+  duplicate-name sources are still refused, by a validator error, before any write;
+  `scaffold`, `topology` and `behavior-obligations` all stop on a validator error.
+- Check report contract. `keiro-dsl/check-report/1` gains no key; more refusals produce a
+  document of the existing shape. The fixtures under
+  `keiro-dsl/test/fixtures/check-report/` pass unchanged.
+- Performance. This plan edits no per-event, per-step or per-request path in a runtime
+  package, and no guard in `scripts/bench-regression.sh` measures `keiro-dsl`, so no
+  benchmark is run or claimed. The only generated run-time text that changes is the
+  classifier of an aggregate with no silent transition, where two unused binders become
+  wildcards. The parser gains one bounded lookahead per state, body item and type word;
+  nothing measures it and the unit suite's duration is the only observation.
+
+Proposals, not required: resolving fragment awaits for signal operations; retiring the
+ledger baseline row.
+
+
+## Idempotence and Recovery
+
+Every step can be repeated. `corpus-regen` rewrites the corpus from the fixtures and is
+safe to rerun; if it changes a directory this plan does not name, revert that directory
+with `git checkout -- <dir>` and fix the generator change that caused it. The parser guard
+and the lowering change are refused or reported at `check`, before any file is written, so
+a mistake cannot produce generated output. If the F5 change exposes a repeated subject
+with no validator error, restore the strict path for that subject kind and add the
+validator rule first. `okf id next` only prints; a handle is taken when the file is
+committed, so re-run it if another plan files a report in between. The milestones are
+independent after M1; M2 to M7 can land in any order and each leaves the suite passing.
+
+
+## Interfaces and Dependencies
+
+No library is added. The parser keeps using `megaparsec`; the property example uses the
+QuickCheck dependency the test suite already has.
+
+Prerequisites: none. The MasterPlan
+`docs/masterplans/49-address-the-rev-21-review-findings-and-stabilize-language-6-for-keiro-1-0.md`
+declares no hard or soft dependency for this plan. This plan must be Complete before
+`docs/plans/359-remove-unreachable-predecessor-language-machinery-from-the-keiro-dsl-front-end.md`
+starts and before the final milestones of
+`docs/plans/363-reconcile-the-documentation-changelogs-and-upgrade-edge-with-language-6-as-the-only-language.md`
+and `docs/plans/364-restore-the-evidence-behind-the-release-gates-before-the-0-28-0-0-tag.md`.
+
+Interfaces at the end of the plan:
+
+- `Keiro.Dsl.Parser.Core`: `reservedWords` unchanged; a new exported parser for a
+  contextual declaration header and one for the start of a source.
+- `Keiro.Dsl.Validate`: `DiagnosticCode` unchanged, no constructor added, renamed or
+  removed. `AggregateDuplicateState` and `DuplicateNodeName` become reachable from the
+  command line. `ClockSampled` fires in fewer cases. One `AwaitSignalMismatch` message
+  changes.
+- `Keiro.Dsl.ScaffoldRun.ScaffoldReport` and the workspace report in
+  `Keiro.Dsl.WorkspaceScaffold` lose `queryContractBaselineUnavailable`. This is a
+  breaking change to the library API.
+- `Keiro.Dsl.Skeleton.skeletonKinds` gains `readmodel`, `target`, `rebuild-group`,
+  `projection-owner` and `fragment`.
+- Command line: `check --report-out` is written for every coded source refusal;
+  `language keiro-dsl 06` and `--min-language 06` are refused; `scaffold` refuses equal
+  `--topology-out` and `--comparison-out`.
+
+Changelog entries, in the `Unreleased` section of both `CHANGELOG.md` and
+`keiro-dsl/CHANGELOG.md`, under exactly these headings. Breaking Changes: the removed
+report field and line; the leading-zero refusal. New Features: the five `new` kinds. Bug
+Fixes: declaration order (with the bug handle), `pretty` and `silent no-action` (handle),
+the all-accepted classifier (handle), `ClockSampled` on declared fields, duplicate state
+and node names reported by the validator, the fragment-await message, `--report-out` for
+every source refusal, the byte-order mark, the `--topology-out` collision and temporary
+file, the first query contract. Other Changes: none expected.
+`docs/plans/363-reconcile-the-documentation-changelogs-and-upgrade-edge-with-language-6-as-the-only-language.md`
+owns the final reconciliation and is the only plan that rewrites existing entries.
+
+User documentation to update in the same commits as the behaviour:
+`docs/user/keiro-dsl-reference.md` (the outer-form section already says declarations
+"follow in any order"; add that `target`, `fragment`, `extension`, `language`,
+`rebuild-group` and `external-read` are contextual words, that one leading byte-order
+mark is ignored, and that the version has no leading zero);
+`docs/user/keiro-dsl-cli.md` (which refusals write `--report-out`, the new `new` kinds,
+the `--topology-out` and `--comparison-out` rule);
+`docs/user/keiro-dsl-validation-and-evolution.md` (when `ClockSampled` fires; duplicate
+state and node names); `docs/user/keiro-dsl-workflows-and-operations.md` (the signal
+diagnostic for a fragment await);
+`docs/user/keiro-dsl-workspaces-and-generated-code.md` if it quotes the "baseline
+unavailable" line; `agents/skills/keiro-dsl-authoring/NOTATION.md` (the `keiro-dsl new`
+kinds and the contextual words); and `docs/user/log.md`, which the
+`user-documentation-validate` recipe requires for any change to that bundle.
+
+ADR. Before marking the plan complete, add one ADR under `docs/adr/` (allocate its handle
+as the existing ADRs do and run `nix develop -c just adr-validate`) recording: top-level
+declaration words are contextual and declaration order never affects parsing; `pretty`
+never changes validity; repeated names are validator diagnostics, not lowering failures;
+a parseable ledger without the baseline row means "no query contracts". Add one sentence
+to `docs/adr/0066-workflow-fragments-declare-separately-owned-journal-labels.md` only if
+the owner overturns the F6 decision.
