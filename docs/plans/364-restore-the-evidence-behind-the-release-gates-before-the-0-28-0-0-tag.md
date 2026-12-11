@@ -75,8 +75,10 @@ nothing.
   21 failing mappings are repaired; the conformance baseline no longer lists Languages 4
   and 5 or the word "candidate". Completed 2026-12-11: the strict rule refuses exactly
   the 21 predicted mappings on the old manifest and passes the repaired one; 11 unit cases.
-- [ ] M3. Fifteen unrun shell proofs run under `just verify`, two are deleted as
-  superseded, and `docs/corpus/keiro-dsl-corpus.md` is checked mechanically.
+- [x] M3. Fifteen unrun shell proofs run under `just verify`, two are deleted as
+  superseded, and `docs/corpus/keiro-dsl-corpus.md` is checked mechanically. Completed
+  2026-12-11; the fifteen take 1,676 s together, over the fifteen-minute figure: the
+  owner's decision on moving the slowest is pending (Surprises).
 - [ ] M4. `scaffold --codec-comparison` output is compiled and run by a suite, and
   `RmProjectionWithoutNode` and `ProcessInputChanged` each have a test.
 - [x] M5. `just changelog-exports` exists with unit tests and reports today's known gaps.
@@ -95,6 +97,28 @@ nothing.
 
 
 ## Surprises & Discoveries
+
+- M3 (2026-12-11): the fifteen proofs take 1,676 s together, about 28 minutes, against the
+  plan's fifteen-minute figure; `_verify` pays this on every gate and rerun. The per-script
+  figures are in Outcomes. `mapped-surface-mutation-test.sh` is 708 s alone because four of
+  its mutations edit `keiro-dsl/src`, and each rebuilds the library and its dependants;
+  `behavior-complete-mutation-test.sh` is 270 s. No proof was dropped or shortened. The
+  owner is asked whether the slowest move to a recipe that only `release-gate` runs.
+- M3: two of the fifteen had rotted. `mapped-surface-mutation-test.sh` had three
+  substitutions that no longer matched (`mappedRootConsumer` became `consumer`,
+  `valuesForNode` gained its `service` argument, and generated lambdas now name `value0`
+  and `other0`). A non-matching `perl -pi` leaves the file unchanged, so the suite stayed
+  green and read as a missed mutation. The patterns are repaired, and every substitution now
+  goes through `mutate`, which fails when the pattern changes nothing.
+  `structural-mutation-test.sh` failed because of this plan's M2 commit `f4e6b6b7`: the
+  extra PASS lines moved a block-buffered stdout flush to land mid-line just before the
+  topology proof's stderr message, and the script matches whole lines. The aggregates suite
+  now line-buffers stdout.
+- M3: deleting `mutation-test.sh` removes the only guard-polarity flip (`./=` to `.==`) on
+  the v2 Reservation transducer. The remaining case, "generated guard is bypassed" in
+  `aggregate-scalar-expression-mutation-test.sh`, replaces the ScalarAccount guard with
+  `PTop`: the same suite and the same harness mechanism, but a different aggregate and a
+  different fault.
 
 - M2 (2026-12-11): `harnessAssertions` is a generated list whose labels live in each
   aggregate's `Harness.hs`, not in the proof a mapping names, so a mapping cannot cite them
@@ -382,6 +406,36 @@ recovery (one) and the legacy payload-byte case are back in `keiro-migrations-te
 `validateHistoryMappingTargets` asserted in the plan-shape case. The rule in
 `keiro-migrations/app/Main.hs` that `--allow-fresh-ledger-over-codd` applies only to `up`
 needs the executable and remains untested.
+
+M3 (2026-12-11). `dsl-falsification-proofs` runs the fifteen scripts from `_verify` and
+fails if any leaves `keiro-dsl/test` changed. Elapsed seconds, one serial run each on the
+recording machine (Apple M5 Ultra), with warm builds except where a script rebuilds what
+it mutates:
+
+| Script | Seconds |
+| --- | ---: |
+| `aggregate-scalar-expression-mutation-test.sh` | 137 |
+| `aggregate-scalars-mutation-test.sh` | 25 |
+| `behavior-complete-mutation-test.sh` | 270 |
+| `source-anchor-mutation-test.sh` | 52 |
+| `structural-mutation-test.sh` | 133 |
+| `domain-command-outcome-mutation-test.sh` | 48 |
+| `mapped-queue-mutation-test.sh` | 54 |
+| `mapped-readmodel-mutation-test.sh` | 32 |
+| `mapped-surface-mutation-test.sh` | 708 |
+| `projection-supply-mutation-test.sh` | 47 |
+| `router-mutation-test.sh` | 50 |
+| `workflow-mutation-test.sh` | 35 |
+| `structural-nominal-mutation-test.sh` | 36 |
+| `structural-nominal-key-ordering-mutation-test.sh` | 46 |
+| `diff-test.sh` | 3 |
+| Total | 1,676 |
+
+`structural-mutation-test.sh` and `mapped-surface-mutation-test.sh` are their passing
+reruns after the repairs in Surprises; the other thirteen passed on the first run. The
+corpus check (`scripts/check-corpus-document.py`) reads files only and takes 0.022 s; its
+seven unit cases take 0.054 s. `mutation-test.sh` and `mapped-surface-locality-test.sh` are
+deleted.
 
 M5 (2026-12-11). `scripts/check-changelog-exports.py` reads the tag's files through one
 `git cat-file --batch` process and finishes in 2.5 s (Apple M5 Ultra; the budget is ten

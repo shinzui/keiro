@@ -71,16 +71,18 @@ Adopt one service at a time:
 The Keiro repository qualifies the same sequence with:
 
 ```bash
-bash keiro-dsl/test/mapped-surface-locality-test.sh
+cabal test keiro-dsl:tests
 bash keiro-dsl/test/mapped-surface-mutation-test.sh
 cabal run -v0 keiro-dsl-corpus-regen -- check
 ```
 
-The locality gate proves that adding an unrelated workspace member, aggregate,
-queue, read model, or projection does not amplify an existing mapped edit's
-changed-file set. The mutation gate deliberately corrupts every authority and
+The test suites include the locality case "pins exact generated locality and
+keeps it constant under unrelated workspace growth", which proves that adding an
+unrelated workspace member, aggregate, queue, read model, or projection does not
+amplify an existing mapped edit's changed-file set, and the integrated
+projections suite. The mutation gate deliberately corrupts every authority and
 requires the named conformance boundary to turn red before restoring exact
-bytes.
+bytes. `just verify` runs all three.
 
 ## Act On A Mapped Change
 

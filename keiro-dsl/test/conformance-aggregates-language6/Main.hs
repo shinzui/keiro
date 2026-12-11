@@ -8,9 +8,18 @@ import ReservationEvolutionProof qualified
 import ScalarExpressionsProof qualified
 import StructuralCodecProof qualified
 import System.Environment (getArgs, withArgs)
+import System.IO (BufferMode (LineBuffering), hSetBuffering, stdout)
 
 main :: IO ()
-main = getArgs >>= \case
+main = do
+  -- Proofs report failures on stderr and labels on stdout. When stdout is a
+  -- pipe it is block-buffered, and a flush can end mid-line just before a
+  -- stderr message, gluing the two; the mutation scripts match whole lines.
+  hSetBuffering stdout LineBuffering
+  getArgs >>= dispatch
+
+dispatch :: [String] -> IO ()
+dispatch = \case
   "--behavior-report" : args -> withArgs args BehaviorOwnershipProof.runProof
   _ -> runAllProofs
 

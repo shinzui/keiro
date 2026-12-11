@@ -19,13 +19,13 @@ verify:
 # so a stale inventory or an invalid document fails before the long Haskell
 # build and test run instead of after it.
 [private]
-_verify: release-static mapped-structural-enum-equality-proof consumer-enum-literal-proof mapped-register-construction-proof process-compose-check jitsurei-verify haskell-verify adr-validate research-validate capabilities-validate reviews-validate bug-reports-validate user-documentation-validate terminology-validate extension-policy dsl-api-boundaries topology-schema-validate keiro-reexports record-migration-policy generated-name-policy conformance-corpus-policy compatibility-retirement-policy process-reaction-proof service-package-proof initial-hole-proof checked-mapping-adoption
+_verify: release-static dsl-falsification-proofs mapped-structural-enum-equality-proof consumer-enum-literal-proof mapped-register-construction-proof process-compose-check jitsurei-verify haskell-verify adr-validate research-validate capabilities-validate reviews-validate bug-reports-validate user-documentation-validate terminology-validate extension-policy dsl-api-boundaries topology-schema-validate keiro-reexports record-migration-policy generated-name-policy conformance-corpus-policy compatibility-retirement-policy process-reaction-proof service-package-proof initial-hole-proof checked-mapping-adoption
     cabal test keiro-migrations-test
 
 # Run before compilation. Registry reachability and generated inventories must
 # not first be discovered after the test suites finish.
 [group('meta')]
-release-static: terminology-validate record-migration-policy adr-validate research-validate capabilities-validate reviews-validate bug-reports-validate user-documentation-validate extension-policy dsl-api-boundaries keiro-reexports
+release-static: terminology-validate record-migration-policy adr-validate research-validate capabilities-validate reviews-validate bug-reports-validate user-documentation-validate extension-policy dsl-api-boundaries keiro-reexports corpus-document-policy
     scripts/check-generated-name-policy.sh --paths-only
     python3 -m unittest discover -s scripts/tests -p 'test_release*.py'
     python3 -m unittest discover -s scripts/tests -p test_bench_guard.py
@@ -109,6 +109,47 @@ conformance-corpus-policy:
 changelog-exports *args:
     python3 scripts/check-changelog-exports.py {{args}}
     python3 -m unittest discover -s scripts/tests -p test_changelog_exports.py
+
+# The corpus page is hand-written; this keeps it naming only files that exist,
+# every compiled suite and script, and no retired source language. Files only.
+[group('meta')]
+corpus-document-policy:
+    python3 scripts/check-corpus-document.py
+    python3 -m unittest discover -s scripts/tests -p test_corpus_document.py
+
+# Falsification scripts with no recipe of their own. Each must turn its named
+# gate red and leave the keiro-dsl test tree exactly as it found it.
+[group('meta')]
+dsl-falsification-proofs:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    total_start=$SECONDS
+    for script in \
+        aggregate-scalar-expression-mutation-test.sh \
+        aggregate-scalars-mutation-test.sh \
+        behavior-complete-mutation-test.sh \
+        source-anchor-mutation-test.sh \
+        structural-mutation-test.sh \
+        domain-command-outcome-mutation-test.sh \
+        mapped-queue-mutation-test.sh \
+        mapped-readmodel-mutation-test.sh \
+        mapped-surface-mutation-test.sh \
+        projection-supply-mutation-test.sh \
+        router-mutation-test.sh \
+        workflow-mutation-test.sh \
+        structural-nominal-mutation-test.sh \
+        structural-nominal-key-ordering-mutation-test.sh \
+        diff-test.sh; do
+        start=$SECONDS
+        bash "keiro-dsl/test/$script"
+        dirty=$(git status --porcelain -- keiro-dsl/test)
+        if [ -n "$dirty" ]; then
+            printf 'FAIL: %s left keiro-dsl/test changed:\n%s\n' "$script" "$dirty" >&2
+            exit 1
+        fi
+        printf 'timing: %s %ss\n' "$script" "$((SECONDS - start))"
+    done
+    printf 'timing: dsl-falsification-proofs total %ss\n' "$((SECONDS - total_start))"
 
 [group('meta')]
 compatibility-retirement-policy:

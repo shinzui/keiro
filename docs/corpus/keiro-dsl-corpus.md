@@ -1,59 +1,51 @@
 # keiro-dsl conformance corpus
 
-Worked examples of the typed-spec toolchain: the curated `.keiro` fixtures below, every compiled
-conformance component, and every mutation/gate script. Paths are relative to `keiro-dsl/` in the
-Keiro repository. Start with a Language 6 fixture, then use its negative or diff variants to see
-the exact diagnostic and evolution rules.
+Worked examples of the typed-spec toolchain: the curated fixtures below, every compiled
+conformance component, and every mutation and gate script. Paths are relative to the keiro-dsl
+package in the Keiro repository. Start with a fixture, then use its negative or diff variants to
+see the exact diagnostic and evolution rules. The repository's
+[corpus check](../../scripts/check-corpus-document.py) (recipe `corpus-document-policy`) fails
+when this page names a path that does not exist, leaves out a compiled suite or a script, or
+describes a retired source language.
 
-## Published stable and compatibility lanes
+## Source language
 
-The pre-1.0 deprecation release makes Language 6 the stable authoring contract. Languages 1–5
-and unversioned source emit deprecation warnings. The machine-checked `test/conformance-baseline.json`
-lists every compiled corpus and its source. The checker compares fresh scaffold plans with the
-committed generated-module and ledger inventories. The Language 6 starters compile in the current
-skeleton suite. The released Language 4 starters have their own frozen suite during deprecation.
+Language 6 is the only source language. Keiro 0.28.0.0 retired every earlier one; the
+[retirement manifest](../maintenance/pre-1.0-compatibility-retirement.json) maps each retired
+case to the Language 6 test that replaced it. `test/conformance-baseline.json` lists every
+compiled suite and its sources, and the checker compares fresh scaffold plans with the committed
+generated-module and ledger inventories.
 
-Current suites exercise Language 6 syntax profile 5 and runtime semantics 5. The PostgreSQL cases
-cover delegated inbox receipts, guarded reactions, timer identities, accepted-only fan-out,
-partial target-success recovery, catalog-aware queries and rebuilds, router redelivery, and
-workflow generation changes. The aggregate-fold segment retains Language 5's identity.
+The suites exercise delegated inbox receipts, guarded reactions, timer identities, accepted-only
+fan-out, partial target-success recovery, catalog-aware queries and rebuilds, router redelivery
+and workflow generation changes against PostgreSQL.
 
-## Historical source-language lane
+## Source-selection refusals
 
-Versions 1 through 3 and the unversioned legacy form remain accepted compatibility-only contracts.
-They retain their released syntax and runtime selections and are not silently upgraded. The 13
-fixture exceptions are deliberately smaller than the stable corpus:
+These fixtures are the only sources outside Language 6, and each must be refused:
 
-| Fixture | Compatibility boundary |
+| Fixture | Refusal |
 | --- | --- |
-| `test/fixtures/aggregate-collection-expressions-v2-rejects.keiro` | language-2 reserved collection-expression rejection |
-| `test/fixtures/aggregate-scalar-expressions-v1-rejects.keiro` | language-1 scalar-expression predecessor rejection |
-| `test/fixtures/contract-v1-compat.keiro` | language-1 permissive `Text` contract IDs |
-| `test/fixtures/id-domain-migration-v3.keiro` | language-3 current TypeID admission versus historical replay |
-| `test/fixtures/language-duplicate.keiro` | duplicate preamble refusal |
-| `test/fixtures/language-identifier-v1.keiro` | `language` retained as an identifier in legacy grammar |
-| `test/fixtures/language-identifier-v2.keiro` | `language` retained as an identifier in language 2 |
-| `test/fixtures/language-legacy.keiro` | unversioned source with effective language 1 |
-| `test/fixtures/language-malformed.keiro` | malformed non-decimal version token |
-| `test/fixtures/language-misplaced.keiro` | preamble-after-context refusal |
-| `test/fixtures/language-v1.keiro` | valid declared language-1 source |
-| `test/fixtures/language-zero.keiro` | invalid zero version |
-| `test/fixtures/nominal-v1.keiro` | language-1 nominal-syntax predecessor rejection |
-
-General source/workspace upgrade automation remains deferred to
-[IR-5](../improvement-requests/add-version-aware-keiro-dsl-upgrade-and-fleet-rewrite-tooling.md).
+| `test/fixtures/language-6-process-reactions-required.keiro` | Language 6 requires process reactions |
+| `test/fixtures/language-6-readmodel-group-required.keiro` | Language 6 requires a projection group |
+| `test/fixtures/language-duplicate.keiro` | current source-selection refusal |
+| `test/fixtures/language-legacy.keiro` | current source-selection refusal |
+| `test/fixtures/language-malformed.keiro` | current source-selection refusal |
+| `test/fixtures/language-misplaced.keiro` | current source-selection refusal |
+| `test/fixtures/language-v1.keiro` | current source-selection refusal |
+| `test/fixtures/language-zero.keiro` | current source-selection refusal |
 
 ## Core fixture inventory
 
-This curated inventory covers the primary feature, negative, and evolution surfaces. Sources declare their explicit published or candidate language; names such as `reservation-v2.keiro` describe event
-schema evolution or historical fixture naming, not the source-language version. The complete
-machine-checked fixture set contains 357 `.keiro` files as of 2026-10-14.
+This curated inventory covers the primary feature, negative and evolution surfaces. Names such
+as `test/fixtures/reservation-v2.keiro` describe event-schema evolution, not the source language.
+The complete fixture set has 435 source files as of 2026-12-11.
 
 | Fixture | Role / primary coverage |
 | --- | --- |
-| `test/fixtures/mapped-register-construction.keiro` | candidate Language-6 target initial and versioned unary mapped writes under generated guard ownership |
+| `test/fixtures/mapped-register-construction.keiro` | target initial and versioned unary mapped writes under generated guard ownership |
 | `test/fixtures/aggregate-bad-refs.keiro` | negative aggregate register, command, and write references |
-| `test/fixtures/behavior-complete.keiro` | stable complete finite behavior inventory: later/terminal cells, guarded siblings, no-op, generated command identity, and replay-only twin |
+| `test/fixtures/behavior-complete.keiro` | complete finite behavior inventory: later/terminal cells, guarded siblings, no-op, generated command identity, and replay-only twin |
 | `test/fixtures/behavior-complete-workspace/service.keiro-workspace` | the same behavior inventory split across attributable workspace members |
 | `test/fixtures/contract-bump-fieldadd.keiro` | additive contract field with schema-version bump |
 | `test/fixtures/contract-discriminator.keiro` | contract discriminator evolution |
@@ -76,11 +68,8 @@ machine-checked fixture set contains 357 `.keiro` files as of 2026-10-14.
 | `test/fixtures/emit.keiro` | valid contract, emit, and publisher vertical |
 | `test/fixtures/hospital-surge-badref.keiro` | negative process saga/target/fire reference |
 | `test/fixtures/hospital-surge-clock.keiro` | negative sampled timer deadline |
-| `test/fixtures/hospital-surge-dispatchid.keiro` | negative user-supplied runtime dispatch id |
 | `test/fixtures/hospital-surge-inputtype.keiro` | process input-shape evolution |
 | `test/fixtures/hospital-surge-procname.keiro` | process stable-name evolution |
-| `test/fixtures/hospital-surge-timerid.keiro` | timer identity evolution |
-| `test/fixtures/hospital-surge-window.keiro` | timer-window evolution |
 | `test/fixtures/hospital-surge.keiro` | valid process, timer, saga category, and worker policies |
 | `test/fixtures/incident-paging/incident-paging.keiro` | valid readmodel-backed router plus target aggregate |
 | `test/fixtures/intake-decode.keiro` | inbox decode-posture evolution |
@@ -92,31 +81,25 @@ machine-checked fixture set contains 357 `.keiro` files as of 2026-10-14.
 | `test/fixtures/intake-pf-retry.keiro` | negative previously-failed-as-retry inversion |
 | `test/fixtures/intake-topic-mismatch.keiro` | negative intake event/topic affinity |
 | `test/fixtures/intake.keiro` | valid contract and inbox intake vertical |
-| `test/fixtures/intake-delegated.keiro` | candidate Language-6 delegated intake and generated no-Store runner |
-| `test/fixtures/intake-delegated-noop.keiro` | candidate Language-6 delegated intake plus an outcome-enabled aggregate whose command has a typed no-op edge |
-| `test/fixtures/mapped-workqueue.keiro` | stable Language-5 mapped workqueue payload with nested structural, opaque, nullable, required-key, and explicit Json coverage |
-| `test/fixtures/mapped-readmodel.keiro` | stable Language-5 typed read-model input/result contract with direct, nested, shared, and unused mapped declarations |
-| `test/fixtures/mapped-readmodel-workspace/service.keiro-workspace` | two-member Language-5 workspace proving cross-member query-contract type resolution and ownership |
+| `test/fixtures/intake-delegated.keiro` | delegated intake and generated no-Store runner |
+| `test/fixtures/intake-delegated-noop.keiro` | delegated intake plus an outcome-enabled aggregate whose command has a typed no-op edge |
+| `test/fixtures/mapped-workqueue.keiro` | mapped workqueue payload with nested structural, opaque, nullable, required-key, and explicit Json coverage |
+| `test/fixtures/mapped-readmodel.keiro` | typed read-model input/result contract with direct, nested, shared, and unused mapped declarations |
+| `test/fixtures/mapped-readmodel-workspace/service.keiro-workspace` | two-member workspace proving cross-member query-contract type resolution and ownership |
 | `test/fixtures/operation-ghost-aggregate.keiro` | negative command operation aggregate reference |
 | `test/fixtures/operation-signal-value.keiro` | negative signal/await value-type mismatch |
 | `test/fixtures/order.keiro` | minimal register-free aggregate smoke fixture |
-| `test/fixtures/process-bad-timer.keiro` | negative timer ceiling and dispatch field binding |
-| `test/fixtures/process-ghost-refs.keiro` | negative process command, timer, and projection references |
-| `test/fixtures/process-reactions.keiro` | candidate Language-6 guarded and no-action generated reaction managers |
+| `test/fixtures/process-reactions.keiro` | guarded and no-action generated reaction managers |
 | `test/fixtures/process-reactions-*.keiro` | reaction input totality, guard, acceptance, mapping, timer-reference, fingerprint/version, arm-order, and fan-out validation/diff boundaries |
-| `test/fixtures/process-timers.keiro` | candidate Language-6 typed reaction timers, schedule modes, cancellation, and firing |
+| `test/fixtures/process-timers.keiro` | typed reaction timers, schedule modes, cancellation, and firing |
 | `test/fixtures/process-timers-{identity,payload}-changed.keiro` | timer identity and pending-payload evolution boundaries |
-| `test/fixtures/process-state-authority.keiro` | candidate Language-6 accepted-only fan-out and partial-success recovery |
-| `test/fixtures/projection-catalog.keiro` | stable language-5 target/group/owner/query catalog with versioned external-read lowering plus inline, async, clear, preserve, aggregate, and category coverage |
-| `test/fixtures/readmodel-consistency-conflict.keiro` | negative projection/readmodel consistency conflict |
+| `test/fixtures/process-state-authority.keiro` | accepted-only fan-out and partial-success recovery |
+| `test/fixtures/projection-catalog.keiro` | target/group/owner/query catalog with versioned external-read lowering plus inline, async, clear, preserve, aggregate, and category coverage |
 | `test/fixtures/readmodel-dispatch-unresolved.keiro` | negative dispatch readmodel and column references |
-| `test/fixtures/readmodel-inline-unreferenced.keiro` | negative unowned inline readmodel feed |
 | `test/fixtures/readmodel-query-unresolved.keiro` | negative query readmodel and consistency references |
 | `test/fixtures/readmodel-runtime.keiro` | valid standalone readmodel runtime scaffold |
-| `test/fixtures/readmodel-scope-eventual.keiro` | negative scope on an eventual readmodel |
 | `test/fixtures/readmodel-shape-drift.keiro` | negative captured shape and column-type validation |
 | `test/fixtures/readmodel-strong-inline.keiro` | negative strong inline readmodel |
-| `test/fixtures/readmodel-strong-standalone.keiro` | standalone strong-projection diagnostics |
 | `test/fixtures/readmodel.keiro` | valid readmodels, projection, query, workqueue, and dispatch |
 | `test/fixtures/reservation-bad-command.keiro` | negative aggregate command reference |
 | `test/fixtures/reservation-clock.keiro` | negative wall-clock sampling in a transition |
@@ -188,107 +171,83 @@ machine-checked fixture set contains 357 `.keiro` files as of 2026-10-14.
 | `test/fixtures/workqueue-table-divergent.keiro` | negative captured backing-table drift |
 | `test/fixtures/workqueue-uppercase-logical.keiro` | uppercase logical name normalization parity |
 
-## Primary compiled suites
-
-Current suites use Language 6. The earlier suites keep the published Language 4 and 5 contracts
-executable during deprecation.
+## Compiled suites
 
 | Component | Proves |
 | --- | --- |
-| `test/conformance-mapped-register-construction/` (`keiro-dsl-conformance-mapped-register-construction`) | candidate Language-6 initial/lift/clearing branches, complementary guard verification, every-register encoded/full replay, snapshots, finite cases, and all behavior witnesses |
-| `test/conformance/` (`keiro-dsl-conformance`) | canonical generated aggregate plus filled transducer, replay validation, codec round-trips, and behavior |
-| `test/conformance-behavior-complete/` (`keiro-dsl-conformance-behavior-complete`) | all 14 static requirements have typed later-state, terminal-rejection, no-op, guarded-sibling, and replay-only witnesses with exact Keiki 0.8 attribution; 13 verify and one conservative guard surface remains unverified |
-| `test/conformance-aggregate-scalars/` (`keiro-dsl-conformance-aggregate-scalars`) | generated direct scalar aggregate codecs, snapshots, and transition behavior compile and execute |
-| `test/conformance-scalar-expressions/` (`keiro-dsl-conformance-aggregate-scalar-expressions`) | generated stable scalar terms agree across concrete, symbolic, replay, and snapshot surfaces |
-| `test/conformance-nominal-scalars/` (`keiro-dsl-conformance-nominal-scalars`) | consumer nominal binding laws, ID/enum exact equality, wire rejection, snapshots, and forward/replay parity |
-| `test/conformance-structural/` (`keiro-dsl-conformance-structural`) | structural binding laws, branch coverage, generated codec bytes, projection witnesses, and mapped-register replay |
-| `test/conformance-mapped-queue/` (`keiro-dsl-conformance-mapped-queue`) | stable Language-5 mapped queue payloads reuse total structural bindings, recurse through optional/opaque fields, preserve required-key/null semantics, and round-trip the schema-version-1 envelope |
-| `test/conformance-bare-containers/` (`keiro-dsl-conformance-bare-containers`) | Language 6 mapped queue JSON, nested ID and opaque codecs, required-nullable admission, and FIFO-heads tuning |
-| `test/conformance-keyword-segments/` (`keiro-dsl-conformance-keyword-segments`) | Language 6 reservation queue bytes, FIFO-throughput policy, assembled worker, grouped typed queries, and catalog rebuild |
-| `test/conformance-replay/` (`keiro-dsl-conformance-replay`) | generated replay audit targets and seeded/full replay divergence gates compile and execute |
-| `test/conformance-workspace-nominals/` (`keiro-dsl-conformance-workspace-nominals`) | two workspace aggregate domains import one generated ID/enum authority, exchange those exact types, and round-trip both event codecs |
-| `test/conformance-snapshot/` (`keiro-dsl-conformance-snapshot`) | snapshot policy/codec wiring against live stream-construction guards |
-| `test/conformance-skeletons/` (`keiro-dsl-conformance-skeletons`) | every distinct `new <kind>` starter scaffolds to compiling Haskell |
-| `test/conformance-coldstart/` (`keiro-dsl-conformance-coldstart`) | the original fresh-agent aggregate cold-start closes from skill to green harness |
-| `test/conformance-contract/` (`keiro-dsl-conformance-contract`) | distinct typed `KindID "inc"`, `KindID "rsv"`, and `KindID "hsp"` fields round-trip canonical JSON and reject invalid current inputs |
-| `test/conformance-intake-runtime/` (`keiro-dsl-conformance-intake-runtime`) | generated inbox disposition/dedupe policy compiles against live inbox types |
-| `test/conformance-intake-full/` (`keiro-dsl-conformance-intake-full`) | filled inbox transaction and outbox producer compile as a full integration service |
-| `test/conformance-intake-delegated/` (`keiro-dsl-conformance-intake-delegated`) | candidate generated runner, deterministic command receipt, and live fresh/duplicate delivery compile and execute |
-| `test/conformance-intake-delegated-noop/` (`keiro-dsl-conformance-intake-delegated-noop`) | delegated intake checks accepted, typed rejection, typed no-op, and duplicate receipt behavior against PostgreSQL |
-| `test/conformance-publisher-runtime/` (`keiro-dsl-conformance-publisher-runtime`) | generated publisher ordering/backoff compiles against live outbox types |
-| `test/conformance-queue/` (`keiro-dsl-conformance-queue`) | generated workqueue payload codec round-trips |
-| `test/conformance-queue-runtime/` (`keiro-dsl-conformance-queue-runtime`) | queue naming parity, ordering/provisioning, retry policy, and dispositions compile against live PGMQ |
-| `test/conformance-readmodel-runtime/` (`keiro-dsl-conformance-readmodel-runtime`) | readmodel registration/rebuild/query holes use live APIs and a qualified table |
-| `test/conformance-projection-catalog/` (`keiro-dsl-conformance-projection-catalog`) | stable language-5 generated catalog validates one runtime inventory and compiles aggregate-codec replay, category decoding, inline multi-target, async, clear, and preserve declarations |
-| `test/conformance-dispatch-full/` (`keiro-dsl-conformance-dispatch-full`) | generated queue policy plus a filled worker assemble into a live PGMQ job |
-| `test/conformance-workflow/` (`keiro-dsl-conformance-workflow`) | generated workflow facts match hand-written, mutation-pinnable expectations |
-| `test/conformance-workflow-runtime/` (`keiro-dsl-conformance-workflow-runtime`) | workflow name, awakeable ids, patches, and continuation declarations compile against live runtime |
-| `test/conformance-process-full/` (`keiro-dsl-conformance-process-full`) | generated saga/target aggregates plus filled process manager compile against live runtime |
-| `test/conformance-workflow-full/` (`keiro-dsl-conformance-workflow-full`) | filled ordered workflow body compiles against the live workflow effect |
-| `test/conformance-process-runtime/` (`keiro-dsl-conformance-process-runtime`) | process timer, category, worker policy, and fire disposition compile against live APIs |
-| `test/conformance-process-reactions/` (`keiro-dsl-conformance-process-reactions`) | generated guarded/no-action managers and workers acknowledge and deduplicate against PostgreSQL |
-| `test/conformance-process-timers/` (`keiro-dsl-conformance-process-timers`) | generated typed timer payloads, rearm/once/cancel effects, firing, and redelivery execute against PostgreSQL |
-| `test/conformance-process-state-authority/` (`keiro-dsl-conformance-process-state-authority`) | saga acceptance owns accepted-only fan-out and redelivery completes a pre-committed target write without duplication |
-| `test/conformance-router-runtime/` (`keiro-dsl-conformance-router-runtime`) | router policy lowering and target-keyed deterministic id contract compile against live runtime |
-| `test/conformance-router/` (`keiro-dsl-conformance-router`) | generated router facts match hand-written expectations |
-| `test/conformance-router-full/` (`keiro-dsl-conformance-router-full`) | filled resolver/router value and target aggregate compile against live APIs |
-| `test/conformance-router-language6/` (`keiro-dsl-conformance-router-language6`) | custom and declarative routers share one aggregate and catalog, covering query predicates, target-keyed identities, recipient drift, conflict refusal, and redelivery against PostgreSQL |
-| `test/conformance-newsurface/` (`keiro-dsl-conformance-newsurface`) | fresh-agent aggregate/readmodel/router artifact passes 12 scaffold and live-router assertions |
-| `test/conformance-process/` (`keiro-dsl-conformance-process`) | generated process facts are firewall-clean and mutation-pinnable |
-| `test/conformance-v2/` (`keiro-dsl-conformance-v2`) | historically named stable suite whose event-schema-v2 codec and filled upcaster migrate v1 payloads through the chain |
-
-## Historical and version-independent compiled lanes
-
-| Component | Role / unique proof |
-| --- | --- |
-| `test/conformance-contract-v1-compat/` (`keiro-dsl-conformance-contract-v1-compat`) | compatibility-only language-1 permissive `Text` contract DTO and `inc-1` sample |
-| `test/conformance-id-domain-migration/` (`keiro-dsl-conformance-id-domain-migration`) | compatibility-only language-3 malformed generated-ID replay through the internal historical seam, with current admission rejection |
-| `test/conformance-codec-compare/` (`keiro-dsl-conformance-codec-compare`) | version-independent historical/generated structural codec parity and migration comparison, with no source-language fixture |
+| `test/conformance-aggregates-language6/` (`keiro-dsl-conformance-aggregates-language6`) | seven aggregate corpora in one suite: scalar ledger, scalar expressions, complete behavior, import-name collisions, nominal scalars, structural codecs and the v2 reservation upcaster; each generated harness must pass, and the behavior report must reconcile every obligation |
+| `test/conformance-projections-language6/` (`keiro-dsl-conformance-projections-language6`) | the mapped read-model contract and the projection catalog: typed query input and result, inline, async, clear and preserve targets, category decoding and rebuild |
+| `test/conformance-skeletons-language6/` (`keiro-dsl-conformance-skeletons-language6`) | every distinct skeleton scaffolds and compiles with the current package set |
+| `test/conformance-workflow-fragment/` (`keiro-dsl-conformance-workflow-fragment`) | a pure recording of a hand-written workflow fragment matches the generated ordered journal declarations |
+| `test/conformance-mapped-structural-enum-equality/` (`keiro-dsl-conformance-mapped-structural-enum-equality`) | exact finite structural enum equality, literals, model reconstruction, total-binding conformance and replay |
+| `test/conformance-initial-guarded-pair/` (`keiro-dsl-conformance-initial-guarded-pair`) | guarded transitions for one command out of the initial state share one probe, and register-only guards compile without unused names (BUG-17, BUG-18, BUG-19) |
+| `test/conformance-replay-disjointness/` (`keiro-dsl-conformance-replay-disjointness`) | characterizes which same-event guarded pairs Keiki default validation reports as ambiguous (IR-68) |
+| `test/conformance-mapped-register-construction/` (`keiro-dsl-conformance-mapped-register-construction`) | guarded target initial and mapped lift construction with complete register replay |
+| `test/conformance-keyword-segments/` (`keiro-dsl-conformance-keyword-segments`) | keyword-segment naming, catalog-aware query and rebuild, and reservation queue runtime and wire proof |
+| `test/conformance-history-dependent-holes/` (`keiro-dsl-conformance-history-dependent-holes`) | history-backed initial-hole acceptance, exact live/replay-only attribution, and persisted-codec replay proof for BUG-10 |
+| `test/conformance-workspace-nominals/` (`keiro-dsl-conformance-workspace-nominals`) | cross-member structural nominal ownership proof |
+| `test/conformance-structural-nominals/` (`keiro-dsl-conformance-structural-nominals`) | structural nominal admission proof |
+| `test/conformance-id-admission-domains/` (`keiro-dsl-conformance-id-admission-domains`) | explicit UUIDv5-or-v7 admission across aggregate, structural, keyed-map, queue, and contract boundaries |
+| `test/conformance-checked-mapping-replay/` (`keiro-dsl-conformance-checked-mapping-replay`) | integrated retained-history proof for checked dates, text sets, base16 bytes, UUIDv5-or-v7 identities, consumer bindings, aggregate replay, workflow journals, and process recovery observations |
+| `test/conformance-bare-containers/` (`keiro-dsl-conformance-bare-containers`) | direct optional, list, text-map, nested nominal and replay proof |
+| `test/conformance-calendar-days/` (`keiro-dsl-conformance-calendar-days`) | full-carrier calendar-day codec, generated surface, replay, and wire normalization proof |
+| `test/conformance-refined-base16/` (`keiro-dsl-conformance-refined-base16`) | checked base16-byte refinement, generated surface, replay, and wire normalization proof |
+| `test/conformance-structural-text-sets/` (`keiro-dsl-conformance-structural-text-sets`) | structural text-set codec, normalization, generated surface, and strict replay proof |
+| `test/conformance-contract-declared-id/` (`keiro-dsl-conformance-contract-declared-id`) | declared generated-ID and consumer-bound-ID contract proof |
+| `test/conformance-contract-list-fields/` (`keiro-dsl-conformance-contract-list-fields`) | list fields of declared, consumer-bound, literal TypeID, text, and int elements in a public contract |
+| `test/conformance-contract-foreign-event/` (`keiro-dsl-conformance-contract-foreign-event`) | optional fields of declared, literal TypeID, text, and int scalars and a contract discriminated by the envelope event type |
+| `test/conformance-contract-rollout/` (`keiro-dsl-conformance-contract-rollout`) | two contract revisions scaffolded under Before and After module roots decode each other's output in the rollout order keiro-dsl diff reports |
+| `test/conformance-intake-delegated/` (`keiro-dsl-conformance-intake-delegated`) | delegated and transactional inbox dispositions, dedupe-only receipts, and publisher policy |
+| `test/conformance-intake-delegated-noop/` (`keiro-dsl-conformance-intake-delegated-noop`) | delegated intake covering accepted, rejected, and no-op domain commands and their receipts against PostgreSQL |
+| `test/conformance-workflow-language6/` (`keiro-dsl-conformance-workflow-language6`) | one workflow corpus proves facts, generated await signalling and hand-written continuation across generations |
+| `test/conformance-process-reactions/` (`keiro-dsl-conformance-process-reactions`) | guarded reactions, no-action worker acknowledgement, target fan-out, and durable redelivery proof |
+| `test/conformance-process-timers/` (`keiro-dsl-conformance-process-timers`) | typed timer payload, rearm/once/cancel accounting, and deterministic firing proof |
+| `test/conformance-process-state-authority/` (`keiro-dsl-conformance-process-state-authority`) | saga acceptance authority, accepted-only fan-out, no-advance, and partial-success recovery proof |
+| `test/conformance-topology-machine/` (`keiro-dsl-conformance-topology-machine`) | proof that the exported topology machine equals the generated keiki transducers, including a process saga |
+| `test/conformance-router-language6/` (`keiro-dsl-conformance-router-language6`) | custom and declarative routers with one catalog and aggregate, covering selection, target identity, redelivery, and conflict against PostgreSQL |
 
 ## Mutation and gate scripts
 
-| Script | Shows |
-| --- | --- |
-| `test/mapped-register-construction-mutation-test.sh` | nine named negative gates for cases, lift identity, recovery, generated guards/slots, write-only output placement, recursive projections, and exclusive ownership; restores bytes and reruns green; recurring `mapped-register-construction-proof` in `verify` |
-| `test/aggregate-scalar-expression-mutation-test.sh` | arithmetic, generated guard/write, explicit-Hole envelope/fold, and verification mutations fail while fresh scaffolding restores exact bytes |
-| `test/aggregate-scalars-mutation-test.sh` | dishonest `Natural` event persistence fails the named replay-safety register boundary |
-| `test/behavior-complete-mutation-test.sh` | twelve missing, dishonest, wrong-command, misattributed, codec, register, and generated-output mutations fail exact behavior obligations while an obsolete output hook stays unable to affect execution |
-| `test/mutation-test.sh` | temporarily flipping the stable generated aggregate guard reddens a specific behavior assertion and restores the file |
-| `test/diff-test.sh` | unsafe evolution is BREAKING while versioned/upcast evolution is ADDITIVE |
-| `test/process-mutation-test.sh` | changing the timer rejection inversion reddens its process fact |
-| `test/process-reaction-mutation-test.sh` | changed guards, dropped dynamic timer payload fields, wrong commands, and wrong timer/dispatch identities redden generated reaction facts |
-| `test/process-hydration-test.sh` | isolated opt-in probes distinguish saga hydration, acceptance witnesses, and target hydration for same/distinct-target fan-out, replay, no-advance, and conflict retries |
-| `test/projection-supply-mutation-test.sh` | duplicating a shared owner's inline handler per query or retaining only the first resolved supplier reddens compiled projection-catalog conformance and restores exact bytes |
-| `test/replay-mutation-test.sh` | routing a generated emit through a dishonest wire constructor reddens only the forward/replay register assertion |
-| `test/router-mutation-test.sh` | changing the generated custom-router rejection policy or admitting a zero-capacity declarative recipient fails the named Language 6 runtime assertion |
-| `test/domain-command-outcome-mutation-test.sh` | changing the selected typed rejection reason or decision kind fails Language 6 behavior conformance, and invalid clauses fail source validation |
-| `test/structural-mutation-test.sh` | binding, fixture coverage, and generated mapped-state event omissions fail their structural/replay gates |
-| `test/workflow-mutation-test.sh` | changing ordered workflow notation reddens its workflow fact |
-| `test/id-domain-migration-mutation-test.sh` | replacing the internal legacy replay seam with the current parser reddens the exact migration assertion and restores the generated codec |
+Every script runs in `just verify`, through the recipe named in the last column. Each one must
+leave the keiro-dsl test tree exactly as it found it.
+
+| Script | Shows | Recipe |
+| --- | --- | --- |
+| `test/aggregate-scalar-expression-mutation-test.sh` | arithmetic, generated guard and write, explicit-Hole envelope and fold, and verification mutations fail by name; fresh scaffolding restores exact bytes (it includes the case "generated guard is bypassed") | `dsl-falsification-proofs` |
+| `test/aggregate-scalars-mutation-test.sh` | a dishonest `Natural` event persistence fails the named replay-safety register boundary | `dsl-falsification-proofs` |
+| `test/behavior-complete-mutation-test.sh` | missing, dishonest, wrong-command, misattributed, codec, register and generated-output mutations fail exact behavior obligations | `dsl-falsification-proofs` |
+| `test/checked-mapping-adoption-test.sh` | a consumer adopts checked mappings with the built CLI and the generated service still builds | `checked-mapping-adoption` |
+| `test/compatibility-retirement-test.sh` | current single-file and workspace scaffolds keep the ledger and Hole bytes, and obsolete ledgers are refused without writing | `compatibility-retirement-policy` |
+| `test/consumer-enum-literal-sampling-test.sh` | a consumer enum compared with a qualified literal compiles under `-Werror` and the harness samples by canonical key, not fixture order | `consumer-enum-literal-proof` |
+| `test/diff-test.sh` | `keiro-dsl diff --since` against real git history: unsafe evolution blocks the merge as BREAKING, versioned or upcast evolution is ADDITIVE | `dsl-falsification-proofs` |
+| `test/domain-command-outcome-mutation-test.sh` | changing the selected typed rejection reason or decision kind fails behavior conformance, and invalid clauses fail source validation | `dsl-falsification-proofs` |
+| `test/history-dependent-holes-mutation-test.sh` | each of eight invalid initial-Hole witnesses fails the harness by name (BUG-10) | `initial-hole-proof` |
+| `test/mapped-queue-mutation-test.sh` | reversing an ordered-list binding or removing a nested queue field encoder or decoder turns the mapped queue gate red | `dsl-falsification-proofs` |
+| `test/mapped-readmodel-mutation-test.sh` | changing the query input type, deleting the result alias, altering a nested binding or restoring a stale alias turns the mapped read-model gate red | `dsl-falsification-proofs` |
+| `test/mapped-register-construction-mutation-test.sh` | nine named negative gates for cases, lift identity, recovery, generated guards and slots, write-only placement, recursive projections and exclusive ownership; restores bytes and reruns green | `mapped-register-construction-proof` |
+| `test/mapped-structural-enum-equality-mutation-test.sh` | each dishonest binding or under-declared key reaches its specific runtime assertion | `mapped-structural-enum-equality-proof` |
+| `test/mapped-surface-mutation-test.sh` | transposing the structural binding authority or removing a queue encoder arm turns its named integrated gate red | `dsl-falsification-proofs` |
+| `test/process-hydration-test.sh` | opt-in probes distinguish saga hydration, acceptance witnesses and target hydration for fan-out, replay, no-advance and conflict retries | `process-reaction-proof` |
+| `test/process-reaction-mutation-test.sh` | changed guards, dropped timer payload fields, wrong commands and wrong timer or dispatch identities redden generated reaction facts | `process-reaction-proof` |
+| `test/projection-supply-mutation-test.sh` | duplicating a shared owner's inline handler per query, or keeping only the first supplier, reddens projection-catalog conformance | `dsl-falsification-proofs` |
+| `test/router-mutation-test.sh` | changing the custom router rejection policy or admitting a zero-capacity declarative recipient fails the named runtime assertion | `dsl-falsification-proofs` |
+| `test/source-anchor-mutation-test.sh` | moving a behavior source anchor makes the failing witness report the moved file, line and column; every touched file is restored | `dsl-falsification-proofs` |
+| `test/structural-mutation-test.sh` | binding, fixture-coverage and generated mapped-state event omissions fail their structural and replay gates | `dsl-falsification-proofs` |
+| `test/structural-nominal-key-ordering-mutation-test.sh` | reversing a consumer identifier's `Ord` instance compiles and turns the named key-ordering assertion red | `dsl-falsification-proofs` |
+| `test/structural-nominal-mutation-test.sh` | bypassing the generated-ID parser turns the named negative admission assertion red | `dsl-falsification-proofs` |
+| `test/workflow-mutation-test.sh` | changing a generated patch or await key reddens the workflow proof | `dsl-falsification-proofs` |
 
 ## Reference fills
 
-Generated trees under each `test/conformance*/Generated/` directory are raw scaffold output
-and are pinned byte-for-byte where the suite supports regeneration. Hand-owned modules next
-to those trees are the worked fills. The most useful starting points are:
+Generated trees under each suite's Generated directory are raw scaffold output and are pinned
+byte-for-byte where the suite supports regeneration. Hand-owned modules next to those trees are
+the worked fills. Useful starting points:
 
-- `test/conformance/HospitalCapacity/Reservation/Holes.hs` for a typed transition-output mapping
-  and projection apply boundary beside a generated Language-4 transducer.
-- `test/conformance-behavior-complete/BehaviorComplete/Journey/BehaviorHoles.hs` for a complete
-  typed behavior-witness list spanning later states, terminal rejections, and replay-only history.
-- `test/conformance-process-full/SurgeDemo/SurgeFlow/Manager.hs` for category-safe process
-  streams and process-manager assembly.
-- `test/conformance-process-reactions/ProcessReactions/IncidentReaction/ProcessHoles.hs` for
-  the sole typed decoder Hole beside a generated timer-free reaction manager and worker.
-- `test/conformance-process-timers/Generated/ProcessTimers/IncidentTimers/Process.hs` for
-  generated typed timer payloads, rearm/once/cancel lowering, and firing dispatch.
-- `test/conformance-router-full/IncidentPaging/PagingRouter/RouterValue.hs` for a stable
-  resolver and target-keyed router.
-- `test/conformance-readmodel-runtime/HospitalCapacity/Transfer_decisions/ReadModelHoles.hs`
-  for schema-qualified readmodel SQL.
-- `test/conformance-projection-catalog/CatalogDemo/ProjectionCatalog/ProjectionCatalogHoles.hs`
-  for separate live/replay applies, a total category decoder, and event-id dedup under one generated catalog.
-- `test/conformance-workflow-full/HospitalCapacity/HospitalTransferReservation/WorkflowBody.hs`
-  for an ordered durable workflow body.
-
-Candidate Language 6 mapped register construction is covered by the new lifecycle suite and its recurring mutation recipe. Existing published suites and skeletons keep their owners and exact generated bytes; publication and the later support cutoff remain separate release work.
+- `test/conformance-aggregates-language6/v2/HospitalCapacity/Reservation/Holes.hs` for a typed transition-output mapping and projection apply beside a generated transducer.
+- `test/conformance-aggregates-language6/behavior-complete/BehaviorComplete/Journey/BehaviorHoles.hs` for a complete typed behavior-witness list spanning later states, terminal rejections and replay-only history.
+- `test/conformance-process-reactions/ProcessReactions/IncidentReaction/ProcessHoles.hs` for the sole typed decoder Hole beside a generated reaction manager and worker.
+- `test/conformance-process-timers/ProcessTimers/IncidentTimers/ProcessHoles.hs` for typed timer payloads beside generated rearm, once and cancel lowering.
+- `test/conformance-process-state-authority/IncidentResponse/IncidentEscalation/ProcessHoles.hs` for saga acceptance that owns accepted-only fan-out.
+- `test/conformance-router-language6/TransferRouting/ManualHospitalRouter/RouterHoles.hs` for a custom resolver and target-keyed router.
+- `test/conformance-router-language6/TransferRouting/HospitalLoad/ReadModelHoles.hs` for schema-qualified read-model SQL.
+- `test/conformance-projections-language6/projection-catalog/CatalogDemo/ProjectionCatalog/ProjectionCatalogHoles.hs` for separate live and replay applies, a total category decoder, and event-id dedupe under one generated catalog.
