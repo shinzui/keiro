@@ -12,7 +12,7 @@ import Control.Concurrent (threadDelay)
 import Control.Monad (replicateM_)
 import Data.Aeson qualified as Aeson
 import Data.ByteString qualified as BS
-import Data.IORef (IORef, newIORef)
+import Data.IORef (IORef, newIORef, readIORef)
 import Data.Int (Int32)
 import Data.Text qualified as Text
 import Data.Time (UTCTime (..), secondsToDiffTime)
@@ -24,6 +24,11 @@ import Effectful (Eff, IOE, (:>))
 import Effectful.Error.Static (Error)
 import GHC.Clock (getMonotonicTimeNSec)
 import GuardedCatalogBench (runGuardedCatalogEvidence)
+import Hasql.Decoders qualified as D
+import Hasql.Encoders qualified as E
+import Hasql.Pool qualified as Pool
+import Hasql.Session qualified as Session
+import Hasql.Statement (Statement, preparable)
 import InboxDelegatedBench (inboxDelegatedBenchmarks, runInboxDelegatedExplainIfRequested)
 import Keiki.Core
   ( Edge (..),
@@ -198,6 +203,7 @@ ordinaryMain =
                                 ( selectedDurableBenchmarks fixture
                                     <> [workflowBenchmark (withFreshResourceStore fixture . (. fst))]
                                     <> selectedTracingBenchmarks fixture
+                                    <> retainedSentBenchmarks fixture
                                     <> benchmarks store runner outboxStore inboxStore rebuildStore metrics (inboxDelegatedBenchmarks delegatedStore metrics)
                                     <> [selectedWithCleanup readModelSetup probeReadModelCounts (\model -> readModelBenchmarks model !! groupIndex) | groupIndex <- [0 .. 2]]
                                     <> producerIdentityBenchmarks producerStore producerCounter
@@ -444,6 +450,97 @@ simulatedPublish broker rows = do
   when (totalMicros > 0) $
     liftIO (threadDelay totalMicros)
   pure [(row ^. #outboxId, PublishSucceeded) | row <- rows]
+
+-- Claims against an outbox that keeps its published history (plan 364 M7).
+-- The other outbox cases truncate before each invocation, so every claim they
+-- time runs against an empty table. Here a private fixture holds a population
+-- of `sent` rows spread over 200 message keys, and each invocation enqueues
+-- and drains a fresh batch on top of it without deleting anything, then runs
+-- VACUUM so the next invocation starts without this one's dead tuples.
+retainedSentPopulation :: Int
+retainedSentPopulation = 200000
+
+retainedSentBatch :: Int
+retainedSentBatch = 500
+
+-- Invocations per process, warm-up included: 150,000 added rows. At least twice
+-- the largest count observed at the guard's options (keiro/bench/results/retained-sent-v1).
+retainedSentGrowthBound :: Int
+retainedSentGrowthBound = 300
+
+retainedSentBenchmarks :: Fixture -> [Benchmark]
+retainedSentBenchmarks fixture =
+  [ bgroup
+      "retained-sent"
+      [ retainedSentBench fixture "hot-key" (const "aggregate-0"),
+        retainedSentBench fixture "multi-key" \i -> "aggregate-" <> Text.pack (show (i `mod` 200))
+      ]
+  ]
+
+retainedSentBench :: Fixture -> String -> (Int -> Text) -> Benchmark
+retainedSentBench fixture name keyFor =
+  selectedBracket acquire $ \ ~(store, counter) -> bench name $ nfIO (invocation store counter)
+  where
+    label = "retained-sent/" <> name
+    acquire withPopulated = do
+      started <- getMonotonicTimeNSec
+      withFreshResourceStore fixture \(store, _) -> do
+        populateRetainedSent store
+        populated <- getMonotonicTimeNSec
+        setupTrace "retained-sent" name ("population=" <> show retainedSentPopulation <> " setup_ms=" <> show ((populated - started) `div` 1000000))
+        counter <- newIORef 0
+        warmAction store "retained-sent" name (invocation store counter)
+        withPopulated (store, counter)
+        iterations <- readIORef counter
+        (rows, backlog) <- runStoreChecked store do
+          rows <- Store.runTransaction (Tx.statement () countOutboxRowsStmt)
+          backlog <- countOutboxBacklog
+          pure (rows, backlog)
+        setupTrace "counts" label ("iterations=" <> show iterations <> " rows=" <> show rows <> " backlog=" <> show backlog)
+        unless (backlog == 0 && rows == fromIntegral (retainedSentPopulation + iterations * retainedSentBatch)) $
+          fail ("retained-sent work-count mismatch: " <> label <> " iterations=" <> show iterations <> " rows=" <> show rows <> " backlog=" <> show backlog)
+    invocation store counter = do
+      n <- nextBoundedIteration label retainedSentGrowthBound counter
+      let first = retainedSentPopulation + (n - 1) * retainedSentBatch
+      seedOutbox store [(retainedOutboxId i, integrationEvent i (Just (keyFor i))) | i <- [first + 1 .. first + retainedSentBatch]]
+      runStoreChecked store (drainOutbox (BrokerModel 0 0) 0)
+      vacuumOutbox store "VACUUM keiro.keiro_outbox"
+
+retainedOutboxId :: Int -> OutboxId
+retainedOutboxId i = OutboxId (UUID.fromWords64 0x018f0f1900007000 (0x8000000000000000 + fromIntegral i))
+
+-- Insert the population directly as already-published rows, then VACUUM
+-- (ANALYZE) so the planner sees it and the heap is marked all-visible. The column list predates enqueue_seq, which is an identity
+-- column where it exists.
+populateRetainedSent :: Store.KirokuStore -> IO ()
+populateRetainedSent store = do
+  runStoreChecked store $
+    Store.runTransaction $
+      Tx.statement (fromIntegral retainedSentPopulation) populateRetainedSentStmt
+  vacuumOutbox store "VACUUM (ANALYZE) keiro.keiro_outbox"
+
+-- VACUUM cannot run inside a transaction block, so it goes straight to the pool.
+-- Each invocation ends with one: without it every claim also walks the dead
+-- index entries of all earlier invocations, and that drift swamped the signal
+-- (plan 364 M7, Decision Log).
+vacuumOutbox :: Store.KirokuStore -> Text -> IO ()
+vacuumOutbox store command =
+  Pool.use store.pool (Session.script command) >>= either (fail . show) pure
+
+populateRetainedSentStmt :: Statement Int64 ()
+populateRetainedSentStmt =
+  preparable
+    "INSERT INTO keiro.keiro_outbox \
+    \(outbox_id, message_id, source, destination, message_key, event_type, schema_version, content_type, payload_bytes, occurred_at, status, published_at) \
+    \SELECT ('018f0f19-0000-7000-8000-' || lpad(to_hex(g), 12, '0'))::uuid, 'bench-retained-' || g, 'bench.outbox', 'bench.outbox.events.v1', \
+    \'aggregate-' || (g % 200), 'BenchEvent', 1, 'application/json', decode(repeat('41', 1024), 'hex'), now(), 'sent', now() \
+    \FROM generate_series(1, $1) AS g"
+    (E.param (E.nonNullable E.int8))
+    D.noResult
+
+countOutboxRowsStmt :: Statement () Int64
+countOutboxRowsStmt =
+  preparable "SELECT count(*) FROM keiro.keiro_outbox" E.noParams (D.singleRow (D.column (D.nonNullable D.int8)))
 
 scenarioMessages :: (Int -> Maybe Text) -> [(OutboxId, IntegrationEvent)]
 scenarioMessages keyFor =
