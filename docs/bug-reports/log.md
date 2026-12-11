@@ -2,6 +2,7 @@
 
 ## 2026-12-11
 
+* **Update**: BUG-21, BUG-22 and BUG-23 fixed on master under plan 358: declarations parse in any order, pretty prints silent no-action only where the source has it, and an all-accepted domain-outcomes aggregate generates a classifier that compiles.
 * **Addition**: BUG-24, found under plan 358 M5: an enum constructor named Nothing or Never passes check and the generated modules do not compile; not planned yet.
 
 ## 2026-12-10

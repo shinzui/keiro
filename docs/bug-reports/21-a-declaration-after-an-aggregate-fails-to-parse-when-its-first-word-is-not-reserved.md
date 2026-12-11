@@ -6,7 +6,9 @@ generated:
   by: process:claude-code
   at: "2026-12-10T23:30:00Z"
 bugId: BUG-21
-status: confirmed
+status: fixed
+fixedVersion: "unreleased"
+resolution: "Plan 358 adds atContextualDeclaration to Keiro.Dsl.Parser.Core; an aggregate's states and transitions and a workflow type expression stop at any contextual declaration header, so every ordered pair of declarations parses and DeclarationOrderSpec pins it."
 severity: degraded
 origin: mori://shinzui/keiro
 affects: mori://shinzui/keiro/packages/keiro-dsl

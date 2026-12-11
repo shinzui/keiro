@@ -6,7 +6,9 @@ generated:
   by: process:claude-code
   at: "2026-12-10T23:30:00Z"
 bugId: BUG-23
-status: confirmed
+status: fixed
+fixedVersion: "unreleased"
+resolution: "Plan 358 makes outcomeHandlerLines emit a classifier that binds only the edge reference when the aggregate has no silent outcomes, and adds the all-accepted aggregate to keiro-dsl-conformance-initial-guarded-pair, which compiles under -Wall -Werror."
 severity: degraded
 origin: mori://shinzui/keiro
 affects: mori://shinzui/keiro/packages/keiro-dsl

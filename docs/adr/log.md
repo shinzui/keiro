@@ -1,5 +1,9 @@
 # Bundle Update Log
 
+## 2026-12-11
+
+* **Addition**: Record that Language 6 source meaning is independent of declaration order and formatting (ADR-69).
+
 ## 2026-12-08
 
 * **Addition**: Record enqueue sequence as the publication order for outbox rows (ADR-68).

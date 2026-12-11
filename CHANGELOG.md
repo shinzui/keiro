@@ -48,16 +48,28 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
   `PolicyDeadLetterUnused` and `AmbiguousFollowsRejectedPolicy` warnings return
   for reaction processes, so `--deny-warnings` fails for a process service.
   [keiro-dsl changelog](keiro-dsl/CHANGELOG.md)
+- **keiro-dsl** scaffold reports lose `queryContractBaselineUnavailable` and
+  the "baseline unavailable" line; the first query contract is reported as
+  drift with an absent previous value. `language keiro-dsl 06` and
+  `--min-language 06` are refused. [keiro-dsl changelog](keiro-dsl/CHANGELOG.md)
 
 ### New Features
 
 - **keiro-dsl** adds the diagnostic codes `ProcessBindingDuplicate`,
   `ProcessCommandBindingIncomplete` and `ProcessTimerPayloadDuplicateField`.
+- **keiro-dsl** `new` accepts `readmodel`, `target`, `rebuild-group`,
+  `projection-owner` and `fragment`.
 
 ### Bug Fixes
 
 - **keiro-dsl** `check` no longer accepts reaction processes with unresolved
   references and unsafe values (BUG-20).
+- **keiro-dsl** declarations parse in any order (BUG-21); `pretty` keeps
+  validity (BUG-22); an all-accepted `domain-outcomes` aggregate compiles
+  (BUG-23); `ClockSampled`, duplicate-name and fragment-await diagnostics are
+  exact; every source refusal writes `--report-out`; a leading byte-order mark
+  parses; and `scaffold --topology-out` can no longer replace the comparison
+  module or leave a temporary file behind.
 
 ## 0.27.0.0 — 2026-12-05
 

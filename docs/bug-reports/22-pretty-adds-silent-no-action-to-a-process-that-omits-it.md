@@ -6,7 +6,9 @@ generated:
   by: process:claude-code
   at: "2026-12-10T23:30:00Z"
 bugId: BUG-22
-status: confirmed
+status: fixed
+fixedVersion: "unreleased"
+resolution: "Plan 358 makes docAdvanceReaction print silent no-action only when the parsed advance reaction has it, and the round-trip example checks that pretty output reports the same diagnostics as its input for every fixture."
 severity: degraded
 origin: mori://shinzui/keiro
 affects: mori://shinzui/keiro/packages/keiro-dsl

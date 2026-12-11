@@ -46,17 +46,50 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
   `on-duplicate AckOk` and `on-reject Fired`), `PolicyDeadLetterUnused` and
   `AmbiguousFollowsRejectedPolicy` again. A process service that passed
   `check --deny-warnings` fails it now; deny specific codes with `--deny`.
+- `ScaffoldReport` and the workspace scaffold report lose
+  `queryContractBaselineUnavailable`, and the scaffold report no longer prints
+  "query contract history: baseline unavailable". A previous ledger without the
+  query-contract baseline row records no query contracts, so the first contract
+  is reported as query-contract drift with an absent previous value.
+- `language keiro-dsl 06` is refused with `InvalidLanguageVersion`, and
+  `--min-language 06` is refused: a language version has no leading zero.
 
 ### New Features
 
 - `DiagnosticCode` gains `ProcessBindingDuplicate`,
   `ProcessCommandBindingIncomplete` and `ProcessTimerPayloadDuplicateField`.
   Exhaustive matches on `DiagnosticCode` must handle them.
+- `keiro-dsl new` accepts `readmodel`, `target`, `rebuild-group` and
+  `projection-owner`, which print one coupled read-model starter, and
+  `fragment`, which prints a fragment-only unit.
 
 ### Bug Fixes
 
 - `check` accepted reaction processes with unresolved references and unsafe
   values, and `scaffold` generated wrong code for them (BUG-20).
+- A declaration after an aggregate or a query operation failed to parse when
+  its first word was `target`, `fragment`, `rebuild-group`, `external-read` or
+  `language`; declarations now parse in any order (BUG-21).
+- `pretty` printed `silent no-action` on every advance reaction, so its output
+  could check differently from its input (BUG-22).
+- An all-accepted `domain-outcomes` aggregate generated a silent classifier with
+  unused bindings that failed `-Wall -Werror` (BUG-23).
+- `ClockSampled` fired on register and command fields named like clock
+  functions, and `specIsClockFree` disagreed with the validator.
+- A repeated aggregate or node name was refused during lowering without a code,
+  and a repeated state was never reported; `check` reports `DuplicateNodeName`
+  and `AggregateDuplicateState`.
+- An unresolved signal operation on a fragment await names the fragment that
+  declares the await, and mentions the extension point only when the host has
+  one.
+- `check --report-out` wrote no report for `UnsupportedLanguageVersion`,
+  `InvalidLanguageVersion`, `MisplacedLanguagePreamble`,
+  `DuplicateLanguagePreamble`, `ProcessReactionsRequired` or
+  `ReadModelGroupRequired`; every source-language refusal writes one.
+- A source beginning with a UTF-8 byte-order mark failed to parse.
+- `scaffold --topology-out` could name the `--comparison-out` file and replace
+  the comparison module, and a failed comparison preflight left
+  `<target>.keiro-dsl-tmp` behind, which refused the next run.
 
 ## 0.27.0.0 — 2026-12-05
 
