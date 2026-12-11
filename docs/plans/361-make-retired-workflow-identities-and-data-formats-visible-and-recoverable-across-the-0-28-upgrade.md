@@ -28,6 +28,11 @@ provenance:
       at: 2026-12-10T03:15:36Z
       mode: "update"
       note: "Added dependency on new child plan 365 (EP-9)"
+    - model: "claude-opus-5-5"
+      harness: "claude-code"
+      at: 2026-12-11T03:29:28Z
+      mode: "implement"
+      note: "M1: stored identities classified; ambiguous rows parked; wake sources settle their own rows"
 ---
 
 # Make retired workflow identities and data formats visible and recoverable across the 0.28 upgrade
@@ -65,10 +70,11 @@ their identities unambiguously keep running exactly as they did on 0.27.0.0.
 
 ## Progress
 
-- [ ] M1. Stored workflow identities are classified instead of refused: unambiguous rows run
+- [x] M1. Stored workflow identities are classified instead of refused: unambiguous rows run
   and are collected, ambiguous rows are parked once with a reason, and the wake paths settle
   their own rows instead of throwing (`keiro/test/RetiredStoredDataSpec.hs` identity cases
-  pass).
+  pass). Completed 2026-12-11. The parked-child cancel case moved to M3
+  (see Surprises); the sleep-timer decode in `Sleep.hs` is M2's.
 - [ ] M2. A timer whose fire action fails is recorded and does not stop the batch; a
   retired or parked sleep timer is dead-lettered with its reason and a terminal owner is
   checked first (timer cases in the same spec pass).
@@ -180,6 +186,26 @@ Found in the pre-implementation review round of 2026-12-09, by reading the tree 
   so the counter counts park transitions, not distinct workflows, and "parked once" holds
   only when every worker runs 0.28.
 
+Found while implementing M1 (2026-12-11):
+
+- The case "cancelling a parked child of a valid parent" cannot be driven through the
+  public API in M1. `cancelChild` and `cancelWorkflow` take a `WorkflowId`, which only
+  `mkWorkflowId` builds, and it refuses every parked id shape; the hidden constructors
+  are the point of 0.28. `ensureChildCancelled` now skips the append for a parked side,
+  parks it and still marks the child row, but its only caller for a parked child is the
+  operator path M3 adds (`cancelParkedWorkflow`). The case moves to M3 and is asserted
+  there.
+- The collection plan does not change shape. On a scratch database (migrations 0001 to
+  0025 and 0033, 5000 terminal rows, 1000 running, 500 child links), `EXPLAIN (ANALYZE,
+  BUFFERS)` of the eligibility statement shows the same Hash Anti Join over a sequential
+  scan of `keiro_workflows`, with the same 283 shared buffer hits, before and after M1;
+  the regex appears only as one more conjunct of the scan filter. Both plans are copied
+  into Outcomes & Retrospective.
+- The ADR handle "ADR-69" that this plan names was taken by plan 358 (ADR-69 records that
+  language 6 source meaning is independent of declaration order and formatting). M5 takes
+  the next free id from `okf id next` and updates the references in this plan and in
+  plan 365.
+
 
 ## Decision Log
 
@@ -288,7 +314,90 @@ Compare the result against the original purpose. Before marking the plan complet
 distill durable project context from the Decision Log, Surprises & Discoveries, and
 this section into docs/adr/. Keep task-local execution details here.
 
-(To be filled during and after implementation.)
+### M1 collection plans
+
+`EXPLAIN (ANALYZE, BUFFERS)` of the eligibility statement in `keiro/src/Keiro/Workflow/Gc.hs`
+with `$1` = `now() - interval '1 day'` and `$2` = 100, on a scratch database migrated
+with `keiro-migrations` 0001 to 0025 and 0033 (0026 to 0032 and 0034 need the kiroku schema
+and touch neither table) and seeded with 5000 terminal rows, 1000 running rows and 500
+child links, then `ANALYZE`d. The shape and the buffer count are unchanged; the regex is
+one more conjunct of the scan filter.
+
+Before M1 (statement text at `f5f50215`):
+
+```text
+Limit  (cost=457.00..457.25 rows=100 width=20) (actual time=1.512..1.517 rows=100.00 loops=1)
+  Buffers: shared hit=283
+  ->  Sort  (cost=457.00..463.10 rows=2439 width=20) (actual time=1.511..1.513 rows=100.00 loops=1)
+        Sort Key: w.completed_at
+        Sort Method: top-N heapsort  Memory: 39kB
+        Buffers: shared hit=283
+        ->  Hash Anti Join  (cost=128.83..363.78 rows=2439 width=20) (actual time=0.481..1.218 rows=3561.00 loops=1)
+              Hash Cond: ((w.workflow_id = c.child_id) AND (w.workflow_name = c.child_name))
+              Buffers: shared hit=280
+              ->  Seq Scan on keiro_workflows w  (cost=0.00..197.50 rows=2473 width=20) (actual time=0.201..0.768 rows=3561.00 loops=1)
+                    Filter: ((completed_at IS NOT NULL) AND (status = ANY ('{completed,cancelled,failed}'::text[])) AND (completed_at <= (now() - '1 day'::interval)))
+                    Rows Removed by Filter: 2439
+                    Buffers: shared hit=70
+              ->  Hash  (cost=127.59..127.59 rows=83 width=11) (actual time=0.276..0.276 rows=500.00 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 30kB
+                    Buffers: shared hit=210
+                    ->  Merge Join  (cost=34.70..127.59 rows=83 width=11) (actual time=0.082..0.246 rows=500.00 loops=1)
+                          Merge Cond: ((p.workflow_id = c.parent_id) AND (p.workflow_name = c.parent_name))
+                          Buffers: shared hit=210
+                          ->  Index Scan using keiro_workflows_pkey on keiro_workflows p  (cost=0.28..547.22 rows=1000 width=12) (actual time=0.002..0.091 rows=991.00 loops=1)
+                                Filter: (status <> ALL ('{completed,cancelled,failed}'::text[]))
+                                Index Searches: 1
+                                Buffers: shared hit=203
+                          ->  Sort  (cost=34.41..35.66 rows=500 width=22) (actual time=0.078..0.086 rows=500.00 loops=1)
+                                Sort Key: c.parent_id, c.parent_name
+                                Sort Method: quicksort  Memory: 44kB
+                                Buffers: shared hit=7
+                                ->  Seq Scan on keiro_workflow_children c  (cost=0.00..12.00 rows=500 width=22) (actual time=0.002..0.023 rows=500.00 loops=1)
+                                      Buffers: shared hit=7
+Planning:
+  Buffers: shared hit=316
+Planning Time: 0.488 ms
+Execution Time: 1.548 ms
+```
+
+After M1:
+
+```text
+Limit  (cost=472.00..472.25 rows=100 width=20) (actual time=1.879..1.884 rows=100.00 loops=1)
+  Buffers: shared hit=283
+  ->  Sort  (cost=472.00..478.10 rows=2439 width=20) (actual time=1.879..1.881 rows=100.00 loops=1)
+        Sort Key: w.completed_at
+        Sort Method: top-N heapsort  Memory: 39kB
+        Buffers: shared hit=283
+        ->  Hash Anti Join  (cost=128.83..378.78 rows=2439 width=20) (actual time=0.568..1.603 rows=3561.00 loops=1)
+              Hash Cond: ((w.workflow_id = c.child_id) AND (w.workflow_name = c.child_name))
+              Buffers: shared hit=280
+              ->  Seq Scan on keiro_workflows w  (cost=0.00..212.50 rows=2473 width=20) (actual time=0.295..1.171 rows=3561.00 loops=1)
+                    Filter: ((completed_at IS NOT NULL) AND (workflow_id !~ '#[0-9]+$'::text) AND (status = ANY ('{completed,cancelled,failed}'::text[])) AND (completed_at <= (now() - '1 day'::interval)))
+                    Rows Removed by Filter: 2439
+                    Buffers: shared hit=70
+              ->  Hash  (cost=127.59..127.59 rows=83 width=11) (actual time=0.269..0.269 rows=500.00 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 30kB
+                    Buffers: shared hit=210
+                    ->  Merge Join  (cost=34.70..127.59 rows=83 width=11) (actual time=0.072..0.234 rows=500.00 loops=1)
+                          Merge Cond: ((p.workflow_id = c.parent_id) AND (p.workflow_name = c.parent_name))
+                          Buffers: shared hit=210
+                          ->  Index Scan using keiro_workflows_pkey on keiro_workflows p  (cost=0.28..547.22 rows=1000 width=12) (actual time=0.002..0.088 rows=991.00 loops=1)
+                                Filter: (status <> ALL ('{completed,cancelled,failed}'::text[]))
+                                Index Searches: 1
+                                Buffers: shared hit=203
+                          ->  Sort  (cost=34.41..35.66 rows=500 width=22) (actual time=0.068..0.077 rows=500.00 loops=1)
+                                Sort Key: c.parent_id, c.parent_name
+                                Sort Method: quicksort  Memory: 44kB
+                                Buffers: shared hit=7
+                                ->  Seq Scan on keiro_workflow_children c  (cost=0.00..12.00 rows=500 width=22) (actual time=0.002..0.020 rows=500.00 loops=1)
+                                      Buffers: shared hit=7
+Planning:
+  Buffers: shared hit=326
+Planning Time: 0.477 ms
+Execution Time: 1.910 ms
+```
 
 
 ## Context and Orientation
@@ -616,7 +725,9 @@ lists such rows.
 Tests: preflight cases in `RetiredStoredDataSpec.hs` (one seeded row per category plus a
 near miss for each: a completed parent with a raw child result, an awakeable recorded by
 an `awkid:` step in generation 0 of a workflow now at generation 1, a sleep with `gen`;
-an empty database reports zeros). In `keiro-ops/test/Main.hs`: replace "checks workflow
+an empty database reports zeros), and the case moved from M1: `cancelParkedWorkflow` on a
+parked child of a valid parent marks the child link cancelled and appends the parent's
+`{"cancelled": true}` envelope. In `keiro-ops/test/Main.hs`: replace "checks workflow
 references before inspection or mutation" with cases for the new resolver; `preflight
 stored-data` parses, is not a mutation, exits 3 with a seeded parked row and 0 without;
 `wf show billing order:2` succeeds for a seeded row and is "not found" otherwise; a forced

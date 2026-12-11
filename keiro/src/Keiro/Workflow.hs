@@ -645,6 +645,9 @@ runWorkflowWith options name wid action = withWorkflowSpan (options ^. #tracer) 
                     | otherwise ->
                         throwIO
                           (WorkflowJournalAppendError ("completion refused by terminal marker " <> marker))
+                  -- Only a wake source reports a parked refusal; the
+                  -- interpreter's own appends never do.
+                  JournalRefusedParked reason -> throwIO (WorkflowJournalAppendError ("unexpected parked refusal: " <> reason))
                   JournalAppendConflict err ->
                     throwIO (WorkflowJournalAppendError (Text.pack (show err)))
               -- Only 'RunSuspendedOn' produces a suspension, so this arm is
@@ -677,6 +680,7 @@ runWorkflowWith options name wid action = withWorkflowSpan (options ^. #tracer) 
                 -- rather than a state the caller should absorb.
                 JournalRefusedTerminal marker ->
                   throwIO (WorkflowJournalAppendError ("patch set refused by terminal marker " <> marker))
+                JournalRefusedParked reason -> throwIO (WorkflowJournalAppendError ("unexpected parked refusal: " <> reason))
                 JournalAppendConflict err -> throwIO (WorkflowJournalAppendError (Text.pack (show err)))
             else pure initial
         -- EP-44: one journal-length observation per genuinely completed run,
@@ -741,6 +745,7 @@ runWorkflowWith options name wid action = withWorkflowSpan (options ^. #tracer) 
               -- unwinds to Cancelled/Failed at this boundary. The action itself
               -- already ran — step side effects are at-least-once at boundaries.
               JournalRefusedTerminal marker -> throwForMarker marker
+              JournalRefusedParked reason -> throwIO (WorkflowJournalAppendError ("unexpected parked refusal: " <> reason))
               JournalAppendConflict err ->
                 throwIO (WorkflowJournalAppendError (Text.pack (show err)))
       Await (StepName key) arm -> do
@@ -816,6 +821,7 @@ runWorkflowWith options name wid action = withWorkflowSpan (options ^. #tracer) 
                   )
                 decodeStored key stored
               JournalRefusedTerminal marker -> throwForMarker marker
+              JournalRefusedParked reason -> throwIO (WorkflowJournalAppendError ("unexpected parked refusal: " <> reason))
               JournalAppendConflict err ->
                 throwIO (WorkflowJournalAppendError (Text.pack (show err)))
       where
@@ -981,6 +987,7 @@ rotateGeneration options name wid gen seedJson = do
         JournalAppended {} -> seedNextGeneration
         JournalAlreadyPresent {} -> seedNextGeneration
         JournalRefusedTerminal {} -> pure (rotationResult, Nothing, Nothing)
+        JournalRefusedParked {} -> pure (rotationResult, Nothing, Nothing)
         JournalAppendConflict {} -> do
           Tx.condemn
           pure (rotationResult, Nothing, Nothing)
@@ -990,6 +997,7 @@ rotateGeneration options name wid gen seedJson = do
       | marker == failedStepName -> pure Failed
       | otherwise ->
           throwIO (WorkflowJournalAppendError ("rotation refused by terminal marker " <> marker))
+    JournalRefusedParked reason -> throwIO (WorkflowJournalAppendError ("unexpected parked refusal: " <> reason))
     JournalAppendConflict err ->
       throwIO (WorkflowJournalAppendError (Text.pack (show err)))
     _ -> case maybeSeedOutcome of

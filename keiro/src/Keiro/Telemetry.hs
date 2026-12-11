@@ -128,6 +128,8 @@ module Keiro.Telemetry
     keiroWorkflowFailedName,
     keiroWorkflowResumeErrorsName,
     keiroWorkflowLeaseSkippedName,
+    keiroWorkflowParkedName,
+    keiroTimerFireErrorsName,
     keiroWorkflowJournalLengthName,
     keiroWorkflowAwakeablesPendingName,
     keiroWorkflowActiveName,
@@ -183,6 +185,8 @@ module Keiro.Telemetry
     recordWorkflowFailed,
     recordWorkflowResumeErrors,
     recordWorkflowLeaseSkipped,
+    recordWorkflowParked,
+    recordTimerFireErrors,
     recordWorkflowActive,
     recordWorkflowJournalLength,
     recordWorkflowAwakeablesPending,
@@ -944,6 +948,16 @@ keiroWorkflowResumeErrorsName = "keiro.workflow.resume.errors"
 keiroWorkflowLeaseSkippedName :: Text
 keiroWorkflowLeaseSkippedName = "keiro.workflow.lease.skipped"
 
+-- | Park transitions of workflow rows whose stored identity cannot be
+-- replayed safely. A row a pre-0.28 worker revives during a rolling upgrade is
+-- counted again when it is parked again.
+keiroWorkflowParkedName :: Text
+keiroWorkflowParkedName = "keiro.workflow.parked"
+
+-- | Exceptions thrown by a timer fire action and recorded on the timer row.
+keiroTimerFireErrorsName :: Text
+keiroTimerFireErrorsName = "keiro.timer.fire.errors"
+
 keiroWorkflowJournalLengthName :: Text
 keiroWorkflowJournalLengthName = "keiro.workflow.journal.length"
 
@@ -1014,6 +1028,8 @@ data KeiroMetrics = KeiroMetrics
     workflowFailed :: Counter Int64,
     workflowResumeErrors :: Counter Int64,
     workflowLeaseSkipped :: Counter Int64,
+    workflowParked :: Counter Int64,
+    timerFireErrors :: Counter Int64,
     workflowActive :: Gauge Int64,
     workflowJournalLength :: Histogram,
     workflowAwakeablesPending :: Gauge Int64
@@ -1077,6 +1093,8 @@ newKeiroMetrics meter = liftIO $ do
   workflowFailed' <- counterI64 keiroWorkflowFailedName "{workflow}" "Workflow instances marked terminally failed by the resume worker."
   workflowResumeErrors' <- counterI64 keiroWorkflowResumeErrorsName "{error}" "Transient store errors observed by the workflow resume worker."
   workflowLeaseSkipped' <- counterI64 keiroWorkflowLeaseSkippedName "{workflow}" "Workflow instances skipped because another worker owns their lease."
+  workflowParked' <- counterI64 keiroWorkflowParkedName "{workflow}" "Workflow rows parked because their stored identity cannot be replayed safely."
+  timerFireErrors' <- counterI64 keiroTimerFireErrorsName "{error}" "Exceptions thrown by timer fire actions and recorded on the timer row."
   workflowActive' <- gaugeI64 keiroWorkflowActiveName "{workflow}" "Workflow runs currently in progress in this process."
   workflowJournalLength' <- histogram keiroWorkflowJournalLengthName "{event}" "Journal event count of a workflow at completion."
   workflowAwakeablesPending' <- gaugeI64 keiroWorkflowAwakeablesPendingName "{awakeable}" "Awakeables awaiting an external signal."
@@ -1132,6 +1150,8 @@ newKeiroMetrics meter = liftIO $ do
         workflowFailed = workflowFailed',
         workflowResumeErrors = workflowResumeErrors',
         workflowLeaseSkipped = workflowLeaseSkipped',
+        workflowParked = workflowParked',
+        timerFireErrors = timerFireErrors',
         workflowActive = workflowActive',
         workflowJournalLength = workflowJournalLength',
         workflowAwakeablesPending = workflowAwakeablesPending'
@@ -1324,6 +1344,12 @@ recordWorkflowResumeErrors = recordCounter workflowResumeErrors
 
 recordWorkflowLeaseSkipped :: (MonadIO m) => Maybe KeiroMetrics -> Int64 -> m ()
 recordWorkflowLeaseSkipped = recordCounter workflowLeaseSkipped
+
+recordWorkflowParked :: (MonadIO m) => Maybe KeiroMetrics -> Int64 -> m ()
+recordWorkflowParked = recordCounter workflowParked
+
+recordTimerFireErrors :: (MonadIO m) => Maybe KeiroMetrics -> Int64 -> m ()
+recordTimerFireErrors = recordCounter timerFireErrors
 
 recordWorkflowActive :: (MonadIO m) => Maybe KeiroMetrics -> Int64 -> m ()
 recordWorkflowActive = recordGaugeI64 workflowActive

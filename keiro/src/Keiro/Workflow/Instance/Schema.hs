@@ -10,10 +10,11 @@ module Keiro.Workflow.Instance.Schema
     statusFromText,
     upsertInstanceTx,
     upsertSuspendedInstanceTx,
+    parkInstanceTx,
   )
 where
 
-import Contravariant.Extras (contrazip5, contrazip6)
+import Contravariant.Extras (contrazip3, contrazip5, contrazip6)
 import Data.Int (Int32)
 import Hasql.Decoders qualified as D
 import Hasql.Encoders qualified as E
@@ -56,6 +57,26 @@ upsertSuspendedInstanceTx wid name gen status hint =
   Tx.statement (wid, name, gen, statusToText status, Nothing, hint) $
     upsertStatement True $
       contrazip6 textParam textParam intParam textParam optionalText optionalText
+
+-- | Park a non-terminal instance whose stored identity cannot be replayed
+-- safely: it becomes @suspended@ with no wake hint and no lease, so discovery
+-- never returns it again, and @last_error@ carries the reason (beginning
+-- @"parked: "@). A terminal row is left alone, so repeating this changes
+-- nothing. Arguments: workflow id, workflow name, reason.
+parkInstanceTx :: Text -> Text -> Text -> Tx.Transaction ()
+parkInstanceTx wid name reason = Tx.statement (wid, name, reason) parkInstanceStmt
+
+parkInstanceStmt :: Statement (Text, Text, Text) ()
+parkInstanceStmt =
+  preparable
+    """
+    UPDATE keiro.keiro_workflows
+    SET status = 'suspended', wake_after = NULL, last_error = $3,
+        leased_by = NULL, lease_expires_at = NULL, updated_at = now()
+    WHERE workflow_id = $1 AND workflow_name = $2 AND status IN ('running', 'suspended')
+    """
+    (contrazip3 textParam textParam textParam)
+    D.noResult
 
 upsertInstanceStmt :: Statement (Text, Text, Int32, Text, Maybe Text) ()
 upsertInstanceStmt = upsertStatement False (contrazip5 textParam textParam intParam textParam optionalText)

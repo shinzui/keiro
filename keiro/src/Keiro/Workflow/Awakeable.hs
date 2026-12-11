@@ -109,9 +109,10 @@ import Keiro.Workflow.Awakeable.Schema
     lookupAwakeableStatusTx,
     registerAwakeableTx,
   )
-import Keiro.Workflow.Identity (mkWorkflowIdentity)
+import Keiro.Workflow.Identity (readStoredWorkflowIdentity, renderStoredIdentityProblem)
 import Keiro.Workflow.Instance (WorkflowStatus (..), upsertInstanceTx)
-import Keiro.Workflow.Journal (decodeWorkflowIdentity, journalTraceMetadata, prepareJournalAppendWithMetadata)
+import Keiro.Workflow.Instance.Schema (parkInstanceTx)
+import Keiro.Workflow.Journal (journalTraceMetadata, prepareJournalAppendWithMetadata, resolveStoredIdentity)
 import Keiro.Workflow.Schema (lockWorkflowStepTx, workflowStepLockKey)
 import Kiroku.Store.Effect (Store)
 import Kiroku.Store.Transaction (runTransaction)
@@ -305,41 +306,53 @@ signalAwakeableFromTraced tracer row result
               else Just (toJSON result)
       case payload of
         Nothing -> pure False
-        Just payloadValue -> do
-          (ownerName, ownerId) <- decodeWorkflowIdentity (row ^. #ownerWorkflowName) (row ^. #ownerWorkflowId)
-          gen <- currentGeneration ownerName ownerId
-          metadata <- journalTraceMetadata tracer
-          appendTx <-
-            prepareJournalAppendWithMetadata
-              metadata
-              ownerName
-              ownerId
-              gen
-              StepRecorded
-                { stepName = awakeableStepPrefix <> awakeableIdText aid,
-                  result = payloadValue,
-                  recordedAt = now
-                }
-          (transitioned, appendOutcome) <-
+        Just payloadValue -> case resolveStoredIdentity (row ^. #ownerWorkflowName) (row ^. #ownerWorkflowId) of
+          -- An owner whose stored identity cannot be replayed safely gets no
+          -- journal entry: the promise is still resolved durably and the owner
+          -- is parked in the same transaction.
+          Left problem -> do
+            let reason = renderStoredIdentityProblem problem
             runTransaction $ do
               transitioned <-
                 if row ^. #status == Pending
                   then completeAwakeableTx (awakeableIdToUuid aid) (toJSON result) now
                   else pure False
-              if transitioned || row ^. #status == Completed
-                then do
-                  outcome <- appendTx
-                  condemnOnAppendConflict outcome
-                  pure (transitioned, Just outcome)
-                else
-                  lookupAwakeableStatusTx (awakeableIdToUuid aid) >>= \case
-                    Just Completed -> do
-                      outcome <- appendTx
-                      condemnOnAppendConflict outcome
-                      pure (False, Just outcome)
-                    _ -> pure (False, Nothing)
-          for_ appendOutcome throwOnAppendConflict
-          pure transitioned
+              parkInstanceTx (row ^. #ownerWorkflowId) (row ^. #ownerWorkflowName) reason
+              pure transitioned
+          Right (ownerName, ownerId) -> do
+            gen <- currentGeneration ownerName ownerId
+            metadata <- journalTraceMetadata tracer
+            appendTx <-
+              prepareJournalAppendWithMetadata
+                metadata
+                ownerName
+                ownerId
+                gen
+                StepRecorded
+                  { stepName = awakeableStepPrefix <> awakeableIdText aid,
+                    result = payloadValue,
+                    recordedAt = now
+                  }
+            (transitioned, appendOutcome) <-
+              runTransaction $ do
+                transitioned <-
+                  if row ^. #status == Pending
+                    then completeAwakeableTx (awakeableIdToUuid aid) (toJSON result) now
+                    else pure False
+                if transitioned || row ^. #status == Completed
+                  then do
+                    outcome <- appendTx
+                    condemnOnAppendConflict outcome
+                    pure (transitioned, Just outcome)
+                  else
+                    lookupAwakeableStatusTx (awakeableIdToUuid aid) >>= \case
+                      Just Completed -> do
+                        outcome <- appendTx
+                        condemnOnAppendConflict outcome
+                        pure (False, Just outcome)
+                      _ -> pure (False, Nothing)
+            for_ appendOutcome throwOnAppendConflict
+            pure transitioned
 
 -- A refusal is deliberately not condemned. The owning workflow is terminal, so
 -- the journal entry must not land — but the promise itself is still resolved
@@ -349,6 +362,7 @@ condemnOnAppendConflict :: JournalAppendOutcome -> Tx.Transaction ()
 condemnOnAppendConflict = \case
   JournalAppendConflict {} -> Tx.condemn
   JournalRefusedTerminal {} -> pure ()
+  JournalRefusedParked {} -> pure ()
   _ -> pure ()
 
 throwOnAppendConflict :: JournalAppendOutcome -> Eff es ()
@@ -356,6 +370,7 @@ throwOnAppendConflict = \case
   JournalAppendConflict err -> throwIO (WorkflowJournalAppendError (Text.pack (show err)))
   -- Not an error: signalling a terminal workflow's promise is a no-op delivery.
   JournalRefusedTerminal {} -> pure ()
+  JournalRefusedParked {} -> pure ()
   _ -> pure ()
 
 -- | Abandon a still-@pending@ awakeable: flips its row to @cancelled@ and
@@ -385,8 +400,16 @@ cancelAwakeable aid =
   lookupAwakeable (awakeableIdToUuid aid) >>= \case
     Nothing -> pure False
     Just row ->
-      case mkWorkflowIdentity (row ^. #ownerWorkflowName) (row ^. #ownerWorkflowId) of
-        Left _ -> pure False
+      case readStoredWorkflowIdentity (row ^. #ownerWorkflowName) (row ^. #ownerWorkflowId) of
+        -- The row is still cancelled; the owner, which no wake could reach, is
+        -- parked instead of being set running.
+        Left problem ->
+          runTransaction $
+            cancelAwakeableTx (awakeableIdToUuid aid) >>= \case
+              Nothing -> pure False
+              Just (ownerNameText, ownerIdText) -> do
+                parkInstanceTx ownerIdText ownerNameText (renderStoredIdentityProblem problem)
+                pure True
         Right (ownerName, ownerId) -> do
           gen <- currentGeneration ownerName ownerId
           runTransaction $ do

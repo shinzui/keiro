@@ -13,10 +13,12 @@ import Keiro.Workflow.Child.Schema
     ChildStatus (..),
     markChildCancelledTx,
   )
+import Keiro.Workflow.Identity (renderStoredIdentityProblem)
+import Keiro.Workflow.Instance.Schema (parkInstanceTx)
 import Keiro.Workflow.Journal
   ( JournalAppendOutcome (..),
-    decodeWorkflowIdentity,
     prepareJournalAppend,
+    resolveStoredIdentity,
   )
 import Keiro.Workflow.Schema (currentGeneration)
 import Keiro.Workflow.Types
@@ -38,26 +40,34 @@ ensureChildCancelled ::
   Eff es (Bool, JournalAppendOutcome, JournalAppendOutcome)
 ensureChildCancelled row = do
   now <- liftIO getCurrentTime
-  (childNm, childWid) <- decodeWorkflowIdentity (row ^. #childName) (row ^. #childId)
-  (parentNm, parentWid) <- decodeWorkflowIdentity (row ^. #parentName) (row ^. #parentId)
-  childGen <- currentGeneration childNm childWid
-  parentGen <- currentGeneration parentNm parentWid
-  childAppendTx <-
-    prepareJournalAppend
-      childNm
-      childWid
-      childGen
-      WorkflowCancelled {recordedAt = now}
-  parentAppendTx <-
-    prepareJournalAppend
-      parentNm
-      parentWid
-      parentGen
-      StepRecorded
-        { stepName = row ^. #awaitStep,
-          result = Aeson.object ["cancelled" Aeson..= True],
-          recordedAt = now
-        }
+  -- A side whose stored identity cannot be replayed safely gets no journal
+  -- append; it is parked in the same transaction, and the child row is still
+  -- marked cancelled.
+  let parkedSide problem widText nameText =
+        let reason = renderStoredIdentityProblem problem
+         in pure (JournalRefusedParked reason <$ parkInstanceTx widText nameText reason)
+  childAppendTx <- case resolveStoredIdentity (row ^. #childName) (row ^. #childId) of
+    Left problem -> parkedSide problem (row ^. #childId) (row ^. #childName)
+    Right (childNm, childWid) -> do
+      childGen <- currentGeneration childNm childWid
+      prepareJournalAppend
+        childNm
+        childWid
+        childGen
+        WorkflowCancelled {recordedAt = now}
+  parentAppendTx <- case resolveStoredIdentity (row ^. #parentName) (row ^. #parentId) of
+    Left problem -> parkedSide problem (row ^. #parentId) (row ^. #parentName)
+    Right (parentNm, parentWid) -> do
+      parentGen <- currentGeneration parentNm parentWid
+      prepareJournalAppend
+        parentNm
+        parentWid
+        parentGen
+        StepRecorded
+          { stepName = row ^. #awaitStep,
+            result = Aeson.object ["cancelled" Aeson..= True],
+            recordedAt = now
+          }
   runTransaction $ do
     childOutcome <- childAppendTx
     case childOutcome of
@@ -89,4 +99,5 @@ condemnOnAppendConflict :: JournalAppendOutcome -> Tx.Transaction ()
 condemnOnAppendConflict = \case
   JournalAppendConflict {} -> Tx.condemn
   JournalRefusedTerminal {} -> pure ()
+  JournalRefusedParked {} -> pure ()
   _ -> pure ()

@@ -444,6 +444,7 @@ import PreimageSpec qualified
 import ProjectionReplaySpec qualified
 import ReactionExample qualified
 import ReadModelSpec qualified
+import RetiredStoredDataSpec qualified
 import Shibuya.Adapter (Adapter (..), AdapterTelemetry (traceCorrelation), TraceCorrelation (..), defaultAdapterTelemetry)
 import Shibuya.Adapter.Kiroku (defaultKirokuAdapterConfig, kirokuAdapter)
 import Shibuya.Core.Ack (AckDecision (..), DeadLetterReason (..), HaltReason (..), RetryDelay (..), deadLetterCodeText, deadLetterReasonCode, deadLetterReasonDetail, renderDeadLetterReason)
@@ -481,6 +482,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
   ReadModelSpec.spec
   CurrentEventReplaySpec.spec fixture
   WorkflowContinuationSpec.spec fixture
+  RetiredStoredDataSpec.spec fixture
 
   describe "catalog-fenced inline projections" $ around (withFreshResourceStore fixture) $ do
     it "rolls back the event append and target write while its group rebuilds" $ \(_storeHandle, StoreRunner runStore) -> do
@@ -11520,6 +11522,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
             leaseSkipped = 0,
             paced = 0,
             sleepDue = 0,
+            parked = 0,
             unregisteredNames = Set.empty
           }
       -- Step 1 short-circuited; steps 2 and 3 ran exactly once.
@@ -11567,6 +11570,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
             leaseSkipped = 0,
             paced = 0,
             sleepDue = 0,
+            parked = 0,
             unregisteredNames = Set.empty
           }
       readIORef counter >>= \c -> c `shouldBe` 1
@@ -11609,6 +11613,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
             leaseSkipped = 0,
             paced = 0,
             sleepDue = 0,
+            parked = 0,
             unregisteredNames = Set.singleton "orphan"
           }
       -- The journal is unchanged: still one step, no completion.

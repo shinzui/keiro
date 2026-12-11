@@ -113,6 +113,7 @@ import Keiro.Telemetry
   ( recordWorkflowAwakeablesPending,
     recordWorkflowFailed,
     recordWorkflowLeaseSkipped,
+    recordWorkflowParked,
     recordWorkflowResumeErrors,
     recordWorkflowResumed,
   )
@@ -138,7 +139,7 @@ import Keiro.Workflow
 import Keiro.Workflow.Awakeable.Schema (countPendingAwakeables)
 import Keiro.Workflow.Child (runChildWorkflow)
 import Keiro.Workflow.Child.Schema (ChildRow, lookupChild, markChildFailedTx)
-import Keiro.Workflow.Identity (mkWorkflowIdentity)
+import Keiro.Workflow.Identity (readStoredWorkflowIdentity, renderStoredIdentityProblem)
 import Keiro.Workflow.Instance
   ( ClaimOutcome (..),
     WorkflowStatus (..),
@@ -147,7 +148,8 @@ import Keiro.Workflow.Instance
     recordCrashTx,
     releaseInstance,
   )
-import Keiro.Workflow.Journal (appendJournalEntryTraced, decodeWorkflowIdentity, journalTraceMetadata, prepareJournalAppendWithMetadata)
+import Keiro.Workflow.Instance.Schema (parkInstanceTx)
+import Keiro.Workflow.Journal (appendJournalEntryTraced, journalTraceMetadata, prepareJournalAppendWithMetadata, resolveStoredIdentity)
 import Kiroku.Store.Connection (KirokuStore)
 import Kiroku.Store.Effect (Store, runStoreIO)
 import Kiroku.Store.Error (StoreError)
@@ -217,7 +219,10 @@ data WorkflowResumeOptions = WorkflowResumeOptions
 
 data ResumeLogEvent
   = ResumeUnknownName !Text !Text
-  | ResumeRetiredIdentity !Text !Text !Text
+  | -- | @name@, @id@, reason: the stored identity cannot be replayed safely,
+    -- so the row was parked (suspended with no wake hint, reason in
+    -- @last_error@) and will not be discovered again.
+    ResumeWorkflowParked !Text !Text !Text
   | ResumeTransientError !Text !Text !Text
   | ResumeWorkflowCrashed !Text !Text !Int !Int !Text
   | -- | @name@, @id@: the workflow reached a terminal status between crashing
@@ -249,8 +254,8 @@ defaultResumeLogEvent event =
         <> " (id "
         <> Text.unpack wid
         <> "); skipping"
-    ResumeRetiredIdentity name wid reason ->
-      "keiro resume worker: skipping retired workflow identity " <> show (name, wid) <> ": " <> Text.unpack reason
+    ResumeWorkflowParked name wid reason ->
+      "keiro resume worker: parked workflow " <> show (name, wid) <> ": " <> Text.unpack reason
     ResumeTransientError name wid err ->
       "keiro resume worker: transient store error while advancing "
         <> Text.unpack name
@@ -323,6 +328,9 @@ data ResumeSummary = ResumeSummary
     -- repair of a cancelled sleep timer) can move them, so a bounded drain must
     -- report them as blocked rather than spin. See ADR 23 and ADR 25.
     sleepDue :: !Int,
+    -- | Candidates parked this pass because their stored identity cannot be
+    -- replayed safely; each leaves discovery after it is parked.
+    parked :: !Int,
     -- | Deduplicated workflow names absent from the application registry.
     unregisteredNames :: !(Set Text)
   }
@@ -343,6 +351,7 @@ emptyResumeSummary =
       leaseSkipped = 0,
       paced = 0,
       sleepDue = 0,
+      parked = 0,
       unregisteredNames = Set.empty
     }
 
@@ -364,6 +373,7 @@ instance Semigroup ResumeSummary where
         leaseSkipped = leaseSkipped a + leaseSkipped b,
         paced = paced a + paced b,
         sleepDue = sleepDue a + sleepDue b,
+        parked = parked a + parked b,
         unregisteredNames = Set.union (unregisteredNames a) (unregisteredNames b)
       }
 
@@ -469,10 +479,13 @@ resumeWorkflowsOnceUpTo limit opts registry = do
               pairs
     advance :: Text -> (Text, Text) -> Eff es ResumeSummary
     advance owner (widText, wnameText) =
-      case mkWorkflowIdentity wnameText widText of
+      case readStoredWorkflowIdentity wnameText widText of
         Left problem -> do
-          liftIO $ logEvent opts (ResumeRetiredIdentity wnameText widText (Text.pack (show problem)))
-          pure emptyResumeSummary
+          let reason = renderStoredIdentityProblem problem
+          runTransaction (parkInstanceTx widText wnameText reason)
+          liftIO $ logEvent opts (ResumeWorkflowParked wnameText widText reason)
+          recordWorkflowParked mMetrics 1
+          pure emptyResumeSummary {parked = 1}
         Right (name, wid) ->
           case Map.lookup name registry of
             Nothing -> do
@@ -599,20 +612,25 @@ appendFailedChildAndWakeParent ::
   Eff es ()
 appendFailedChildAndWakeParent metadata childNm childWid reason now childRow = do
   childGen <- currentGeneration childNm childWid
-  (parentNm, parentWid) <- decodeWorkflowIdentity (childRow ^. #parentName) (childRow ^. #parentId)
-  parentGen <- currentGeneration parentNm parentWid
   childFailTx <- prepareJournalAppendWithMetadata metadata childNm childWid childGen (WorkflowFailed reason now)
-  parentWakeTx <-
-    prepareJournalAppendWithMetadata
-      metadata
-      parentNm
-      parentWid
-      parentGen
-      StepRecorded
-        { stepName = childRow ^. #awaitStep,
-          result = Aeson.object ["failed" Aeson..= reason],
-          recordedAt = now
-        }
+  -- A parent whose stored identity cannot be replayed safely receives no
+  -- sentinel: it is parked in the same transaction as the child's failure.
+  parentWakeTx <- case resolveStoredIdentity (childRow ^. #parentName) (childRow ^. #parentId) of
+    Left problem -> do
+      let parkReason = renderStoredIdentityProblem problem
+      pure (JournalRefusedParked parkReason <$ parkInstanceTx (childRow ^. #parentId) (childRow ^. #parentName) parkReason)
+    Right (parentNm, parentWid) -> do
+      parentGen <- currentGeneration parentNm parentWid
+      prepareJournalAppendWithMetadata
+        metadata
+        parentNm
+        parentWid
+        parentGen
+        StepRecorded
+          { stepName = childRow ^. #awaitStep,
+            result = Aeson.object ["failed" Aeson..= reason],
+            recordedAt = now
+          }
   (childOutcome, parentOutcome) <-
     runTransaction $ do
       childOutcome <- childFailTx
@@ -631,6 +649,7 @@ condemnOnAppendConflict :: JournalAppendOutcome -> Tx.Transaction ()
 condemnOnAppendConflict = \case
   JournalAppendConflict {} -> Tx.condemn
   JournalRefusedTerminal {} -> pure ()
+  JournalRefusedParked {} -> pure ()
   _ -> pure ()
 
 throwOnAppendConflict :: JournalAppendOutcome -> Eff es ()
@@ -638,6 +657,8 @@ throwOnAppendConflict = \case
   JournalAppendConflict err -> throwIO (WorkflowJournalAppendError (Text.pack (show err)))
   -- Not an error: a terminal parent simply receives nothing.
   JournalRefusedTerminal {} -> pure ()
+  -- Not an error either: a parked parent was parked instead of woken.
+  JournalRefusedParked {} -> pure ()
   _ -> pure ()
 
 -- | Fold one re-invocation's outcome into the running summary, counting

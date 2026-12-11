@@ -1,7 +1,7 @@
 -- | Transactional workflow journal appends shared by workflow execution and
 -- operator control APIs.
 module Keiro.Workflow.Journal
-  ( decodeWorkflowIdentity,
+  ( resolveStoredIdentity,
     JournalAppendOutcome (..),
     prepareJournalAppend,
     prepareJournalAppendWithMetadata,
@@ -33,7 +33,7 @@ import Keiro.Codec (encodeForAppendWithMetadata)
 import Keiro.DeterministicId (identitySeedBytes)
 import Keiro.Prelude
 import Keiro.Telemetry (Tracer, stampTraceContext)
-import Keiro.Workflow.Identity (WorkflowId (WorkflowId), WorkflowName (WorkflowName), mkWorkflowIdentity)
+import Keiro.Workflow.Identity (WorkflowId (WorkflowId), WorkflowName (WorkflowName), readStoredWorkflowIdentity)
 import Keiro.Workflow.Instance.Schema (WorkflowStatus (..), upsertInstanceTx)
 import Keiro.Workflow.Schema
   ( WorkflowStepRow (..),
@@ -59,10 +59,15 @@ import "hasql-transaction" Hasql.Transaction qualified as Tx
 -- 'JournalRefusedTerminal' declines an ordinary step after cancellation or
 -- failure, or a distinct lifecycle marker after another lifecycle marker won.
 -- 'JournalAppendConflict' exposes an event-store append conflict.
+-- 'JournalRefusedParked' is reported by a wake source whose target workflow's
+-- stored identity cannot be replayed safely: nothing was appended, the wake
+-- source settled its own row and the target was parked with the given reason.
+-- 'prepareJournalAppend' never returns it.
 data JournalAppendOutcome
   = JournalAppended !AppendResult
   | JournalAlreadyPresent !Aeson.Value
   | JournalRefusedTerminal !Text
+  | JournalRefusedParked !Text
   | JournalAppendConflict !AppendConflict
   deriving stock (Eq, Show)
 
@@ -199,6 +204,7 @@ appendJournalEntryReturningIdTraced tracer name wid event = do
     JournalAppended {} -> pure entryId
     JournalAlreadyPresent {} -> pure entryId
     JournalRefusedTerminal {} -> pure entryId
+    JournalRefusedParked {} -> pure entryId
     JournalAppendConflict err ->
       throwIO (WorkflowJournalAppendError (Text.pack (show err)))
 
@@ -237,10 +243,11 @@ journalRow name wid gen = \case
           recordedAt = t
         }
 
--- | Decode workflow coordinates from a persisted wake source.
-decodeWorkflowIdentity :: (IOE :> es) => Text -> Text -> Eff es (WorkflowName, WorkflowId)
-decodeWorkflowIdentity name identifier =
-  either (throwIO . WorkflowJournalDecodeError . Text.pack . show) pure (mkWorkflowIdentity name identifier)
+-- | Read workflow coordinates from a persisted wake source. 'Left' means the
+-- target's stored identity cannot be replayed safely and must be parked; the
+-- caller settles its own row and reports 'JournalRefusedParked'.
+resolveStoredIdentity :: Text -> Text -> Either StoredIdentityProblem (WorkflowName, WorkflowId)
+resolveStoredIdentity = readStoredWorkflowIdentity
 
 -- | A stable journal-event id derived from the workflow identity, generation,
 -- and reserved step key.

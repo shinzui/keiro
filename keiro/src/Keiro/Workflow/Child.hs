@@ -118,8 +118,10 @@ import Keiro.Workflow.Child.Schema
     markChildResultTx,
     registerChildTx,
   )
+import Keiro.Workflow.Identity (renderStoredIdentityProblem)
 import Keiro.Workflow.Instance (WorkflowStatus (..), lookupInstance, upsertInstanceTx)
-import Keiro.Workflow.Journal (appendJournalWithMetadata, decodeWorkflowIdentity, journalTraceMetadata, prepareJournalAppendWithMetadata)
+import Keiro.Workflow.Instance.Schema (parkInstanceTx)
+import Keiro.Workflow.Journal (appendJournalWithMetadata, journalTraceMetadata, prepareJournalAppendWithMetadata, resolveStoredIdentity)
 import Kiroku.Store.Effect (Store)
 import Kiroku.Store.Error (StoreError)
 import Kiroku.Store.Transaction (runTransaction)
@@ -254,16 +256,21 @@ awaitChild (ChildHandle childNm childWid) = do
             | (row ^. #status) == ChildCompleted,
               Just resultValue <- row ^. #result -> do
                 tracer <- currentWorkflowTracer
-                (parentName, parentId) <- decodeWorkflowIdentity (row ^. #parentName) (row ^. #parentId)
-                appendJournalEntryTraced
-                  tracer
-                  parentName
-                  parentId
-                  StepRecorded
-                    { stepName = row ^. #awaitStep,
-                      result = childOkEnvelope resultValue,
-                      recordedAt = fromMaybe (row ^. #updatedAt) (row ^. #completedAt)
-                    }
+                case resolveStoredIdentity (row ^. #parentName) (row ^. #parentId) of
+                  -- The child row keeps the result; a parent whose stored
+                  -- identity cannot be replayed safely is parked, not woken.
+                  Left problem ->
+                    runTransaction (parkInstanceTx (row ^. #parentId) (row ^. #parentName) (renderStoredIdentityProblem problem))
+                  Right (parentName, parentId) ->
+                    appendJournalEntryTraced
+                      tracer
+                      parentName
+                      parentId
+                      StepRecorded
+                        { stepName = row ^. #awaitStep,
+                          result = childOkEnvelope resultValue,
+                          recordedAt = fromMaybe (row ^. #updatedAt) (row ^. #completedAt)
+                        }
           -- The spawn already registered the link; nothing more to (re-)arm.
           _ -> pure ()
   raw <- awaitStep resultStep arm
@@ -369,19 +376,25 @@ childCompletionHookWithMetadata metadata childNm childWid resultValue = do
   for_ mrow $ \row -> case row ^. #status of
     Running -> do
       now <- liftIO getCurrentTime
-      (parentName, parentId) <- decodeWorkflowIdentity (row ^. #parentName) (row ^. #parentId)
-      gen <- currentGeneration parentName parentId
-      appendTx <-
-        prepareJournalAppendWithMetadata
-          metadata
-          parentName
-          parentId
-          gen
-          StepRecorded
-            { stepName = row ^. #awaitStep,
-              result = childOkEnvelope resultValue,
-              recordedAt = now
-            }
+      -- A parent whose stored identity cannot be replayed safely receives no
+      -- append: the child row still stores the result and the parent is
+      -- parked in the same transaction.
+      appendTx <- case resolveStoredIdentity (row ^. #parentName) (row ^. #parentId) of
+        Left problem -> do
+          let reason = renderStoredIdentityProblem problem
+          pure (JournalRefusedParked reason <$ parkInstanceTx (row ^. #parentId) (row ^. #parentName) reason)
+        Right (parentName, parentId) -> do
+          gen <- currentGeneration parentName parentId
+          prepareJournalAppendWithMetadata
+            metadata
+            parentName
+            parentId
+            gen
+            StepRecorded
+              { stepName = row ^. #awaitStep,
+                result = childOkEnvelope resultValue,
+                recordedAt = now
+              }
       appendOutcome <-
         runTransaction $ do
           transitioned <- markChildResultTx (unWorkflowId childWid) (unWorkflowName childNm) resultValue now
@@ -393,16 +406,19 @@ childCompletionHookWithMetadata metadata childNm childWid resultValue = do
             else pure (JournalAlreadyPresent resultValue)
       throwOnAppendConflict appendOutcome
     ChildCompleted ->
-      for_ (row ^. #result) $ \stored -> do
-        (parentName, parentId) <- decodeWorkflowIdentity (row ^. #parentName) (row ^. #parentId)
-        appendJournalEntryWithMetadata
-          parentName
-          parentId
-          StepRecorded
-            { stepName = row ^. #awaitStep,
-              result = childOkEnvelope stored,
-              recordedAt = fromMaybe (row ^. #updatedAt) (row ^. #completedAt)
-            }
+      for_ (row ^. #result) $ \stored ->
+        case resolveStoredIdentity (row ^. #parentName) (row ^. #parentId) of
+          Left problem ->
+            runTransaction (parkInstanceTx (row ^. #parentId) (row ^. #parentName) (renderStoredIdentityProblem problem))
+          Right (parentName, parentId) ->
+            appendJournalEntryWithMetadata
+              parentName
+              parentId
+              StepRecorded
+                { stepName = row ^. #awaitStep,
+                  result = childOkEnvelope stored,
+                  recordedAt = fromMaybe (row ^. #updatedAt) (row ^. #completedAt)
+                }
     ChildCancelled -> pure ()
     ChildFailed -> pure ()
   where
@@ -418,6 +434,7 @@ condemnOnAppendConflict :: JournalAppendOutcome -> Tx.Transaction ()
 condemnOnAppendConflict = \case
   JournalAppendConflict {} -> Tx.condemn
   JournalRefusedTerminal {} -> pure ()
+  JournalRefusedParked {} -> pure ()
   _ -> pure ()
 
 throwOnAppendConflict :: JournalAppendOutcome -> Eff es ()
@@ -425,6 +442,8 @@ throwOnAppendConflict = \case
   JournalAppendConflict err -> throwIO (WorkflowJournalAppendError (Text.pack (show err)))
   -- Not an error: a terminal parent simply receives nothing.
   JournalRefusedTerminal {} -> pure ()
+  -- Nor is a parent that was parked instead of woken.
+  JournalRefusedParked {} -> pure ()
   _ -> pure ()
 
 childOkEnvelope :: Aeson.Value -> Aeson.Value

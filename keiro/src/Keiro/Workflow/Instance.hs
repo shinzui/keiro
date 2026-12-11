@@ -389,6 +389,9 @@ cancelWorkflow name@(WorkflowName nameText) wid@(WorkflowId widText) =
           | marker == failedStepName -> pure (WorkflowAlreadyTerminal WfFailed)
           | marker == cancelledStepName -> pure (WorkflowAlreadyTerminal WfCancelled)
           | otherwise -> cancelWorkflow name wid
+        -- A cancellation's own append never reports a parked refusal.
+        JournalRefusedParked reason ->
+          throwIO (WorkflowJournalAppendError ("unexpected parked refusal: " <> reason))
         conflict@JournalAppendConflict {} ->
           throwOnJournalConflict conflict *> pure WorkflowCancelUnknown
 

@@ -362,6 +362,8 @@ workflowSleepFireActionTraced tracer row =
             -- that will never accept it.
             JournalRefusedTerminal {} ->
               pure (Just (deterministicJournalId name wid targetGen full))
+            JournalRefusedParked {} ->
+              pure (Just (deterministicJournalId name wid targetGen full))
             JournalAppendConflict err ->
               throwIO (WorkflowJournalAppendError (Text.pack (show err)))
 

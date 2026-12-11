@@ -9,6 +9,11 @@ module Keiro.Workflow.Identity
     mkWorkflowName,
     mkWorkflowId,
     mkWorkflowIdentity,
+    StoredIdentityProblem (..),
+    storedIdentityProblem,
+    renderStoredIdentityProblem,
+    readStoredWorkflowIdentity,
+    storedWorkflowCoordinates,
   )
 where
 
@@ -72,8 +77,11 @@ mkWorkflowId raw
       Left (WorkflowIdInvalidChar c raw)
   | otherwise = Right (WorkflowId raw)
 
--- | Check a pair of coordinates from a workflow row or an operator request.
--- Names admitted by either workflow-name constructor are valid here.
+-- | Check a pair of new coordinates, such as an operator request. Names
+-- admitted by either workflow-name constructor are valid here. Stored rows are
+-- read with 'readStoredWorkflowIdentity' instead: an earlier release may have
+-- written coordinates this check refuses, and their derived identities are
+-- still exact unless 'storedIdentityProblem' finds them ambiguous.
 mkWorkflowIdentity :: Text -> Text -> Either WorkflowIdentityError (WorkflowName, WorkflowId)
 mkWorkflowIdentity name identifier =
   (,) <$> checkedName <*> mkWorkflowId identifier
@@ -81,3 +89,54 @@ mkWorkflowIdentity name identifier =
     checkedName = case mkWorkflowName name of
       Right checked -> Right checked
       Left _ -> mkWorkflowDefinitionName name
+
+-- | Why a stored pair of coordinates cannot be replayed safely. Each shape
+-- makes a derived identity (stream name, journal or timer id, child step)
+-- collide with another instance's, so the row is parked instead of run.
+data StoredIdentityProblem
+  = StoredNameEmpty
+  | StoredIdEmpty
+  | StoredNameContainsColon
+  | StoredIdContainsColon
+  | -- | The id ends in @#@ followed by ASCII digits, the generation suffix of
+    -- a rotated stream.
+    StoredIdGenerationSuffix
+  deriving stock (Eq, Show)
+
+-- | 'Nothing' when every identity derived from the stored pair is
+-- unambiguous. Nothing 'mkWorkflowIdentity' accepts is reported. The
+-- generation-suffix test is the SQL @workflow_id ~ '#[0-9]+$'@.
+storedIdentityProblem :: Text -> Text -> Maybe StoredIdentityProblem
+storedIdentityProblem name identifier
+  | Text.null name = Just StoredNameEmpty
+  | Text.null identifier = Just StoredIdEmpty
+  | Text.any (== ':') name = Just StoredNameContainsColon
+  | Text.any (== ':') identifier = Just StoredIdContainsColon
+  | generationSuffix = Just StoredIdGenerationSuffix
+  | otherwise = Nothing
+  where
+    digits = Text.takeWhileEnd (\c -> c >= '0' && c <= '9') identifier
+    generationSuffix =
+      not (Text.null digits)
+        && Text.isSuffixOf "#" (Text.dropEnd (Text.length digits) identifier)
+
+-- | Text stored as @last_error@ and shown to operators; begins with
+-- @"parked: "@.
+renderStoredIdentityProblem :: StoredIdentityProblem -> Text
+renderStoredIdentityProblem problem =
+  "parked: " <> case problem of
+    StoredNameEmpty -> "workflow name is empty"
+    StoredIdEmpty -> "workflow id is empty"
+    StoredNameContainsColon -> "workflow name contains ':'"
+    StoredIdContainsColon -> "workflow id contains ':'"
+    StoredIdGenerationSuffix -> "workflow id ends in '#<digits>', the generation suffix"
+
+-- | Row decoders only. Never validates beyond 'storedIdentityProblem';
+-- 'Left' means the row is parked.
+readStoredWorkflowIdentity :: Text -> Text -> Either StoredIdentityProblem (WorkflowName, WorkflowId)
+readStoredWorkflowIdentity name identifier =
+  maybe (Right (storedWorkflowCoordinates name identifier)) Left (storedIdentityProblem name identifier)
+
+-- | Exact-key reads and deletes of an existing row only; derives nothing new.
+storedWorkflowCoordinates :: Text -> Text -> (WorkflowName, WorkflowId)
+storedWorkflowCoordinates name identifier = (WorkflowName name, WorkflowId identifier)
