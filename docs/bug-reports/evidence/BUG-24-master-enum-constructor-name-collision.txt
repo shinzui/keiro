@@ -1,0 +1,51 @@
+# BUG-24 evidence, keiro master at 5579308f (keiro-dsl 0.28.0.0 candidate), 2026-12-11 (UTC).
+# keiro-dsl/test/fixtures/initial-guarded-pair.keiro with this aggregate appended, check OK, scaffolded
+# into keiro-dsl/test/conformance-initial-guarded-pair and compiled with the generated-output flags:
+
+enum AllAcceptedRejection { Never=never }
+enum AllAcceptedNoOp { Nothing=nothing }
+
+aggregate AllAccepted
+  domain-outcomes rejection=AllAcceptedRejection no-op=AllAcceptedNoOp
+  regs
+    note Text = "none"
+  states Open Done
+
+  command Finish { note:Text }
+  event Finished = fields(Finish)
+
+  Open -- Finish -->
+    write note := cmd.note
+    outcome accepted
+    emit Finished
+    goto Done
+
+$ cabal build keiro-dsl:test:keiro-dsl-conformance-initial-guarded-pair
+test/conformance-initial-guarded-pair/Generated/InitialGuardedPair/Nominals.hs:39:3: error: [GHC-87543]
+    Ambiguous occurrence ‘Nothing’.
+    It could refer to
+       either ‘Prelude.Nothing’,
+              imported from ‘Prelude’ at test/conformance-initial-guarded-pair/Generated/InitialGuardedPair/Nominals.hs:4:8-44
+              (and originally defined in ‘ghc-internal-9.1204.0:GHC.Internal.Maybe’),
+           or ‘Generated.InitialGuardedPair.Nominals.Nothing’,
+              defined at test/conformance-initial-guarded-pair/Generated/InitialGuardedPair/Nominals.hs:31:24.
+   |
+39 |   Nothing -> "nothing"
+   |   ^^^^^^^
+--
+test/conformance-initial-guarded-pair/Generated/InitialGuardedPair/Nominals.hs:66:43: error: [GHC-87543]
+    Ambiguous occurrence ‘Nothing’.
+
+# After renaming Nothing to NoChange:
+
+test/conformance-initial-guarded-pair/Generated/InitialGuardedPair/AllAccepted/EventStream.hs:47:24: error: [GHC-87543]
+    Ambiguous occurrence ‘Never’.
+    It could refer to
+       either ‘Generated.InitialGuardedPair.Nominals.Never’,
+              imported from ‘Generated.InitialGuardedPair.Nominals’ at test/conformance-initial-guarded-pair/Generated/InitialGuardedPair/AllAccepted/EventStream.hs:15:69-93,
+           or ‘Keiro.EventStream.Never’,
+              imported from ‘Keiro.EventStream’ at test/conformance-initial-guarded-pair/Generated/InitialGuardedPair/AllAccepted/EventStream.hs:19:45-63.
+   |
+47 |       snapshotPolicy = Never,
+   |                        ^^^^^
+

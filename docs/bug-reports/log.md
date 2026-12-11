@@ -1,5 +1,9 @@
 # Bundle Update Log
 
+## 2026-12-11
+
+* **Addition**: BUG-24, found under plan 358 M5: an enum constructor named Nothing or Never passes check and the generated modules do not compile; not planned yet.
+
 ## 2026-12-10
 
 * **Addition**: BUG-21, BUG-22 and BUG-23 from REV-21 findings F2, F3 and F7, reproduced on master: declaration order changes whether a source parses, pretty adds silent no-action, and an all-accepted domain-outcomes aggregate generates a classifier with unused bindings; plan 358 plans the repairs.

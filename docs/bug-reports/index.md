@@ -27,6 +27,7 @@ okf_version: "0.2"
 - [A declaration after an aggregate fails to parse when its first word is not reserved](21-a-declaration-after-an-aggregate-fails-to-parse-when-its-first-word-is-not-reserved.md) - An aggregate ending in a transition or a states line reads a following target, fragment, rebuild-group, external-read or language line as its own, so a valid source parses only in some declaration orders.
 - [keiro-dsl pretty adds silent no-action to a reaction process that omits it](22-pretty-adds-silent-no-action-to-a-process-that-omits-it.md) - pretty prints silent no-action after every accepted block, so a source check refuses with ProcessSilentArmMissing is accepted after pretty.
 - [An all-accepted domain-outcomes aggregate generates a silent classifier that does not compile](23-an-all-accepted-domain-outcomes-aggregate-generates-a-classifier-with-unused-bindings.md) - The generated SilentDecision classifier binds registers and command and never uses them when every transition is outcome accepted.
+- [An enum constructor named like a Prelude or runtime constructor generates code that does not compile](24-an-enum-constructor-named-like-a-prelude-or-runtime-constructor-generates-code-that-does-not-compile.md) - check accepts enum constructors named Nothing or Never, and the generated Nominals and EventStream modules do not compile because the name is ambiguous with an unqualified import.
 
 ## Status and plan coverage
 
@@ -63,6 +64,7 @@ steps in plans 299, 300, and 301 are still unchecked.
 | [BUG-21](21-a-declaration-after-an-aggregate-fails-to-parse-when-its-first-word-is-not-reserved.md) | `confirmed` | [358](../plans/358-make-the-language-6-parser-order-independent-and-its-pretty-printer-and-diagnostics-exact.md) | Unimplemented. REV-21 finding F2, reproduced on master with the aggregate starter and a following rebuild-group block. [Owner reproduction](evidence/BUG-21-master-declaration-order.txt). |
 | [BUG-22](22-pretty-adds-silent-no-action-to-a-process-that-omits-it.md) | `confirmed` | [358](../plans/358-make-the-language-6-parser-order-independent-and-its-pretty-printer-and-diagnostics-exact.md) | Unimplemented. REV-21 finding F3, reproduced on master with `process-reactions-silent-missing.keiro`. [Owner reproduction](evidence/BUG-22-master-pretty-adds-silent-no-action.txt). |
 | [BUG-23](23-an-all-accepted-domain-outcomes-aggregate-generates-a-classifier-with-unused-bindings.md) | `confirmed` | [358](../plans/358-make-the-language-6-parser-order-independent-and-its-pretty-printer-and-diagnostics-exact.md) | Unimplemented. REV-21 finding F7; the generated classifier is quoted from a master scaffold. [Owner reproduction](evidence/BUG-23-master-all-accepted-classifier.txt). |
+| [BUG-24](24-an-enum-constructor-named-like-a-prelude-or-runtime-constructor-generates-code-that-does-not-compile.md) | `confirmed` | — | Not planned. Found under plan 358 M5; reported to the owner. [Evidence](evidence/BUG-24-master-enum-constructor-name-collision.txt). |
 
 BUG-10 was added on 2026-10-13 after the historical audit above. Its two failing
 assertions share one reproduction. Later that day the owning repository validated the
@@ -111,3 +113,5 @@ BUG-20 comes from review REV-21 (finding F1) and was reproduced on master on 202
 BUG-21, BUG-22 and BUG-23 come from review REV-21 (findings F2, F3 and F7) and were
 reproduced on master on 2026-12-10 (UTC). Plan 358, under MasterPlan 49, plans the
 repairs.
+
+BUG-24 was found on 2026-12-11 (UTC) while implementing plan 358 and has no plan yet.
