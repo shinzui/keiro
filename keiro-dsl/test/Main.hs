@@ -16,7 +16,7 @@ import Data.ByteString qualified as BS
 import Data.Either (isLeft, isRight)
 import Data.Foldable (toList)
 import Data.KindID qualified as KindID
-import Data.List (find, isInfixOf, partition, permutations, sort, (\\))
+import Data.List (find, isInfixOf, isSuffixOf, partition, permutations, sort, (\\))
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
@@ -1636,6 +1636,24 @@ main = hspec $ do
         other -> expectationFailure ("expected a single invalid member, got " <> show other)
       parsed <- parseRight "vertex-collision.keiro" ("language keiro-dsl 6\n" <> vertexCollisionSpec)
       map (.code) (validateService (checkedSource parsed)) `shouldContain` [VertexCtorCollision]
+
+    it "pretty preserves the diagnostics of every fixture" $ do
+      paths <- keiroFixturePaths "test/fixtures"
+      compared <- fmap concat . forM paths $ \path -> do
+        bytes <- BS.readFile path
+        case TextEncoding.decodeUtf8' bytes of
+          Left _ -> pure []
+          Right source -> case parseSource path source of
+            Left _ -> pure []
+            Right parsed -> do
+              let rendered = renderSource parsed
+                  codes value = sort [(diagnostic.severity == Error, diagnostic.code) | diagnostic <- validateService (checkedSource value)]
+              reparsed <- either (\failure -> fail (path <> ": the rendered source does not parse: " <> T.unpack (renderParseFailure failure))) pure (parseSource path rendered)
+              (path, codes reparsed) `shouldBe` (path, codes parsed)
+              (path, renderSource reparsed) `shouldBe` (path, rendered)
+              pure [path]
+      length compared `shouldSatisfy` (>= 300)
+      compared `shouldSatisfy` any ("process-reactions-silent-missing.keiro" `isSuffixOf`)
 
     it "retains contextual language identifiers through Language 6 checking and rendering" $ do
       let source = "language keiro-dsl 6\ncontext language\nid language prefix=lang\n"
@@ -14872,6 +14890,17 @@ moveArtifactAggregate root = do
     _ -> expectationFailure "artifact member has no ProjectArtifact aggregate" >> error "unreachable"
 
 -- | Every regular file under a directory, as @(relative path, contents)@ sorted
+-- | Every @.keiro@ file under a directory, recursively, in a stable order.
+keiroFixturePaths :: FilePath -> IO [FilePath]
+keiroFixturePaths root = do
+  entries <- sort <$> listDirectory root
+  fmap concat . forM entries $ \entry -> do
+    let path = root </> entry
+    isDirectory <- doesDirectoryExist path
+    if isDirectory
+      then keiroFixturePaths path
+      else pure [path | takeExtension path == ".keiro"]
+
 -- by path — the comparison unit for "byte-identical output".
 treeSnapshot :: FilePath -> IO [(FilePath, T.Text)]
 treeSnapshot root = do

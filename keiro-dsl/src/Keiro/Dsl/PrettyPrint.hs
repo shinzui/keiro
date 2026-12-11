@@ -759,10 +759,11 @@ docAdvanceReaction advance =
     ++ case (.accepted) advance of
       Nothing -> []
       Just followUps ->
-        [ indent 2 "accepted",
-          indent 4 (vsep (map docFollowUp followUps)),
-          indent 2 "silent no-action"
-        ]
+        [indent 2 "accepted", indent 4 (vsep (map docFollowUp followUps))]
+          -- Print the line only where the source has it: check refuses an
+          -- accepted block without it (ProcessSilentArmMissing), and pretty
+          -- must not turn that source into one check accepts (BUG-22).
+          ++ [indent 2 "silent no-action" | (.silentNoAction) advance]
 
 docFollowUp :: FollowUp -> Doc ann
 docFollowUp (FollowDispatch dispatch) = docDispatch dispatch

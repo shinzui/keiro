@@ -89,10 +89,10 @@ every rotation and shuffle to the same specification".
 - [x] M1. Bug reports for F2, F3 and F7 are filed as `confirmed` with evidence files, and
   `nix develop -c just bug-reports-validate` passes. (2026-12-10: BUG-21, BUG-22 and
   BUG-23 in `b6d85309`, reproduced with the binary built at `f84460d6`.)
-- [ ] M2. (F2) Declarations parse in any order: the pair, rotation and shuffle examples
-  pass, and `language`, `fragment` and `extension` are still usable as identifiers.
-- [ ] M3. (F3) `pretty` prints `silent no-action` only when the source has it, and the
-  round-trip example over every fixture under `keiro-dsl/test/fixtures` passes.
+- [x] M2. (F2) Declarations parse in any order: the pair, rotation and shuffle examples
+  pass, and `language`, `fragment` and `extension` are still usable as identifiers. (2026-12-10, `2eac0d07`.)
+- [x] M3. (F3) `pretty` prints `silent no-action` only when the source has it, and the
+  round-trip example over every fixture under `keiro-dsl/test/fixtures` passes. (2026-12-10.)
 - [ ] M4. (F4, F5, F6) `ClockSampled`, duplicate names and fragment await signals are
   reported exactly; each has a negative fixture and an example.
 - [ ] M5. (F7) An all-accepted `domain-outcomes` aggregate compiles in
@@ -185,6 +185,22 @@ Found while implementing.
   all its time outside parsing. Also pre-existing and out of scope here; M4's lowering
   change is measured by this group, whose noise (2 stdev up to 3.3% of the mean) is well
   inside the 10% ceiling.
+
+- M2: before the guard exactly 23 ordered pairs of the 30 declaration blocks failed to
+  parse, the set predicted under M2: each of the five aggregate endings followed by
+  `target`, `rebuild-group`, `external-read` or `fragment`, and the query operation
+  without `consistency` followed by the first three. Rotations of the original block
+  order all parsed before the fix (no swallowable block follows an aggregate in that
+  order); the shuffle example and the later-preamble example failed.
+- M2 cost. Unpaired against the M0 baseline, `surface-source` read 5% to 14% slower
+  (load average 4 now against about 7 when the baseline was recorded). A paired
+  back-to-back run of the M0 build (worktree at `bb166046`) and the M2 build, candidate
+  first, two rounds, gives median ratios 0.990, 1.005, 1.014, 0.998 and 1.014, 1.008,
+  1.023, 1.000 for 32 to 256 transitions: the guard costs at most about 2%. The unpaired
+  figure was the load difference, as Decision Log's paired-acceptance entry anticipated.
+- M3: the round-trip example over every fixture fails with the old printer on exactly
+  `process-reactions-silent-missing.keiro` (`[(True, ProcessSilentArmMissing)]` before,
+  `[]` after `pretty`) and on no other file.
 
 Found in the pre-implementation review round of 2026-12-09, by reading the tree at commit
 `7d410f36`. Nothing was built or run in that round.
