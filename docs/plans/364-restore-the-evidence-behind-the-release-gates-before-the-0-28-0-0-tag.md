@@ -77,8 +77,8 @@ nothing.
   the 21 predicted mappings on the old manifest and passes the repaired one; 11 unit cases.
 - [x] M3. Fifteen unrun shell proofs run under `just verify`, two are deleted as
   superseded, and `docs/corpus/keiro-dsl-corpus.md` is checked mechanically. Completed
-  2026-12-11; the fifteen take 1,676 s together, over the fifteen-minute figure: the
-  owner's decision on moving the slowest is pending (Surprises).
+  2026-12-11; the fifteen take 1,676 s together, over the fifteen-minute figure, so on
+  the owner's decision the two slowest run only in the release gate (Decision Log).
 - [ ] M4. `scaffold --codec-comparison` output is compiled and run by a suite, and
   `RmProjectionWithoutNode` and `ProcessInputChanged` each have a test.
 - [x] M5. `just changelog-exports` exists with unit tests and reports today's known gaps.
@@ -103,7 +103,8 @@ nothing.
   figures are in Outcomes. `mapped-surface-mutation-test.sh` is 708 s alone because four of
   its mutations edit `keiro-dsl/src`, and each rebuilds the library and its dependants;
   `behavior-complete-mutation-test.sh` is 270 s. No proof was dropped or shortened. The
-  owner is asked whether the slowest move to a recipe that only `release-gate` runs.
+  owner was asked whether the slowest should move to a recipe that only `release-gate` runs;
+  see the Decision Log.
 - M3: two of the fifteen had rotted. `mapped-surface-mutation-test.sh` had three
   substitutions that no longer matched (`mappedRootConsumer` became `consumer`,
   `valuesForNode` gained its `service` argument, and generated lambdas now name `value0`
@@ -269,6 +270,14 @@ Found in the second review round on 2026-12-09, by reading the tree at `7d410f36
 
 ## Decision Log
 
+- Decision (M3, 2026-12-11, owner): `mapped-surface-mutation-test.sh` (708 s) and
+  `behavior-complete-mutation-test.sh` (270 s) move out of `verify` into
+  `release-falsification-proofs`. The gate's correctness stage now runs `_release-verify`,
+  which is `_verify` plus that recipe, so every gate and rerun still runs all fifteen;
+  `just verify` keeps thirteen, 698 s. Both recipes run through
+  `scripts/run-falsification-proofs.sh`, which keeps the clean-tree check and the timing
+  lines. Rationale: the owner chose this over keeping all fifteen in `verify` (about 28
+  minutes) and over moving four.
 - Decision (M6, 2026-12-11): the same-source control is made mechanical by an optional
   `--reference-source COMMIT` on `scripts/bench_guard.py`, and by three informational
   fields in its `result.json`: `candidate_commit`, `candidate_clean` and

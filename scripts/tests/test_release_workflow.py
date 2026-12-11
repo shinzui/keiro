@@ -30,7 +30,8 @@ class GateFixture:
         self.git("config", "user.email", "release-control@example.invalid")
         (self.root / "scripts").mkdir()
         (self.root / "justfile").write_text(
-            '_verify:\n    @echo correctness >> calls\n    @test ! -f refuse-correctness\n')
+            '_verify:\n    @echo correctness >> calls\n    @test ! -f refuse-correctness\n'
+            '_release-verify: _verify\n')
         bench = self.root / "scripts/bench-regression.sh"
         bench.write_text('#!/bin/sh\necho "$1" >> calls\ntest ! -f "refuse-$1"\n')
         bench.chmod(0o755)
@@ -229,7 +230,7 @@ class GateControls(GateFixture, unittest.TestCase):
             release.check_manifest(first.path, self.inputs(), self.root)
 
     def test_mutation_during_successful_command_refuses_acceptance(self):
-        (self.root / "justfile").write_text('_verify:\n    @echo mutated >> baseline.csv\n')
+        (self.root / "justfile").write_text('_verify:\n    @echo mutated >> baseline.csv\n_release-verify: _verify\n')
         gate = self.gate()
         self.assertEqual(gate.execute(), 1)
         self.assertEqual(gate.manifest["stages"]["correctness"]["status"], 1)
@@ -294,7 +295,7 @@ class RerunAttribution(GateFixture, unittest.TestCase):
 
     def test_an_interrupted_run_needs_no_attribution(self):
         gate = self.gate()
-        self.assertEqual(gate.stage("correctness", ["just", "_verify"]), 0)
+        self.assertEqual(gate.stage("correctness", release.CORRECTNESS), 0)
         self.assertNotIn("accepted", json.loads(gate.path.read_text()))
         self.assertEqual(release.attribution_supersedes(self.root, self.inputs()), [])
 

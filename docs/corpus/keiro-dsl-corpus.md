@@ -208,14 +208,15 @@ The complete fixture set has 435 source files as of 2026-12-11.
 
 ## Mutation and gate scripts
 
-Every script runs in `just verify`, through the recipe named in the last column. Each one must
-leave the keiro-dsl test tree exactly as it found it.
+Every script runs in `just verify` through the recipe named in the last column, except the two
+under `release-falsification-proofs`, which only the release gate's correctness stage
+(`_release-verify`) runs. Each one must leave the keiro-dsl test tree exactly as it found it.
 
 | Script | Shows | Recipe |
 | --- | --- | --- |
 | `test/aggregate-scalar-expression-mutation-test.sh` | arithmetic, generated guard and write, explicit-Hole envelope and fold, and verification mutations fail by name; fresh scaffolding restores exact bytes (it includes the case "generated guard is bypassed") | `dsl-falsification-proofs` |
 | `test/aggregate-scalars-mutation-test.sh` | a dishonest `Natural` event persistence fails the named replay-safety register boundary | `dsl-falsification-proofs` |
-| `test/behavior-complete-mutation-test.sh` | missing, dishonest, wrong-command, misattributed, codec, register and generated-output mutations fail exact behavior obligations | `dsl-falsification-proofs` |
+| `test/behavior-complete-mutation-test.sh` | missing, dishonest, wrong-command, misattributed, codec, register and generated-output mutations fail exact behavior obligations | `release-falsification-proofs` |
 | `test/checked-mapping-adoption-test.sh` | a consumer adopts checked mappings with the built CLI and the generated service still builds | `checked-mapping-adoption` |
 | `test/compatibility-retirement-test.sh` | current single-file and workspace scaffolds keep the ledger and Hole bytes, and obsolete ledgers are refused without writing | `compatibility-retirement-policy` |
 | `test/consumer-enum-literal-sampling-test.sh` | a consumer enum compared with a qualified literal compiles under `-Werror` and the harness samples by canonical key, not fixture order | `consumer-enum-literal-proof` |
@@ -226,7 +227,7 @@ leave the keiro-dsl test tree exactly as it found it.
 | `test/mapped-readmodel-mutation-test.sh` | changing the query input type, deleting the result alias, altering a nested binding or restoring a stale alias turns the mapped read-model gate red | `dsl-falsification-proofs` |
 | `test/mapped-register-construction-mutation-test.sh` | nine named negative gates for cases, lift identity, recovery, generated guards and slots, write-only placement, recursive projections and exclusive ownership; restores bytes and reruns green | `mapped-register-construction-proof` |
 | `test/mapped-structural-enum-equality-mutation-test.sh` | each dishonest binding or under-declared key reaches its specific runtime assertion | `mapped-structural-enum-equality-proof` |
-| `test/mapped-surface-mutation-test.sh` | transposing the structural binding authority or removing a queue encoder arm turns its named integrated gate red | `dsl-falsification-proofs` |
+| `test/mapped-surface-mutation-test.sh` | transposing the structural binding authority or removing a queue encoder arm turns its named integrated gate red | `release-falsification-proofs` |
 | `test/process-hydration-test.sh` | opt-in probes distinguish saga hydration, acceptance witnesses and target hydration for fan-out, replay, no-advance and conflict retries | `process-reaction-proof` |
 | `test/process-reaction-mutation-test.sh` | changed guards, dropped timer payload fields, wrong commands and wrong timer or dispatch identities redden generated reaction facts | `process-reaction-proof` |
 | `test/projection-supply-mutation-test.sh` | duplicating a shared owner's inline handler per query, or keeping only the first supplier, reddens projection-catalog conformance | `dsl-falsification-proofs` |

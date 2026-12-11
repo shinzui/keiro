@@ -121,35 +121,32 @@ corpus-document-policy:
 # gate red and leave the keiro-dsl test tree exactly as it found it.
 [group('meta')]
 dsl-falsification-proofs:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    total_start=$SECONDS
-    for script in \
+    scripts/run-falsification-proofs.sh \
         aggregate-scalar-expression-mutation-test.sh \
         aggregate-scalars-mutation-test.sh \
-        behavior-complete-mutation-test.sh \
         source-anchor-mutation-test.sh \
         structural-mutation-test.sh \
         domain-command-outcome-mutation-test.sh \
         mapped-queue-mutation-test.sh \
         mapped-readmodel-mutation-test.sh \
-        mapped-surface-mutation-test.sh \
         projection-supply-mutation-test.sh \
         router-mutation-test.sh \
         workflow-mutation-test.sh \
         structural-nominal-mutation-test.sh \
         structural-nominal-key-ordering-mutation-test.sh \
-        diff-test.sh; do
-        start=$SECONDS
-        bash "keiro-dsl/test/$script"
-        dirty=$(git status --porcelain -- keiro-dsl/test)
-        if [ -n "$dirty" ]; then
-            printf 'FAIL: %s left keiro-dsl/test changed:\n%s\n' "$script" "$dirty" >&2
-            exit 1
-        fi
-        printf 'timing: %s %ss\n' "$script" "$((SECONDS - start))"
-    done
-    printf 'timing: dsl-falsification-proofs total %ss\n' "$((SECONDS - total_start))"
+        diff-test.sh
+
+# The two slowest falsification scripts (about 16 minutes together; one rebuilds
+# the keiro-dsl library four times). The owner moved them out of `verify` on
+# 2026-12-11; every release-gate correctness stage still runs them.
+[group('meta')]
+release-falsification-proofs:
+    scripts/run-falsification-proofs.sh \
+        mapped-surface-mutation-test.sh \
+        behavior-complete-mutation-test.sh
+
+# The release gate's correctness stage: all of `verify` plus the release-only proofs.
+_release-verify: _verify release-falsification-proofs
 
 [group('meta')]
 compatibility-retirement-policy:

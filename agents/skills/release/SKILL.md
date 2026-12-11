@@ -381,7 +381,9 @@ one/two-second backoff. Partial responses never count as publication evidence.
 Missing, deprecated or unpreferred releases fail immediately. Queued metadata
 work is cancelled after a terminal failure.
 
-Correctness then runs the full existing `verify` suite. A failed preflight or
+Correctness then runs `_release-verify`: the full `verify` suite plus
+`release-falsification-proofs`, the two slowest keiro-dsl falsification scripts
+(about 16 minutes), which `just verify` leaves out. A failed preflight or
 correctness stage stops immediately, before benchmarks. Once correctness passes,
 all seven guards run, including after one guard fails, so diagnostics remain
 complete: eight stages in all, correctness and the seven guards. Five workload families use `scripts/bench_guard.py` to compare against

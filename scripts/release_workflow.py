@@ -305,6 +305,8 @@ def reusable(receipt, expected, root, now=None):
         return False
 
 
+# The correctness stage: all of `just verify` plus the release-only proofs.
+CORRECTNESS = ["just", "_release-verify"]
 CLASSIFICATIONS = ("environmental", "harness-defect", "flaky-test")
 
 
@@ -511,7 +513,7 @@ class Gate:
         atomic_json(self.path, self.manifest)
 
     def execute(self):
-        if self.stage("correctness", ["just", "_verify"]):
+        if self.stage("correctness", CORRECTNESS):
             self.finish(False)
             return 1
         statuses = [self.stage(guard, ["scripts/bench-regression.sh", guard]) for guard in GUARDS]
@@ -589,7 +591,7 @@ def check_manifest(path, inputs, root=ROOT):
         if file_digest(receipt_path) != reference["sha256"]:
             raise RuntimeError(f"Receipt checksum changed: {stage}")
         receipt = json.loads(receipt_path.read_text())
-        command = ["just", "_verify"] if stage == "correctness" else ["scripts/bench-regression.sh", stage]
+        command = CORRECTNESS if stage == "correctness" else ["scripts/bench-regression.sh", stage]
         expected = digest({"inputs": inputs, "command": command})
         if not reusable(receipt, expected, root):
             raise RuntimeError(f"Receipt is missing, stale or incompatible: {stage}")

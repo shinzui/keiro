@@ -106,8 +106,11 @@ def anchor_is_label(anchor: str, labels: tuple[set[str], set[str], str]) -> bool
     return False
 
 
-def verify_recipes(justfile: str, start: str = "_verify") -> dict[str, list[str]]:
-    """The body of every recipe reachable from start, through dependencies and `just` calls."""
+def verify_recipes(justfile: str, starts: tuple[str, ...] = ("_release-verify", "_verify")) -> dict[str, list[str]]:
+    """The body of every recipe the release gate's correctness stage reaches.
+
+    It starts at the first of starts that exists (`_release-verify` is `_verify`
+    plus the release-only proofs) and follows dependencies and `just` calls."""
     table: dict[str, tuple[list[str], list[str]]] = {}
     current = None
     for line in justfile.splitlines():
@@ -121,7 +124,7 @@ def verify_recipes(justfile: str, start: str = "_verify") -> dict[str, list[str]
         elif current:
             table[current][1].append(line.strip())
     reached: dict[str, list[str]] = {}
-    pending = [start]
+    pending = [next((start for start in starts if start in table), starts[-1])]
     while pending:
         name = pending.pop()
         if name in reached or name not in table:
