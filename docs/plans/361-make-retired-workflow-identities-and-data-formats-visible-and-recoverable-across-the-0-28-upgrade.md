@@ -80,9 +80,11 @@ their identities unambiguously keep running exactly as they did on 0.27.0.0.
   checked first (timer cases in the same spec pass). Completed 2026-12-11. The existing
   `keiro/test/Main.hs` example that expected a retired sleep payload to throw
   `WorkflowStepDecodeError` now expects the row `Dead` with the reason in `last_error`.
-- [ ] M3. `keiro-ops preflight stored-data` reports every category on a 0.27 or 0.28
+- [x] M3. `keiro-ops preflight stored-data` reports every category on a 0.27 or 0.28
   schema, and `keiro-ops wf show|cancel` work for any stored identity
-  (`keiro-ops:keiro-ops-test` passes).
+  (`keiro-ops:keiro-ops-test` passes). Completed 2026-12-11. On a freshly
+  migrated database the command printed the plan's table and exited 0, then 3 after one
+  `('tenant:42', 'orders')` row was inserted.
 - [ ] M4. `Keiro.Workflow.Recording` decides patches as the runtime does, the `awaitChild`
   Haddock is true, `deterministicRouterCommandId` has a frozen literal, and the positional
   manager form is no longer named "legacy" in the API.
@@ -212,6 +214,15 @@ Found while implementing M1 (2026-12-11):
   process-manager fallback, which could fire a workflow sleep as if it were a manager
   timer. The internal `SleepFire` result (`NotASleep | SleepSettled`) closes that: only a
   row without the sleep kind reaches the fallback.
+- `keiro-ops-http` derives its route domains from the `keiro-ops` command tree, so
+  `preflight` became an HTTP read (`GET /preflight/stored-data`) with no extra code; a
+  blocking result is returned with HTTP 200 and the `Keiro-Ops-Exit-Code: 3` header, as
+  every exit-coded read already is. The HTTP boundary test now lists the domain.
+- `cancelParkedWorkflow` takes the ordinary `cancelWorkflow` path when the stored row is
+  not parked, so `wf cancel` needs only one entry point for any reference the resolver
+  returns. The unreleased `keiro-ops-http` changelog line promising HTTP 400
+  `invalid_workflow_identity` for invalid coordinates is no longer true and is corrected
+  in M5.
 - Catching inside `withTimerFireSpan` would hide a fire failure from the span, because
   `inSpan'` marks an error only when an exception escapes its body. The worker sets the
   span status to `Error` with the exception text itself, as `Keiro.Outbox` and
@@ -324,6 +335,33 @@ Summarize outcomes, gaps, and lessons learned at major milestones or at completi
 Compare the result against the original purpose. Before marking the plan complete,
 distill durable project context from the Decision Log, Surprises & Discoveries, and
 this section into docs/adr/. Keep task-local execution details here.
+
+### M2 timer drain timings
+
+`timer-100` and `timer-100/tracer` (the listing selects exactly these two cells), timed
+with `scripts/release_workflow.py locked -- cabal bench keiro-bench --benchmark-options='-p
+timer-100 -j1 --time-mode wall --hide-progress --stdev 2 --timeout 120s +RTS -N2 -RTS'` on
+the Apple M5 Ultra (36 cores, load average 1.3 to 3.4, other projects' virtual machines
+running). M1 is commit `9227d6b7`, M2 is commit `d56c2850`; the second and third pairs
+timed M1 from a worktree of `9227d6b7`. Ceiling 1.10.
+
+```text
+pair  order    cell               M1        M2        M2/M1
+1     M1, M2   timer-100          16.0 ms   15.9 ms   0.994
+1     M1, M2   timer-100/tracer   16.2 ms   16.4 ms   1.012
+2     M2, M1   timer-100          16.0 ms   17.5 ms   1.094
+2     M2, M1   timer-100/tracer   16.5 ms   16.8 ms   1.018
+3     M1, M2   timer-100          16.1 ms   16.0 ms   0.994
+3     M1, M2   timer-100/tracer   16.7 ms   16.7 ms   1.000
+```
+
+No ratio exceeds the ceiling. The pair 2 value of 1.094 is run-to-run noise: the same M2
+build measured 15.9 ms one minute earlier and 16.0 ms in pair 3. A third pair, timed back
+to back, was added because 1.094 is close to the ceiling. All three pairs are reported.
+Across the three runs per commit, the median is 16.0 ms for both M1 and M2
+(`timer-100`) and 16.5 against 16.7 ms (`timer-100/tracer`, 1.012). The fire path adds
+one `catchSync` per timer and no statement: the reordered sleep action still runs one
+instance lookup and one append transaction per fired sleep.
 
 ### M1 collection plans
 

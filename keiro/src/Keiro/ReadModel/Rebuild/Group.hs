@@ -448,7 +448,7 @@ registerProjectionCatalogTx catalog = do
       | rowGroupId row == rebuildGroupIdText (registration ^. #rebuildGroupId) =
           pure (Right ())
       | "$legacy-read-model:" `Text.isPrefixOf` rowGroupId row =
-          pure (Left (queryDrift registration row "retired unmanaged registration. Migrate or rebuild it under the catalog before serving queries"))
+          pure (Left (queryDrift registration row "retired unmanaged registration. Adopt it under the catalog with Keiro 0.27.0.0 before upgrading; keiro-ops preflight stored-data lists such rows"))
       | rowStatus row /= "live" =
           pure (Left (RegisteredQueryModelNotLive (registration ^. #registryName)))
       | otherwise = pure (Left (queryDrift registration row "rebuild group differs"))

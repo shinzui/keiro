@@ -31,6 +31,9 @@ module Keiro.Workflow.Instance
     inspectionInstanceRows,
     inspectionInstanceCounts,
     cancelWorkflow,
+    StoredWorkflow (..),
+    lookupStoredWorkflow,
+    cancelParkedWorkflow,
     claimInstance,
     renewInstanceLeaseTx,
     renewInstanceLease,
@@ -58,6 +61,7 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, mapMaybe)
 import Data.Text qualified as Text
 import Data.Time (NominalDiffTime, UTCTime (..), addDays, addUTCTime, fromGregorian)
+import Data.Traversable (for)
 import Data.UUID (UUID)
 import Data.UUID qualified as UUID
 import Effectful (Eff, IOE, (:>))
@@ -75,12 +79,24 @@ import Keiro.Workflow.Child.Cancel (ensureChildCancelled)
 import Keiro.Workflow.Child.Schema
   ( ChildStatus (..),
     lookupChild,
+    markChildCancelledTx,
     reviveFailedChildTx,
   )
-import Keiro.Workflow.Identity (WorkflowId (WorkflowId), WorkflowName (WorkflowName))
+import Keiro.Workflow.Identity
+  ( StoredIdentityProblem,
+    WorkflowId (WorkflowId),
+    WorkflowName (WorkflowName),
+    readStoredWorkflowIdentity,
+    renderStoredIdentityProblem,
+    storedIdentityProblem,
+    storedWorkflowCoordinates,
+    unWorkflowId,
+    unWorkflowName,
+  )
 import Keiro.Workflow.Inspection.Query
 import Keiro.Workflow.Instance.Schema
   ( WorkflowStatus (..),
+    parkInstanceTx,
     statusFromText,
     statusToText,
     upsertInstanceTx,
@@ -91,11 +107,13 @@ import Keiro.Workflow.Journal
     prepareJournalAppend,
   )
 import Keiro.Workflow.Schema
-  ( currentGeneration,
+  ( WorkflowStepRow (..),
+    currentGeneration,
     deleteStepRowTx,
     loadStepIndex,
     lockWorkflowStepTx,
     lookupStepResultTx,
+    recordStepTx,
     workflowStepLockKey,
   )
 import Keiro.Workflow.Types
@@ -320,6 +338,175 @@ listWorkflowInstances filters
               Int32
           )
           listWorkflowInstancesStmt
+
+-- | A stored instance row with the coordinates of its exact keys.
+--
+-- 'lookupStoredWorkflow' is the only public way to obtain coordinates that
+-- 'Keiro.Workflow.Types.mkWorkflowIdentity' refuses: the row must exist. Use
+-- them for exact-key reads and for 'cancelWorkflow' or 'cancelParkedWorkflow';
+-- they never name a new workflow.
+data StoredWorkflow = StoredWorkflow
+  { instanceRow :: !WorkflowInstanceRow,
+    storedName :: !WorkflowName,
+    storedId :: !WorkflowId,
+    -- | 'Just' when the 0.28 runtime parks this row: its derived identities
+    -- are ambiguous, so nothing may append to its journal.
+    identityProblem :: !(Maybe StoredIdentityProblem)
+  }
+  deriving stock (Generic, Eq, Show)
+
+-- | Read one instance row by its exact stored name and id, without validating
+-- either. 'Nothing' when no such row exists. One primary-key lookup.
+lookupStoredWorkflow :: (Store :> es) => Text -> Text -> Eff es (Maybe StoredWorkflow)
+lookupStoredWorkflow nameText widText = do
+  let (name, wid) = storedWorkflowCoordinates nameText widText
+  fmap
+    (\row -> StoredWorkflow {instanceRow = row, storedName = name, storedId = wid, identityProblem = storedIdentityProblem nameText widText})
+    <$> lookupInstance name wid
+
+-- | Cancel a stored workflow. One whose identity is not parked takes the
+-- ordinary 'cancelWorkflow' path. A parked one cannot take a journal append,
+-- so a single transaction instead sets the row @cancelled@ (with
+-- @completed_at@ and a @last_error@ naming the park reason), records the
+-- @__workflow_cancelled__@ step-index row of its current generation, cancels
+-- its pending sleep timers and awakeables, and, when it is some parent's
+-- running child, marks the link cancelled and wakes the parent with the
+-- @{"cancelled": true}@ sentinel (or parks the parent if it is parked too).
+-- Its journal stream is never written.
+cancelParkedWorkflow ::
+  (IOE :> es, Store :> es) =>
+  StoredWorkflow ->
+  Eff es CancelWorkflowOutcome
+cancelParkedWorkflow stored = case stored ^. #identityProblem of
+  Nothing -> cancelWorkflow name wid
+  Just problem -> do
+    now <- liftIO getCurrentTime
+    mChild <- lookupChild widText nameText
+    let runningChild = case mChild of
+          Just child | child ^. #status == Running -> Just child
+          _ -> Nothing
+        lastError = "cancelled by operator; " <> renderStoredIdentityProblem problem
+        generation = fromIntegral (stored ^. #instanceRow . #generation) :: Int
+    parentWake <- for runningChild $ \child ->
+      case readStoredWorkflowIdentity (child ^. #parentName) (child ^. #parentId) of
+        Left parentProblem -> do
+          let reason = renderStoredIdentityProblem parentProblem
+          pure (JournalRefusedParked reason <$ parkInstanceTx (child ^. #parentId) (child ^. #parentName) reason)
+        Right (parentName, parentId) -> do
+          parentGeneration <- currentGeneration parentName parentId
+          prepareJournalAppend
+            parentName
+            parentId
+            parentGeneration
+            StepRecorded
+              { stepName = child ^. #awaitStep,
+                result = Aeson.object ["cancelled" Aeson..= True],
+                recordedAt = now
+              }
+    (transitioned, parentOutcome) <-
+      runTransaction $ do
+        transitioned <- Tx.statement (widText, nameText, lastError) cancelParkedInstanceStmt
+        if not transitioned
+          then pure (False, Nothing)
+          else do
+            recordStepTx
+              WorkflowStepRow
+                { workflowId = widText,
+                  workflowName = nameText,
+                  generation,
+                  stepName = cancelledStepName,
+                  result = Aeson.Null,
+                  recordedAt = now
+                }
+            Tx.statement (nameText, widText) cancelOwnedSleepTimersStmt
+            Tx.statement (nameText, widText) cancelOwnedAwakeablesStmt
+            parentOutcome <- case (runningChild, parentWake) of
+              (Just child, Just wake) -> do
+                linkCancelled <- markChildCancelledTx (child ^. #childId) (child ^. #childName)
+                if linkCancelled
+                  then do
+                    outcome <- wake
+                    case outcome of
+                      JournalAppendConflict {} -> Tx.condemn
+                      _ -> pure ()
+                    pure (Just outcome)
+                  else pure Nothing
+              _ -> pure Nothing
+            pure (True, parentOutcome)
+    case parentOutcome of
+      Just (JournalAppendConflict err) ->
+        throwIO (WorkflowJournalAppendError (Text.pack (show err)))
+      _
+        | transitioned -> pure WorkflowCancelRecorded
+        | otherwise ->
+            lookupInstance name wid <&> \case
+              Just row -> WorkflowAlreadyTerminal (row ^. #status)
+              Nothing -> WorkflowCancelUnknown
+  where
+    name = stored ^. #storedName
+    wid = stored ^. #storedId
+    nameText = unWorkflowName name
+    widText = unWorkflowId wid
+
+cancelParkedInstanceStmt :: Statement (Text, Text, Text) Bool
+cancelParkedInstanceStmt =
+  preparable
+    """
+    UPDATE keiro.keiro_workflows
+    SET status = 'cancelled',
+        completed_at = now(),
+        last_error = $3,
+        wake_after = NULL,
+        leased_by = NULL,
+        lease_expires_at = NULL,
+        updated_at = now()
+    WHERE workflow_id = $1
+      AND workflow_name = $2
+      AND status IN ('running', 'suspended')
+    """
+    ( contrazip3
+        (E.param (E.nonNullable E.text))
+        (E.param (E.nonNullable E.text))
+        (E.param (E.nonNullable E.text))
+    )
+    ((> 0) <$> D.rowsAffected)
+
+-- Keep the kind literal in sync with Keiro.Workflow.Sleep.workflowSleepKind.
+cancelOwnedSleepTimersStmt :: Statement (Text, Text) ()
+cancelOwnedSleepTimersStmt =
+  preparable
+    """
+    UPDATE keiro.keiro_timers
+    SET status = 'cancelled',
+        updated_at = now()
+    WHERE process_manager_name = $1
+      AND correlation_id = $2
+      AND status IN ('scheduled', 'firing')
+      AND resume_claim_token IS NULL
+      AND payload->>'kind' = 'keiro.workflow.sleep'
+    """
+    ( contrazip2
+        (E.param (E.nonNullable E.text))
+        (E.param (E.nonNullable E.text))
+    )
+    D.noResult
+
+cancelOwnedAwakeablesStmt :: Statement (Text, Text) ()
+cancelOwnedAwakeablesStmt =
+  preparable
+    """
+    UPDATE keiro.keiro_awakeables
+    SET status = 'cancelled',
+        updated_at = now()
+    WHERE owner_workflow_name = $1
+      AND owner_workflow_id = $2
+      AND status = 'pending'
+    """
+    ( contrazip2
+        (E.param (E.nonNullable E.text))
+        (E.param (E.nonNullable E.text))
+    )
+    D.noResult
 
 -- | Stop a top-level or linked-child workflow at its next durable boundary.
 --

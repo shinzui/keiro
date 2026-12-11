@@ -513,7 +513,12 @@ spec fixture = do
         seedInspection store
         app <- opsApplication defaultOpsHttpConfig hooks store
         let domainWords = Set.fromList (concat (mapParser (\_ option -> case Types.optMain option of Types.CmdReader _ commands -> map (Text.pack . fst) commands; _ -> []) (Ops.commandParser hooks)))
-        domainWords `shouldBe` Set.fromList ("pgmq" : "replay-audit" : map (Text.takeWhile (/= '/') . Text.drop 1 . fst) commandPairs)
+        domainWords `shouldBe` Set.fromList ("pgmq" : "replay-audit" : "preflight" : map (Text.takeWhile (/= '/') . Text.drop 1 . fst) commandPairs)
+        -- The stored-data preflight is read-only; a clean database answers 200
+        -- without the exit-code header.
+        preflight <- call app methodGet "/preflight/stored-data" ""
+        simpleStatus preflight `shouldBe` status200
+        lookup "Keiro-Ops-Exit-Code" (simpleHeaders preflight) `shouldBe` Nothing
         forM_ commandPairs $ \(readPath, mutationPath) -> do
           response <- call app methodGet readPath ""
           (readPath, simpleStatus response, body response) `shouldSatisfy` (\(_, status, _) -> status == status200)

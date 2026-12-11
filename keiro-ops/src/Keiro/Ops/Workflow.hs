@@ -51,9 +51,11 @@ import Keiro.Workflow.Resume
   )
 import Keiro.Workflow.Schema qualified as WorkflowSchema
 import Keiro.Workflow.Types
-  ( WorkflowId,
+  ( StoredIdentityProblem (..),
+    WorkflowId,
     WorkflowName,
     mkWorkflowIdentity,
+    renderStoredIdentityProblem,
   )
 import Kiroku.Store.Effect (Store, runStoreIO)
 import Kiroku.Store.Error (StoreError)
@@ -304,13 +306,18 @@ runCommandWithResume :: Maybe ResumeHook -> OpsEnv -> Command -> IO OpsOutcome
 runCommandWithResume resumeHook env = \case
   Inspect inspection -> runInspection env inspection
   List options -> runList env options
-  Show ref -> withWorkflowRef ref (runShow env ref)
-  Steps options -> withWorkflowRef options.target (runSteps env options)
-  Journal options -> withWorkflowRef options.target (runJournal env options)
+  Show ref -> withResolvedRef env ref (runShow env ref)
+  Steps options -> withWorkflowRef env options.target (runSteps env options)
+  Journal options -> withResolvedRef env options.target $ \resolved ->
+    unlessGenerationSuffix resolved (runJournal env options resolved.name resolved.identifier)
   Awakeable awakeableCommand -> runAwakeable env awakeableCommand
-  Cancel ref -> withWorkflowRef ref (runCancel env ref)
-  Resurrect ref -> withWorkflowRef ref (runResurrect env ref)
-  ReleaseLease ref -> withWorkflowRef ref (runReleaseLease env ref)
+  Cancel ref -> withResolvedRef env ref (runCancel env ref)
+  Resurrect ref -> withResolvedRef env ref $ \resolved -> case resolved.stored of
+    Just stored
+      | Just problem <- stored.identityProblem ->
+          pure (InspectionFailed "parked_workflow_identity" (renderStoredIdentityProblem problem))
+    _ -> runResurrect env ref resolved.name resolved.identifier
+  ReleaseLease ref -> withWorkflowRef env ref (runReleaseLease env ref)
   GcRunOnce options -> runGc env options
   ResumeOnce options -> runResumeOnce resumeHook env options
 
@@ -318,15 +325,15 @@ runInspection :: OpsEnv -> InspectionCommand -> IO OpsOutcome
 runInspection env = \case
   InspectList query -> page (Inspection.listWorkflowInstancesPage query)
   InspectCounts query -> runAction env (Inspection.countWorkflowInstancesByStatus query) (Succeeded . jsonResult . Aeson.toJSON)
-  InspectHeader ref -> withWorkflowRef ref $ \name identifier ->
+  InspectHeader ref -> withWorkflowRef env ref $ \name identifier ->
     runAction env (Instance.lookupInstance name identifier) (headerOutcome ref)
-  InspectJournal ref query -> withWorkflowRef ref $ \name identifier ->
-    page (Inspection.readWorkflowJournalPage name identifier query)
-  InspectSteps ref query -> withWorkflowRef ref $ \name identifier ->
+  InspectJournal ref query -> withResolvedRef env ref $ \resolved ->
+    unlessGenerationSuffix resolved (page (Inspection.readWorkflowJournalPage resolved.name resolved.identifier query))
+  InspectSteps ref query -> withWorkflowRef env ref $ \name identifier ->
     page (Inspection.loadStepIndexPage name identifier query)
-  InspectChildren ref query -> withWorkflowRef ref $ \name identifier ->
+  InspectChildren ref query -> withWorkflowRef env ref $ \name identifier ->
     page (Inspection.listWorkflowChildrenPage name identifier query)
-  InspectAwakeables ref query -> withWorkflowRef ref $ \name identifier ->
+  InspectAwakeables ref query -> withWorkflowRef env ref $ \name identifier ->
     page (Inspection.listWorkflowAwakeablesPage name identifier query)
   where
     page :: (Aeson.ToJSON a) => Eff '[Store, Error StoreError, IOE] (Either Inspection.InspectionError a) -> IO OpsOutcome
@@ -362,34 +369,60 @@ validateCommand = \case
   Inspect command -> case command of
     InspectList query -> checked (Inspection.validateWorkflowListQuery query)
     InspectCounts _ -> Right ()
-    InspectHeader ref -> validateRef ref
+    InspectHeader _ -> Right ()
     InspectJournal ref query -> checkedPage ref (\name identifier -> Inspection.validateJournalQuery name identifier query)
     InspectSteps ref query -> checkedPage ref (\name identifier -> Inspection.validateStepQuery name identifier query)
     InspectChildren ref query -> checkedPage ref (\name identifier -> Inspection.validateChildQuery name identifier query)
     InspectAwakeables ref query -> checkedPage ref (\name identifier -> Inspection.validateAwakeableQuery name identifier query)
-  Show ref -> validateRef ref
-  Steps options -> validateRef options.target
-  Journal options -> validateRef options.target
-  Cancel ref -> validateRef ref
-  Resurrect ref -> validateRef ref
-  ReleaseLease ref -> validateRef ref
   _ -> Right ()
   where
     checked = either (Left . inspectionError) Right
-    validateRef = fmap (const ()) . validateWorkflowRef
-    checkedPage ref validate = do
-      (name, identifier) <- validateWorkflowRef ref
-      checked (validate name identifier)
+    -- A reference the constructors refuse can still name a stored row; its
+    -- page query is validated by the library read once the row is found.
+    checkedPage ref validate = case validateWorkflowRef ref of
+      Just (name, identifier) -> checked (validate name identifier)
+      Nothing -> Right ()
 
--- | Validate identities at the user input boundary before any store access.
-validateWorkflowRef :: WorkflowRef -> Either (Text, Text) (WorkflowName, WorkflowId)
+-- | The identity the 0.28 constructors build from a reference, with no store
+-- access. 'Nothing' does not refuse the reference: a stored row written by an
+-- earlier release may still carry it, and 'withResolvedRef' looks it up.
+validateWorkflowRef :: WorkflowRef -> Maybe (WorkflowName, WorkflowId)
 validateWorkflowRef ref =
-  either (Left . ("invalid_workflow_identity",) . Text.pack . show) Right $
-    mkWorkflowIdentity ref.workflowName ref.workflowId
+  either (const Nothing) Just (mkWorkflowIdentity ref.workflowName ref.workflowId)
 
-withWorkflowRef :: WorkflowRef -> (WorkflowName -> WorkflowId -> IO OpsOutcome) -> IO OpsOutcome
-withWorkflowRef ref action =
-  either (pure . uncurry InspectionFailed) (uncurry action) (validateWorkflowRef ref)
+-- | A reference resolved to coordinates. 'stored' is present only when the
+-- constructors refused the reference and the row was looked up.
+data ResolvedRef = ResolvedRef
+  { name :: !WorkflowName,
+    identifier :: !WorkflowId,
+    stored :: !(Maybe Instance.StoredWorkflow)
+  }
+
+-- | Resolve a reference: a constructible one costs no statement; any other
+-- costs one primary-key lookup and answers "was not found" without a row.
+resolveWorkflowRef :: OpsEnv -> WorkflowRef -> IO (Either OpsOutcome ResolvedRef)
+resolveWorkflowRef env ref = case validateWorkflowRef ref of
+  Just (name, identifier) -> pure (Right (ResolvedRef name identifier Nothing))
+  Nothing -> do
+    found <- runStoreIO env.store (Instance.lookupStoredWorkflow ref.workflowName ref.workflowId)
+    pure $ case found of
+      Left storeError -> Left (Failed (Text.pack (show storeError)))
+      Right Nothing -> Left (Failed (workflowLabel ref <> " was not found"))
+      Right (Just stored) -> Right (ResolvedRef stored.storedName stored.storedId (Just stored))
+
+withResolvedRef :: OpsEnv -> WorkflowRef -> (ResolvedRef -> IO OpsOutcome) -> IO OpsOutcome
+withResolvedRef env ref action = resolveWorkflowRef env ref >>= either pure action
+
+withWorkflowRef :: OpsEnv -> WorkflowRef -> (WorkflowName -> WorkflowId -> IO OpsOutcome) -> IO OpsOutcome
+withWorkflowRef env ref action = withResolvedRef env ref (\resolved -> action resolved.name resolved.identifier)
+
+-- | An id ending in @#\<digits\>@ names a stream that another generation of a
+-- sibling workflow may own, so its journal is not read.
+unlessGenerationSuffix :: ResolvedRef -> IO OpsOutcome -> IO OpsOutcome
+unlessGenerationSuffix resolved action = case resolved.stored >>= (.identityProblem) of
+  Just StoredIdGenerationSuffix ->
+    pure (InspectionFailed "parked_workflow_identity" (renderStoredIdentityProblem StoredIdGenerationSuffix))
+  _ -> action
 
 runResumeOnce :: Maybe ResumeHook -> OpsEnv -> ResumeOptions -> IO OpsOutcome
 runResumeOnce Nothing _ _ =
@@ -426,7 +459,7 @@ resumePreviewResult limit candidates =
 resumeSummaryResult :: ResumeSummary -> OpsResult
 resumeSummaryResult summary =
   OpsResult
-    { headers = ["discovered", "resumed", "completed", "suspended", "unknown", "failed", "errors", "lease_skipped", "advanced", "paced", "sleep_due", "unregistered"],
+    { headers = ["discovered", "resumed", "completed", "suspended", "unknown", "failed", "errors", "lease_skipped", "advanced", "paced", "sleep_due", "parked", "unregistered"],
       rows =
         [ map (Text.pack . show) counts
             <> [renderUnregistered summary.unregisteredNames]
@@ -444,6 +477,7 @@ resumeSummaryResult summary =
             "advanced" .= summary.advanced,
             "paced" .= summary.paced,
             "sleep_due" .= summary.sleepDue,
+            "parked" .= summary.parked,
             "unregistered_names" .= Set.toAscList summary.unregisteredNames
           ]
     }
@@ -459,7 +493,8 @@ resumeSummaryResult summary =
         summary.leaseSkipped,
         summary.advanced,
         summary.paced,
-        summary.sleepDue
+        summary.sleepDue,
+        summary.parked
       ]
     renderUnregistered names
       | Set.null names = "-"
@@ -476,12 +511,15 @@ runList env options =
         options.afterKey
         options.limit
 
-runShow :: OpsEnv -> WorkflowRef -> WorkflowName -> WorkflowId -> IO OpsOutcome
-runShow env ref name identifier = runAction env action $ \case
+runShow :: OpsEnv -> WorkflowRef -> ResolvedRef -> IO OpsOutcome
+runShow env ref resolved = runAction env action $ \case
   Left err -> inspectionFailure err
   Right Nothing -> Failed (workflowLabel ref <> " was not found")
-  Right (Just details) -> Succeeded (workflowDetailsResult details)
+  Right (Just details) -> Succeeded (workflowDetailsResult parked details)
   where
+    name = resolved.name
+    identifier = resolved.identifier
+    parked = renderStoredIdentityProblem <$> (resolved.stored >>= (.identityProblem))
     action = do
       instanceRow <- Instance.lookupInstance name identifier
       case instanceRow of
@@ -555,17 +593,22 @@ runAwakeable env = \case
         row <- Awakeable.lookupAwakeable awakeableId
         pure (transitioned, row)
 
-runCancel :: OpsEnv -> WorkflowRef -> WorkflowName -> WorkflowId -> IO OpsOutcome
-runCancel env ref name identifier
+runCancel :: OpsEnv -> WorkflowRef -> ResolvedRef -> IO OpsOutcome
+runCancel env ref resolved
   | not env.force =
       runAction env preview $ \(row, journalExists) ->
         PreviewRequired
           (instancePreviewResult "cancel" ref (cancelPreviewDisposition row journalExists) row)
           (forceInvocation env ["wf", "cancel", ref.workflowName, ref.workflowId])
   | otherwise =
-      runAction env (Instance.cancelWorkflow name identifier) $ \outcome ->
+      runAction env cancel $ \outcome ->
         Succeeded (workflowMutationResult "cancel" ref (cancelOutcomeText outcome))
   where
+    name = resolved.name
+    identifier = resolved.identifier
+    -- A parked identity cannot take a journal append; its cancellation
+    -- settles the rows instead (see 'Instance.cancelParkedWorkflow').
+    cancel = maybe (Instance.cancelWorkflow name identifier) Instance.cancelParkedWorkflow resolved.stored
     preview = do
       row <- Instance.lookupInstance name identifier
       journalExists <- case row of
@@ -659,10 +702,10 @@ workflowListRow row =
     timeText row.updatedAt
   ]
 
-workflowDetailsResult :: (Instance.WorkflowInstanceRow, [Child.ChildRow], [Awakeable.AwakeableRow]) -> OpsResult
-workflowDetailsResult (row, children, awakeables) =
+workflowDetailsResult :: Maybe Text -> (Instance.WorkflowInstanceRow, [Child.ChildRow], [Awakeable.AwakeableRow]) -> OpsResult
+workflowDetailsResult parked (row, children, awakeables) =
   OpsResult
-    { headers = ["name", "id", "generation", "status", "attempts", "lease", "wake_after", "children", "awakeables"],
+    { headers = ["name", "id", "generation", "status", "attempts", "lease", "wake_after", "children", "awakeables", "parked"],
       rows =
         [ [ row.workflowName,
             row.workflowId,
@@ -672,14 +715,16 @@ workflowDetailsResult (row, children, awakeables) =
             leaseText row,
             maybeTime row.wakeAfter,
             Text.pack (show (length children)),
-            Text.pack (show (length awakeables))
+            Text.pack (show (length awakeables)),
+            maybe "-" id parked
           ]
         ],
       jsonValue =
         object
           [ "instance" .= Inspection.instanceToJson row,
             "children" .= map Inspection.childToJson children,
-            "awakeables" .= map Inspection.awakeableToJson awakeables
+            "awakeables" .= map Inspection.awakeableToJson awakeables,
+            "parked" .= parked
           ]
     }
 

@@ -27,7 +27,10 @@ import Effectful (Eff, IOE)
 import Effectful.Error.Static (Error)
 import Hasql.Connection qualified as Hasql
 import Hasql.Connection.Settings qualified as HasqlSettings
+import Hasql.Decoders qualified as HasqlDecoders
+import Hasql.Encoders qualified as HasqlEncoders
 import Hasql.Session qualified as HasqlSession
+import Hasql.Statement qualified as HasqlStatement
 import Hasql.Transaction qualified as Tx
 import Keiro.DeadLetter
 import Keiro.Inbox qualified as Inbox
@@ -40,6 +43,7 @@ import Keiro.Ops.Inbox qualified as OpsInbox
 import Keiro.Ops.Outbox qualified as OpsOutbox
 import Keiro.Ops.Parse (parseDuration)
 import Keiro.Ops.Pgmq qualified as OpsPgmq
+import Keiro.Ops.Preflight qualified as OpsPreflight
 import Keiro.Ops.Projection qualified as OpsProjection
 import Keiro.Ops.Rebuild qualified as OpsRebuild
 import Keiro.Ops.Render
@@ -213,11 +217,14 @@ spec fixture = do
       mapM_ (\args -> isParseFailure (parseOps embeddedHooks args) `shouldBe` True) [rebuild "-1", snapshot "-1", stream "-1", workflow "-1"]
       mapM_ (\args -> isParseSuccess (parseOps embeddedHooks args) `shouldBe` True) [rebuild "0", snapshot "0", stream "0", workflow "0"]
 
-    it "checks workflow references before inspection or mutation" $ do
+    it "resolves workflow references without refusing stored identities" $ do
       let retired = OpsWorkflow.WorkflowRef "billing" "order#2"
           declared = OpsWorkflow.WorkflowRef "billing#dispatch-v2" "order-2"
-      OpsWorkflow.validateCommand (OpsWorkflow.Cancel retired)
-        `shouldBe` Left ("invalid_workflow_identity", "WorkflowIdInvalidChar '#' \"order#2\"")
+      -- Plan 361: a reference the constructors refuse can still name a row an
+      -- earlier release wrote, so it is looked up rather than refused.
+      OpsWorkflow.validateCommand (OpsWorkflow.Cancel retired) `shouldBe` Right ()
+      OpsWorkflow.validateWorkflowRef retired `shouldBe` Nothing
+      OpsWorkflow.validateWorkflowRef declared `shouldSatisfy` isJust
       OpsWorkflow.validateCommand (OpsWorkflow.Inspect (OpsWorkflow.InspectHeader declared)) `shouldBe` Right ()
       let runtimeOnly = OpsWorkflow.WorkflowRef "billing dispatch" "order-2"
       OpsWorkflow.validateCommand (OpsWorkflow.Inspect (OpsWorkflow.InspectHeader runtimeOnly)) `shouldBe` Right ()
@@ -1028,6 +1035,50 @@ spec fixture = do
       applied <- OpsWorkflow.runCommand (opsEnv True store) (OpsWorkflow.GcRunOnce gcOptions)
       applied `shouldSatisfy` isSucceeded
       workflowStatus store ref `shouldReturn` Nothing
+
+  describe "retired stored identities" $ around (withFreshStore fixture) do
+    it "shows a stored identity the constructors refuse and answers not found for an absent one" $ \store -> do
+      seedSql store "INSERT INTO keiro.keiro_workflows (workflow_id, workflow_name, status) VALUES ('order:2', 'billing', 'suspended')"
+      shown <- OpsWorkflow.runCommand (opsEnv False store) (OpsWorkflow.Show (OpsWorkflow.WorkflowRef "billing" "order:2"))
+      humanField "parked" shown `shouldBe` Just "parked: workflow id contains ':'"
+      humanField "status" shown `shouldBe` Just "suspended"
+      OpsWorkflow.runCommand (opsEnv False store) (OpsWorkflow.Show (OpsWorkflow.WorkflowRef "billing" "order:3"))
+        `shouldReturn` Failed "billing/order:3 was not found"
+
+    it "refuses to resurrect a parked identity and to read the journal of a generation-suffix id" $ \store -> do
+      seedSql store "INSERT INTO keiro.keiro_workflows (workflow_id, workflow_name, status) VALUES ('order:2', 'billing', 'failed'), ('order#2', 'billing', 'suspended'), ('order#A2', 'billing', 'suspended')"
+      resurrected <- OpsWorkflow.runCommand (opsEnv True store) (OpsWorkflow.Resurrect (OpsWorkflow.WorkflowRef "billing" "order:2"))
+      resurrected `shouldBe` InspectionFailed "parked_workflow_identity" "parked: workflow id contains ':'"
+      let journal identifier = OpsWorkflow.Journal (OpsWorkflow.InspectOptions (OpsWorkflow.WorkflowRef "billing" identifier) Nothing)
+      OpsWorkflow.runCommand (opsEnv False store) (journal "order#2") >>= \case
+        InspectionFailed code _ -> code `shouldBe` "parked_workflow_identity"
+        other -> expectationFailure (show other)
+      OpsWorkflow.runCommand (opsEnv False store) (journal "order#A2") >>= (`shouldSatisfy` isSucceeded)
+
+    it "previews and then cancels a parked identity without writing its stream" $ \store -> do
+      seedSql store "INSERT INTO keiro.keiro_workflows (workflow_id, workflow_name, status) VALUES ('order:2', 'billing', 'running')"
+      seedSql store "INSERT INTO keiro.keiro_timers (timer_id, process_manager_name, correlation_id, fire_at, payload) VALUES ('00000000-0000-4000-8000-000000000101', 'billing', 'order:2', now() + interval '1 hour', '{\"kind\": \"keiro.workflow.sleep\", \"step\": \"sleep:a\", \"gen\": 0}')"
+      seedSql store "INSERT INTO keiro.keiro_awakeables (awakeable_id, owner_workflow_name, owner_workflow_id, status) VALUES ('00000000-0000-4000-8000-000000000001', 'billing', 'order:2', 'pending')"
+      let cancel = OpsWorkflow.Cancel (OpsWorkflow.WorkflowRef "billing" "order:2")
+      OpsWorkflow.runCommand (opsEnv False store) cancel >>= (`shouldSatisfy` isPreview)
+      sqlCount store "SELECT count(*) FROM keiro.keiro_workflows WHERE status = 'running'" `shouldReturn` 1
+      OpsWorkflow.runCommand (opsEnv True store) cancel >>= (`shouldSatisfy` isSucceeded)
+      sqlCount store "SELECT count(*) FROM keiro.keiro_workflows WHERE workflow_id = 'order:2' AND status = 'cancelled'" `shouldReturn` 1
+      sqlCount store "SELECT count(*) FROM keiro.keiro_timers WHERE status = 'cancelled'" `shouldReturn` 1
+      sqlCount store "SELECT count(*) FROM keiro.keiro_awakeables WHERE status = 'cancelled'" `shouldReturn` 1
+      sqlCount store "SELECT count(*) FROM kiroku.streams WHERE stream_name LIKE 'wf:billing-%'" `shouldReturn` 0
+
+    it "parses preflight stored-data as a read and exits 3 only when a blocking category matches" $ \store -> do
+      forM_ [["preflight", "stored-data"], ["preflight", "stored-data", "--limit", "5"]] $ \args ->
+        isParseSuccess (parseOps Ops.emptyAppHooks args) `shouldBe` True
+      let preflight = Ops.Preflight (OpsPreflight.StoredData 20)
+      Ops.isMutation preflight `shouldBe` False
+      Ops.runCommand Ops.emptyAppHooks (opsEnv False store) preflight >>= (`shouldSatisfy` isSucceeded)
+      seedSql store "INSERT INTO keiro.keiro_workflows (workflow_id, workflow_name, status) VALUES ('tenant:42', 'orders', 'running')"
+      Ops.runCommand Ops.emptyAppHooks (opsEnv False store) preflight >>= \case
+        SucceededWithExit result (ExitFailure 3) ->
+          take 1 result.rows `shouldBe` [["parked-workflow-identity-active", "1", "yes", "orders tenant:42 (workflow id contains ':')"]]
+        other -> expectationFailure (show other)
 
   describe "timer handlers" $ around (withFreshStore fixture) do
     it "renders pending timer pages with reusable cursors and due time" $ \store -> do
@@ -1893,6 +1944,14 @@ seedStep store ref stepName payload = do
 
 expectStore :: KirokuStore -> Eff '[Store, Error StoreError, IOE] a -> IO a
 expectStore store action = runStoreIO store action >>= either (fail . show) pure
+
+seedSql :: KirokuStore -> ByteString.ByteString -> IO ()
+seedSql store statement = expectStore store (runTransaction (Tx.sql statement))
+
+sqlCount :: KirokuStore -> Text -> IO Int64
+sqlCount store statement =
+  expectStore store . runTransaction $
+    Tx.statement () (HasqlStatement.preparable statement HasqlEncoders.noParams (HasqlDecoders.singleRow (HasqlDecoders.column (HasqlDecoders.nonNullable HasqlDecoders.int8))))
 
 workflowStatus :: KirokuStore -> OpsWorkflow.WorkflowRef -> IO (Maybe Instance.WorkflowStatus)
 workflowStatus store ref = do

@@ -42,6 +42,7 @@ import Keiro.Ops.Env
 import Keiro.Ops.Inbox qualified as Inbox
 import Keiro.Ops.Outbox qualified as Outbox
 import Keiro.Ops.Pgmq qualified as Pgmq
+import Keiro.Ops.Preflight qualified as Preflight
 import Keiro.Ops.ProcessManager qualified as ProcessManager
 import Keiro.Ops.Projection qualified as Projection
 import Keiro.Ops.Rebuild qualified as Rebuild
@@ -110,6 +111,7 @@ data Command
   | ReplayAudit ReplayAudit.Command
   | Rebuild Rebuild.Command
   | Topology Topology.Command
+  | Preflight Preflight.Command
 
 opsCommandTree :: AppHooks -> ParserInfo OpsInvocation
 opsCommandTree hooks =
@@ -160,6 +162,9 @@ commandParser hooks =
         <> command
           "stream"
           (info (Stream <$> Stream.commandParser) (progDesc "Inspect and operate Kiroku streams"))
+        <> command
+          "preflight"
+          (info (Preflight <$> Preflight.commandParser) (progDesc "Read-only upgrade preflights"))
         <> replayAuditCommand
         <> rebuildCommand
         <> aggregateCommand
@@ -243,6 +248,7 @@ isMutation = \case
   ReplayAudit _ -> False
   Rebuild rebuildCommand -> Rebuild.isMutation rebuildCommand
   Topology topologyCommand -> Topology.isMutation topologyCommand
+  Preflight preflightCommand -> Preflight.isMutation preflightCommand
 
 -- | Reuse only pure header presentation after an exact fresh database check.
 -- The optional bytes encode this outcome's successful read result. Other
@@ -305,6 +311,7 @@ runCommand hooks env = \case
       hooks.projectionCatalog
   Topology topologyCommand ->
     pure (maybe (Failed "service topology hook is not mounted") (\document -> Topology.runCommand document topologyCommand) hooks.serviceTopology)
+  Preflight preflightCommand -> Preflight.runCommand env preflightCommand
 
 finishOutcome :: OpsEnv -> OpsOutcome -> IO Exit.ExitCode
 finishOutcome env = \case

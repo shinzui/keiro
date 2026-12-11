@@ -1,7 +1,9 @@
 {-# LANGUAGE BlockArguments #-}
 {-# LANGUAGE DataKinds #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TupleSections #-}
 
 -- | Stored rows that Keiro 0.28.0.0 can no longer construct through its
 -- public API (plan 361, REV-21 F17 to F21). Rows are seeded with raw SQL,
@@ -30,11 +32,14 @@ import Hasql.Decoders qualified as Decoders
 import Hasql.Encoders qualified as Encoders
 import Hasql.Statement (preparable)
 import Keiro.Prelude (liftIO)
+import Keiro.StoredDataPreflight (reportBlocks, runStoredDataPreflight)
+import Keiro.StoredDataPreflight qualified as Preflight
 import Keiro.Test.Postgres (Fixture, withFreshStore)
 import Keiro.Workflow
 import Keiro.Workflow.Awakeable (AwakeableId (..), cancelAwakeable, signalAwakeable)
 import Keiro.Workflow.Child (childCompletionHook)
 import Keiro.Workflow.Gc (WorkflowGcPolicy (..), WorkflowGcSummary (..), gcWorkflowsOnce)
+import Keiro.Workflow.Instance (StoredWorkflow (..), cancelParkedWorkflow, lookupStoredWorkflow)
 import Keiro.Workflow.Resume
 import Keiro.Workflow.Sleep (drainWorkflowSleepTimers)
 import Keiro.Workflow.Types qualified as Identity
@@ -250,6 +255,91 @@ spec fixture = describe "retired stored data" do
           lastError `shouldSatisfy` maybe False ("billing is down" `Text.isInfixOf`)
         fst <$> timerState store 102 `shouldReturn` "fired"
 
+    describe "preflight" do
+      it "reports zero in every category on an empty database" $ \store -> do
+        report <- expectStore store (runStoredDataPreflight 20)
+        map (\finding -> (finding.category, finding.count)) report.findings
+          `shouldBe` map (,0) preflightCategories
+        reportBlocks report `shouldBe` False
+
+      it "reports one row per category and none of their near misses" $ \store -> do
+        sql
+          store
+          """
+          INSERT INTO keiro.keiro_workflows (workflow_id, workflow_name, status, generation) VALUES
+            ('tenant:42', 'orders', 'running', 0),
+            ('inv#A12', 'orders', 'running', 0),
+            ('x#2', 'orders', 'completed', 0),
+            ('x', 'order-fulfillment v2', 'running', 0),
+            ('y', 'order-fulfillment', 'running', 0),
+            ('p1', 'orders', 'running', 0),
+            ('p2', 'orders', 'completed', 0),
+            ('a1', 'orders', 'suspended', 1);
+          INSERT INTO keiro.keiro_timers (timer_id, process_manager_name, correlation_id, fire_at, payload) VALUES
+            ('00000000-0000-4000-8000-000000000101', 'orders', 'p1', now(), '{"kind": "keiro.workflow.sleep", "step": "sleep:a"}'),
+            ('00000000-0000-4000-8000-000000000102', 'orders', 'p1', now(), '{"kind": "keiro.workflow.sleep", "step": "sleep:b", "gen": 0}');
+          INSERT INTO keiro.keiro_workflow_steps (workflow_id, workflow_name, generation, step_name, result) VALUES
+            ('p1', 'orders', 0, 'child:c1:result', '5'),
+            ('p1', 'orders', 0, 'child:c2:result', '{"ok": 5}'),
+            ('p2', 'orders', 0, 'child:c3:result', '5'),
+            ('a1', 'orders', 0, 'awkid:1', to_jsonb('00000000-0000-4000-8000-000000000202'::text));
+          INSERT INTO keiro.keiro_awakeables (awakeable_id, owner_workflow_name, owner_workflow_id, status) VALUES
+            ('00000000-0000-4000-8000-000000000201', 'orders', 'p1', 'pending'),
+            ('00000000-0000-4000-8000-000000000202', 'orders', 'a1', 'pending');
+          INSERT INTO keiro.keiro_projection_rebuild_groups (group_id, slice_fingerprint, status) VALUES
+            ('$legacy-read-model:old_counts', '$legacy-unmanaged', 'live'),
+            ('counts', 'fingerprint', 'live');
+          INSERT INTO keiro.keiro_read_models (name, version, shape_hash, status, rebuild_group_id) VALUES
+            ('old_counts', 1, 'shape', 'live', '$legacy-read-model:old_counts'),
+            ('counts', 1, 'shape', 'live', 'counts')
+          """
+        report <- expectStore store (runStoredDataPreflight 20)
+        map (\finding -> (finding.category, finding.count)) report.findings
+          `shouldBe` map (,1) preflightCategories
+        let samples = Map.fromList [(finding.category, finding.samples) | finding <- report.findings]
+            timerSamples = Map.findWithDefault [] "sleep-timer-without-generation" samples
+        Map.delete "sleep-timer-without-generation" samples
+          `shouldBe` Map.fromList
+            [ ("parked-workflow-identity-active", ["orders tenant:42 (workflow id contains ':')"]),
+              ("parked-workflow-identity-terminal", ["orders x#2 (" <> Text.drop (Text.length "parked: ") (Identity.renderStoredIdentityProblem Identity.StoredIdGenerationSuffix) <> ")"]),
+              ("unconstructible-workflow-name-active", ["order-fulfillment v2"]),
+              ("child-result-without-envelope", ["orders p1 generation 0 child:c1:result"]),
+              ("unrecorded-awakeable", ["00000000-0000-4000-8000-000000000201 owned by orders p1"]),
+              ("unmanaged-read-model-registration", ["old_counts version 1 (live)"])
+            ]
+        timerSamples `shouldSatisfy` \case
+          [sample] -> "orders p1 fire_at=" `Text.isPrefixOf` sample && " (scheduled)" `Text.isSuffixOf` sample
+          _ -> False
+        reportBlocks report `shouldBe` True
+
+    describe "operator cancellation" do
+      it "cancels a parked child of a valid parent and wakes the parent with the cancelled sentinel" $ \store -> do
+        sql
+          store
+          """
+          INSERT INTO keiro.keiro_workflows (workflow_id, workflow_name, status) VALUES ('p1', 'orders', 'suspended'), ('tenant:7', 'childwf', 'running');
+          INSERT INTO keiro.keiro_workflow_children (child_id, child_name, parent_id, parent_name, await_step, status) VALUES
+            ('tenant:7', 'childwf', 'p1', 'orders', 'child:tenant:7:result', 'running');
+          INSERT INTO keiro.keiro_timers (timer_id, process_manager_name, correlation_id, fire_at, payload) VALUES
+            ('00000000-0000-4000-8000-000000000101', 'childwf', 'tenant:7', now() + interval '1 hour', '{"kind": "keiro.workflow.sleep", "step": "sleep:a", "gen": 0}');
+          INSERT INTO keiro.keiro_awakeables (awakeable_id, owner_workflow_name, owner_workflow_id, status) VALUES
+            ('00000000-0000-4000-8000-000000000001', 'childwf', 'tenant:7', 'pending')
+          """
+        Just stored <- expectStore store (lookupStoredWorkflow "childwf" "tenant:7")
+        stored.identityProblem `shouldBe` Just Identity.StoredIdContainsColon
+        expectStore store (cancelParkedWorkflow stored) `shouldReturn` WorkflowCancelRecorded
+        rowState store "childwf" "tenant:7" >>= \(status, lastError) -> do
+          status `shouldBe` "cancelled"
+          lastError `shouldBe` Just "cancelled by operator; parked: workflow id contains ':'"
+        count store "SELECT count(*) FROM keiro.keiro_workflows WHERE workflow_id = 'tenant:7' AND completed_at IS NOT NULL" `shouldReturn` 1
+        count store "SELECT count(*) FROM keiro.keiro_workflow_steps WHERE workflow_id = 'tenant:7' AND step_name = '__workflow_cancelled__'" `shouldReturn` 1
+        fst <$> timerState store 101 `shouldReturn` "cancelled"
+        count store "SELECT count(*) FROM keiro.keiro_awakeables WHERE status = 'cancelled'" `shouldReturn` 1
+        count store "SELECT count(*) FROM keiro.keiro_workflow_children WHERE status = 'cancelled'" `shouldReturn` 1
+        count store "SELECT count(*) FROM keiro.keiro_workflow_steps WHERE workflow_id = 'p1' AND step_name = 'child:tenant:7:result' AND result = '{\"cancelled\": true}'::jsonb" `shouldReturn` 1
+        count store "SELECT count(*) FROM kiroku.streams WHERE stream_name = 'wf:childwf-tenant:7'" `shouldReturn` 0
+        expectStore store (cancelParkedWorkflow stored) `shouldReturn` WorkflowAlreadyTerminal WfCancelled
+
 notParked :: [(Text, Text)]
 notParked = [("orders", "42"), ("order-fulfillment v2", "x"), ("orders", "inv#A12"), ("orders", "x#0a")]
 
@@ -260,6 +350,17 @@ parkedRows =
     ("orders", "x#2", Identity.StoredIdGenerationSuffix),
     ("orders", "", Identity.StoredIdEmpty),
     ("", "x", Identity.StoredNameEmpty)
+  ]
+
+preflightCategories :: [Text]
+preflightCategories =
+  [ "parked-workflow-identity-active",
+    "parked-workflow-identity-terminal",
+    "unconstructible-workflow-name-active",
+    "sleep-timer-without-generation",
+    "child-result-without-envelope",
+    "unrecorded-awakeable",
+    "unmanaged-read-model-registration"
   ]
 
 quietOptions :: WorkflowResumeOptions
