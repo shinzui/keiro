@@ -83,6 +83,16 @@ keeps exiting 0 and prints one notice saying the code is retired.
 
 ## Surprises & Discoveries
 
+- From plan 364 M4 (2026-12-11): `RmStrongInlineOnly` is unreachable. Its only emitter,
+  `projectionSafety` in `keiro-dsl/src/Keiro/Dsl/Validate.hs`, requires
+  `ProjectionSpec.consistency == Just Strong`, and `pProjection` in
+  `keiro-dsl/src/Keiro/Dsl/Parser/Aggregate.hs` refuses the `consistency` keyword first,
+  with a message that still says "Language 5 aggregate projections do not declare
+  consistency". Plan 364 added no fixture for the code. Its hspec case "refuses consistency
+  on an aggregate projection" matches the message from "aggregate projections" on, so it
+  survives rewording the "Language 5" prefix. Delete that case if this plan removes the
+  parser branch.
+
 Found while drafting, by reading the code at commit `43edc0f6` and running the 0.28.0.0
 binary. Each differs from, or sharpens, a statement in REV-21
 (`docs/reviews/keiro-0-22-to-0-28-candidate-review.md`).

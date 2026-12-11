@@ -4394,6 +4394,10 @@ main = hspec $ do
           (.text) comparisonModule `shouldSatisfy` T.isInfixOf "Generated.StructuralConformance.ArtifactCatalog.Codec qualified as GeneratedCodec"
           (.text) comparisonModule `shouldSatisfy` T.isInfixOf "branchSchema = BranchRecord"
           map (.path) ordinary `shouldNotContain` [(.path) comparisonModule]
+          -- The aggregates suite compiles and runs this module; it must be the
+          -- emitter's current output byte for byte.
+          committed <- readTestText ("test/conformance-aggregates-language6/structural/" <> (.path) comparisonModule)
+          committed `shouldBe` (.text) comparisonModule
     it "refuses opaque selections rather than upgrading their claim" $ do
       spec <- specOf "test/fixtures/structural-conformance-language6.keiro"
       codecComparisonModule (defaultContext (spec.context)) (stableCheckedService spec) "VendorGeometry"
@@ -8823,6 +8827,19 @@ main = hspec $ do
     it "rejects a wait backed only by an inline projection" $ do
       errorCodesOf "test/fixtures/readmodel-strong-inline.keiro"
         `shouldReturn` [CatalogQueryWaitWithoutCompatibleCursor]
+    it "warns when an aggregate projection has no read model node" $ do
+      diagnostics <- diagnosticsOf "test/fixtures/projection-without-readmodel.keiro"
+      [(.code) d | d <- diagnostics, (.severity) d == Warning] `shouldBe` [RmProjectionWithoutNode]
+      [(.code) d | d <- diagnostics, (.severity) d == Error] `shouldBe` []
+    it "refuses consistency on an aggregate projection" $ do
+      source <- readTestText "test/fixtures/projection-without-readmodel.keiro"
+      let withConsistency = T.replace "projection things key=thingId" "projection things consistency = Strong key=thingId" source
+      withConsistency `shouldNotBe` source
+      case parseSource "<projection-consistency>" withConsistency of
+        Right _ -> expectationFailure "a projection declaring consistency was accepted"
+        Left failure ->
+          renderParseFailure failure
+            `shouldSatisfy` T.isInfixOf "aggregate projections do not declare consistency; put `freshness` on the referenced readmodel"
     it "resolves query read models and validates query consistency" $ do
       codes <- errorCodesOf "test/fixtures/readmodel-query-unresolved.keiro"
       codes `shouldContain` [QueryUnresolvedReadModel, QueryConsistencyInvalid]
@@ -10262,6 +10279,13 @@ main = hspec $ do
       [(.code) k | Breaking k <- cs] `shouldContain` [WqGroupKeyChanged]
       [(.detail) k | Breaking k <- cs, (.code) k == WqGroupKeyChanged]
         `shouldSatisfy` any (T.isInfixOf "re-partitioned")
+    it "classifies a removed process as breaking for each input field" $ do
+      changes <- diffFixtures "test/fixtures/process-reactions-minimal.keiro" "test/fixtures/process-reactions-removed.keiro"
+      let breaking = [kind | Breaking kind <- changes]
+      [(kind.facet, kind.subject) | kind <- breaking, kind.code == ProcessInputChanged]
+        `shouldBe` [("input-field", "incidentId")]
+      [kind.subject | kind <- breaking, kind.code == DerivedIdentityChanged]
+        `shouldBe` ["IncidentReaction"]
     it "requires a reaction version bump for a changed process input type" $ do
       cs <- diffFixtures "test/fixtures/hospital-surge.keiro" "test/fixtures/hospital-surge-inputtype.keiro"
       [(.code) k | Breaking k <- cs] `shouldContain` [ProcessReactionFingerprintChangedWithoutVersionBump]

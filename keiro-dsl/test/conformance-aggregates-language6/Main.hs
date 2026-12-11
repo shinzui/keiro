@@ -2,6 +2,7 @@ module Main (main) where
 
 import AggregateScalarsProof qualified
 import BehaviorOwnershipProof qualified
+import Conformance.Structural.CodecCompareProof qualified as CodecCompareProof
 import ImportPlanningProof qualified
 import NominalScalarsProof qualified
 import ReservationEvolutionProof qualified
@@ -31,4 +32,5 @@ runAllProofs = do
   ImportPlanningProof.runProof
   NominalScalarsProof.runProof
   StructuralCodecProof.runProof
+  CodecCompareProof.runProof
   ReservationEvolutionProof.runProof

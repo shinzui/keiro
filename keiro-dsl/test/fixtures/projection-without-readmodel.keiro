@@ -1,0 +1,22 @@
+language keiro-dsl 6
+context projection-without-readmodel
+
+id ThingId prefix=thg
+
+# An aggregate projection with a total status map and no readmodel node:
+# valid, but warned about (RmProjectionWithoutNode), because registration,
+# schema identity, consistency and rebuild helpers need the readmodel node.
+aggregate Thing
+  regs
+    thingId ThingId = placeholder
+  states Missing Present!
+
+  command CreateThing { thingId }
+
+  event ThingCreated { thingId }
+
+  Missing -- CreateThing --> emit ThingCreated ; goto Present
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
+  projection things key=thingId
+    status-map { ThingCreated=>present }

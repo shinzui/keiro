@@ -9,6 +9,10 @@ workspace keiro-dsl/test/fixtures/workspace-nominals/service.keiro-workspace kei
 workspace keiro-dsl/test/conformance-service-package/service.keiro-workspace keiro-dsl/test/conformance-service-package/runtime/src
 workspace keiro-dsl/test/fixtures/checked-mapping-replay-workspace/service.keiro-workspace keiro-dsl/test/conformance-checked-mapping-replay
 
+# The codec comparison module is regenerated with its structural corpus and
+# compiled by Conformance.Structural.CodecCompareProof (plan 364 M4).
+extra-args keiro-dsl/test/conformance-aggregates-language6/structural --codec-comparison ArtifactInfo --comparison-out keiro-dsl/test/conformance-aggregates-language6/structural/Generated/StructuralConformance/Structural/CodecCompare/ArtifactInfo.hs
+
 # Compile the current starter for each distinct public skeleton.
 skeleton aggregate Skel6Aggregate keiro-dsl/test/conformance-skeletons-language6/aggregate
 skeleton contract Skel6Contract keiro-dsl/test/conformance-skeletons-language6/contract

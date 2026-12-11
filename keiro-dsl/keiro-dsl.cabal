@@ -1749,6 +1749,7 @@ test-suite keiro-dsl-conformance-aggregates-language6
     BehaviorComplete.Journey.Holes
     BehaviorOwnershipProof
     Conformance.Structural.Bindings
+    Conformance.Structural.CodecCompareProof
     Conformance.Structural.Domain
     Generated.AggregateScalarExpressions.BehaviorSourceMap
     Generated.AggregateScalarExpressions.Inspection
@@ -1838,6 +1839,7 @@ test-suite keiro-dsl-conformance-aggregates-language6
     Generated.StructuralConformance.BehaviorSourceMap
     Generated.StructuralConformance.Inspection
     Generated.StructuralConformance.ReplayAudit
+    Generated.StructuralConformance.Structural.CodecCompare.ArtifactInfo
     Generated.StructuralConformance.Structural.Shape.ArtifactInfo
     Generated.StructuralConformance.Structural.Shape.ArtifactKind
     Generated.StructuralConformance.Structural.Shape.ArtifactLocation
