@@ -101,6 +101,15 @@ corpus-regen:
 conformance-corpus-policy:
     scripts/check-conformance-corpus.sh
 
+# Every removed exposed module or export, and every changed exported signature,
+# since the last release tag must be named in the open changelog section; the
+# changelogs keep their four headings and published sections stay unedited.
+# Reads files only (one git cat-file process); joins release-static in plan 364 M8.
+[group('meta')]
+changelog-exports *args:
+    python3 scripts/check-changelog-exports.py {{args}}
+    python3 -m unittest discover -s scripts/tests -p test_changelog_exports.py
+
 [group('meta')]
 compatibility-retirement-policy:
     python3 scripts/check-compatibility-retirement.py docs/maintenance/pre-1.0-compatibility-retirement.json

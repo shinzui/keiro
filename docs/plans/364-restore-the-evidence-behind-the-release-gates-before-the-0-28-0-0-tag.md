@@ -79,7 +79,9 @@ nothing.
   superseded, and `docs/corpus/keiro-dsl-corpus.md` is checked mechanically.
 - [ ] M4. `scaffold --codec-comparison` output is compiled and run by a suite, and
   `RmProjectionWithoutNode` and `ProcessInputChanged` each have a test.
-- [ ] M5. `just changelog-exports` exists with unit tests and reports today's known gaps.
+- [x] M5. `just changelog-exports` exists with unit tests and reports today's known gaps.
+  Completed 2026-12-11: 14 unit cases; 104 failures against `keiro-0.27.0.0`, handed to
+  plan 363; 2.5 s on the recording machine.
 - [ ] M6. The rerun and commit-binding policy is enforced by `scripts/release_workflow.py`
   and written into the release skill, `REGRESSION.md`, the evidence README and ADR-58.
 - [ ] M7. The `retained-sent` guard exists, its baseline is recorded from five samples, and
@@ -242,6 +244,14 @@ Found in the second review round on 2026-12-09, by reading the tree at `7d410f36
 
 ## Decision Log
 
+- Decision (M5, 2026-12-11): a wildcard export narrowed (`T (..)` to `T` or to a list) is
+  a removal and must be named under Breaking Changes, like a removed constructor.
+  Rationale: the narrowing removes constructors or fields from the public API, which
+  breaks callers exactly as removing the names would.
+- Decision (M5): modules named in `reexported-modules` count as exposed modules, with no
+  export comparison. Rationale: a package that stops re-exporting a module breaks its
+  importers just as removing one does; the export list belongs to the other package.
+
 - Decision: Restore the Codd preflight, import and recovery cases into the default
   `keiro-migrations-test` suite and keep the import path in 0.28.0.0. Owner may overturn.
   Rationale: `keiro-migrate import-codd-history`, `preflightFreshLedgerOverCodd` and
@@ -360,6 +370,15 @@ recovery (one) and the legacy payload-byte case are back in `keiro-migrations-te
 `validateHistoryMappingTargets` asserted in the plan-shape case. The rule in
 `keiro-migrations/app/Main.hs` that `--allow-fresh-ledger-over-codd` applies only to `up`
 needs the executable and remains untested.
+
+M5 (2026-12-11). `scripts/check-changelog-exports.py` reads the tag's files through one
+`git cat-file --batch` process and finishes in 2.5 s (Apple M5 Ultra; the budget is ten
+seconds). Against `keiro-0.27.0.0` it reports 104 failures, recorded in plan 363's
+Surprises: 99 removed or changed exports not named, four Unreleased sections with entries
+before the first heading, and one IR-71 bullet added to the published `## 0.27.0.0`
+section of `keiro/CHANGELOG.md`. No exposed module lacks an export list, so the allowlist
+is empty. The recipe is not yet in `release-static`; M8 adds it once plan 363 has made it
+pass.
 
 Summarize outcomes, gaps, and lessons learned at major milestones or at completion.
 Compare the result against the original purpose. Before marking the plan complete,

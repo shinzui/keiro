@@ -80,6 +80,17 @@ language with a checked example, instead of indexing what Language 6 added to La
 
 ## Surprises & Discoveries
 
+- From plan 364 M5 (2026-12-11): `just changelog-exports` (`scripts/check-changelog-exports.py`)
+  now exists and is this plan's acceptance for M3. Run against `keiro-0.27.0.0` it reports
+  104 failures: 99 removed or changed exports not named in an open section, across `keiro`,
+  `keiro-test-support` and `keiro-dsl`; four package changelogs (`keiro`, `keiro-migrations`,
+  `keiro-ops`, `keiro-ops-http`) with entries before the first `###` heading in Unreleased;
+  and one edit to a published section: an IR-71 bullet ("Ordered outbox groups enqueued in
+  one transaction now reach a serial publisher in enqueue order across claim batches") was
+  added under `## 0.27.0.0` of `keiro/CHANGELOG.md` after the tag. That entry belongs in
+  Unreleased. The 143 "wildcards not expanded" lines it prints are types re-exported from
+  another module, checked against the sources; they do not fail.
+
 Found while drafting, by running the `keiro-dsl` 0.28.0.0 binary built from `43edc0f6` and
 by `git diff keiro-0.27.0.0..HEAD`. None reverses a REV-21 finding; each changes the work.
 
