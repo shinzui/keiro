@@ -44,8 +44,49 @@ class CompatibilityRetirementTest(unittest.TestCase):
         }
         row["evidence"] = {"result": "pass", "revision": "baseline", "command": "example"}
         errors = self.errors()
-        self.assertIn(f"replacement assertion missing: {key}", errors)
+        self.assertIn(f"replacement assertion is not a test label: {key} (a nonexistent example)", errors)
         self.assertTrue(any("replacement source does not select Language 6" in error for error in errors))
+
+    def mapping_for(self, test):
+        # Keys are looked up by test path: the checker refuses retired component
+        # names written in scripts/.
+        return next(
+            key for key, row in self.manifest["coverageMappings"].items()
+            if row["replacement"].get("test") == test
+        )
+
+    def replace_anchors(self, key, test, anchors):
+        replacement = self.manifest["coverageMappings"][key]["replacement"]
+        replacement["test"] = test
+        replacement["assertion"] = anchors[0]
+        replacement["additionalAssertions"] = anchors[1:]
+        return [error for error in self.errors() if f": {key} " in error]
+
+    def test_an_identifier_anchor_is_refused(self):
+        key = self.mapping_for("keiro-dsl/test/conformance-aggregates-language6/import-planning/ImportPlanningProof.hs")
+        errors = self.replace_anchors(key, "keiro-dsl/test/conformance-aggregates-language6/import-planning/ImportPlanningProof.hs", ["harnessAssertions"])
+        self.assertEqual(errors, [f"replacement assertion is not a test label: {key} (harnessAssertions)"])
+
+    def test_a_label_fragment_is_refused(self):
+        key = self.mapping_for("keiro-dsl/test/conformance-keyword-segments/KeywordSegments/ReservationWorkProof.hs")
+        errors = self.replace_anchors(key, "keiro-dsl/test/conformance-keyword-segments/KeywordSegments/ReservationWorkProof.hs", ["derived and live queue names agree for"])
+        self.assertEqual(errors, [f"replacement assertion is not a test label: {key} (derived and live queue names agree for)"])
+
+    def test_a_file_outside_every_verified_suite_is_refused(self):
+        # The benchmark program is compiled by no test suite that _verify runs.
+        key = self.mapping_for("keiro-dsl/test/conformance-router-language6/Main.hs")
+        errors = self.replace_anchors(key, "keiro/bench/Main.hs", ["workflow"])
+        self.assertIn(f"replacement test is not run by verify: {key} (keiro/bench/Main.hs)", errors)
+
+    def test_a_whole_label_and_a_rendered_concatenation_pass(self):
+        self.assertEqual(
+            self.replace_anchors(
+                self.mapping_for("keiro-dsl/test/conformance-mapped-register-construction/Generated/MappedRegisterConstruction/Lifecycle/Harness.hs"),
+                "keiro-dsl/test/conformance-mapped-register-construction/Generated/MappedRegisterConstruction/Lifecycle/Harness.hs",
+                ["golden round-trip: Created", "forward/replay equality: Create from LifecycleEmpty -- register automatic"],
+            ),
+            [],
+        )
 
     def test_numeric_predecessor_cannot_be_classified_as_a_header_template(self):
         path = "keiro-dsl/test/Main.hs"

@@ -71,9 +71,10 @@ nothing.
 - [x] M1. The Codd preflight, history import and poisoned-ledger recovery cases run in
   `keiro-migrations-test` and pass. Completed 2026-12-11: ten cases restored, 45 examples,
   0 failures.
-- [ ] M2. The retirement check accepts only named tests in run components; the manifest's
+- [x] M2. The retirement check accepts only named tests in run components; the manifest's
   21 failing mappings are repaired; the conformance baseline no longer lists Languages 4
-  and 5 or the word "candidate".
+  and 5 or the word "candidate". Completed 2026-12-11: the strict rule refuses exactly
+  the 21 predicted mappings on the old manifest and passes the repaired one; 11 unit cases.
 - [ ] M3. Fifteen unrun shell proofs run under `just verify`, two are deleted as
   superseded, and `docs/corpus/keiro-dsl-corpus.md` is checked mechanically.
 - [ ] M4. `scaffold --codec-comparison` output is compiled and run by a suite, and
@@ -91,6 +92,22 @@ nothing.
 
 
 ## Surprises & Discoveries
+
+- M2 (2026-12-11): `harnessAssertions` is a generated list whose labels live in each
+  aggregate's `Harness.hs`, not in the proof a mapping names, so a mapping cannot cite them
+  by label. Each proof that relies on it now prints one labelled check that the harness is
+  non-empty and passes (and the import-planning proof requires the colliding types' laws,
+  codec round-trip and transition by name). Labels built by comprehension (the contract
+  TypeID checks, the queue-name agreement, the router event counts) gained one whole
+  label each. `_generatedContractAgrees` is a compile-time witness with no run-time value;
+  it was dropped as an anchor and named in that mapping's disposition instead.
+- M2: the repaired mappings' evidence names commit `f4e6b6b7`, the commit that added the
+  labels, with the command that runs the mapping's own suite. Two mappings whose earlier
+  evidence was a falsification script keep it: `behavior` runs the source-anchor and
+  behavior-complete mutation scripts after its suite, and `keiro-dsl-conformance-replay`
+  runs `mapped-register-construction-mutation-test.sh`; all three pass at `f4e6b6b7`.
+- M2: the checker scans `scripts/` for retired component names, so the new unit cases look
+  mapping keys up by test path rather than spelling them.
 
 - M1 (2026-12-11): the plan's expected counts were written for 34 Keiro migrations; plan 365
   added `0035` first. The restored cases therefore expect `replicate 19 AppliedNow` after

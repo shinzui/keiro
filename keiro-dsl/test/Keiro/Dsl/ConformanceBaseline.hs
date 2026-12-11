@@ -4,6 +4,7 @@ import Control.Monad (filterM, forM, forM_, unless)
 import Data.Aeson (FromJSON (..), withObject, (.!=), (.:), (.:?))
 import Data.Aeson qualified as Aeson
 import Data.List (isSuffixOf, nub, sort, (\\))
+import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (listToMaybe, mapMaybe)
@@ -24,6 +25,7 @@ import Keiro.Dsl.LanguageVersion
     languageVersion,
     languageVersionNumber,
     lookupLanguageDefinition,
+    supportedLanguageVersions,
   )
 import Keiro.Dsl.Parser (parseSource, parseSourceDocument)
 import Keiro.Dsl.RuntimePackage (RuntimePackageName (..))
@@ -160,6 +162,9 @@ conformanceBaselineSpec = describe "conformance baseline" $ do
       `shouldBe` languageVersionNumber currentAuthoringLanguageVersion
     paths <- fixturePaths
     observations <- forM paths $ \path -> (path,) <$> observeSource path
+    -- A language the registry no longer executes must not stay listed as primary.
+    sort ((.baselinePrimaryLanguageVersions) baseline)
+      `shouldBe` sort (map languageVersionNumber (NE.toList supportedLanguageVersions))
     (.baselinePrimaryLanguageVersions) baseline `shouldContain` [languageVersionNumber currentStableLanguageVersion]
     (.baselinePrimaryLanguageVersions) baseline `shouldContain` [languageVersionNumber currentAuthoringLanguageVersion]
     let primaryVersions = (.baselinePrimaryLanguageVersions) baseline

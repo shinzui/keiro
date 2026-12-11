@@ -1466,9 +1466,11 @@
       "replacement": {
         "kind": "language-6",
         "test": "keiro-dsl/test/conformance-aggregates-language6/behavior-complete/BehaviorOwnershipProof.hs",
-        "assertion": "behaviorConformancePassedWith",
+        "assertion": "behavior-complete report has no pending, missing, duplicate, stale or failed obligation",
         "additionalAssertions": [
-          "behaviorCoverageReport"
+          "behavior-complete reconciles 19 filled obligations, 17 verified and 2 unverified",
+          "behavior-complete strict mode refuses its unverified witnesses",
+          "behavior-complete text report states its filled, verified and unverified counts"
         ],
         "sources": [
           "keiro-dsl/test/fixtures/behavior-complete-language6.keiro"
@@ -1477,8 +1479,8 @@
       },
       "evidence": {
         "result": "pass",
-        "revision": "d4a87494098c8c56919b9ddddd0f40270bf4c113",
-        "command": "nix develop -c bash keiro-dsl/test/source-anchor-mutation-test.sh && nix develop -c bash keiro-dsl/test/behavior-complete-mutation-test.sh"
+        "revision": "f4e6b6b7",
+        "command": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-aggregates-language6 --test-show-details=direct && nix develop -c bash keiro-dsl/test/source-anchor-mutation-test.sh && nix develop -c bash keiro-dsl/test/behavior-complete-mutation-test.sh"
       },
       "assertionDisposition": "The current fixture preserves known behavior ownership, required rejection, forward/replay attribution and stable witness keys. Its strict report exposes the unverified witnesses. The current mutations verify exact source movement, preservation of filled Holes, and named wrong witness, selector, replay, and defining-edge failures."
     },
@@ -1488,10 +1490,12 @@
       "replacement": {
         "kind": "language-6",
         "test": "keiro-dsl/test/conformance-skeletons-language6/Main.hs",
-        "assertion": "harnessAssertions",
+        "assertion": "aggregate skeleton harness has assertions and every one passes",
         "additionalAssertions": [
-          "workflowFacts.body",
-          "Language 6 skeletons compile"
+          "workflow skeleton emits workflow facts",
+          "fragment skeleton awaits exactly review-decision",
+          "read-model skeleton qualifies its table in the service schema",
+          "Language 6 skeletons compile and expose aggregate, workflow, fragment and read-model evidence"
         ],
         "sources": [],
         "compiledComponent": "keiro-dsl-conformance-skeletons-language6"
@@ -1499,8 +1503,8 @@
       "assertionDisposition": "The separate compiled-skeleton mapping already covers every emitted Language 6 starter. The CLI smoke proof checks all public starter names, aliases, and repeated Hole preservation.",
       "evidence": {
         "result": "pass",
-        "revision": "2598fbd977e139e23b62f0abf559f179a5eeb007",
-        "command": "nix develop -c bash keiro-dsl/test/compatibility-retirement-test.sh deprecation",
+        "revision": "f4e6b6b7",
+        "command": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-skeletons-language6 --test-show-details=direct",
         "compiledProof": "keiro-dsl-conformance-skeletons-language6"
       }
     },
@@ -1604,17 +1608,15 @@
         "additionalAssertions": [
           "current single-file scaffold keeps the Language 6 ledger and Hole bytes",
           "obsolete context ledger refusal preserves generated and hand-owned files",
-          "obsolete workspace ledger refusal preserves generated and hand-owned files",
-          "naming-edition idiomatic-v2",
-          "semantic-contract {\"languageSupport\":\"stable\",\"languageVersion\":6,"
+          "obsolete workspace ledger refusal preserves generated and hand-owned files"
         ],
         "sources": ["keiro-dsl/test/fixtures/process-reactions-minimal.keiro"]
       },
       "assertionDisposition": "Scaffold and regenerate current single-file and workspace sources. Both paths preserve the exact ledger and hand-owned Hole bytes, record current provenance, and refuse absent language and semantic rows without writing. Workspace adoption accepts current context history and refuses a historical record name before modifying output.",
       "evidence": {
         "result": "pass",
-        "revision": "73552a3927304cef6b8901c8d97b47343013e4b9",
-        "command": "nix develop -c bash keiro-dsl/test/compatibility-retirement-test.sh deprecation"
+        "revision": "f4e6b6b7",
+        "command": "nix develop -c bash keiro-dsl/test/compatibility-retirement-test.sh removal"
       }
     },
     "conformance-ledger": {
@@ -1674,7 +1676,7 @@
         "test": "keiro-dsl/test/conformance-aggregates-language6/v2/ReservationEvolutionProof.hs",
         "assertion": "Language 6 reservation writes the current v2 event bytes",
         "additionalAssertions": [
-          "harnessAssertions",
+          "Reservation generated harness has assertions and every one passes",
           "Language 6 reservation decodes the current event",
           "Language 6 reservation rejects unknown event types"
         ],
@@ -1687,8 +1689,8 @@
       "oldAssertionLabels": [],
       "evidence": {
         "result": "pass",
-        "revision": "d3c9bcd515b0e7bec4aadcc79b64128f14e89183",
-        "command": "nix develop -c cabal test keiro-dsl-conformance-aggregates-language6 keiro-dsl-conformance-projections-language6 --enable-tests --test-show-details=direct"
+        "revision": "f4e6b6b7",
+        "command": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-aggregates-language6 --test-show-details=direct"
       },
       "assertionDisposition": "The shared Reservation fixture tests generated guard and replay behavior with the current v2 writer, including the new triageNote field. The dedicated published v1 writer is retired at R. The declared v1 upcast of the evolved aggregate remains tested."
     },
@@ -1709,7 +1711,7 @@
           "event codec preserves picosecond Time and positive Natural",
           "snapshot codec preserves initial Time and Natural zero",
           "unknown event types name the value and expected set",
-          "harnessAssertions"
+          "ScalarLedger generated harness has assertions and every one passes"
         ],
         "sources": [
           "keiro-dsl/test/fixtures/aggregate-scalars-language6.keiro"
@@ -1731,8 +1733,8 @@
       ],
       "evidence": {
         "result": "pass",
-        "revision": "d3c9bcd515b0e7bec4aadcc79b64128f14e89183",
-        "command": "nix develop -c cabal test keiro-dsl-conformance-aggregates-language6 keiro-dsl-conformance-projections-language6 --enable-tests --test-show-details=direct"
+        "revision": "f4e6b6b7",
+        "command": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-aggregates-language6 --test-show-details=direct"
       },
       "assertionDisposition": "All named scalar JSON, transition, replay, snapshot and symbolic assertions run in Language 6."
     },
@@ -1758,7 +1760,7 @@
           "one-way generated projection and opaque Hole remain unverified",
           "one-way projected scalar paths remain conservatively unverified",
           "same-declaration nominal guards take both concrete branches",
-          "harnessAssertions"
+          "ScalarAccount generated harness has assertions and every one passes"
         ],
         "sources": [
           "keiro-dsl/test/fixtures/aggregate-scalar-expressions-v2-language6.keiro"
@@ -1785,8 +1787,8 @@
       ],
       "evidence": {
         "result": "pass",
-        "revision": "d3c9bcd515b0e7bec4aadcc79b64128f14e89183",
-        "command": "nix develop -c cabal test keiro-dsl-conformance-aggregates-language6 keiro-dsl-conformance-projections-language6 --enable-tests --test-show-details=direct"
+        "revision": "f4e6b6b7",
+        "command": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-aggregates-language6 --test-show-details=direct"
       },
       "assertionDisposition": "All named assertions run with current generated expressions and filled Holes. The proof checks the oracle, Keiki evaluation, Z3, encoded replay and fold-bound snapshots."
     },
@@ -1796,10 +1798,11 @@
       "replacement": {
         "kind": "language-6",
         "test": "keiro-dsl/test/conformance-aggregates-language6/behavior-complete/BehaviorOwnershipProof.hs",
-        "assertion": "behaviorConformancePassedWith",
+        "assertion": "behavior-complete report has no pending, missing, duplicate, stale or failed obligation",
         "additionalAssertions": [
-          "behaviorCoverageReport",
-          "renderBehaviorConformanceText"
+          "behavior-complete reconciles 19 filled obligations, 17 verified and 2 unverified",
+          "behavior-complete strict mode refuses its unverified witnesses",
+          "behavior-complete text report states its filled, verified and unverified counts"
         ],
         "sources": [
           "keiro-dsl/test/fixtures/behavior-complete-language6.keiro"
@@ -1810,8 +1813,8 @@
       "oldAssertionLabels": [],
       "evidence": {
         "result": "pass",
-        "revision": "d3c9bcd515b0e7bec4aadcc79b64128f14e89183",
-        "command": "nix develop -c cabal test keiro-dsl-conformance-aggregates-language6 keiro-dsl-conformance-projections-language6 --enable-tests --test-show-details=direct"
+        "revision": "f4e6b6b7",
+        "command": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-aggregates-language6 --test-show-details=direct"
       },
       "assertionDisposition": "The generated contract reconciles 19 filled live and replay obligations, including 17 verified results and two explicitly unverified proofs. JSON and strict-mode entry points remain available through the current driver."
     },
@@ -1840,8 +1843,8 @@
       "assertionDisposition": "Keep the strict generated witness verdict and exact silent decision checks. The current delegated intake also proves the live effects of each decision. The retargeted mutation checks typed reasons, decision kind, and static refusals.",
       "evidence": {
         "result": "pass",
-        "revision": "2598fbd977e139e23b62f0abf559f179a5eeb007",
-        "command": "nix develop -c cabal test keiro-dsl:keiro-dsl-conformance-router-language6 keiro-dsl:keiro-dsl-conformance-declarative-router keiro-dsl:keiro-dsl-conformance-intake-delegated-noop keiro-dsl:keiro-dsl-conformance-domain-outcomes keiro-dsl:keiro-dsl-conformance-keyword-segments keiro-dsl:keiro-dsl-conformance-bare-containers keiro-dsl:keiro-dsl-conformance-id-admission-domains --keep-going --enable-tests --test-show-details=direct",
+        "revision": "f4e6b6b7",
+        "command": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-intake-delegated-noop --test-show-details=direct",
         "mutationCommand": "nix develop -c bash keiro-dsl/test/domain-command-outcome-mutation-test.sh"
       }
     },
@@ -1851,9 +1854,11 @@
       "replacement": {
         "kind": "language-6",
         "test": "keiro-dsl/test/conformance-aggregates-language6/import-planning/ImportPlanningProof.hs",
-        "assertion": "harnessAssertions",
+        "assertion": "CollisionLedger generated harness has assertions and every one passes",
         "additionalAssertions": [
-          "all snd harnessAssertions"
+          "the domain, representation and projection laws run for OrderStatus, InvoiceStatus and LocalCollision",
+          "RecordedValues with both imported Status types round-trips through the generated codec",
+          "the Record transition carrying every colliding type is accepted"
         ],
         "sources": [
           "keiro-dsl/test/fixtures/import-planning-collisions-language6.keiro"
@@ -1864,8 +1869,8 @@
       "oldAssertionLabels": [],
       "evidence": {
         "result": "pass",
-        "revision": "d3c9bcd515b0e7bec4aadcc79b64128f14e89183",
-        "command": "nix develop -c cabal test keiro-dsl-conformance-aggregates-language6 keiro-dsl-conformance-projections-language6 --enable-tests --test-show-details=direct"
+        "revision": "f4e6b6b7",
+        "command": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-aggregates-language6 --test-show-details=direct"
       },
       "assertionDisposition": "Same-named imported consumer types, local collisions, deterministic aliases and repeated references compile together. The current harness runs their nominal, structural, codec, and replay cases."
     },
@@ -1897,7 +1902,7 @@
           "unknown enum rejection",
           "validated ID and finite enum projections are exact symbolically",
           "wrong-prefix ID rejection",
-          "harnessAssertions"
+          "NominalLedger generated harness has assertions and every one passes"
         ],
         "sources": [
           "keiro-dsl/test/fixtures/nominal-scalars-language6.keiro"
@@ -1930,8 +1935,8 @@
       ],
       "evidence": {
         "result": "pass",
-        "revision": "d3c9bcd515b0e7bec4aadcc79b64128f14e89183",
-        "command": "nix develop -c cabal test keiro-dsl-conformance-aggregates-language6 keiro-dsl-conformance-projections-language6 --enable-tests --test-show-details=direct"
+        "revision": "f4e6b6b7",
+        "command": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-aggregates-language6 --test-show-details=direct"
       },
       "assertionDisposition": "Current mapped nominal codecs cover canonical bytes, prefix and malformed errors, finite enum shape, scalar witness agreement and replay, including its fault injections."
     },
@@ -1947,8 +1952,8 @@
           "mapped union failure points at the tag and names every arm",
           "nested mapped failure retains the complete field path",
           "projection key sharing: conformance.structural.ArtifactInfo.v1/artifact_key",
-          "harnessAssertions",
-          "proveTopologyMachines"
+          "ArtifactCatalog generated harness has assertions and every one passes",
+          "ArtifactCatalog exported topology machine matches keiki"
         ],
         "sources": [
           "keiro-dsl/test/fixtures/structural-conformance-language6.keiro"
@@ -1965,8 +1970,8 @@
       ],
       "evidence": {
         "result": "pass",
-        "revision": "d3c9bcd515b0e7bec4aadcc79b64128f14e89183",
-        "command": "nix develop -c cabal test keiro-dsl-conformance-aggregates-language6 keiro-dsl-conformance-projections-language6 --enable-tests --test-show-details=direct"
+        "revision": "f4e6b6b7",
+        "command": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-aggregates-language6 --test-show-details=direct"
       },
       "assertionDisposition": "Current structural shape and opacity, decoder field/arm attribution, symbolic projection keys, topology and exact event bytes are all covered."
     },
@@ -2017,8 +2022,7 @@
         "additionalAssertions": [
           "generated ReadModel carries the typed query",
           "read-model runtime facts",
-          "_generatedContractAgrees",
-          "structuralConformanceAssertions"
+          "mapped structural binding and projection assertions exist and all pass"
         ],
         "sources": [
           "keiro-dsl/test/fixtures/mapped-readmodel-language6.keiro"
@@ -2033,10 +2037,10 @@
       ],
       "evidence": {
         "result": "pass",
-        "revision": "d3c9bcd515b0e7bec4aadcc79b64128f14e89183",
-        "command": "nix develop -c cabal test keiro-dsl-conformance-aggregates-language6 keiro-dsl-conformance-projections-language6 --enable-tests --test-show-details=direct"
+        "revision": "f4e6b6b7",
+        "command": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-projections-language6 --test-show-details=direct"
       },
-      "assertionDisposition": "The mapped query aliases and Hole signatures compile against the current consumer domain. Runtime read-model facts and mapped structural binding/projection checks pass."
+      "assertionDisposition": "The mapped query aliases and Hole signatures compile against the current consumer domain; the compile-time witness _generatedContractAgrees in MappedQueryProof.hs pins the generated query contract's types. Runtime read-model facts and mapped structural binding/projection checks pass."
     },
     "keiro-dsl-conformance-codec-compare": {
       "oldCase": "keiro-dsl/test/conformance-codec-compare/Main.hs (codec comparison helper proof has no source-language fixture)",
@@ -2050,8 +2054,8 @@
           "mapped union failure points at the tag and names every arm",
           "nested mapped failure retains the complete field path",
           "projection key sharing: conformance.structural.ArtifactInfo.v1/artifact_key",
-          "harnessAssertions",
-          "proveTopologyMachines"
+          "ArtifactCatalog generated harness has assertions and every one passes",
+          "ArtifactCatalog exported topology machine matches keiki"
         ],
         "sources": [
           "keiro-dsl/test/fixtures/structural-conformance-language6.keiro"
@@ -2073,8 +2077,8 @@
       ],
       "evidence": {
         "result": "pass",
-        "revision": "d3c9bcd515b0e7bec4aadcc79b64128f14e89183",
-        "command": "nix develop -c cabal test keiro-dsl-conformance-aggregates-language6 keiro-dsl-conformance-projections-language6 --enable-tests --test-show-details=direct"
+        "revision": "f4e6b6b7",
+        "command": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-aggregates-language6 --test-show-details=direct"
       },
       "assertionDisposition": "Retire comparisons against the concrete previous codec and its acceptance quirks. Current assertions cover all declared structural arms, omission/default policy, complete error paths and actual event bytes from a package-relative file. The ordinary DSL suite keeps the reusable report and opt-in scaffold tests, including parity, coverage gaps and exact report encoding."
     },
@@ -2084,13 +2088,12 @@
       "replacement": {
         "kind": "language-6",
         "test": "keiro-dsl/test/conformance-mapped-register-construction/Generated/MappedRegisterConstruction/Lifecycle/Harness.hs",
-        "assertion": "forward/replay equality: Create from LifecycleEmpty -- ",
+        "assertion": "forward/replay equality: Create from LifecycleEmpty -- register automatic",
         "additionalAssertions": [
-          "register automatic",
-          "register dormantSince",
+          "forward/replay equality: Create from LifecycleEmpty -- register dormantSince",
           "golden round-trip: Created",
           "accepts Create from LifecycleEmpty",
-          "final vertex"
+          "forward/replay equality: Create from LifecycleEmpty -- final vertex"
         ],
         "sources": [
           "keiro-dsl/test/fixtures/mapped-register-construction.keiro"
@@ -2103,8 +2106,8 @@
       "assertionDisposition": "An idempotently distorted emitted event changes the recovered command and fails the exact automatic-register assertion. Validation, golden round-trip, command acceptance, final vertex, and the other register stay green.",
       "evidence": {
         "result": "pass",
-        "revision": "dca9c7f4e3899e4b25941e00f33260db810e729c",
-        "command": "nix develop -c bash keiro-dsl/test/mapped-register-construction-mutation-test.sh",
+        "revision": "f4e6b6b7",
+        "command": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-mapped-register-construction --test-show-details=direct && nix develop -c bash keiro-dsl/test/mapped-register-construction-mutation-test.sh",
         "mutationAssertion": "forward/replay equality: Create from LifecycleEmpty -- register automatic"
       }
     },
@@ -2147,7 +2150,7 @@
         "baselineCapture": "Evaluate stateCodec lifecycleEventStreamDef and read stateCodecVersion, shapeHash, and stateShapeHash in nix develop -c cabal repl keiro-dsl:keiro-dsl-conformance-mapped-register-construction --enable-tests."
       }
     },
-    "keiro-dsl-conformance-skeletons": {"oldCase": "keiro-dsl/test/conformance-skeletons/Main.hs (compiled released-language-4 skeleton corpus retained without unrelated banner rewrites)", "status": "verified", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-skeletons-language6/Main.hs", "assertion": "harnessAssertions", "additionalAssertions": ["workflowFacts.body", "Language 6 skeletons compile"], "sources": [], "compiledComponent": "keiro-dsl-conformance-skeletons-language6"}, "archivedTest": "keiro-0.27.0.0:keiro-dsl/test/conformance-skeletons/Main.hs", "oldAssertionLabels": [], "evidence": {"result": "pass", "revision": "1c6612133c30c5299c274d13b2839edd175d5b77", "command": "nix develop -c cabal test keiro-dsl:tests --enable-tests --test-show-details=direct", "scope": "The skeleton component passed independently in this run."}},
+    "keiro-dsl-conformance-skeletons": {"oldCase": "keiro-dsl/test/conformance-skeletons/Main.hs (compiled released-language-4 skeleton corpus retained without unrelated banner rewrites)", "status": "verified", "replacement": {"kind": "language-6", "test": "keiro-dsl/test/conformance-skeletons-language6/Main.hs", "assertion": "aggregate skeleton harness has assertions and every one passes", "additionalAssertions": ["workflow skeleton emits workflow facts", "fragment skeleton awaits exactly review-decision", "read-model skeleton qualifies its table in the service schema", "Language 6 skeletons compile and expose aggregate, workflow, fragment and read-model evidence"], "sources": [], "compiledComponent": "keiro-dsl-conformance-skeletons-language6"}, "archivedTest": "keiro-0.27.0.0:keiro-dsl/test/conformance-skeletons/Main.hs", "oldAssertionLabels": [], "evidence": {"result": "pass", "revision": "f4e6b6b7", "command": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-skeletons-language6 --test-show-details=direct", "scope": "The skeleton component passed independently in this run."}},
     "keiro-dsl-conformance-coldstart": {
       "oldCase": "Published Language 4 cold-start subscription compilation and generated harness",
       "status": "verified",
@@ -2159,9 +2162,8 @@
           "validateTransducer is empty",
           "golden round-trip: PropertySet",
           "golden round-trip: PropertyCleared",
-          "forward/replay equality: SetProperty from AssignmentActive",
-          "hole witness verified",
-          "register values"
+          "forward/replay equality: SetProperty from AssignmentActive -- hole witness verified",
+          "forward/replay equality: Touch from AssignmentActive -- register values"
         ],
         "sources": ["keiro-dsl/test/fixtures/history-dependent-holes.keiro"]
       },
@@ -2177,8 +2179,8 @@
       "assertionDisposition": "The current driver compiles and exercises application-owned transition Holes with generated behavior conformance. Its generated harness validates the transducer, round-trips the emitted events, and compares the vertex and registers after encoded replay. The deprecation CLI proof separately verifies starter generation and repeated Hole preservation.",
       "evidence": {
         "result": "pass",
-        "revision": "872f4067a02602bc7a3f4cb89326d95d6311c410",
-        "command": "nix develop -c cabal test keiro-dsl:tests --enable-tests --test-show-details=direct"
+        "revision": "f4e6b6b7",
+        "command": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-history-dependent-holes --test-show-details=direct"
       }
     },
     "keiro-dsl-conformance-contract": {
@@ -2191,11 +2193,7 @@
         "additionalAssertions": [
           "contract field selectors remain distinct from renamed and reserved wire keys",
           "contract dispatch and both topic names are public",
-          "typeIdAdmissionChecks encoded",
-          "malformed TypeID text",
-          "prefix mismatch",
-          "not canonical lowercase",
-          "not UUIDv7"
+          "malformed, wrong-prefix, noncanonical and non-v7 TypeIDs are refused at both the declared and the literal field path"
         ],
         "sources": [
           "keiro-dsl/test/fixtures/contract-declared-id.keiro"
@@ -2211,8 +2209,8 @@
       "assertionDisposition": "Retain exact wire names, exported topics, and both payload variants. Check all four strict TypeID failures for literal and declared fields with the owning field path and the diagnostic family of each parser.",
       "evidence": {
         "result": "pass",
-        "revision": "2598fbd977e139e23b62f0abf559f179a5eeb007",
-        "command": "nix develop -c cabal test keiro-dsl:keiro-dsl-conformance-contract-declared-id --enable-tests --test-show-details=direct"
+        "revision": "f4e6b6b7",
+        "command": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-contract-declared-id --test-show-details=direct"
       }
     },
     "keiro-dsl-conformance-contract-rollout": {
@@ -2445,7 +2443,7 @@
           "reservation job applies the configured retry and dead-letter policy",
           "reservation disposition retries store failures and dead-letters poison",
           "reservation queue keeps its raw FIFO group key",
-          "derived and live queue names agree for"
+          "derived and live queue names agree for every logical queue"
         ],
         "sources": [
           "keiro-dsl/test/fixtures/keyword-segments.keiro"
@@ -2467,8 +2465,8 @@
       "assertionDisposition": "The current typed fields preserve the published reservation wire bytes and exercise the same six naming vectors, live FIFO settings, retry cap, and poison dispositions.",
       "evidence": {
         "result": "pass",
-        "revision": "2598fbd977e139e23b62f0abf559f179a5eeb007",
-        "command": "nix develop -c cabal test keiro-dsl:keiro-dsl-conformance-router-language6 keiro-dsl:keiro-dsl-conformance-declarative-router keiro-dsl:keiro-dsl-conformance-intake-delegated-noop keiro-dsl:keiro-dsl-conformance-domain-outcomes keiro-dsl:keiro-dsl-conformance-keyword-segments keiro-dsl:keiro-dsl-conformance-bare-containers keiro-dsl:keiro-dsl-conformance-id-admission-domains --keep-going --enable-tests --test-show-details=direct"
+        "revision": "f4e6b6b7",
+        "command": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-keyword-segments --test-show-details=direct"
       }
     },
     "keiro-dsl-conformance-readmodel-runtime": {
@@ -2750,7 +2748,8 @@
           "first attempt appends A and B in normalized order",
           "redelivery keeps B and appends C",
           "conflicting commands fail before dispatch",
-          "event count in"
+          "first attempt and redelivery leave exactly one event in each of hospitals A, B and C",
+          "conflicting commands append no event to the conflict stream"
         ],
         "sources": [
           "keiro-dsl/test/fixtures/declarative-router/language6.keiro"
@@ -2770,8 +2769,8 @@
       "assertionDisposition": "Run the existing assertions with the Language 6 generated router and the current catalog registration API. The query returns ineligible rows so the generated predicate owns eligibility.",
       "evidence": {
         "result": "pass",
-        "revision": "2598fbd977e139e23b62f0abf559f179a5eeb007",
-        "command": "nix develop -c cabal test keiro-dsl:keiro-dsl-conformance-router-language6 keiro-dsl:keiro-dsl-conformance-declarative-router keiro-dsl:keiro-dsl-conformance-intake-delegated-noop keiro-dsl:keiro-dsl-conformance-domain-outcomes keiro-dsl:keiro-dsl-conformance-keyword-segments keiro-dsl:keiro-dsl-conformance-bare-containers keiro-dsl:keiro-dsl-conformance-id-admission-domains --keep-going --enable-tests --test-show-details=direct",
+        "revision": "f4e6b6b7",
+        "command": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-router-language6 --test-show-details=direct",
         "mutationCommand": "nix develop -c bash keiro-dsl/test/router-mutation-test.sh"
       }
     },
@@ -2782,9 +2781,6 @@
         "kind": "language-6",
         "test": "keiro-dsl/test/conformance-router-language6/Main.hs",
         "assertion": "custom router harness captures resolution, dispatch and error policies",
-        "additionalAssertions": [
-          "expectedFacts"
-        ],
         "sources": [
           "keiro-dsl/test/fixtures/declarative-router/language6.keiro"
         ]
@@ -2805,8 +2801,8 @@
       "assertionDisposition": "Compare all ten generated facts against explicit expectations for the custom Language 6 router.",
       "evidence": {
         "result": "pass",
-        "revision": "2598fbd977e139e23b62f0abf559f179a5eeb007",
-        "command": "nix develop -c cabal test keiro-dsl:keiro-dsl-conformance-router-language6 keiro-dsl:keiro-dsl-conformance-declarative-router keiro-dsl:keiro-dsl-conformance-intake-delegated-noop keiro-dsl:keiro-dsl-conformance-domain-outcomes keiro-dsl:keiro-dsl-conformance-keyword-segments keiro-dsl:keiro-dsl-conformance-bare-containers keiro-dsl:keiro-dsl-conformance-id-admission-domains --keep-going --enable-tests --test-show-details=direct",
+        "revision": "f4e6b6b7",
+        "command": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-router-language6 --test-show-details=direct",
         "mutationCommand": "nix develop -c bash keiro-dsl/test/router-mutation-test.sh"
       }
     },
@@ -2930,10 +2926,10 @@
       "replacement": {
         "kind": "language-6",
         "test": "keiro-dsl/test/conformance-aggregates-language6/v2/ReservationEvolutionProof.hs",
-        "assertion": "loadGoldenAssertions",
+        "assertion": "retained TransferReservationCreated.v1 golden decodes through the declared v1 upcaster",
         "additionalAssertions": [
-          "harnessAssertions",
-          "decodeRaw reservationCodec"
+          "Reservation generated harness has assertions and every one passes",
+          "Language 6 reservation decodes the current event"
         ],
         "sources": [
           "keiro-dsl/test/fixtures/reservation-v2-language6.keiro"
@@ -2944,8 +2940,8 @@
       "oldAssertionLabels": [],
       "evidence": {
         "result": "pass",
-        "revision": "d3c9bcd515b0e7bec4aadcc79b64128f14e89183",
-        "command": "nix develop -c cabal test keiro-dsl-conformance-aggregates-language6 keiro-dsl-conformance-projections-language6 --enable-tests --test-show-details=direct"
+        "revision": "f4e6b6b7",
+        "command": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-aggregates-language6 --test-show-details=direct"
       },
       "assertionDisposition": "The current aggregate still declares the v1 upcaster and reads the retained golden without an older build. The same generated modules exercise the current writer."
     },

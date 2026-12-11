@@ -19,6 +19,19 @@ PREAMBLE = re.compile(r"^\s*language[ \t]+keiro-dsl[ \t]+([0-9]+)\s*(?:#.*)?$")
 EMBEDDED = re.compile(r"""["'](language keiro-dsl [^"'\\\r\n]*|context [^"'\\\r\n]+)""")
 EMBEDDED_VERSION = re.compile(r"language keiro-dsl ([0-9]+)(?![0-9])(?=\s|$)")
 INVOCATION_PATHS = ("Justfile", "cabal.project", ".github", "scripts", "keiro-dsl/test")
+# A replacement assertion must be a whole label the named test prints. These are
+# the forms the Haskell proofs and suites use: a string argument of a labelling
+# function, or the first string of a ("label", Bool) pair. Shell proofs print
+# "ok: <label>" or "PASS: <label>", or name a mutation with expect_red.
+HS_STRING = r'"((?:[^"\\\n]|\\.)*)"'
+HS_LABEL = re.compile(r"(?<![\w'])(?:it|describe|prop|specify|assert|assertion|check)\s+" + HS_STRING)
+HS_PAIR = re.compile(r"\(\s*" + HS_STRING + r"\s*,")
+HS_LITERAL = re.compile(HS_STRING)
+SH_LABEL = re.compile(r"(?:ok|PASS): ([^\"'\n\\]*[^\"'\s\\])")
+SH_EXPECT_RED = re.compile(r"\bexpect_red\s+(?:\"((?:[^\"\\]|\\.)*)\"|'([^']*)'|(\S+))")
+RECIPE = re.compile(r"^@?([A-Za-z_][\w-]*)((?:\s+[^:=\s][^:=]*)?):(?!=)\s*(.*)$")
+CABAL_TEST = re.compile(r"\bcabal\s+test\s+([^\s;&|]+)")
+SHELL_SCRIPT = re.compile(r"(?:^|\s)((?:[\w.-]+/)*[\w.-]+\.sh)\b")
 
 
 def repository_files(root: Path) -> list[str]:
@@ -65,6 +78,103 @@ def inventory_components(root: Path, files: list[str]) -> dict[str, list[str]]:
         if path.endswith(".cabal") and not path.startswith("agents/")
         and re.search(r"^test-suite\s+", (root / path).read_text(), re.M)
     }
+
+
+def test_labels(path: Path) -> tuple[set[str], set[str], str]:
+    """The whole labels a test file prints, every string literal in it, and its text."""
+    text = path.read_text() if path.is_file() else ""
+    if path.suffix == ".sh":
+        found = {match[1].strip() for match in SH_LABEL.finditer(text)}
+        for match in SH_EXPECT_RED.finditer(text):
+            found.add(next(group for group in match.groups() if group is not None))
+        return found, set(), text
+    unescape = lambda value: re.sub(r"\\(.)", r"\1", value)
+    found = {unescape(match[1]) for match in HS_LABEL.finditer(text)}
+    found |= {unescape(match[1]) for match in HS_PAIR.finditer(text)}
+    return found, {unescape(match[1]) for match in HS_LITERAL.finditer(text)}, text
+
+
+def anchor_is_label(anchor: str, labels: tuple[set[str], set[str], str]) -> bool:
+    """A whole label, or a label rendered as "prefix" <> "suffix" from two literals of the file."""
+    found, literals, text = labels
+    if anchor in found:
+        return True
+    for split in range(1, len(anchor)):
+        prefix, suffix = anchor[:split], anchor[split:]
+        if prefix in literals and suffix in literals and re.search(r"<>\s*" + re.escape(json.dumps(suffix)), text):
+            return True
+    return False
+
+
+def verify_recipes(justfile: str, start: str = "_verify") -> dict[str, list[str]]:
+    """The body of every recipe reachable from start, through dependencies and `just` calls."""
+    table: dict[str, tuple[list[str], list[str]]] = {}
+    current = None
+    for line in justfile.splitlines():
+        if not line.strip() or line.lstrip().startswith("#") or line.startswith("["):
+            continue
+        if line[0] not in " \t":
+            match = RECIPE.match(line)
+            current = match[1] if match and ":=" not in line else None
+            if current:
+                table[current] = ([dependency.split("(")[0] for dependency in match[3].split()], [])
+        elif current:
+            table[current][1].append(line.strip())
+    reached: dict[str, list[str]] = {}
+    pending = [start]
+    while pending:
+        name = pending.pop()
+        if name in reached or name not in table:
+            continue
+        dependencies, body = table[name]
+        reached[name] = body
+        pending.extend(dependencies)
+        for line in body:
+            pending.extend(re.findall(r"\bjust\s+([A-Za-z_][\w-]*)", line))
+    return reached
+
+
+def verified_targets(root: Path, components: dict[str, list[str]]) -> tuple[set[tuple[str, str]], set[str]]:
+    """Test suites (cabal file, suite) and shell scripts a recipe reachable from _verify runs."""
+    justfile = root / "Justfile"
+    bodies = verify_recipes(justfile.read_text() if justfile.is_file() else "")
+    suites: set[tuple[str, str]] = set()
+    scripts: set[str] = set()
+    for line in (line for body in bodies.values() for line in body):
+        for target in CABAL_TEST.findall(line):
+            parts = target.split(":")
+            for cabal, names in components.items():
+                package = Path(cabal).stem
+                if len(parts) == 1 and parts[0] in names:
+                    suites.add((cabal, parts[0]))
+                elif parts == [package, "tests"]:
+                    suites.update((cabal, name) for name in names)
+                elif len(parts) == 3 and parts[0] == package and parts[1] == "test" and parts[2] in names:
+                    suites.add((cabal, parts[2]))
+        scripts.update(path for path in SHELL_SCRIPT.findall(line) if (root / path).is_file())
+    return suites, scripts
+
+
+def suite_source_dirs(root: Path, cabal: str, suite: str) -> list[Path]:
+    path = root / cabal
+    if not path.is_file():
+        return []
+    stanza = re.search(r"^test-suite\s+" + re.escape(suite) + r"\s*\n(.*?)(?=^\S|\Z)", path.read_text(), re.M | re.S)
+    if not stanza:
+        return []
+    directories = [d.strip(",") for value in re.findall(r"^\s+hs-source-dirs:\s*(.+)$", stanza[1], re.M) for d in value.split()]
+    return [(path.parent / directory).resolve() for directory in directories]
+
+
+def runs_test(root: Path, test: str, suites: set[tuple[str, str]], scripts: set[str]) -> bool:
+    if test.endswith(".sh"):
+        return test in scripts
+    path = (root / test).resolve()
+    return any(
+        directory == path.parent or directory in path.parents
+        for cabal, suite in suites
+        for directory in suite_source_dirs(root, cabal, suite)
+    )
 
 
 def compare_inventory(label: str, actual: dict, declared: dict, errors: list[str]) -> None:
@@ -123,6 +233,8 @@ def validate(manifest: dict[str, Any], root: Path) -> list[str]:
 
     corpus_suites = json.loads((root / CORPUS).read_text())["compiledSuites"]
     mappings = manifest["coverageMappings"]
+    suites, scripts = verified_targets(root, manifest["testComponents"])
+    label_cache: dict[str, tuple[set[str], set[str], str]] = {}
     for key, row in mappings.items():
         status = row["status"]
         if status == "planned":
@@ -133,11 +245,14 @@ def validate(manifest: dict[str, Any], root: Path) -> list[str]:
             continue
         current = row["replacement"]
         if current["kind"] != "retired":
-            test = root / current["test"]
+            test = current["test"]
             anchors = [current["assertion"], *current.get("additionalAssertions", [])]
-            contents = test.read_text() if test.is_file() else ""
-            if any(not anchor or anchor not in contents for anchor in anchors):
-                errors.append(f"replacement assertion missing: {key}")
+            if not runs_test(root, test, suites, scripts):
+                errors.append(f"replacement test is not run by verify: {key} ({test})")
+            labels = label_cache.setdefault(test, test_labels(root / test))
+            for anchor in anchors:
+                if not anchor or not anchor_is_label(anchor, labels):
+                    errors.append(f"replacement assertion is not a test label: {key} ({anchor})")
             if current["kind"] == "language-6":
                 for source in current["sources"]:
                     path = root / source
