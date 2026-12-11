@@ -8,6 +8,8 @@
 
 * **Update**: Extend ADR-70 with one live workflow identity per journal stream: the stream-key index, the `stream_share` marks and the collection rule (plan 365).
 
+* **Update**: ADR-58 requires a written attribution before a rejected release candidate is rerun, and binds the accepted manifest to the commit that is tagged (plan 364).
+
 ## 2026-12-08
 
 * **Addition**: Record enqueue sequence as the publication order for outbox rows (ADR-68).

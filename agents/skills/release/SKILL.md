@@ -383,8 +383,8 @@ work is cancelled after a terminal failure.
 
 Correctness then runs the full existing `verify` suite. A failed preflight or
 correctness stage stops immediately, before benchmarks. Once correctness passes,
-all six guards run, including after one guard fails, so diagnostics remain
-complete. Five workload families use `scripts/bench_guard.py` to compare against
+all seven guards run, including after one guard fails, so diagnostics remain
+complete: eight stages in all, correctness and the seven guards. Five workload families use `scripts/bench_guard.py` to compare against
 the immutable recording source on the current machine, with checksum-verified
 reference caching and bounded opposite-order confirmation of over-limit results.
 Flagged cases share four confirmation processes; initial timeout-only runs require
@@ -403,6 +403,29 @@ local Cabal configuration or PostgreSQL server identity changes invalidate reuse
 Retained evidence and Markdown ExecPlan and MasterPlan documents are excluded from source identity;
 other documentation edits conservatively invalidate it too. Preflight always
 reruns. A newer failure or interrupted attempt supersedes an older pass.
+
+A rejected candidate is not rerun on hope. Inside one run a guard already
+requires two confirmations before it reports a regression; across runs, when the
+newest manifest for the same candidate source was rejected, `release-gate` stops
+before any stage until `<rejected-run-id>-attribution.json` exists beside that
+manifest. The record names the manifest and its SHA-256 and gives, for each
+failed stage, a classification (`environmental`, `harness-defect` or
+`flaky-test`), a one-sentence statement and at least one evidence path under
+`keiro/bench/results/release-gates/`. A guard that reported `regression` may be
+called `environmental` only with a same-source control in its evidence: the
+guard run as `python3 scripts/bench_guard.py <family> --reference-source <commit>`
+with the candidate and the reference both built from the rejected run's commit.
+A run interrupted before any stage failed needs no attribution. A changed
+candidate needs none either: that is a fix, not a rerun. The rule adds a refusal
+and removes none; it never changes a ceiling, a confirmation count or a baseline.
+The new manifest lists what it supersedes with checksums, and `release-ready`
+verifies them.
+
+A waiver of a failed guard, in the shape of
+`keiro/bench/results/release-gates/0.24.0.0-publication/performance-review.json`,
+is the owner's decision, quoted and recorded in the version's release status file
+(`keiro/bench/results/release-gates/<version>-release-status.md`). An agent never
+waives a guard, and an attribution is not a waiver.
 
 The manifest explicitly references original receipts; never concatenate unrelated
 logs into a claimed uninterrupted run. Use `just release-gate --fresh` when new
@@ -460,7 +483,10 @@ change. Do not rerun package tests during publication: the accepted stage receip
 already cover them.
 
 Only after readiness and native Nix checks pass, use the initial version approval
-to create all eight annotated tags at the final evidence commit:
+to create all eight annotated tags at the final evidence commit: the `HEAD` at
+which `release-ready` printed `RELEASE_READY`. `release-ready` requires the gate's
+commit to be an ancestor of `HEAD` and every later change to be retained evidence
+or a plan note, so the tag names what the gate measured:
 
 ```bash
 for pkg in keiro-core keiro keiro-pgmq keiro-migrations keiro-test-support keiro-dsl keiro-ops keiro-ops-http; do

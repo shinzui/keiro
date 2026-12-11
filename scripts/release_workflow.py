@@ -305,14 +305,144 @@ def reusable(receipt, expected, root, now=None):
         return False
 
 
+CLASSIFICATIONS = ("environmental", "harness-defect", "flaky-test")
+
+
+def manifest_rejected(manifest):
+    """Rejected: refused, or ended without a decision after a failed stage.
+
+    A manifest with no decision and no failed stage is an interrupted run."""
+    if manifest.get("accepted") is False:
+        return True
+    if "accepted" in manifest:
+        return False
+    return any(isinstance(stage.get("status"), int) and stage["status"] != 0
+               for stage in manifest.get("stages", {}).values())
+
+
+def failed_stages(manifest):
+    return sorted(name for name, stage in manifest.get("stages", {}).items()
+                  if not (isinstance(stage.get("status"), int) and stage["status"] == 0))
+
+
+def guard_result(root, manifest, stage):
+    """The guard's result.json for a stage of a manifest, when it wrote one."""
+    receipt = manifest.get("stages", {}).get(stage, {}).get("receipt")
+    if not receipt:
+        return None
+    path = root / Path(receipt).with_suffix("") / "result.json"
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def same_source_control(root, evidence, stage, commit):
+    """Evidence is a guard result whose candidate and reference are one clean commit."""
+    for relative in evidence:
+        path = root / relative
+        path = path / "result.json" if path.is_dir() else path
+        try:
+            result = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if (result.get("group") == stage and result.get("candidate_clean") is True
+                and result.get("candidate_commit") == commit == result.get("reference_source")):
+            return True
+    return False
+
+
+def attribution_errors(root, manifest_path, manifest, attribution):
+    errors = []
+    evidence_root = (root / EVIDENCE).resolve()
+    if attribution.get("manifest") != str(manifest_path.relative_to(root)):
+        errors.append("it does not name the rejected manifest")
+    if attribution.get("manifest_sha256") != file_digest(manifest_path):
+        errors.append("its manifest_sha256 is not the rejected manifest's SHA-256")
+    stages = attribution.get("stages", {})
+    for stage in failed_stages(manifest):
+        entry = stages.get(stage)
+        if not isinstance(entry, dict):
+            errors.append(f"failed stage {stage} has no entry")
+            continue
+        if entry.get("classification") not in CLASSIFICATIONS:
+            errors.append(f"{stage}: classification must be one of {', '.join(CLASSIFICATIONS)}")
+        statement = entry.get("statement")
+        if not isinstance(statement, str) or not statement.strip() or "\n" in statement.strip():
+            errors.append(f"{stage}: statement must be one sentence")
+        evidence = entry.get("evidence")
+        if not isinstance(evidence, list) or not evidence:
+            errors.append(f"{stage}: evidence must list at least one path")
+            evidence = []
+        for relative in evidence:
+            path = root / str(relative)
+            if not (evidence_path(str(relative)) and path.exists() and evidence_root in path.resolve().parents):
+                errors.append(f"{stage}: evidence {relative} does not exist under {EVIDENCE}")
+        result = guard_result(root, manifest, stage)
+        if (entry.get("classification") == "environmental" and result and result.get("status") == "regression"
+                and not same_source_control(root, evidence, stage, manifest.get("commit"))):
+            errors.append(f"{stage}: a confirmed regression is environmental only with a same-source control "
+                          f"(a guard run with candidate and reference both at {manifest.get('commit')})")
+    return errors
+
+
+def attribution_supersedes(root, inputs):
+    """Refuse a rerun of a rejected candidate until its failure is attributed.
+
+    Runs are matched on inputs.source, not on the full identity, which also
+    digests the PostgreSQL start time and the shell environment: a reboot would
+    otherwise turn a rerun of the same candidate into a new one. Returns the
+    rejected manifests, with their attributions, that the new run supersedes."""
+    directory = root / EVIDENCE
+    same_source = []
+    for path in directory.glob("*-manifest.json"):
+        try:
+            manifest = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if manifest.get("inputs", {}).get("source") == inputs["source"]:
+            same_source.append((manifest.get("started", 0), path, manifest))
+    if not same_source:
+        return []
+    supersedes = []
+    for _, path, manifest in sorted(same_source, key=lambda entry: entry[0]):
+        if not manifest_rejected(manifest):
+            continue
+        attribution = path.with_name(path.name.removesuffix("-manifest.json") + "-attribution.json")
+        supersedes.append({
+            "manifest": str(path.relative_to(root)), "manifest_sha256": file_digest(path),
+            "attribution": str(attribution.relative_to(root)) if attribution.exists() else None,
+            "attribution_sha256": file_digest(attribution) if attribution.exists() else None,
+        })
+    _, newest_path, newest = max(same_source, key=lambda entry: entry[0])
+    if manifest_rejected(newest):
+        attribution = newest_path.with_name(newest_path.name.removesuffix("-manifest.json") + "-attribution.json")
+        relative = attribution.relative_to(root)
+        if not attribution.exists():
+            raise RuntimeError(
+                f"The newest gate run of this candidate was rejected ({newest_path.relative_to(root)}). "
+                f"Write {relative} attributing each failed stage ({', '.join(failed_stages(newest))}) "
+                "before rerunning; a changed candidate needs none.")
+        try:
+            record = json.loads(attribution.read_text())
+        except ValueError as error:
+            raise RuntimeError(f"{relative} is not JSON: {error}")
+        errors = attribution_errors(root, newest_path, newest, record)
+        if errors:
+            raise RuntimeError(f"{relative} does not attribute the rejected run: " + "; ".join(errors))
+    return supersedes
+
+
 class Gate:
-    def __init__(self, root, inputs, fresh=False):
+    def __init__(self, root, inputs, fresh=False, supersedes=()):
         self.root, self.inputs, self.fresh = root, inputs, fresh
         self.directory = root / EVIDENCE
         self.directory.mkdir(parents=True, exist_ok=True)
         self.run_id = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
         self.manifest = {"schema": SCHEMA, "commit": output(["git", "rev-parse", "HEAD"], root),
                          "inputs": inputs, "identity": digest(inputs), "started": time.time(), "stages": {}}
+        if supersedes:
+            self.manifest["supersedes"] = list(supersedes)
         self.path = self.directory / (self.run_id + "-manifest.json")
         atomic_json(self.path, self.manifest)
 
@@ -433,7 +563,25 @@ def check_manifest(path, inputs, root=ROOT):
             or manifest.get("identity") != digest(inputs)):
         raise RuntimeError("Release manifest is not accepted for the current inputs")
     if set(manifest["stages"]) != {"correctness", *GUARDS}:
-        raise RuntimeError("Release manifest does not contain all seven stages")
+        raise RuntimeError(f"Release manifest does not contain all {len(GUARDS) + 1} stages")
+    for earlier in manifest.get("supersedes", []):
+        for kind in ("manifest", "attribution"):
+            if earlier.get(kind) is None:
+                continue
+            path = root / earlier[kind]
+            if not path.exists() or file_digest(path) != earlier[kind + "_sha256"]:
+                raise RuntimeError(f"Superseded {kind} changed or is missing: {earlier[kind]}")
+    # The tag goes on the commit the gate measured, or on a descendant that
+    # changes only retained evidence and plan notes.
+    commit = manifest.get("commit", "")
+    if subprocess.run(["git", "merge-base", "--is-ancestor", commit, "HEAD"], cwd=root,
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
+        raise RuntimeError(f"The gate's commit {commit} is not an ancestor of HEAD")
+    changed = [path for path in output(["git", "diff", "--name-only", commit, "HEAD"], root).splitlines()
+               if not excluded_source(path)]
+    if changed:
+        raise RuntimeError(f"HEAD changes tested source since the gate's commit {commit}: "
+                           + ", ".join(changed[:12]))
     for stage, reference in manifest["stages"].items():
         if reference.get("status") != 0:
             raise RuntimeError(f"Manifest stage is not successful: {stage}")
@@ -516,7 +664,9 @@ def main():
         else:
             require_clean()
             plan = preflight()
-            raise SystemExit(Gate(ROOT, identity(plan=plan), args.fresh).execute())
+            inputs = identity(plan=plan)
+            supersedes = attribution_supersedes(ROOT, inputs)
+            raise SystemExit(Gate(ROOT, inputs, args.fresh, supersedes).execute())
 
 
 if __name__ == "__main__":

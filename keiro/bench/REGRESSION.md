@@ -29,7 +29,10 @@ partial measurements; every missing case must complete both confirmations.
 Candidate recovery accounts for the complete reference inventory, including
 cases without historical budgets, and recovers only missing historical rows.
 Assertion failures and confirmation timeouts block immediately. Incomplete
-reference measurements never enter the timing cache. There is no retry-until-green loop.
+reference measurements never enter the timing cache. Retrying is bounded at two
+levels: inside a run, a regression needs both confirmations over the ceiling; before
+a rerun of the same candidate, the rejected run needs a written attribution
+(`<run-id>-attribution.json`, see the [release-gate evidence README](results/release-gates/README.md)).
 
 Raw CSVs, logs, immutable reference identity, executable hashes, dependency plan
 and per-case decisions are retained under `keiro/bench/results/release-gates`.

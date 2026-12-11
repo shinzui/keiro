@@ -3,10 +3,10 @@
 ## Resumable release evidence (plan 326)
 
 `just release-gate` now runs mandatory preflight followed by correctness and all
-six guards. Correctness failure stops before any guard. Stage receipts (`*-<stage>.json`)
+seven guards: eight stages. Correctness failure stops before any guard. Stage receipts (`*-<stage>.json`)
 record command, input identity, status, timestamps, initial load and log checksum.
 `*-manifest.json` references the original receipts and their checksums; original
-logs remain separate. `accepted: true` requires all seven stages to pass.
+logs remain separate. `accepted: true` requires all eight stages to pass.
 
 Retries reuse only successful matching evidence less than 24 hours old. The
 identity includes tracked source bytes/modes, resolved plan, compiler, relevant
@@ -17,6 +17,22 @@ reruns. A newer failure or interrupted attempt supersedes an old pass; missing,
 stale or modified logs refuse reuse. `just release-gate --fresh` runs every stage.
 This replaces the old uninterrupted combined-log restriction, not any numerical
 guard, baseline or workload rule in [ADR-58](../../../../docs/adr/0058-benchmark-release-gates-require-isolated-fixed-workloads-and-attributed-baselines.md).
+
+A rejected candidate needs an attribution before it is rerun (plan 364). When the
+newest manifest whose `inputs.source` equals the candidate's was rejected, the gate
+stops before any stage until `<rejected-run-id>-attribution.json` sits beside it. It
+names that manifest and its SHA-256 and, for every failed stage, gives a
+classification (`environmental`, `harness-defect`, `flaky-test`), a one-sentence
+statement and evidence paths in this directory. A confirmed `regression` is
+`environmental` only with a same-source control: `scripts/bench_guard.py <family>
+--reference-source <commit>`, candidate and reference both built from the rejected
+run's commit. An interrupted run (no decision, no failed stage) and a changed
+candidate need none. The new manifest's `supersedes` lists each rejected manifest
+and attribution with checksums. `release-ready` checks them, and also requires the
+manifest's `commit` to be an ancestor of `HEAD` with only this directory and plan
+notes changed since; tag that `HEAD`. Waiving a failed guard, as in
+[0.24.0.0](0.24.0.0-publication/performance-review.json), is the owner's decision,
+recorded in the version's release status file, and never an agent's.
 
 Commit the accepted manifest **and every referenced receipt and log**. Before
 publication, `just release-ready <manifest>` also checks all sixteen archive

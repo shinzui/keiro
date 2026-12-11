@@ -82,8 +82,9 @@ nothing.
 - [x] M5. `just changelog-exports` exists with unit tests and reports today's known gaps.
   Completed 2026-12-11: 14 unit cases; 104 failures against `keiro-0.27.0.0`, handed to
   plan 363; 2.5 s on the recording machine.
-- [ ] M6. The rerun and commit-binding policy is enforced by `scripts/release_workflow.py`
-  and written into the release skill, `REGRESSION.md`, the evidence README and ADR-58.
+- [x] M6. The rerun and commit-binding policy is enforced by `scripts/release_workflow.py`
+  and written into the release skill, `REGRESSION.md`, the evidence README and ADR-58. Completed
+  2026-12-11: 10 new release-workflow cases; the 28 existing ones pass unchanged.
 - [ ] M7. The `retained-sent` guard exists, its baseline is recorded from five samples, and
   it is the eighth guard of the release gate.
 - [ ] M8. After plans 357, 358, 361, 362 and 363 are Complete: `changelog-exports` is wired
@@ -244,6 +245,17 @@ Found in the second review round on 2026-12-09, by reading the tree at `7d410f36
 
 ## Decision Log
 
+- Decision (M6, 2026-12-11): the same-source control is made mechanical by an optional
+  `--reference-source COMMIT` on `scripts/bench_guard.py`, and by three informational
+  fields in its `result.json`: `candidate_commit`, `candidate_clean` and
+  `reference_override`. The release gate never passes the option. An attribution counts
+  a control only when the guard result names the failed family, a clean candidate, and
+  candidate and reference both at the rejected manifest's commit. Rationale: no artifact
+  recorded the candidate's commit, so "built from the same commit" could not be checked;
+  the option changes no ceiling, sample count or comparison.
+- Decision (M6): a guard result is a confirmed regression when the stage's `result.json`
+  says `regression`. The producer-identity guard writes no such file, so its failures need
+  an attribution but no control.
 - Decision (M5, 2026-12-11): a wildcard export narrowed (`T (..)` to `T` or to a list) is
   a removal and must be named under Breaking Changes, like a removed constructor.
   Rationale: the narrowing removes constructors or fields from the public API, which
@@ -379,6 +391,13 @@ before the first heading, and one IR-71 bullet added to the published `## 0.27.0
 section of `keiro/CHANGELOG.md`. No exposed module lacks an export list, so the allowlist
 is empty. The recipe is not yet in `release-static`; M8 adds it once plan 363 has made it
 pass.
+
+M6 (2026-12-11). `release-gate` calls `attribution_supersedes` after preflight and before the
+manifest is created, so a refused rerun writes nothing. `check_manifest` verifies the
+`supersedes` checksums, requires the gate's commit to be an ancestor of `HEAD` with only
+retained evidence and plan notes changed since, and computes its stage count from `GUARDS`.
+No ceiling, confirmation count or baseline is read or written by the new code; the reuse
+and later-failure rules are untouched, and the 28 existing cases pass unchanged.
 
 Summarize outcomes, gaps, and lessons learned at major milestones or at completion.
 Compare the result against the original purpose. Before marking the plan complete,

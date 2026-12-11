@@ -229,7 +229,7 @@ def confirmation_pattern(name, names):
     return " || ".join("$0 == " + json.dumps(n) for n in sorted(selected & names))
 
 
-def guard(group, target):
+def guard(group, target, reference_source=None):
     target.mkdir(parents=True, exist_ok=True)
     save(target / "result.json", {"schema": 1, "group": group, "status": "running", "started": time.time()})
     context = environment()
@@ -239,7 +239,9 @@ def guard(group, target):
         raise RuntimeError("Candidate benchmark build failed")
     candidate = Path(output(["cabal", "list-bin", "keiro:bench:keiro-bench"]))
     candidate_sha256 = sha(candidate)
-    source = REFERENCE_SOURCES[group]
+    # A same-source control pins the reference to the candidate's own commit, so
+    # any ratio it reports is the environment's. The release gate never passes it.
+    source = reference_source or REFERENCE_SOURCES[group]
     cache, reference, metadata = reference_binary(source, context)
     save(target / "reference.json", metadata)
     shutil.copyfile(cache / "dist-newstyle/cache/plan.json", target / "reference-plan.json")
@@ -284,6 +286,9 @@ def guard(group, target):
         cases[name] = case
     result = {"schema": 1, "group": group, "status": "running", "ceiling": CEILING,
               "reference_source": source, "reference_reused": reused, "cases": cases,
+              "reference_override": reference_source is not None,
+              "candidate_commit": output(["git", "rev-parse", "HEAD"]),
+              "candidate_clean": not output(["git", "status", "--porcelain", "--untracked-files=no"]),
               "candidate_sha256": candidate_sha256,
               "measurement_environment": context}
     save(target / "result.json", result)
@@ -325,17 +330,22 @@ def guard(group, target):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("group", choices=GROUPS)
+    parser.add_argument("--reference-source", metavar="COMMIT",
+                        help="build the reference from COMMIT instead of the pinned source; "
+                             "for a same-source control only, never for acceptance")
     args = parser.parse_args()
+    if args.reference_source and not re.fullmatch(r"[0-9a-f]{40}", args.reference_source):
+        parser.error("--reference-source takes a full commit hash")
     if not os.environ.get("IN_NIX_SHELL"):
         parser.error("Run benchmark guards inside nix develop")
     target = Path(os.environ.get("KEIRO_BENCH_OUTPUT_DIRECTORY", str(
         ROOT / "keiro/bench/results/release-gates" / ("comparison-" + uuid.uuid4().hex))))
     try:
         if os.environ.get("KEIRO_BENCH_LOCKED") == "1":
-            return guard(args.group, target)
+            return guard(args.group, target, args.reference_source)
         from release_workflow import workspace_lock
         with workspace_lock():
-            return guard(args.group, target)
+            return guard(args.group, target, args.reference_source)
     except (OSError, ValueError, KeyError, subprocess.SubprocessError, RuntimeError) as error:
         target.mkdir(parents=True, exist_ok=True)
         status = "benchmark-error" if isinstance(error, RuntimeError) else "inconclusive"

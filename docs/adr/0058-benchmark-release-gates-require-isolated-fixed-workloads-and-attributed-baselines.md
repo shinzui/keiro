@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Benchmark release gates require isolated fixed workloads and attributed baselines
 description: Release benchmark evidence uses isolated fixtures, fixed measured work, explicit growth bounds and reproducible baselines whose changes have attributed causes.
-timestamp: 2026-12-03T22:47:00Z
+timestamp: 2026-12-11T09:22:00Z
 docId: ADR-58
 status: Accepted
 date: 2026-10-21
@@ -166,6 +166,22 @@ failure and recipe exit 1, and exact restoration produces six passing guards and
 Both uninterrupted combined logs, the perturbation, source/binary/baseline identity and wrapper
 process statuses are retained. The final evidence/documentation commit preserves the tested
 implementation. A later release candidate still requires its own complete gate.
+
+Reruns are attributed (plan 364, 2026-12-11). Retrying is bounded at two levels. Inside a run,
+a regression needs both confirmations over the ceiling. Across runs, when the newest manifest
+whose `inputs.source` equals the candidate's was rejected, `release-gate` refuses to start until
+an attribution record sits beside that manifest. The record classifies each failed stage as
+environmental, harness defect or flaky test, in one sentence, with evidence in the gate's
+evidence directory. A confirmed regression is environmental only with a same-source control, a
+guard run whose candidate and reference are built from the rejected commit. Runs match on the
+source digest, not the whole identity, because the identity also digests the PostgreSQL start
+time and shell environment, which a reboot changes while the candidate does not. A changed
+candidate needs no attribution, and an interrupted run with no failed stage needs none. The
+rule adds a refusal and removes none: it reads and writes no ceiling, confirmation count or
+baseline. The accepted manifest lists what it supersedes with checksums. `release-ready`
+requires the gate's commit to be an ancestor of `HEAD`, with only retained evidence and plan
+notes changed since; the tags go on that `HEAD`. Waiving a failed guard is an owner decision
+recorded in the release status file, never an agent's.
 
 ## Consequences
 

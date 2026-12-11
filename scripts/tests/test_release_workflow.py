@@ -18,19 +18,8 @@ import release_consumer as consumer
 import release_workflow as release
 
 
-class GateControls(unittest.TestCase):
-    def test_tampered_measurement_artifacts_refuse_stage_reuse(self):
-        command = ["sh", "-c", 'mkdir -p "$KEIRO_BENCH_OUTPUT_DIRECTORY"; echo proof > "$KEIRO_BENCH_OUTPUT_DIRECTORY/values.csv"; echo measured >> calls']
-        first = self.gate()
-        self.assertEqual(first.stage("outbox", command), 0)
-        reference = first.manifest["stages"]["outbox"]
-        receipt = json.loads((self.root / reference["receipt"]).read_text())
-        artifact = next(iter(receipt["artifacts"]))
-        (self.root / artifact).write_text("tampered")
-        second = self.gate()
-        self.assertEqual(second.stage("outbox", command), 0)
-        self.assertFalse(second.manifest["stages"]["outbox"]["reused"])
-        self.assertEqual(self.calls(), ["measured", "measured"])
+class GateFixture:
+    """A throwaway repository with a stub verify recipe and stub guards."""
 
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="keiro-release-control-")
@@ -61,6 +50,21 @@ class GateControls(unittest.TestCase):
     def calls(self):
         path = self.root / "calls"
         return path.read_text().splitlines() if path.exists() else []
+
+
+class GateControls(GateFixture, unittest.TestCase):
+    def test_tampered_measurement_artifacts_refuse_stage_reuse(self):
+        command = ["sh", "-c", 'mkdir -p "$KEIRO_BENCH_OUTPUT_DIRECTORY"; echo proof > "$KEIRO_BENCH_OUTPUT_DIRECTORY/values.csv"; echo measured >> calls']
+        first = self.gate()
+        self.assertEqual(first.stage("outbox", command), 0)
+        reference = first.manifest["stages"]["outbox"]
+        receipt = json.loads((self.root / reference["receipt"]).read_text())
+        artifact = next(iter(receipt["artifacts"]))
+        (self.root / artifact).write_text("tampered")
+        second = self.gate()
+        self.assertEqual(second.stage("outbox", command), 0)
+        self.assertFalse(second.manifest["stages"]["outbox"]["reused"])
+        self.assertEqual(self.calls(), ["measured", "measured"])
 
     def test_failed_correctness_starts_no_benchmark(self):
         (self.root / "refuse-correctness").touch()
@@ -244,6 +248,152 @@ class GateControls(unittest.TestCase):
                         self.assertNotEqual(original, release.identity(self.root, {"install-plan": []}))
                 with patch.dict(os.environ, {"NIX_BUILD_TOP": "/new/scratch", "NIX_LOG_FD": "99"}):
                     self.assertEqual(original, release.identity(self.root, {"install-plan": []}))
+
+
+class RerunAttribution(GateFixture, unittest.TestCase):
+    """A rejected candidate is rerun only after its failure is attributed."""
+
+    def setUp(self):
+        super().setUp()
+        bench = self.root / "scripts/bench-regression.sh"
+        # A refused guard also writes the guard's result, as bench_guard does.
+        bench.write_text(
+            '#!/bin/sh\necho "$1" >> calls\n'
+            'if [ -f "refuse-$1" ]; then mkdir -p "$KEIRO_BENCH_OUTPUT_DIRECTORY"; '
+            'printf \'{"group": "%s", "status": "%s"}\' "$1" "$(cat refuse-$1)" '
+            '> "$KEIRO_BENCH_OUTPUT_DIRECTORY/result.json"; exit 1; fi\n')
+        self.git("commit", "-qam", "test: guards write their result")
+
+    def rejected(self, guard="inbox", result="regression"):
+        (self.root / f"refuse-{guard}").write_text(result)
+        gate = self.gate()
+        self.assertEqual(gate.execute(), 1)
+        (self.root / f"refuse-{guard}").unlink()
+        return gate
+
+    def attribute(self, gate, stages, manifest_sha256=None):
+        record = {"manifest": str(gate.path.relative_to(self.root)),
+                  "manifest_sha256": manifest_sha256 or release.file_digest(gate.path), "stages": stages}
+        path = gate.path.with_name(gate.path.name.removesuffix("-manifest.json") + "-attribution.json")
+        release.atomic_json(path, record)
+        return path
+
+    def evidence(self, name, value):
+        path = self.root / release.EVIDENCE / name
+        release.atomic_json(path, value)
+        return str(path.relative_to(self.root))
+
+    def entry(self, classification="flaky-test", evidence=None):
+        return {"classification": classification, "statement": "The inbox case timed out on a loaded machine.",
+                "evidence": evidence or [self.evidence("inbox-note.json", {"load": "high"})]}
+
+    def test_a_rerun_of_a_rejected_candidate_requires_an_attribution(self):
+        gate = self.rejected()
+        with self.assertRaisesRegex(RuntimeError, gate.path.name.removesuffix("-manifest.json") + "-attribution.json"):
+            release.attribution_supersedes(self.root, self.inputs())
+
+    def test_an_interrupted_run_needs_no_attribution(self):
+        gate = self.gate()
+        self.assertEqual(gate.stage("correctness", ["just", "_verify"]), 0)
+        self.assertNotIn("accepted", json.loads(gate.path.read_text()))
+        self.assertEqual(release.attribution_supersedes(self.root, self.inputs()), [])
+
+    def test_a_changed_candidate_needs_no_attribution(self):
+        self.rejected()
+        (self.root / "baseline.csv").write_text("fixed candidate\n")
+        self.git("commit", "-qam", "fix: the candidate")
+        self.assertEqual(release.attribution_supersedes(self.root, self.inputs()), [])
+
+    def test_matching_is_on_source_not_on_the_whole_identity(self):
+        self.rejected()
+        inputs = self.inputs()
+        inputs["environment"] = "after a reboot"
+        with self.assertRaisesRegex(RuntimeError, "attribution.json"):
+            release.attribution_supersedes(self.root, inputs)
+
+    def test_an_attribution_must_cover_every_failed_stage_with_evidence(self):
+        gate = self.rejected()
+        cases = [
+            ({}, "failed stage inbox has no entry"),
+            ({"inbox": {**self.entry(), "classification": "bad luck"}}, "classification must be one of"),
+            ({"inbox": {**self.entry(), "statement": ""}}, "statement must be one sentence"),
+            ({"inbox": {**self.entry(), "evidence": []}}, "evidence must list at least one path"),
+            ({"inbox": {**self.entry(), "evidence": ["baseline.csv"]}}, "does not exist under"),
+        ]
+        for stages, message in cases:
+            with self.subTest(message=message):
+                self.attribute(gate, stages)
+                with self.assertRaisesRegex(RuntimeError, message):
+                    release.attribution_supersedes(self.root, self.inputs())
+        self.attribute(gate, {"inbox": self.entry()}, manifest_sha256="0" * 64)
+        with self.assertRaisesRegex(RuntimeError, "manifest_sha256"):
+            release.attribution_supersedes(self.root, self.inputs())
+
+    def test_a_confirmed_regression_is_environmental_only_with_a_same_source_control(self):
+        gate = self.rejected(result="regression")
+        commit = gate.manifest["commit"]
+        self.attribute(gate, {"inbox": self.entry("environmental")})
+        with self.assertRaisesRegex(RuntimeError, "same-source control"):
+            release.attribution_supersedes(self.root, self.inputs())
+        other = self.evidence("control-other/result.json", {
+            "group": "inbox", "candidate_commit": commit, "reference_source": "f" * 40, "candidate_clean": True})
+        self.attribute(gate, {"inbox": self.entry("environmental", [other])})
+        with self.assertRaisesRegex(RuntimeError, "same-source control"):
+            release.attribution_supersedes(self.root, self.inputs())
+        control = self.evidence("control-same/result.json", {
+            "group": "inbox", "candidate_commit": commit, "reference_source": commit, "candidate_clean": True})
+        self.attribute(gate, {"inbox": self.entry("environmental", [str(Path(control).parent)])})
+        self.assertEqual(len(release.attribution_supersedes(self.root, self.inputs())), 1)
+
+    def test_an_inconclusive_guard_may_be_environmental_without_a_control(self):
+        gate = self.rejected(result="inconclusive")
+        self.attribute(gate, {"inbox": self.entry("environmental")})
+        self.assertEqual(len(release.attribution_supersedes(self.root, self.inputs())), 1)
+
+    def test_an_attributed_rerun_records_what_it_supersedes(self):
+        gate = self.rejected()
+        attribution = self.attribute(gate, {"inbox": self.entry()})
+        supersedes = release.attribution_supersedes(self.root, self.inputs())
+        rerun = release.Gate(self.root, self.inputs(), supersedes=supersedes)
+        self.assertEqual(rerun.execute(), 0)
+        self.assertEqual(rerun.manifest["supersedes"], [{
+            "manifest": str(gate.path.relative_to(self.root)), "manifest_sha256": release.file_digest(gate.path),
+            "attribution": str(attribution.relative_to(self.root)),
+            "attribution_sha256": release.file_digest(attribution)}])
+        release.check_manifest(rerun.path, self.inputs(), self.root)
+        record = json.loads(attribution.read_text())
+        record["stages"]["inbox"]["statement"] = "Rewritten after the fact."
+        release.atomic_json(attribution, record)
+        with self.assertRaisesRegex(RuntimeError, "Superseded attribution changed"):
+            release.check_manifest(rerun.path, self.inputs(), self.root)
+
+    def test_the_manifest_binds_the_commit_it_measured(self):
+        inputs = self.inputs()
+        gate = self.gate(inputs)
+        self.assertEqual(gate.execute(), 0)
+        notes = self.root / "docs/plans/1-note.md"
+        notes.parent.mkdir(parents=True)
+        notes.write_text("Recorded the gate.\n")
+        self.git("add", "docs")
+        self.git("commit", "-qm", "docs: record the gate")
+        release.check_manifest(gate.path, inputs, self.root)
+        (self.root / "README").write_text("changed after the gate\n")
+        self.git("add", "README")
+        self.git("commit", "-qm", "docs: change after the gate")
+        with self.assertRaisesRegex(RuntimeError, "changes tested source since the gate's commit .*README"):
+            release.check_manifest(gate.path, inputs, self.root)
+        self.git("reset", "-q", "--hard", gate.manifest["commit"] + "~1")
+        with self.assertRaisesRegex(RuntimeError, "is not an ancestor of HEAD"):
+            release.check_manifest(gate.path, inputs, self.root)
+
+    def test_the_stage_count_follows_the_guards(self):
+        gate = self.gate()
+        self.assertEqual(gate.execute(), 0)
+        manifest = json.loads(gate.path.read_text())
+        del manifest["stages"]["inbox"]
+        release.atomic_json(gate.path, manifest)
+        with self.assertRaisesRegex(RuntimeError, f"all {len(release.GUARDS) + 1} stages"):
+            release.check_manifest(gate.path, self.inputs(), self.root)
 
 
 class ConsumerControls(unittest.TestCase):
