@@ -43,16 +43,6 @@ contextualDiagnostic src sourceLanguage contextual =
     SourceSpan {start = SourcePoint {line}} = (.span) contextual
     effectiveVersion = effectiveLanguageVersion sourceLanguage
 
--- | Consume a preamble already validated by 'selectSourceLanguage'. This
--- parser is also reused at grammar boundaries to recognize only complete
--- preamble syntax, never a nested identifier whose spelling is @language@.
-pDeclaredPreamble :: P ()
-pDeclaredPreamble = do
-  keyword "language"
-  keyword "keiro-dsl"
-  _ <- lexeme (some asciiDigit)
-  pure ()
-
 -- | A first-line clause, with its original source span for diagnostics.
 data InitialLanguageClause = InitialLanguageClause
   { span :: !SourceSpan,

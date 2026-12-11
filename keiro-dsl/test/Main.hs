@@ -64,6 +64,7 @@ import Keiro.Dsl.ConsumerEnumLiterals (consumerEnumLiteralsSpec)
 import Keiro.Dsl.ConsumerTypePlan
 import Keiro.Dsl.CoordinationImpact
 import Keiro.Dsl.Coverage qualified as Coverage
+import Keiro.Dsl.DeclarationOrderSpec (declarationOrderSpec)
 import Keiro.Dsl.Diff (Change (..), ChangeKind (..), CompatibilitySurface (..), CompatibilityVector (..), FamilyDiff (..), Label (..), MappedPersistedImpact (..), MappedPersistedSurface (..), NodeFamily, RolloutConstraint (..), SurfaceVerdict (..), defaultGate, deriveLabel, familyRegistry, gateWith, gatedBreaking, isAdvisory, isBreaking, verdictFor)
 import Keiro.Dsl.Diff qualified as CheckedDiff
 import Keiro.Dsl.DiffReport (Remedy (..), diffReport, diffReportWithImpacts, diffReportWithSemanticImpact, parseSurfaceName, remediationFor, renderExplainBlock, renderFinding, renderSemanticImpact)
@@ -242,6 +243,7 @@ main = hspec $ do
   topologySpec
   inputSourceSpec
   workflowFragmentSpec
+  declarationOrderSpec
 
   describe "calendar-day codec policy v1" $ do
     it "pins the stable identity and Aeson-compatible full-carrier writer" $ do

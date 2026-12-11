@@ -35,6 +35,8 @@ module Keiro.Dsl.Parser.Core
     boundedDecimal,
     checkedDecimal,
     reservedWords,
+    atContextualDeclaration,
+    pDeclaredPreamble,
     ident,
     wireWord,
     patchIdWord,
@@ -58,6 +60,7 @@ module Keiro.Dsl.Parser.Core
 where
 
 import Data.Char (isAlpha, isAlphaNum, isAscii, isDigit, isSpace, isUpper)
+import Data.Functor (void)
 import Data.List.NonEmpty qualified as NE
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -264,6 +267,41 @@ reservedWords =
     "scope",
     "shape"
   ]
+
+-- | Succeeds, consuming nothing, when the input is at the complete header of a
+-- top-level declaration whose first word 'ident' would accept, or would read up
+-- to a hyphen. The parsers that read identifiers until they cannot (an
+-- aggregate's @states@ line and transitions, a query operation's result type)
+-- stop here, so a declaration parses whatever block precedes it (plan 358,
+-- BUG-21).
+--
+-- The header shapes, not the bare words, are tested, so @target@, @fragment@
+-- and @language@ stay usable as state, register, field and type names. A new
+-- top-level declaration whose first word is not in 'reservedWords' must be
+-- added here.
+--
+-- Every alternative begins with its literal word, so an ordinary identifier
+-- fails each one within its first few characters, and none calls a recursive
+-- parser: the guard is constant-time and parsing stays linear.
+atContextualDeclaration :: P ()
+atContextualDeclaration =
+  lookAhead . try . choice $
+    [ keyword "rebuild-group",
+      keyword "external-read",
+      try (keyword "target" *> ident *> void (symbol "{")),
+      try (keyword "fragment" *> ident *> keyword "name" *> void stringLit),
+      try pDeclaredPreamble
+    ]
+
+-- | Consume a preamble already validated by source selection. This parser is
+-- also used at grammar boundaries to recognize only complete preamble syntax,
+-- never a nested identifier whose spelling is @language@.
+pDeclaredPreamble :: P ()
+pDeclaredPreamble = do
+  keyword "language"
+  keyword "keiro-dsl"
+  _ <- lexeme (some asciiDigit)
+  pure ()
 
 -- | A CamelCase / snake_case identifier (no dashes): type names, register
 -- names, command\/event\/state names, enum constructors, projection keys.

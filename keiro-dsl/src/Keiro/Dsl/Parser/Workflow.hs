@@ -161,10 +161,9 @@ pOperation = do
       pure (RunOp wf inp oc)
     -- A result type expression, possibly multi-word like @Maybe TransferDecision@.
     pTypeExpr = do
-      ws <- some (notFollowedBy fragmentHeader *> ident)
+      -- A full declaration header ends the type expression; the words remain
+      -- available as identifiers ('atContextualDeclaration').
+      ws <- some (notFollowedBy atContextualDeclaration *> ident)
       pure (T.unwords ws)
-    -- A full declaration header ends the type expression. The words remain
-    -- available as identifiers even in documents using the candidate language.
-    fragmentHeader = keyword "fragment" *> ident *> keyword "name" *> stringLit
 
 --------------------------------------------------------------------------------

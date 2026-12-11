@@ -136,6 +136,8 @@ pStatesLine = do
       -- must not be swallowed: 'ident' would take @replay@ (hyphens are
       -- not identifier characters) and strand @-only@.
       notFollowedBy (keyword "replay-only")
+      -- A following top-level declaration ends the states line.
+      notFollowedBy atContextualDeclaration
       n <- ident
       term <- option False (True <$ symbol "!")
       notFollowedBy (symbol "--")
@@ -150,6 +152,8 @@ pBodyItem context =
       BIProjection <$> pProjection context,
       BISnapshot <$> pSnapshot,
       do
+        -- A following top-level declaration ends the aggregate.
+        notFollowedBy atContextualDeclaration
         located <- withOwnedSpan (pTransition context)
         let (_, elements) = locatedValue located
         pure (BITransition (mapLocated fst located) elements)
