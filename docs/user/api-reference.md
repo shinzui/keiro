@@ -1238,7 +1238,7 @@ ordinary metadata path. `processManagerInspector` and
 `domainProcessManagerInspector` cover legacy positional managers;
 `reactiveProcessManagerInspector` supplies reaction state, live input candidates
 and pending timers through the same command catalog. Direct inspector records
-require `provenanceMode`: legacy helpers use `ReadLegacyProvenance` and reaction
+require `provenanceMode`: positional helpers use `ReadPositionalProvenance` and reaction
 helpers use `NoReactionProvenance`, with no legacy metadata decode or evidence
 probes. Legacy retirement alongside Languages 1–5 is scheduled before 1.0 under
 [ADR-49](../adr/0049-language-6-is-the-sole-pre-1-0-coverage-and-data-support-baseline.md).

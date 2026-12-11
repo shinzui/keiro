@@ -5412,6 +5412,11 @@ main = withMigratedSuite $ \fixture -> hspec $ do
           (provenance ^. #sourceStreamId) `shouldBe` (source ^. #originalStreamId)
           (provenance ^. #dispatched) `shouldBe` [(0, StreamName "counter-target-order-1")]
           (provenance ^. #truncated) `shouldBe` False
+          -- Plan 361 M4: the binding was renamed (positionalProvenanceFamily);
+          -- the stored family string is frozen.
+          (provenance ^. #family) `shouldBe` "legacy-positional-v1"
+          (KeyMap.lookup "family" =<< (case frame of Aeson.Object frameFields -> Just frameFields; _ -> Nothing))
+            `shouldBe` Just (Aeson.String "legacy-positional-v1")
           LazyByteString.length (Aeson.encode frame) `shouldSatisfy` (<= 16384)
           let many = provenance & #dispatched .~ [(i, StreamName ("target-" <> Text.pack (show i))) | i <- [0 .. 99]] & #timerIds .~ replicate 100 (TimerId sampleUuid)
           Just prefix <- pure (PMInspection.decodeReactionProvenance (PMInspection.encodeReactionProvenance many))
@@ -6171,6 +6176,15 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         other -> expectationFailure ("expected snapshot-assisted PM reaction, got " <> show other)
 
   describe "Keiro.Router" $ around (withFreshResourceStore fixture) $ do
+    -- Plan 361 M4: frozen literals. Each was confirmed independently as the
+    -- version 5 UUID in the URL namespace over the fields keiro, router, name,
+    -- key, source id, target and occurrence, each encoded <utf8 byte length>:<bytes>.
+    it "pins deterministicRouterCommandId to frozen literals" $ \_ -> do
+      deterministicRouterCommandId "router" "key" (EventId sampleUuid) (StreamName "target") 0
+        `shouldBe` EventId (uuidLiteral "77e38827-1875-59d7-91aa-b4db1cf844e7")
+      deterministicRouterCommandId "経路" "キー:ü" (EventId sampleUuid) (StreamName "目標-流れ") 2
+        `shouldBe` EventId (uuidLiteral "2b78886a-80bb-5b23-a230-f34ed7c972ee")
+
     it "RouterSelection validates positive runtime invariants" $ \(_storeHandle, StoreRunner _runner) -> do
       mkRecipientLimit 0 `shouldSatisfy` \case Left _ -> True; Right _ -> False
       mkSelectionVersion 0 `shouldSatisfy` \case Left _ -> True; Right _ -> False

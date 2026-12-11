@@ -85,9 +85,14 @@ their identities unambiguously keep running exactly as they did on 0.27.0.0.
   (`keiro-ops:keiro-ops-test` passes). Completed 2026-12-11. On a freshly
   migrated database the command printed the plan's table and exited 0, then 3 after one
   `('tenant:42', 'orders')` row was inserted.
-- [ ] M4. `Keiro.Workflow.Recording` decides patches as the runtime does, the `awaitChild`
+- [x] M4. `Keiro.Workflow.Recording` decides patches as the runtime does, the `awaitChild`
   Haddock is true, `deterministicRouterCommandId` has a frozen literal, and the positional
-  manager form is no longer named "legacy" in the API.
+  manager form is no longer named "legacy" in the API. Completed 2026-12-11. Both router literals
+  (`77e38827-1875-59d7-91aa-b4db1cf844e7` for the ASCII vector,
+  `2b78886a-80bb-5b23-a230-f34ed7c972ee` for the non-ASCII one) were computed first with
+  Python's RFC 4122 `uuid5` over the length-prefixed fields, and the library agreed on the
+  first run. `positionalProvenanceFamily` is internal, so the test asserts the stored
+  string on a captured `keiro.pm` frame.
 - [ ] M5. ADR-69, user documentation and changelogs are written and
   `nix develop -c just verify` passes.
 - [ ] Performance evidence (see "Performance: no regression" under Validation and

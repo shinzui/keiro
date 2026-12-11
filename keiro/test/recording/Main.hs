@@ -51,6 +51,24 @@ main = hspec $ describe "Workflow recording" $ do
     (run options).end `shouldBe` RecordingCompleted False
     run preloaded `shouldBe` Recording (RecordingCompleted False) [RecordedLabel RecordedPatch "patch:p" True]
 
+  it "decides fresh patches from the recorded patch set as the runtime does" $ do
+    let patchId = Workflow.PatchId "p"
+        run config = (runPureEff $ recordWorkflow config $ Workflow.patch patchId).end
+        active = options {activePatches = Set.singleton patchId}
+    -- A journal already past its first step never records the set, so a
+    -- patch activated mid-flight stays off for this generation.
+    run active {journal = Map.singleton "first" (Aeson.toJSON (1 :: Int))} `shouldBe` RecordingCompleted False
+    -- The continuation seed alone still counts as a fresh journal.
+    run active {journal = Map.singleton Workflow.continueSeedStepName Aeson.Null} `shouldBe` RecordingCompleted True
+    -- The set the journal recorded wins over the deployment's active set.
+    run options {journal = Map.singleton Workflow.patchSetStepName (Aeson.toJSON ["p" :: String])} `shouldBe` RecordingCompleted True
+    evaluate (run options {journal = Map.singleton Workflow.patchSetStepName (Aeson.Bool True)}) `shouldThrow` \case
+      Workflow.WorkflowStepDecodeError key _ -> key == Workflow.patchSetStepName
+      _ -> False
+    -- The recorded set is not a label.
+    (runPureEff $ recordWorkflow active $ Workflow.patch patchId).labels
+      `shouldBe` [RecordedLabel RecordedPatch "patch:p" False]
+
   it "reports malformed journal data as a workflow decode error" $ do
     let malformed = options {journal = Map.singleton "first" (Aeson.Bool True)}
     evaluate (runPureEff (recordWorkflow malformed body)) `shouldThrow` \case

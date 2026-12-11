@@ -4,7 +4,7 @@
 -- Kept below the runner and inspector to avoid a dependency cycle.
 module Keiro.ProcessManager.Provenance
   ( ReactionProvenance (..),
-    legacyProvenanceFamily,
+    positionalProvenanceFamily,
     encodeReactionProvenance,
     decodeReactionProvenance,
     withProvenanceMetadata,
@@ -36,8 +36,11 @@ data ReactionProvenance = ReactionProvenance
   }
   deriving stock (Eq, Show, Generic)
 
-legacyProvenanceFamily :: Text
-legacyProvenanceFamily = "legacy-positional-v1"
+-- | The evidence family hand-written positional managers record. The string is
+-- stored in event metadata and is frozen: renaming the binding (it was
+-- @legacyProvenanceFamily@) does not change what is written or read.
+positionalProvenanceFamily :: Text
+positionalProvenanceFamily = "legacy-positional-v1"
 
 maxEntries, maxBytes :: Int
 maxEntries = 64
@@ -48,7 +51,7 @@ maxBytes = 16 * 1024
 -- @truncated=true@; the prefix walks never demand the full follow-up lists.
 encodeReactionProvenance :: ReactionProvenance -> Value
 encodeReactionProvenance original
-  | original.family /= legacyProvenanceFamily = Null
+  | original.family /= positionalProvenanceFamily = Null
   | any oversized targets = frame sourceOnly
   | not (withinByteBudget value) = frame sourceOnly
   | otherwise = value
@@ -92,7 +95,7 @@ decodeReactionProvenance = either (const Nothing) Just . parseEither parseFrame
     parseFrame = withObject "legacy reaction provenance" $ \value -> do
       version <- value .: "v" :: Parser Int
       family <- value .: "family"
-      unless (version == 1 && family == legacyProvenanceFamily) (fail "unsupported reaction provenance")
+      unless (version == 1 && family == positionalProvenanceFamily) (fail "unsupported reaction provenance")
       unless (withinByteBudget (Object value)) (fail "provenance exceeds its byte bound")
       (eventId, position, streamId) <-
         value .: "source"

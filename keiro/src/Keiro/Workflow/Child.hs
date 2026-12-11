@@ -229,8 +229,11 @@ spawnChild childNm childWid _childDef = do
 --
 -- If the child was cancelled or failed, throws 'WorkflowChildCancelled' or
 -- 'WorkflowChildFailed'. Parent-journal values are tagged envelopes
--- (@{"ok": ...}@, @{"cancelled": true}@, @{"failed": reason}@) with a legacy raw
--- success fallback; a decode mismatch throws 'WorkflowStepDecodeError'.
+-- (@{"ok": ...}@, @{"cancelled": true}@, @{"failed": reason}@). A value without
+-- an envelope (a raw result an earlier release journaled) or an @ok@ value that
+-- does not decode throws 'WorkflowStepDecodeError';
+-- @keiro-ops preflight stored-data@ lists the raw results an active parent
+-- would replay.
 awaitChild ::
   (Workflow :> es, Store :> es, IOE :> es, FromJSON a) =>
   ChildHandle a ->

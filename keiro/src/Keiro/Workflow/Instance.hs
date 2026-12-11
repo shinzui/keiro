@@ -6,6 +6,13 @@
 -- for replay. This module maintains one @keiro_workflows@ row per logical
 -- workflow instance so the resume worker can track lifecycle, attempts, and
 -- leases without scanning journal history.
+--
+-- This module is the storage layer. Its functions take and return the stored
+-- @Text@ coordinates and do not validate workflow identities. A row written here
+-- with an identity the 0.28 constructors refuse is classified when the runtime
+-- reads it ('Keiro.Workflow.Types.storedIdentityProblem'): an unambiguous one
+-- runs, and an ambiguous one is parked with its reason instead of being run.
+-- 'lookupStoredWorkflow' is the way to address such a row from operator input.
 module Keiro.Workflow.Instance
   ( WorkflowStatus (..),
     WorkflowInstanceRow (..),

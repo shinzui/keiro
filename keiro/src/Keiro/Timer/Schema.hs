@@ -13,6 +13,13 @@
 --
 -- Callers normally use the re-exports from "Keiro.Timer" rather than this
 -- module directly.
+--
+-- This module is the storage layer. A timer's @process_manager_name@ and
+-- @correlation_id@ are free text for process-manager timers and are not
+-- validated here. For a workflow sleep they are the owning workflow's stored
+-- coordinates; the sleep fire action classifies them when it fires
+-- ('Keiro.Workflow.Types.storedIdentityProblem') and dead-letters the timer of a
+-- parked owner with the reason.
 module Keiro.Timer.Schema
   ( -- * Rows and status
     TimerStatus (..),

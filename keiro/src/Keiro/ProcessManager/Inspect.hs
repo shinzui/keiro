@@ -67,7 +67,7 @@ import Kiroku.Store.Types hiding (categoryName)
 
 -- | Select the persisted evidence family explicitly; state inspection alone
 -- does not authorize interpreting legacy metadata as modern reaction evidence.
-data ProcessManagerProvenanceMode = ReadLegacyProvenance | NoReactionProvenance
+data ProcessManagerProvenanceMode = ReadPositionalProvenance | NoReactionProvenance
   deriving stock (Generic, Eq, Show)
 
 -- | Encoders and membership mappings belong to the application. A custom
@@ -107,10 +107,10 @@ mkInspector provenanceMode name definition streamFor category displayState =
     provenanceMode
 
 processManagerInspector :: (Show s) => ProcessManager input (HsPred rs ci) rs s ci co tPhi tRs tS tCi tCo -> StreamCategory (EventStream (HsPred rs ci) rs s ci co) -> (s -> RegFile rs -> Value) -> ProcessManagerInspector (HsPred rs ci) rs s ci co
-processManagerInspector manager = mkInspector ReadLegacyProvenance (manager ^. #name) (manager ^. #eventStream) (manager ^. #streamFor)
+processManagerInspector manager = mkInspector ReadPositionalProvenance (manager ^. #name) (manager ^. #eventStream) (manager ^. #streamFor)
 
 domainProcessManagerInspector :: (Show s) => DomainProcessManager input (HsPred rs ci) rs s ci co tPhi tRs tS tCi tCo rej noOp -> StreamCategory (EventStream (HsPred rs ci) rs s ci co) -> (s -> RegFile rs -> Value) -> ProcessManagerInspector (HsPred rs ci) rs s ci co
-domainProcessManagerInspector manager = mkInspector ReadLegacyProvenance (manager ^. #name) (manager ^. #eventStream) (manager ^. #streamFor)
+domainProcessManagerInspector manager = mkInspector ReadPositionalProvenance (manager ^. #name) (manager ^. #eventStream) (manager ^. #streamFor)
 
 -- | State inspection for the surviving reaction API. Persisted events do not
 -- retain enough input/source information to infer modern dispatch provenance.
@@ -281,7 +281,7 @@ inspectProcessManagerInstance inspector request correlation
     timerRequest = PendingTimerPageRequest request.timerPageSize Nothing
     observeReaction event = case inspector.provenanceMode of
       NoReactionProvenance -> pure (LastReaction event.eventId event.eventType event.streamVersion event.globalPosition event.createdAt Nothing Nothing [])
-      ReadLegacyProvenance -> observeLegacyReaction event
+      ReadPositionalProvenance -> observeLegacyReaction event
     observeLegacyReaction event = do
       let provenance = event.metadata >>= (\case Aeson.Object fields -> KeyMap.lookup "keiro.pm" fields; _ -> Nothing) >>= decodeReactionProvenance
       sourceName <- maybe (pure Nothing) (lookupStreamName . (.sourceStreamId)) provenance

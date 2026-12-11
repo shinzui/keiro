@@ -1158,7 +1158,7 @@
         "runProcessManagerOnce",
         "runProcessManagerWorker",
         "legacy-positional-v1",
-        "legacyProvenanceFamily"
+        "positionalProvenanceFamily"
       ],
       "files": [
         "keiro/src/Keiro/ProcessManager.hs",

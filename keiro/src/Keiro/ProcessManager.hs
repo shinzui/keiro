@@ -515,7 +515,7 @@ managerCommandOptions options managerEventId source action resolveTarget =
                 sourceStreamId = source ^. #originalStreamId,
                 dispatched = [(index, resolveTarget (command ^. #target)) | (index, command) <- zip [0 ..] (action ^. #commands)],
                 timerIds = fmap (^. #timerId) (action ^. #timers),
-                family = legacyProvenanceFamily,
+                family = positionalProvenanceFamily,
                 truncated = False
               }
         )

@@ -10,6 +10,12 @@
 --
 -- Callers normally use the re-exports from "Keiro.Workflow" rather than this
 -- module directly.
+--
+-- This module is the storage layer. Its functions take and return the stored
+-- @Text@ coordinates and do not validate workflow identities. A row written here
+-- with an identity the 0.28 constructors refuse is classified when the runtime
+-- reads it ('Keiro.Workflow.Types.storedIdentityProblem'): an unambiguous one
+-- runs, and an ambiguous one is parked with its reason instead of being run.
 module Keiro.Workflow.Schema
   ( -- * Rows
     WorkflowStepRow (..),

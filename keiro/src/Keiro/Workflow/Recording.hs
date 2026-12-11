@@ -26,12 +26,16 @@ import Effectful.Error.Static qualified as Error
 import Effectful.Exception (throwIO)
 import Effectful.State.Static.Local qualified as State
 import Keiro.Workflow.Effect (Workflow (..))
-import Keiro.Workflow.Types (PatchId, StepName (..), WorkflowError (..), WorkflowId, WorkflowName, patchStepName)
+import Keiro.Workflow.Types (PatchId, StepName (..), WorkflowError (..), WorkflowId, WorkflowName, continueSeedStepName, patchSetStepName, patchStepName, unPatchId)
 
 data RecordingOptions = RecordingOptions
   { workflowName :: !WorkflowName,
     workflowId :: !WorkflowId,
     generation :: !Int,
+    -- | The patches the deployment activates. As at runtime, a journal
+    -- holding no key but the continuation seed records them under
+    -- 'patchSetStepName' before the body runs; a fresh 'Keiro.Workflow.patched'
+    -- decision is membership in the set recorded there (absent means 'False').
     activePatches :: !(Set PatchId),
     -- | Journal results supplied before the first encounter.
     journal :: !(Map Text Aeson.Value)
@@ -73,9 +77,15 @@ data RecorderState = RecorderState
     ordinals :: !(Map Text Int)
   }
 
--- | Trace the workflow operations reached by one invocation. Fresh steps run
--- their actions in the supplied effects. An unresolved await stops immediately
--- and leaves its arming action unevaluated.
+-- | Trace the workflow operations reached by one invocation. Patch decisions
+-- follow the runtime's rule (see 'activePatches'); the recorded patch set is not
+-- a label.
+--
+-- Fresh steps run their real actions in the caller's effects. The recorder
+-- replaces only the journal, so a body that calls 'Keiro.Workflow.Child.spawnChild',
+-- 'Keiro.Workflow.Sleep.sleep' or 'Keiro.Workflow.Awakeable.awakeable' against a
+-- real store still writes those durable rows. An unresolved await stops
+-- immediately and leaves its arming action unevaluated.
 recordWorkflow :: RecordingOptions -> Eff (Workflow : es) a -> Eff es (Recording a)
 recordWorkflow options action = do
   (result, final) <-
@@ -89,7 +99,13 @@ recordWorkflow options action = do
         Left (ContinuedWith seed) -> RecordingContinuedAsNew seed
   pure (Recording end (reverse final.encounters))
   where
-    initial = RecorderState options.journal [] Map.empty
+    initial = RecorderState seeded [] Map.empty
+    -- Mirrors 'recordPatchSetIfFresh' in "Keiro.Workflow".
+    seeded
+      | Map.keysSet options.journal `Set.isSubsetOf` Set.singleton continueSeedStepName,
+        not (Set.null options.activePatches) =
+          Map.insert patchSetStepName (Aeson.toJSON (map unPatchId (Set.toList options.activePatches))) options.journal
+      | otherwise = options.journal
 
 data StopRecording
   = SuspendedOn !StepName
@@ -121,7 +137,11 @@ recordingHandler options env = \case
     encounter RecordedPatch key >>= \case
       Just value -> decodeStored key value
       Nothing -> do
-        let active = Set.member patchId options.activePatches
+        recordedSet <-
+          State.gets (Map.lookup patchSetStepName . values) >>= \case
+            Nothing -> pure []
+            Just stored -> decodeStored patchSetStepName stored
+        let active = unPatchId patchId `elem` (recordedSet :: [Text])
         storeValue key (Aeson.toJSON active)
         pure active
   CurrentWorkflow -> pure (options.workflowName, options.workflowId)
