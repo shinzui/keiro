@@ -1862,6 +1862,24 @@ main = hspec $ do
       behaviorContract `shouldSatisfy` T.isInfixOf "runSilentDecision"
       behaviorContract `shouldSatisfy` T.isInfixOf "reservationDomainCommandHandler"
 
+    it "binds the registers and command only when a silent arm reads them (plan 358, F7)" $ do
+      let eventStreamOf fixture aggregateName = do
+            parsed <- parsedSourceOf fixture
+            aggregate <- case [value | NAggregate value <- (.nodes) ((.spec) parsed), (.name) value == aggregateName] of
+              [value] -> pure value
+              values -> expectationFailure ("unexpected aggregates: " <> show (map (.name) values)) >> fail "unreachable"
+            let modules = scaffoldAggregateForService (defaultContext parsed.spec.context) (checkedSource parsed) aggregate
+            case [(.text) value | value <- modules, "/EventStream.hs" `T.isSuffixOf` T.pack ((.path) value)] of
+              [value] -> pure value
+              values -> expectationFailure ("unexpected event-stream modules: " <> show (length values)) >> fail "unreachable"
+      silent <- eventStreamOf "test/fixtures/domain-command-outcomes.keiro" "Reservation"
+      silent `shouldSatisfy` T.isInfixOf "reservationSilentDecision (SilentCommandContext _ registers command (EdgeRef edgeSource edgeIndex)) =\n  case edgeSource of"
+      silent `shouldSatisfy` T.isInfixOf "import Keiki.Core qualified as K"
+      allAccepted <- eventStreamOf "test/fixtures/initial-guarded-pair.keiro" "AllAccepted"
+      allAccepted `shouldSatisfy` T.isInfixOf "allAcceptedSilentDecision (SilentCommandContext _ _ _ (EdgeRef edgeSource edgeIndex)) =\n  outcomeInvariant edgeSource edgeIndex\n where"
+      allAccepted `shouldSatisfy` (not . T.isInfixOf "case edgeSource of")
+      allAccepted `shouldSatisfy` (not . T.isInfixOf "import Keiki.Core qualified as K")
+
     it "reports complete, typed, and state-preserving outcome diagnostics" $ do
       source <- readTestText "test/fixtures/domain-command-outcomes.keiro"
       let codes changed = do

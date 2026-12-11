@@ -5,10 +5,12 @@
 -- BUG-17: a transducer whose only nominal comparison is register-rooted, or
 -- whose identifier literal is a comparison operand, compiles under the
 -- generated-output warnings-as-errors flags. Compiling this suite is that
--- assertion.
+-- assertion. BUG-23: an all-accepted domain-outcomes aggregate's silent
+-- classifier binds no unused name, so it too compiles under that flag.
 module Main (main) where
 
 import Control.Monad (forM_, unless)
+import Generated.InitialGuardedPair.AllAccepted.Harness qualified as AllAccepted
 import Generated.InitialGuardedPair.CommandSplit.Harness qualified as CommandSplit
 import Generated.InitialGuardedPair.EnumRegisterGuard.Harness qualified as EnumRegisterGuard
 import Generated.InitialGuardedPair.IdLiteralGuard.Harness qualified as IdLiteralGuard
@@ -24,6 +26,7 @@ main = do
             , ("SilentSibling", SilentSibling.harnessAssertions)
             , ("EnumRegisterGuard", EnumRegisterGuard.harnessAssertions)
             , ("IdLiteralGuard", IdLiteralGuard.harnessAssertions)
+            , ("AllAccepted", AllAccepted.harnessAssertions)
             ]
         checks =
             [ (aggregate <> ": " <> label, passed)

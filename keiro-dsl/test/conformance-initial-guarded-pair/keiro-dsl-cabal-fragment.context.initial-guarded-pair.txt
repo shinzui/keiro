@@ -11,6 +11,13 @@ default-extensions:
     OverloadedStrings
 
 other-modules:
+    Generated.InitialGuardedPair.AllAccepted.BehaviorContract
+    Generated.InitialGuardedPair.AllAccepted.Codec
+    Generated.InitialGuardedPair.AllAccepted.Domain
+    Generated.InitialGuardedPair.AllAccepted.EventStream
+    Generated.InitialGuardedPair.AllAccepted.Harness
+    Generated.InitialGuardedPair.AllAccepted.Projection
+    Generated.InitialGuardedPair.AllAccepted.Transducer
     Generated.InitialGuardedPair.BehaviorSourceMap
     Generated.InitialGuardedPair.CommandSplit.BehaviorContract
     Generated.InitialGuardedPair.CommandSplit.Codec
@@ -51,6 +58,7 @@ other-modules:
     Generated.InitialGuardedPair.SilentSibling.Harness
     Generated.InitialGuardedPair.SilentSibling.Projection
     Generated.InitialGuardedPair.SilentSibling.Transducer
+    InitialGuardedPair.AllAccepted.BehaviorHoles
     InitialGuardedPair.CommandSplit.BehaviorHoles
     InitialGuardedPair.EnumRegisterGuard.BehaviorHoles
     InitialGuardedPair.IdLiteralGuard.BehaviorHoles

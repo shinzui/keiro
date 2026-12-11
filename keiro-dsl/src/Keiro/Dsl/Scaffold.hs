@@ -9606,7 +9606,9 @@ emitEventStream a =
       ++ ["import Keiro.Codec.Nominal (nominalFromRepresentation)" | outcomeUsesConsumerNominalLiteral]
       ++ ["import Keiki.Builder qualified as B" | outcomeUsesRegisterRoot]
       ++ [keikiCoreImport]
-      ++ ["import Keiki.Core qualified as K" | outcomeEnabled]
+      -- Only a silent arm's reason evaluation uses K; an all-accepted
+      -- classifier has none (plan 358, F7).
+      ++ ["import Keiki.Core qualified as K" | outcomeEnabled, not (null silentOutcomes)]
       ++ ["import Keiki.Generics (RegFieldsOf)" | outcomeUsesCommandRoot]
       ++ ["import Keiro.Command (DomainCommandHandler (..), SilentCommandContext (..), SilentDomainDecision (..))" | outcomeEnabled]
       ++ [ "import Keiro.EventStream (EventStream (..), SnapshotPolicy (..))",
@@ -9762,12 +9764,9 @@ outcomeHandlerLines importPlan aggregate silentOutcomes = case (.domainOutcomeTy
       "  :: SilentCommandContext " <> (.name) aggregate <> "Regs " <> (.vertexType) aggregate <> " " <> (.name) aggregate <> "Command",
       "  -> SilentDomainDecision",
       "       " <> renderDomainType importPlan aggregate ((.rejectionType) outcomeTypes),
-      "       " <> renderDomainType importPlan aggregate ((.noOpType) outcomeTypes),
-      classifierName <> " (SilentCommandContext _ registers command (EdgeRef edgeSource edgeIndex)) =",
-      "  case edgeSource of"
+      "       " <> renderDomainType importPlan aggregate ((.noOpType) outcomeTypes)
     ]
-      ++ concatMap renderSourceGroup sourceGroups
-      ++ ["    _ -> outcomeInvariant edgeSource edgeIndex" | any ((`notElem` coveredSources) . (.name)) ((.states) aggregate)]
+      ++ classifierBody
       ++ [ " where",
            "  outcomeInvariant source index =",
            "    error ("
@@ -9777,6 +9776,20 @@ outcomeHandlerLines importPlan aggregate silentOutcomes = case (.domainOutcomeTy
   where
     handlerName = lowerFirst ((.name) aggregate) <> "DomainCommandHandler"
     classifierName = lowerFirst ((.name) aggregate) <> "SilentDecision"
+    -- Every silent arm reads registers and command; with no silent
+    -- transition there is no arm, so the head binds neither name and the body
+    -- has no case (plan 358, F7; unused bindings fail -Werror).
+    classifierBody
+      | null silentOutcomes =
+          [ classifierName <> " (SilentCommandContext _ _ _ (EdgeRef edgeSource edgeIndex)) =",
+            "  outcomeInvariant edgeSource edgeIndex"
+          ]
+      | otherwise =
+          [ classifierName <> " (SilentCommandContext _ registers command (EdgeRef edgeSource edgeIndex)) =",
+            "  case edgeSource of"
+          ]
+            ++ concatMap renderSourceGroup sourceGroups
+            ++ ["    _ -> outcomeInvariant edgeSource edgeIndex" | any ((`notElem` coveredSources) . (.name)) ((.states) aggregate)]
     coveredSources = nub (map ((.source) . (.transition) . (.layout)) silentOutcomes)
     sourceGroups =
       [ (source, filter ((== source) . (.source) . (.transition) . (.layout)) silentOutcomes)

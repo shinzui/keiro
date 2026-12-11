@@ -12,6 +12,7 @@ module Generated.InitialGuardedPair.Inspection
 
 import Data.Aeson (Value, object, (.=))
 import Data.Text (pack)
+import Generated.InitialGuardedPair.AllAccepted.EventStream qualified as AllAccepted
 import Generated.InitialGuardedPair.CommandSplit.EventStream qualified as CommandSplit
 import Generated.InitialGuardedPair.EnumRegisterGuard.EventStream qualified as EnumRegisterGuard
 import Generated.InitialGuardedPair.IdLiteralGuard.EventStream qualified as IdLiteralGuard
@@ -33,6 +34,7 @@ aggregateInspectorCatalog =
   , SomeAggregateInspector (aggregateInspector (categoryText SilentSibling.silentSiblingCategory) SilentSibling.silentSiblingEventStream SilentSibling.silentSiblingCategory (displayFoldedState SilentSibling.silentSiblingEventStreamDef))
   , SomeAggregateInspector (aggregateInspector (categoryText EnumRegisterGuard.enumRegisterGuardCategory) EnumRegisterGuard.enumRegisterGuardEventStream EnumRegisterGuard.enumRegisterGuardCategory (displayFoldedState EnumRegisterGuard.enumRegisterGuardEventStreamDef))
   , SomeAggregateInspector (aggregateInspector (categoryText IdLiteralGuard.idLiteralGuardCategory) IdLiteralGuard.idLiteralGuardEventStream IdLiteralGuard.idLiteralGuardCategory (displayFoldedState IdLiteralGuard.idLiteralGuardEventStreamDef))
+  , SomeAggregateInspector (aggregateInspector (categoryText AllAccepted.allAcceptedCategory) AllAccepted.allAcceptedEventStream AllAccepted.allAcceptedCategory (displayFoldedState AllAccepted.allAcceptedEventStreamDef))
   ]
 
 aggregateInspectors :: AggregateInspectors

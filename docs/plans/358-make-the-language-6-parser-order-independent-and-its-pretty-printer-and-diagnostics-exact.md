@@ -95,8 +95,8 @@ every rotation and shuffle to the same specification".
   round-trip example over every fixture under `keiro-dsl/test/fixtures` passes. (2026-12-10.)
 - [x] M4. (F4, F5, F6) `ClockSampled`, duplicate names and fragment await signals are
   reported exactly; each has a negative fixture and an example. (2026-12-10.)
-- [ ] M5. (F7) An all-accepted `domain-outcomes` aggregate compiles in
-  `keiro-dsl-conformance-initial-guarded-pair` under `-Wall -Werror`.
+- [x] M5. (F7) An all-accepted `domain-outcomes` aggregate compiles in
+  `keiro-dsl-conformance-initial-guarded-pair` under `-Wall -Werror`. (2026-12-10.)
 - [ ] M6. (F8) Every `SourceLanguageFailure` writes `--report-out`; byte-order mark,
   leading zero and unknown `--deny` names are pinned by examples; `new readmodel` and
   `new fragment` exist and their output compiles in the skeleton suite.
@@ -216,6 +216,20 @@ Found while implementing.
 - M4, F6: the extension-point sentence is appended to the existing message only when
   the host declares an extension point, so the message of every existing fixture and
   example is unchanged.
+
+- M5, F7 had a second warning. Before the generator change the regenerated suite fails
+  with `-Wunused-matches` on `registers` and `command`, as planned, and also with
+  `-Wunused-imports` on `import Keiki.Core qualified as K`, which only a silent arm's
+  reason evaluation uses. The import is now emitted only when the aggregate has a silent
+  outcome. Both changes leave every existing corpus byte unchanged (no fixture had an
+  all-accepted `domain-outcomes` aggregate). After the change the suite prints `PASS` for
+  all five `AllAccepted` rows.
+- M5 found an unrelated defect, filed separately: the enums of M1's source,
+  `{ Never=never }` and `{ Nothing=nothing }`, do not compile once generated, because
+  `Nothing` collides with Prelude in `Nominals.hs` and `Never` with
+  `Keiro.EventStream.Never` in `EventStream.hs`; `check` accepts both. The fixture uses
+  `Refused` and `NoChange` so that it tests F7 alone. BUG-23's reproduction source has the
+  same names, so its transcript shows the classifier text, not a compile.
 
 Found in the pre-implementation review round of 2026-12-09, by reading the tree at commit
 `7d410f36`. Nothing was built or run in that round.

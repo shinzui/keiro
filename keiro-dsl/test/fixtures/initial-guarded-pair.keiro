@@ -116,3 +116,24 @@ aggregate IdLiteralGuard
     goto Done
 
   wire kind=ctorName fields=camelCase schemaVersion=1
+
+# BUG-23: a domain-outcomes aggregate whose transitions are all accepted. Its
+# silent classifier has no silent arm, so it must bind neither the registers
+# nor the command.
+enum AllAcceptedRejection { Refused=refused }
+enum AllAcceptedNoOp { NoChange=no-change }
+
+aggregate AllAccepted
+  domain-outcomes rejection=AllAcceptedRejection no-op=AllAcceptedNoOp
+  regs
+    note Text = "none"
+  states Open Done
+
+  command Finish { note:Text }
+  event Finished = fields(Finish)
+
+  Open -- Finish -->
+    write note := cmd.note
+    outcome accepted
+    emit Finished
+    goto Done

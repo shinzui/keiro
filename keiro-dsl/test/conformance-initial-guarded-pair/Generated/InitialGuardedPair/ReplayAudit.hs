@@ -13,6 +13,7 @@ import Generated.InitialGuardedPair.CommandSplit.EventStream qualified as Comman
 import Generated.InitialGuardedPair.SilentSibling.EventStream qualified as SilentSibling
 import Generated.InitialGuardedPair.EnumRegisterGuard.EventStream qualified as EnumRegisterGuard
 import Generated.InitialGuardedPair.IdLiteralGuard.EventStream qualified as IdLiteralGuard
+import Generated.InitialGuardedPair.AllAccepted.EventStream qualified as AllAccepted
 import Keiro.ReplayAudit (AuditTarget (..), SomeAuditTarget (..), streamInCategory)
 import Keiro.Stream qualified as Stream
 
@@ -47,5 +48,11 @@ auditTargets =
         { eventStream = IdLiteralGuard.idLiteralGuardEventStream
         , category = Stream.categoryText IdLiteralGuard.idLiteralGuardCategory
         , mkStream = streamInCategory (Stream.categoryText IdLiteralGuard.idLiteralGuardCategory)
+        }
+  , SomeAuditTarget
+      AuditTarget
+        { eventStream = AllAccepted.allAcceptedEventStream
+        , category = Stream.categoryText AllAccepted.allAcceptedCategory
+        , mkStream = streamInCategory (Stream.categoryText AllAccepted.allAcceptedCategory)
         }
   ]
