@@ -193,7 +193,7 @@ report; never retry for ever and never drop).
 | 6 | Close the remaining HTTP and operator-surface hazards and document the outbox migration lock | docs/plans/362-close-the-remaining-http-and-operator-surface-hazards-and-document-the-outbox-migration-lock.md | None | None | Not Started |
 | 7 | Reconcile the documentation, changelogs and upgrade edge with Language 6 as the only language | docs/plans/363-reconcile-the-documentation-changelogs-and-upgrade-edge-with-language-6-as-the-only-language.md | Final milestone: EP-1, EP-2, EP-5, EP-6, EP-9 Complete | EP-3, EP-4, EP-8 | Not Started |
 | 8 | Restore the evidence behind the release gates before the 0.28.0.0 tag | docs/plans/364-restore-the-evidence-behind-the-release-gates-before-the-0-28-0-0-tag.md | Final milestone (gate run at the tag commit): EP-1, EP-2, EP-5, EP-6, EP-7, EP-9 Complete | M7 before EP-6 M4 | Not Started |
-| 9 | Prevent two workflow identities from sharing one journal stream | docs/plans/365-prevent-two-workflow-identities-from-sharing-one-journal-stream.md | M3: EP-5 M1; M4: EP-5 M3 | EP-5 M5 (ADR), EP-6 (schema regeneration) | Not Started |
+| 9 | Prevent two workflow identities from sharing one journal stream | docs/plans/365-prevent-two-workflow-identities-from-sharing-one-journal-stream.md | M3: EP-5 M1; M4: EP-5 M3 | EP-5 M5 (ADR), EP-6 (schema regeneration) | In Progress |
 
 Status values: Not Started, In Progress, Complete, Cancelled.
 Hard Deps and Soft Deps reference other rows by their # prefix (e.g., EP-1, EP-3).

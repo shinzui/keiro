@@ -1,0 +1,29 @@
+# keiro master at 84b3c48c, 2026-12-11T05:25:36Z, PostgreSQL 18.6, GHC 9.12.4, aarch64-darwin
+# nix develop -c cabal test keiro:test:keiro-test --test-show-details=direct --test-options='--match "workflow stream collision"'
+# Test module: keiro/test/WorkflowStreamCollisionSpec.hs (plan 365 M1), before it was marked pending.
+
+workflow stream collision
+  keeps each identity's own step results when two identities name one stream [✘]
+  keeps the shared stream while another identity still uses it [✘]
+
+Failures:
+
+  test/WorkflowStreamCollisionSpec.hs:39:12: 
+  1) workflow stream collision keeps each identity's own step results when two identities name one stream
+       expected: Right (Completed 2)
+        but got: Right (Completed 1)
+
+  To rerun use: --match "/workflow stream collision/keeps each identity's own step results when two identities name one stream/" --seed 1132300354
+
+  test/WorkflowStreamCollisionSpec.hs:54:123: 
+  2) workflow stream collision keeps the shared stream while another identity still uses it
+       expected: 1
+        but got: 0
+
+  To rerun use: --match "/workflow stream collision/keeps the shared stream while another identity still uses it/" --seed 1132300354
+
+Randomized with seed 1132300354
+
+Finished in 0.2650 seconds
+2 examples, 2 failures
+Test suite keiro-test: FAIL

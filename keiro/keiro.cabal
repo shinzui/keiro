@@ -225,6 +225,7 @@ test-suite keiro-test
     VersionedTargetPostgresSpec
     WorkflowContinuationSpec
     WorkflowInspectionSpec
+    WorkflowStreamCollisionSpec
 
   ghc-options:
     -threaded

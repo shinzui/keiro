@@ -23,6 +23,11 @@ provenance:
       at: 2026-12-10T21:45:46Z
       mode: "update"
       note: "Applied review corrections; named refusal mandatory; discriminating performance acceptance"
+    - model: "claude-opus-5-5"
+      harness: "claude-code"
+      at: 2026-12-11T05:28:03Z
+      mode: "implement"
+      note: "M1: reproduction spec and BUG-25 filed"
 ---
 
 # Prevent two workflow identities from sharing one journal stream
@@ -58,8 +63,10 @@ goes.
 
 ## Progress
 
-- [ ] M1. The collision is reproduced by a test that fails for the stated reason, and a bug
-  report with the transcript is filed and validates.
+- [x] M1. The collision is reproduced by a test that fails for the stated reason, and a bug
+  report with the transcript is filed and validates. Completed 2026-12-11: BUG-25, with
+  both cases failing as stated (`Completed 1` where `Completed 2` was expected; the
+  shared stream gone after collecting one member) and now pending with the handle.
 - [ ] M2. Migration `0035` and the named start refusal: a second identity for an occupied
   stream fails with `WorkflowStreamShared`, the first is untouched, and the migration marks
   and parks a seeded pre-existing pair.
@@ -74,6 +81,21 @@ goes.
 
 
 ## Surprises & Discoveries
+
+Found while implementing, 2026-12-11.
+
+- The arbiter-index behaviour is now observed, not only documented. On PostgreSQL 18.6, in
+  a scratch table with a primary key and a unique expression index over
+  `name || '-' || id`, an insert with a new primary key whose expression collides raises
+  `23505 duplicate key value violates unique constraint "w_key"` under both
+  `ON CONFLICT (id, name) DO NOTHING` and `DO UPDATE`, and an insert whose primary key
+  exists takes the `DO UPDATE` path with no error. The message carries the constraint name
+  in double quotes, as the recognizer of M2 expects.
+- The bug handle is BUG-25. The bug-report index still showed BUG-21 to BUG-23 as
+  `confirmed` although their reports say `fixed` (plan 358); the M1 commit corrects those
+  rows beside the BUG-25 row.
+- The M1 test module's describe label is "workflow stream collision", so the plan's
+  `--match "stream collision"` selects it.
 
 Found in the pre-implementation review of 2026-12-10, by reading the tree at `7d410f36` and
 the `kiroku-store` source in the local corpus (`mori://shinzui/kiroku`, version 0.13.0.2;

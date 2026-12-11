@@ -2,6 +2,8 @@
 
 ## 2026-12-11
 
+* **Addition**: BUG-25, reproduced on master under plan 365 M1: two accepted workflow identities that split one string at different hyphens share a journal stream, replay each other's steps, and collecting one deletes the other's journal; plan 365 plans the repair.
+* **Update**: The index rows of BUG-21, BUG-22 and BUG-23 now show them fixed under plan 358, as their reports already did.
 * **Update**: BUG-21, BUG-22 and BUG-23 fixed on master under plan 358: declarations parse in any order, pretty prints silent no-action only where the source has it, and an all-accepted domain-outcomes aggregate generates a classifier that compiles.
 * **Addition**: BUG-24, found under plan 358 M5: an enum constructor named Nothing or Never passes check and the generated modules do not compile; not planned yet.
 

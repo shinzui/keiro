@@ -460,6 +460,7 @@ import VersionedRebuildSpec qualified
 import VersionedTargetPostgresSpec qualified
 import WorkflowContinuationSpec qualified
 import WorkflowInspectionSpec qualified
+import WorkflowStreamCollisionSpec qualified
 import "hasql-transaction" Hasql.Transaction qualified as Tx
 
 main :: IO ()
@@ -482,6 +483,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
   ReadModelSpec.spec
   CurrentEventReplaySpec.spec fixture
   WorkflowContinuationSpec.spec fixture
+  WorkflowStreamCollisionSpec.spec fixture
   RetiredStoredDataSpec.spec fixture
 
   describe "catalog-fenced inline projections" $ around (withFreshResourceStore fixture) $ do
