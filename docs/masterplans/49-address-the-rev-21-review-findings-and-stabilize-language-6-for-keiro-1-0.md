@@ -186,7 +186,7 @@ report; never retry for ever and never drop).
 | # | Title | Path | Hard Deps | Soft Deps | Status |
 |---|-------|------|-----------|-----------|--------|
 | 1 | Validate every reference and safety rule in reaction processes | docs/plans/357-validate-every-reference-and-safety-rule-in-reaction-processes.md | None | EP-2 M0 | Complete |
-| 2 | Make the Language 6 parser order-independent and its pretty-printer and diagnostics exact | docs/plans/358-make-the-language-6-parser-order-independent-and-its-pretty-printer-and-diagnostics-exact.md | None | None | In Progress |
+| 2 | Make the Language 6 parser order-independent and its pretty-printer and diagnostics exact | docs/plans/358-make-the-language-6-parser-order-independent-and-its-pretty-printer-and-diagnostics-exact.md | None | None | Complete |
 | 3 | Remove unreachable predecessor-language machinery from the keiro-dsl front end | docs/plans/359-remove-unreachable-predecessor-language-machinery-from-the-keiro-dsl-front-end.md | EP-1, EP-2 | None | Not Started |
 | 4 | Retire predecessor ledger and edition migration paths and set the keiro-dsl 1.0 library boundary | docs/plans/360-retire-predecessor-ledger-and-edition-migration-paths-and-set-the-keiro-dsl-1-0-library-boundary.md | None | EP-3 | Not Started |
 | 5 | Make retired workflow identities and data formats visible and recoverable across the 0.28 upgrade | docs/plans/361-make-retired-workflow-identities-and-data-formats-visible-and-recoverable-across-the-0-28-upgrade.md | None | None | Not Started |
@@ -399,9 +399,11 @@ Decisions that should become ADRs are listed at the end of Decomposition Strateg
 
 ## Progress
 
-2026-12-10: EP-1 is Complete (BUG-20 fixed; paired `check` timing 0.989 to 1.050 against
-the 1.25 ceiling). EP-2 is In Progress: M0 (benchmark restored, baseline recorded) and M1
-(BUG-21 to BUG-23 filed) are done. Nothing else has started.
+2026-12-11: EP-1 and EP-2 are Complete. EP-1: BUG-20 fixed; paired `check` timing 0.989
+to 1.050 against the 1.25 ceiling. EP-2: BUG-21 to BUG-23 fixed, ADR-69 recorded, `just
+verify` green; paired parser benchmark medians 0.995 to 1.038 against the 1.10 ceiling,
+scaling 1.96 to 2.01 against 2.5. EP-3 may now start (its EP-2 prerequisite is met);
+the suggested order continues with EP-5.
 
 REV-21 is recorded and all eight child plans are drafted. A
 pre-implementation review round on 2026-12-09 read every child plan against the tree at
@@ -541,6 +543,24 @@ interactions between child plans. Provide concise evidence.
   under load and accepts at M8 on a paired back-to-back rerun, and `jitsurei-test` once
   timed out starting PostgreSQL at load 22. EP-8's gate run at the tag needs a quiet
   machine.
+
+- Implementing EP-2 (2026-12-11). (1) BUG-24, found under M5: an enum constructor named
+  `Nothing` or `Never` passes `check`, and the generated modules do not compile because
+  they collide with Prelude and `Keiro.EventStream`. No child plan owns it; it needs an
+  owner decision. (2) Under load, first-run benchmark pairs can read 10 to 23%
+  slow and not reproduce: EP-2's first full pair had every `domain-outcomes` row above
+  1.10, and four further pairs gave medians at most 1.038. Plans with paired ceilings
+  (EP-5, EP-6, EP-8, EP-9) should run several alternating pairs and judge on rows over the
+  ceiling in more than one pair. (3) `scripts/check-compatibility-retirement.py`
+  inventories every non-6 language literal embedded in test sources, so any example that
+  embeds a refused version (`7`, `x`, `06`) must update
+  `docs/maintenance/pre-1.0-compatibility-retirement.json`, which EP-4 and EP-8 also
+  change. (4)
+  `corpus-regen` reads only tracked ledgers and `keiro-dsl-ledger.*.txt` is ignored, so a
+  new corpus row is seeded by hand and its ledger added with `git add -f`; EP-8's corpus
+  work should know this. (5) The scaffold report change (no `queryContractBaselineUnavailable`)
+  and the `06` refusal are breaking; EP-7's changelog reconciliation should keep them under
+  Breaking Changes.
 
 
 ## Decision Log

@@ -1,0 +1,17 @@
+Name,Mean (ps),2*Stdev (ps)
+All.source-check.aggregates-8-transitions-32-chars-13626,477014599,6607100
+All.source-check.aggregates-8-transitions-64-chars-26074,1125183007,30034934
+All.source-check.aggregates-8-transitions-128-chars-50970,3123987500,55506020
+All.source-check.aggregates-8-transitions-256-chars-100762,9838248437,239028678
+All.domain-outcomes.check.silent-edges-8-chars-1395-generated-bytes-42221,205608984,7616388
+All.domain-outcomes.check.silent-edges-32-chars-4359-generated-bytes-68486,654829296,14814386
+All.domain-outcomes.check.silent-edges-128-chars-16215-generated-bytes-173675,2918273828,110655666
+All.domain-outcomes.check.silent-edges-512-chars-63639-generated-bytes-595499,12857362500,422553958
+All.domain-outcomes.generate.silent-edges-8-chars-1395-generated-bytes-42221,383484082,13257436
+All.domain-outcomes.generate.silent-edges-32-chars-4359-generated-bytes-68486,1090531835,34758628
+All.domain-outcomes.generate.silent-edges-128-chars-16215-generated-bytes-173675,4523150781,117215382
+All.domain-outcomes.generate.silent-edges-512-chars-63639-generated-bytes-595499,23927304687,224515200
+All.type-graph.service-check.m16-r2,89148803,961082
+All.type-graph.service-check.m32-r4,224003039,3747542
+All.type-graph.service-check.m64-r8,814856445,30265528
+All.type-graph.service-check.m64-r16,896491601,29759792

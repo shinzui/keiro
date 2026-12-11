@@ -103,9 +103,9 @@ every rotation and shuffle to the same specification".
 - [x] M7. (F9) `--topology-out` refuses the `--comparison-out` path, no temporary file
   survives a failed run, and the first query contract is reported as an addition.
   (2026-12-11.)
-- [ ] M8. Changelogs, user documentation, the ADR and the three bug reports are updated,
+- [x] M8. Changelogs, user documentation, the ADR and the three bug reports are updated,
   and `nix develop -c just verify` passes with no unexpected corpus change. The candidate
-  benchmark run passes against the M0 baseline and both CSVs are committed.
+  benchmark run passes against the M0 baseline and both CSVs are committed. (2026-12-11.)
 
 
 ## Surprises & Discoveries
@@ -415,7 +415,46 @@ Compare the result against the original purpose. Before marking the plan complet
 distill durable project context from the Decision Log, Surprises & Discoveries, and
 this section into docs/adr/. Keep task-local execution details here.
 
-(To be filled during and after implementation.)
+Completed 2026-12-11. Every finding the plan took on (F2 to F9) is fixed and pinned
+by an example that fails on the code before its milestone:
+
+- F2: declarations parse in any order. Before the change 23 ordered pairs failed;
+  `DeclarationOrderSpec` now checks every ordered pair, the rotations and 200 shuffles.
+- F3: `pretty` prints `silent no-action` only where the source has it, and the round-trip
+  example proves `pretty` keeps the diagnostics of every fixture.
+- F4 to F6: `ClockSampled` ignores declared register and command fields, and the harness
+  shares the rule; duplicate aggregate and state names reach `check` as
+  `DuplicateNodeName` and `AggregateDuplicateState`; a signal naming a fragment await
+  names the fragment.
+- F7: the all-accepted classifier compiles under `-Wall -Werror` in the
+  initial-guarded-pair suite. Its fixture could not use the plan's `Never` and `Nothing`
+  constructors, which collide with imports; that defect is BUG-24 and is not planned.
+- F8: every coded source refusal writes `--report-out`; the byte-order mark, the leading
+  zero and unknown `--deny` names are pinned; five `new` kinds exist and the read-model
+  and fragment starters compile in the skeleton suite.
+- F9: `--topology-out` refuses the `--comparison-out` path, the comparison preflight runs
+  before the temporary file exists, and the first query contract is an addition.
+
+Gate: `nix develop -c just verify` passed, with one fix on the way: the
+compatibility-retirement policy inventories the negative language literals embedded in
+`keiro-dsl/test/Main.hs`, and the three new ones (`7`, `x`, `06`) had to be recorded
+(commit `6c660943`). Main suite: 1006 examples, 0 failures.
+
+Performance: no regression by this plan's rule. The paired comparison with the M0 commit
+gave median ratios of 0.995 to 1.038; first-pair excursions to 1.23 under higher load did
+not reproduce; parser scaling is 1.96 to 2.01. Details and every CSV are in
+`keiro-dsl/bench/results/plan-358/README.md`. A small consistent `domain-outcomes` cost
+(1 to 4%) is the price of the F7 and F4 changes.
+
+Test-suite duration (information, not a gate): `cabal test keiro-dsl:test:keiro-dsl-test`
+took 383 s wall (hspec 373.6 s, 1006 examples) at the candidate and 380 s (369.9 s, 968
+examples) at the M0 commit, run back to back at load 1.6 to 1.9. The 38 added examples,
+including the pairwise order checks and the round-trip over every fixture, cost about 1%.
+
+Lessons: the review had read F9's first two items and F7 without running them; all three
+reproduced exactly. Running the predicted failures first (23 pairs, one fixture, two
+binaries) kept each fix narrow. The durable decisions are in
+[ADR-69](../adr/0069-language-6-source-meaning-is-independent-of-declaration-order-and-formatting.md).
 
 
 ## Context and Orientation
