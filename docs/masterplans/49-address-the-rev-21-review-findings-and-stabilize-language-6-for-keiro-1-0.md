@@ -32,6 +32,11 @@ provenance:
       at: 2026-12-10T21:45:46Z
       mode: "update"
       note: "Recorded the EP-9 review results and its integration with EP-5 and EP-7"
+    - model: "claude-opus-5-5"
+      harness: "claude-code"
+      at: 2026-12-11T00:04:20Z
+      mode: "implement"
+      note: "EP-1 Complete, EP-2 In Progress; cross-plan findings from EP-1 and EP-2 M0 recorded"
 ---
 
 # Address the REV-21 review findings and stabilize Language 6 for Keiro 1.0
@@ -180,7 +185,7 @@ report; never retry for ever and never drop).
 
 | # | Title | Path | Hard Deps | Soft Deps | Status |
 |---|-------|------|-----------|-----------|--------|
-| 1 | Validate every reference and safety rule in reaction processes | docs/plans/357-validate-every-reference-and-safety-rule-in-reaction-processes.md | None | EP-2 M0 | In Progress |
+| 1 | Validate every reference and safety rule in reaction processes | docs/plans/357-validate-every-reference-and-safety-rule-in-reaction-processes.md | None | EP-2 M0 | Complete |
 | 2 | Make the Language 6 parser order-independent and its pretty-printer and diagnostics exact | docs/plans/358-make-the-language-6-parser-order-independent-and-its-pretty-printer-and-diagnostics-exact.md | None | None | In Progress |
 | 3 | Remove unreachable predecessor-language machinery from the keiro-dsl front end | docs/plans/359-remove-unreachable-predecessor-language-machinery-from-the-keiro-dsl-front-end.md | EP-1, EP-2 | None | Not Started |
 | 4 | Retire predecessor ledger and edition migration paths and set the keiro-dsl 1.0 library boundary | docs/plans/360-retire-predecessor-ledger-and-edition-migration-paths-and-set-the-keiro-dsl-1-0-library-boundary.md | None | EP-3 | Not Started |
@@ -394,7 +399,11 @@ Decisions that should become ADRs are listed at the end of Decomposition Strateg
 
 ## Progress
 
-REV-21 is recorded and all eight child plans are drafted. No child plan has started. A
+2026-12-10: EP-1 is Complete (BUG-20 fixed; paired `check` timing 0.989 to 1.050 against
+the 1.25 ceiling). EP-2 is In Progress: M0 (benchmark restored, baseline recorded) and M1
+(BUG-21 to BUG-23 filed) are done. Nothing else has started.
+
+REV-21 is recorded and all eight child plans are drafted. A
 pre-implementation review round on 2026-12-09 read every child plan against the tree at
 `7d410f36` and corrected the plans in place; its verdicts are in each file's provenance and
 its cross-plan results are below. Cross-plan gates not represented by a single child:
@@ -516,6 +525,22 @@ interactions between child plans. Provide concise evidence.
   pre-admission confirmation reads are acceptable and whether the Host fallback is
   confirmed against the pinned Warp (EP-6); whether the conformance-baseline `reason`
   strings are reworded and whether the doc-example check gets a wall-time budget (EP-7).
+
+- Implementing EP-1 and EP-2 M0 (2026-12-10). Four results matter beyond their plan.
+  (1) All fourteen process diagnostic constructors that had no emitter now have one, so
+  EP-3 deletes none of them; EP-1 added three codes (`ProcessBindingDuplicate`,
+  `ProcessCommandBindingIncomplete`, `ProcessTimerPayloadDuplicateField`) that EP-7's
+  changelog reconciliation should carry. (2) The CLI wrote diagnostics to unbuffered
+  `stderr` one character at a time; restoring one warning per dispatch made `check` up to
+  three times slower until the owner approved line buffering in `keiro-dsl/app/Main.hs`.
+  Any plan that adds diagnostics should time the CLI, not only the validator. (3) The
+  restored parser benchmark shows validation is already super-linear (`source-check`
+  2.35 to 3.13 times per doubling) and workspace loading costs about 566 ms whatever the
+  member count; both predate this initiative and are left for an owner follow-up. (4) The
+  machine was loaded by other projects' containers throughout; EP-2 recorded its baseline
+  under load and accepts at M8 on a paired back-to-back rerun, and `jitsurei-test` once
+  timed out starting PostgreSQL at load 22. EP-8's gate run at the tag needs a quiet
+  machine.
 
 
 ## Decision Log

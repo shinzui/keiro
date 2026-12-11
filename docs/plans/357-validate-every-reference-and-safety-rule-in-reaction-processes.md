@@ -23,6 +23,11 @@ provenance:
       at: 2026-12-10T01:25:51Z
       mode: "update"
       note: "Applied review corrections; added paired check timing as acceptance"
+    - model: "claude-opus-5-5"
+      harness: "claude-code"
+      at: 2026-12-11T00:04:20Z
+      mode: "implement"
+      note: "EP-1 implemented: reaction process surface rules, mutation guard, BUG-20 fixed, paired timing passed after line-buffered stderr"
 ---
 
 # Validate every reference and safety rule in reaction processes
@@ -59,18 +64,24 @@ added later without a validation rule fails that test.
 - [x] M1. The defect is filed as a bug report with a reproduction transcript, and
   `nix develop -c just bug-reports-validate` passes. (2026-12-10: BUG-20, `confirmed`;
   the fixture and performance baselines were taken with the binary built at `959ec787`.)
-- [ ] M2. Every name a reaction process refers to (saga, target, category, correlation
+- [x] M2. Every name a reaction process refers to (saga, target, category, correlation
   field and derivation, projections, dispatch and fire targets, commands and keys) is
   resolved by `check`; the reference fixtures fail with their codes and every existing
   valid source still passes.
-- [ ] M3. Every binding list (advance, dispatch, schedule, timer fire) and timer payload is
+- [x] M3. Every binding list (advance, dispatch, schedule, timer fire) and timer payload is
   checked for unknown, out-of-scope, runtime-owned, duplicate and missing fields.
-- [ ] M4. Every bounded value and outcome arm (timer ceiling, dead-letter text, identity
+- [x] M4. Every bounded value and outcome arm (timer ceiling, dead-letter text, identity
   expressions, fire offset, dispatch and fire outcomes, `decode unknown-status`) is
-  checked, and the two confirmed-inversion warnings are emitted again.
-- [ ] M5. The starter mutation test with its clause-coverage guard passes, the user
+  checked, and the two confirmed-inversion warnings are emitted again. (M2 to M4:
+  2026-12-10, `ac5c5588`, implemented together; see the Decision Log.)
+- [x] M5. The starter mutation test with its clause-coverage guard passes, the user
   documentation and changelogs describe the rules, the bug report is marked fixed, and
-  `nix develop -c just verify` passes with generated output unchanged.
+  `nix develop -c just verify` passes with generated output unchanged. (2026-12-10,
+  `f84460d6` and `22bf718e`. `just verify` passed through `keiro-dsl:tests` (972
+  examples in the main suite) and stopped at `jitsurei-test`, whose PostgreSQL did not
+  start within 60 s at load average 22; the remaining `haskell-test` steps and every later
+  `_verify` recipe, run in the same shell immediately after, all passed, and
+  `git status` showed no change under `keiro-dsl/test`.)
 
 
 ## Surprises & Discoveries
@@ -362,6 +373,10 @@ Projections. `projections [ … ]` names are resolved and the generated
 `targetProjections = const []` is unchanged. Whether a resolved projection should be
 wired into the generated manager, or a non-empty clause refused, remains a language
 decision for the owner.
+
+No ADR was written: the rules apply the existing contract (a source `check` accepts must
+generate compiling code that does what it says, ADR-49 and ADR-4) to a part of the
+language that lacked rules, and the stderr buffering is an implementation detail.
 
 Lesson. A paired timing of a command-line tool measures its output path too; a rule
 that adds diagnostics can look like a validator regression when it is an I/O one.

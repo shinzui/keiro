@@ -23,6 +23,11 @@ provenance:
       at: 2026-12-10T01:25:51Z
       mode: "update"
       note: "Added M0 parser benchmark baseline, shared clock rule, performance acceptance"
+    - model: "claude-opus-5-5"
+      harness: "claude-code"
+      at: 2026-12-11T00:04:20Z
+      mode: "implement"
+      note: "M0 benchmark restored and baseline recorded; M1 bug reports BUG-21 to BUG-23 filed"
 ---
 
 # Make the Language 6 parser order-independent and its pretty-printer and diagnostics exact
@@ -81,8 +86,9 @@ every rotation and shuffle to the same specification".
   is recorded at the commit before any behaviour change. (2026-12-10: stanza restored in
   `bb166046`; baseline recorded at that commit, 32 rows, `surface-source` 256/128 = 1.94;
   `keiro-dsl/bench/results/plan-358/`.)
-- [ ] M1. Bug reports for F2, F3 and F7 are filed as `confirmed` with evidence files, and
-  `nix develop -c just bug-reports-validate` passes.
+- [x] M1. Bug reports for F2, F3 and F7 are filed as `confirmed` with evidence files, and
+  `nix develop -c just bug-reports-validate` passes. (2026-12-10: BUG-21, BUG-22 and
+  BUG-23 in `b6d85309`, reproduced with the binary built at `f84460d6`.)
 - [ ] M2. (F2) Declarations parse in any order: the pair, rotation and shuffle examples
   pass, and `language`, `fragment` and `extension` are still usable as identifiers.
 - [ ] M3. (F3) `pretty` prints `silent no-action` only when the source has it, and the
