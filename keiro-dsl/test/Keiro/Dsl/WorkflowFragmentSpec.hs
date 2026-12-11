@@ -56,6 +56,22 @@ workflowFragmentSpec = describe "workflow fragments" $ do
         [(diagnostic.code, diagnostic.line) | diagnostic <- validateService (checkedSource parsed)]
           `shouldBe` [(expected, lineNumber)]
 
+    it "explains a signal that names a fragment's await (plan 358, F6)" $ do
+      parsed <- readFixture "signal-fragment-await.keiro"
+      [(diagnostic.code, diagnostic.message) | diagnostic <- validateService (checkedSource parsed)]
+        `shouldBe` [ ( AwaitSignalMismatch,
+                       "signal 'examples-review' of AgentRun names an await declared by fragment 'ExamplesFlows'; a signal operation can target only an await in the host workflow body, and the composing executable signals fragment awaits in application code"
+                     )
+                   ]
+      -- Without the fragment in the unit, an extension point still explains
+      -- where such an await would come from.
+      input <- readText "signal-fragment-await.keiro"
+      let sourceLines = T.lines input
+          hostOnly = T.unlines (takeWhile (not . T.isPrefixOf "fragment") sourceLines <> dropWhile (not . T.isPrefixOf "operation") sourceLines)
+      hostParsed <- parse "host-only.keiro" hostOnly
+      [(diagnostic.code, "application code, not by a signal operation" `T.isSuffixOf` diagnostic.message) | diagnostic <- validateService (checkedSource hostParsed)]
+        `shouldBe` [(AwaitSignalMismatch, True)]
+
     it "checks a fragment's sleep field against the host inputs when present" $ do
       host <- readText "host/agent-run.keiro"
       source <- readText "pack-a/examples.keiro"

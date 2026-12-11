@@ -93,8 +93,8 @@ every rotation and shuffle to the same specification".
   pass, and `language`, `fragment` and `extension` are still usable as identifiers. (2026-12-10, `2eac0d07`.)
 - [x] M3. (F3) `pretty` prints `silent no-action` only when the source has it, and the
   round-trip example over every fixture under `keiro-dsl/test/fixtures` passes. (2026-12-10.)
-- [ ] M4. (F4, F5, F6) `ClockSampled`, duplicate names and fragment await signals are
-  reported exactly; each has a negative fixture and an example.
+- [x] M4. (F4, F5, F6) `ClockSampled`, duplicate names and fragment await signals are
+  reported exactly; each has a negative fixture and an example. (2026-12-10.)
 - [ ] M5. (F7) An all-accepted `domain-outcomes` aggregate compiles in
   `keiro-dsl-conformance-initial-guarded-pair` under `-Wall -Werror`.
 - [ ] M6. (F8) Every `SourceLanguageFailure` writes `--report-out`; byte-order mark,
@@ -201,6 +201,21 @@ Found while implementing.
 - M3: the round-trip example over every fixture fails with the old printer on exactly
   `process-reactions-silent-missing.keiro` (`[(True, ProcessSilentArmMissing)]` before,
   `[]` after `pretty`) and on no other file.
+
+- M4, F4: the rule moved to one exported function, `transitionClockSamples` in
+  `Validate.hs`, applied once per aggregate and then per transition, and
+  `specIsClockFree` in `Harness.hs` now calls it; Harness's private `exprNames` copy is
+  gone. A `cmd.now` naming no field of the command is still refused, by
+  `AggregateExpressionRootUnknown`, so narrowing the clock rule opened no hole. The
+  pre-M4 binary refuses `clock-named-fields.keiro` with two `ClockSampled` errors.
+- M4, F5: with the first index entry kept per subject, `duplicate-names.keiro` reports
+  `DuplicateNodeName` for `Thing`, a source with two processes of one name reports
+  `DuplicateNodeName` and `RuntimeIdentityDuplicate`, and `duplicate-state.keiro`
+  reports only `AggregateDuplicateState` and writes it to `--report-out`. The pre-M4
+  binary prints `error [SemanticSourceIndexInvalid DuplicateSourceSubject]` for it.
+- M4, F6: the extension-point sentence is appended to the existing message only when
+  the host declares an extension point, so the message of every existing fixture and
+  example is unchanged.
 
 Found in the pre-implementation review round of 2026-12-09, by reading the tree at commit
 `7d410f36`. Nothing was built or run in that round.

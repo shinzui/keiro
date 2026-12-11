@@ -27,6 +27,7 @@ module Keiro.Dsl.Validate
     derivedQueueTrio,
     sagaCategoryError,
     nodeIdentity,
+    transitionClockSamples,
   )
 where
 
@@ -2803,7 +2804,7 @@ validateRule spec rule = case [e | e <- (.enums) spec, (.name) e == (.domain) ru
     validateBody (ctor, expr) =
       [ mkErr rl ClockSampled $
           "rule '" <> (.name) rule <> "' case '" <> ctor <> "' samples the wall clock via '" <> atom <> "'; rules must be deterministic"
-      | atom <- dedup (exprNames expr),
+      | atom <- dedup (unrootedNames expr),
         atom `Set.member` clockAtoms
       ]
         ++ [ mkErr rl GuardAtomOutOfScope $
@@ -2830,10 +2831,24 @@ validateOperation spec o = case (.shape) o of
       Nothing ->
         [mkErr ol AwaitSignalMismatch ("signal operation '" <> (.name) o <> "' targets undeclared workflow '" <> wf <> "'")]
       Just w -> case [(resultType, loc) | (_, WfAwait label resultType loc) <- workflowLabelledItems ((.body) w), label == lbl] of
-        [] ->
-          [ mkErr ol AwaitSignalMismatch $
-              "signal '" <> lbl <> "' of " <> wf <> " has no matching 'await' (workflow declares awaits {" <> T.intercalate ", " (awaitLabels w) <> "}); the deterministic awakeable id will not match and the workflow will wait forever"
-          ]
+        [] -> case fragmentAwaitOwners w lbl of
+          fragmentId : _ ->
+            [ mkErr ol AwaitSignalMismatch $
+                "signal '" <> lbl <> "' of " <> wf <> " names an await declared by fragment '" <> fragmentId <> "'; a signal operation can target only an await in the host workflow body, and the composing executable signals fragment awaits in application code"
+            ]
+          [] ->
+            [ mkErr ol AwaitSignalMismatch $
+                "signal '"
+                  <> lbl
+                  <> "' of "
+                  <> wf
+                  <> " has no matching 'await' (workflow declares awaits {"
+                  <> T.intercalate ", " (awaitLabels w)
+                  <> "}); the deterministic awakeable id will not match and the workflow will wait forever"
+                  <> if hasExtensionPoint w
+                    then "; an await declared by a fragment attached to one of its extension points is signalled by the composing executable in application code, not by a signal operation"
+                    else ""
+            ]
         ((resultType, _) : _)
           | valueType == resultType -> []
           | otherwise ->
@@ -2851,6 +2866,17 @@ validateOperation spec o = case (.shape) o of
     projectionTables = [(.table) p | a <- aggregates, Just p <- [(.projection) a]]
     lookupWorkflow n = case [w | w <- workflows, (.id) w == n] of (w : _) -> Just w; [] -> Nothing
     awaitLabels w = [l | (_, WfAwait l _ _) <- workflowLabelledItems ((.body) w)]
+    -- Plan 358, F6: a fragment in the same specification that attaches to this
+    -- workflow (by its stable name) and declares the await. ADR-66: the
+    -- composing executable, not a signal operation, signals fragment awaits.
+    fragmentAwaitOwners w label =
+      [ (.id) fragment
+      | NFragment fragment <- (.nodes) spec,
+        (.host) fragment == (.stable) w,
+        (_, WfAwait awaited _ _) <- workflowLabelledItems ((.body) fragment),
+        awaited == label
+      ]
+    hasExtensionPoint w = not (null [() | WfExtension {} <- (.body) w])
     aggregateRef name streamField = case [a | a <- aggregates, (.name) a == name] of
       [] ->
         [ mkErr ol OperationUnresolvedRef $
@@ -5117,13 +5143,12 @@ validateAggregate languageContract typeGraphResult spec agg =
 
     -- Rule 5 (cross-cutting): no guard or write Expr samples a wall clock.
     clockFree = concatMap transitionClock ((.transitions) agg)
+    sampledClocks = transitionClockSamples agg
     transitionClock t =
-      let exprs = maybe [] pure ((.guard) t) ++ map snd ((.writes) t)
-          sampled = [n | e <- exprs, n <- exprNames e, n `Set.member` clockAtoms]
-       in [ mkErr (locLine ((.loc) t)) ClockSampled $
-              "transition '" <> (.source) t <> " -- " <> (.command) t <> "' samples the wall clock via '" <> n <> "'; time must be an injected input field, not sampled"
-          | n <- dedup sampled
-          ]
+      [ mkErr (locLine ((.loc) t)) ClockSampled $
+          "transition '" <> (.source) t <> " -- " <> (.command) t <> "' samples the wall clock via '" <> n <> "'; time must be an injected input field, not sampled"
+      | n <- dedup (sampledClocks t)
+      ]
 
     -- EP-107: a projection references a first-class read model when one exists.
     -- Legacy standalone projections remain legal, but are surfaced as warnings.
@@ -5538,6 +5563,48 @@ wireKeyRulesForRecord owner reservedKey fields = invalidKeys <> duplicateKeys <>
 
 locLine :: Loc -> Int
 locLine = unLoc
+
+-- | The wall-clock names a transition's guard and writes sample (plan 358,
+-- F4). A clock is a bare name ('unrootedNames') in 'clockAtoms' that is
+-- neither a register of the aggregate nor a field of the transition's
+-- command: @cmd.now@, @reg.now@ and a bare @now@ naming a declared field read
+-- an injected value, not the clock. The validator's 'ClockSampled' rule and
+-- the generated harness's clock-free row both use this, so a source @check@
+-- accepts never generates a failing clock-free row.
+--
+-- Apply it to the aggregate once and then to each transition: the register
+-- set and the command-field map are built once per aggregate.
+transitionClockSamples :: Aggregate -> Transition -> [Name]
+transitionClockSamples agg = \transition ->
+  let declared = Map.findWithDefault Set.empty ((.command) transition) commandFields
+      exprs = maybe [] pure ((.guard) transition) ++ map snd ((.writes) transition)
+   in [ name
+      | expr <- exprs,
+        name <- unrootedNames expr,
+        name `Set.member` clockAtoms,
+        name `Set.notMember` registers,
+        name `Set.notMember` declared
+      ]
+  where
+    registers = Set.fromList (map (.name) ((.regs) agg))
+    commandFields = Map.fromList [((.name) command, Set.fromList (map (.name) ((.fields) command))) | command <- (.commands) agg]
+
+-- | The names written without a root: the head of an unqualified path and a
+-- bare atom. @cmd.x@ and @reg.x@ are rooted and excluded.
+unrootedNames :: Expr -> [Name]
+unrootedNames (EOr a b) = unrootedNames a ++ unrootedNames b
+unrootedNames (EAnd a b) = unrootedNames a ++ unrootedNames b
+unrootedNames (ECmp _ a b) = unrootedNames a ++ unrootedNames b
+unrootedNames (EAdd _ a b) = unrootedNames a ++ unrootedNames b
+unrootedNames (ESubtract _ a b) = unrootedNames a ++ unrootedNames b
+unrootedNames (EMultiply _ a b) = unrootedNames a ++ unrootedNames b
+unrootedNames (EPath _ UnqualifiedRoot (name : _)) = [name]
+unrootedNames EPath {} = []
+unrootedNames (EWriteMapped _ child) = unrootedNames child
+unrootedNames EWriteInitial {} = []
+unrootedNames ELiteral {} = []
+unrootedNames (EAtom (AName n)) = [n]
+unrootedNames (EAtom (ABool _)) = []
 
 -- | The 'AName' atom names occurring anywhere in an expression.
 exprNames :: Expr -> [Name]

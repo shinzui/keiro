@@ -1,0 +1,25 @@
+language keiro-dsl 6
+context clock-names
+
+# A command field and a register may be named like a clock (plan 358, F4):
+# cmd.now, reg.deadline and the bare names read injected values, not the
+# wall clock, so check reports no ClockSampled.
+aggregate Window
+  regs
+    deadline Time = "1970-01-01T00:00:00Z"
+  states Open Closed!
+
+  command Close { now:Time }
+  command Extend { now:Time }
+  event ShutRecorded = fields(Close)
+  event ExtensionRecorded = fields(Extend)
+
+  Open -- Close -->
+    guard cmd.now > reg.deadline
+    emit ShutRecorded
+    goto Closed
+  Open -- Extend -->
+    guard now > deadline
+    write deadline := cmd.now
+    emit ExtensionRecorded
+    goto Open

@@ -73,7 +73,7 @@ import Keiro.Dsl.ExplainBindings (BindingHole (..), BindingObligation (..), Bind
 import Keiro.Dsl.Expression
 import Keiro.Dsl.FoldFingerprint (FoldSurfaceError (..))
 import Keiro.Dsl.FoldFingerprint qualified as CheckedFold
-import Keiro.Dsl.Frontend (FrontendErrorCode (..), FrontendFailure (..), LoweringFailure (..), LoweringFailureCode (..), lowerSurfaceDocument, parseSurfaceSource, renderFrontendFailure)
+import Keiro.Dsl.Frontend (FrontendErrorCode (..), FrontendFailure (..), lowerSurfaceDocument, parseSurfaceSource, renderFrontendFailure)
 import Keiro.Dsl.FrontendProfiles (frontendProfilesSpec)
 import Keiro.Dsl.FrontendSurface (frontendSurfaceSpec)
 import Keiro.Dsl.GeneratedHaskellLanguage (RewriteState (..), modernizeGeneratedHaskellSourceWithState)
@@ -6981,6 +6981,17 @@ main = hspec $ do
     it "rejects a wall-clock guard atom as ClockSampled" $ do
       codes <- diagnosticCodesOf "test/fixtures/reservation-clock.keiro"
       codes `shouldContain` [ClockSampled]
+    it "accepts command fields and registers named like a clock (plan 358, F4)" $ do
+      codes <- diagnosticCodesOf "test/fixtures/clock-named-fields.keiro"
+      codes `shouldBe` []
+      service <- checkedServiceOf "test/fixtures/clock-named-fields.keiro"
+      let spec = checkedSpec service
+      aggregate <- case [value | NAggregate value <- (.nodes) spec] of
+        [value] -> pure value
+        _ -> expectationFailure "expected one aggregate" >> fail "unreachable"
+      let harness = generatedTextEndingIn "Harness.hs" (harnessForService (defaultContext spec.context) service aggregate)
+      harness `shouldSatisfy` T.isInfixOf "-- clock-free: spec samples no wall clock"
+      harness `shouldSatisfy` (not . T.isInfixOf "(\"clock-free: spec samples no wall clock\", False)")
     it "accepts a v2 event with a contiguous upcaster hole" $ do
       codes <- errorCodesOf "test/fixtures/reservation-v2.keiro"
       codes `shouldBe` []
@@ -7019,14 +7030,31 @@ main = hspec $ do
       mapM_ (\expected -> dangling `shouldContain` [expected]) [StatusMapDanglingKey, StatusMapNotTotal]
       duplicate <- errorCodesOf "test/fixtures/statusmap-dup-key.keiro"
       duplicate `shouldContain` [StatusMapDuplicateKey]
-    it "rejects duplicate aggregate source subjects before semantic duplicate-name validation" $ do
+    it "lowers duplicate aggregate names so check reports DuplicateNodeName (plan 358, F5)" $ do
       source <- readTestText "test/fixtures/duplicate-names.keiro"
       surface <- case parseSurfaceSource "test/fixtures/duplicate-names.keiro" source of
         Left frontendFailure -> expectationFailure (show frontendFailure) >> fail "unreachable"
         Right value -> pure value
       case lowerSurfaceDocument surface of
-        Left LoweringFailure {code = SemanticSourceIndexInvalid DuplicateSourceSubject} -> pure ()
-        other -> expectationFailure ("expected duplicate source-subject lowering refusal, got " <> show other)
+        Right _ -> pure ()
+        Left failure -> expectationFailure ("expected duplicate names to lower, got " <> show failure)
+      (exitCode, _, stderrText) <- runKeiroDsl ["check", "test/fixtures/duplicate-names.keiro"]
+      exitCode `shouldBe` ExitFailure 1
+      stderrText `shouldSatisfy` isInfixOf "error[DuplicateNodeName]: duplicate aggregate node name 'Thing'"
+
+    it "reports a repeated state as AggregateDuplicateState with a check report (plan 358, F5)" $
+      withTempDirectory "keiro-dsl-duplicate-state" $ \out -> do
+        let reportPath = out </> "report.json"
+        (exitCode, _, stderrText) <- runKeiroDsl ["check", "test/fixtures/duplicate-state.keiro", "--report-out", reportPath]
+        exitCode `shouldBe` ExitFailure 1
+        stderrText `shouldSatisfy` isInfixOf "error[AggregateDuplicateState]: aggregate 'T' declares state 'Pending' more than once"
+        report <- decodeJsonValue reportPath
+        case jsonField "diagnostics" report of
+          Just (Aeson.Array entries) -> [jsonField "code" entry | entry <- toList entries] `shouldBe` [Just (Aeson.String "AggregateDuplicateState")]
+          other -> expectationFailure ("expected diagnostics array, got " <> show other)
+
+    it "keeps the semantic duplicate-name rules for the rest of the fixture" $ do
+      source <- readTestText "test/fixtures/duplicate-names.keiro"
 
       let withoutDuplicateAggregate = T.unlines (reverse (drop 3 (reverse (T.lines source))))
       parsed <- case parseSource "test/fixtures/duplicate-names.keiro" withoutDuplicateAggregate of

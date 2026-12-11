@@ -1,0 +1,26 @@
+language keiro-dsl 6
+context fixture-agent
+
+# A signal operation names an await that only a fragment declares (plan 358,
+# F6). The composing executable signals fragment awaits; check says so.
+workflow AgentRun
+  name "fixture.agent-run"
+  in RunJob { runId:Id delay:Int }
+  out RunResult
+  id from input.runId via idText
+  body
+    step open-session -> SessionId
+    extension flows prefixed
+    step record-finish -> RecordedFinish
+
+fragment ExamplesFlows
+  name "examples"
+  of "fixture.agent-run" at flows
+  body
+    step examples-classify -> Classification
+    await examples-review -> ReviewDecision
+
+operation SignalExamplesReview
+  signal examples-review of AgentRun
+    key from runId via agentRunWorkflowId
+    value ReviewDecision

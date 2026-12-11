@@ -25,6 +25,7 @@ import Data.Foldable (traverse_)
 import Data.List (find)
 import Data.List.NonEmpty qualified as NE
 import Data.Maybe (fromMaybe)
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import GHC.Generics (Generic)
@@ -187,7 +188,7 @@ lowerSurfaceDocument surfaceSource@SurfaceSource {spec = locatedSpec} = do
       ( exactSemanticSourceIndex
           (case surfaceSource of SurfaceSource {source} -> source)
           (semanticSourceSubjects ((.spec) parsedSource))
-          (surfaceSourceEntries surfaceSource)
+          (firstEntryPerSubject (surfaceSourceEntries surfaceSource))
       )
   pure
     ParsedSourceDocument
@@ -206,6 +207,22 @@ lowerSurfaceSource surfaceSource@SurfaceSource {language, spec = locatedSpec} = 
       { sourceLanguage = language,
         spec = lowerSpec locatedSpec
       }
+
+-- | Keep the first source span of each subject (plan 358, F5). A repeated
+-- subject comes from a repeated state or a repeated aggregate or process name,
+-- each of which the validator reports with a coded diagnostic
+-- ('AggregateDuplicateState', 'DuplicateNodeName'); nothing is generated from
+-- such a source, so indexing its first occurrence lets lowering reach that
+-- diagnostic instead of failing with an uncoded index error. One pass with a
+-- set of seen subjects, so the cost stays O(n log n) in the number of states,
+-- transitions and reactions.
+firstEntryPerSubject :: [(SourceSubject, SourceSpan)] -> [(SourceSubject, SourceSpan)]
+firstEntryPerSubject = go Set.empty
+  where
+    go _ [] = []
+    go seen (entry@(subject, _) : rest)
+      | subject `Set.member` seen = go seen rest
+      | otherwise = entry : go (Set.insert subject seen) rest
 
 surfaceSourceEntries :: SurfaceSource -> [(SourceSubject, SourceSpan)]
 surfaceSourceEntries SurfaceSource {spec = Located {value = SurfaceSpec {elements}}} =

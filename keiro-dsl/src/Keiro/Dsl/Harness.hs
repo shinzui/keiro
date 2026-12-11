@@ -67,6 +67,7 @@ import Keiro.Dsl.SemanticContract (CheckedService, checkedLanguageContract, chec
 import Keiro.Dsl.SemanticImpact (aggregateMappedClosure, semanticImpact)
 import Keiro.Dsl.SourceIndex qualified as SourceIndex
 import Keiro.Dsl.TypeGraph
+import Keiro.Dsl.Validate (transitionClockSamples)
 
 -- | Emit the aggregate harness after selecting the service's effective
 -- semantic contract.
@@ -968,27 +969,11 @@ nl :: [Text] -> Text
 nl = T.intercalate "\n"
 
 specIsClockFree :: Agg -> Bool
-specIsClockFree a = not (any transitionSamplesClock ((.transitions) a))
+specIsClockFree a = not (any (not . null . sampledClocks) ((.transitions) a))
   where
-    clockAtoms = ["now", "currentTime", "wallClock", "today", "utcNow"]
-    transitionSamplesClock t =
-      let exprs = maybe [] pure ((.guard) t) ++ map snd ((.writes) t)
-       in any (\e -> any (`elem` clockAtoms) (exprNames e)) exprs
-
-exprNames :: Expr -> [Text]
-exprNames (EOr x y) = exprNames x ++ exprNames y
-exprNames (EAnd x y) = exprNames x ++ exprNames y
-exprNames (ECmp _ x y) = exprNames x ++ exprNames y
-exprNames (EAdd _ x y) = exprNames x ++ exprNames y
-exprNames (ESubtract _ x y) = exprNames x ++ exprNames y
-exprNames (EMultiply _ x y) = exprNames x ++ exprNames y
-exprNames (EPath _ _ (name : _)) = [name]
-exprNames (EPath _ _ []) = []
-exprNames (EWriteMapped _ child) = exprNames child
-exprNames EWriteInitial {} = []
-exprNames ELiteral {} = []
-exprNames (EAtom (AName n)) = [n]
-exprNames (EAtom (ABool _)) = []
+    -- The validator's own rule, so a source check accepts never generates a
+    -- failing clock-free row (plan 358, F4).
+    sampledClocks = transitionClockSamples ((.aggregate) a)
 
 initialLiveTransitionEntries :: Agg -> [TransitionLayoutEntry]
 initialLiveTransitionEntries a = case map (.name) ((.states) a) of
