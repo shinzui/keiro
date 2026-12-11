@@ -94,6 +94,40 @@ which refuses to start a workflow whose stream another identity already owns
 and adds a preflight category. It extends the parked representation and the
 category list defined here; it does not replace them.
 
+## One live identity per journal stream
+
+Plan 365 adds the stream-key rule this ADR's Scope deferred. The stream-name
+encoding is unchanged: a workflow still writes `wf:<name>-<id>`, so the journals
+of every existing workflow stay where they are. What changes is that at most one
+live identity may name a stream. The unique expression index
+`keiro_workflows_stream_key`, over `workflow_name || '-' || workflow_id` and
+partial on `stream_share < 2`, enforces it when an instance row is inserted. A
+start whose stream another identity holds fails with `WorkflowStreamShared` and
+writes nothing; a child start inside a parent's run fails the parent within its
+crash budget.
+
+Migration `0035` adds `keiro_workflows.stream_share`, which says what the row
+is to its stream:
+
+- `0`: the only identity that names the stream; every new row.
+- `1`: the representative of a group that shared a stream before `0035`, the
+  member with the smallest `(workflow_name, workflow_id)`. It stays in the
+  unique index, so no new identity can join the group.
+- `2`: another member of such a group, indexed by
+  `keiro_workflows_stream_duplicate_idx`.
+
+The migration marks every member of a pre-existing group and parks the active
+ones with the representation above: `suspended`, no wake hint, and
+`last_error` naming the stream. A marked row is never discovered, claimed or
+resurrected, because each member has replayed the others' steps and no member
+can be told to own the journal. An operator cancels it. Collection deletes a
+duplicate's rows without its stream and snapshots, and holds the
+representative back until no duplicate of its key remains, so the stream is
+deleted with the last member. The stored-data preflight reports shared streams
+as `shared-workflow-journal-stream-active` (blocking) and
+`shared-workflow-journal-stream-terminal`, using only columns present at
+migration 0033.
+
 ## Consequences
 
 - An upgrade with retired data no longer wedges a worker. Each affected row
@@ -110,6 +144,14 @@ category list defined here; it does not replace them.
   row exists.
 - The retired readers stay removed. Retired data is visible, bounded and
   recoverable by an operator, not readable by the runtime.
+- An identity that 0.27 started is refused by 0.28 when another identity
+  already holds its stream; it needs a different id. `0035` stops every active
+  member of a stream already shared, including the one that was replaying its
+  own steps correctly, and there is no un-park command.
+- `WorkflowInstanceRow` and `WorkflowGcCandidate` gain `streamShare`, and
+  `ResurrectOutcome` gains `WorkflowSharesJournalStream`. A direct
+  `runWorkflow` call for a marked identity is not refused; the runtime's own
+  paths never make one.
 - The storage-layer schema modules stay exposed with `Text` coordinates and
   document that they bypass identity validation. A row written through them is
   classified when it is read, so it is parked visibly instead of stranded.

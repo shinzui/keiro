@@ -539,6 +539,8 @@ blocks. `Keiro.StoredDataPreflight.runStoredDataPreflight` is the library form.
 | `child-result-without-envelope` | yes | raw child results an active parent will replay | finish the parent on 0.27; 0.28 raises `WorkflowStepDecodeError` |
 | `unrecorded-awakeable` | yes | pending awakeables whose id no `awkid:` step of the owner records | signal them on 0.27; 0.28 allocates a new id and never sees the signal |
 | `unmanaged-read-model-registration` | yes | read models migration 0022 adopted as `$legacy-read-model:<name>` | adopt them under the catalog with 0.27 |
+| `shared-workflow-journal-stream-active` | yes | journal streams that two or more workflow identities name (`order-fulfillment`/`x` and `order`/`fulfillment-x` both write `wf:order-fulfillment-x`), where a member is running or suspended. Each member has replayed the others' steps. | cancel the active members on 0.27 with `wf cancel`, or accept that migration `0035` stops them |
+| `shared-workflow-journal-stream-terminal` | no | such streams whose members are all terminal | nothing; collection keeps the stream until the last member is collected |
 
 The report also lists two categories it cannot detect. A retired dispatch dedupe
 id is a one-way UUID, and nothing stored says which rule produced it. A raw
@@ -596,6 +598,19 @@ ORDER BY a.created_at, a.awakeable_id LIMIT $1;
 -- 5. Read models migration 0022 adopted as unmanaged.
 SELECT name, version, status FROM keiro.keiro_read_models
 WHERE rebuild_group_id LIKE '$legacy-read-model:%' ORDER BY name LIMIT $1;
+
+-- 6. Journal streams more than one workflow identity names (groups with an active
+--    member and groups without one reported apart).
+SELECT stream_key, members, active_members, identities FROM (
+  SELECT workflow_name || '-' || workflow_id AS stream_key,
+         count(*) AS members,
+         count(*) FILTER (WHERE status IN ('running', 'suspended')) AS active_members,
+         array_agg(workflow_name || ' / ' || workflow_id
+                   ORDER BY workflow_name, workflow_id) AS identities
+  FROM keiro.keiro_workflows
+  GROUP BY 1 HAVING count(*) > 1) AS shared_groups
+WHERE active_members > 0                          -- = 0 for the terminal sample
+ORDER BY stream_key LIMIT $1;
 ```
 
 Cost and locking: every statement is a plain `SELECT`. It takes only
@@ -606,7 +621,8 @@ snapshot is held across the report. Statement 1 and its count read every row of
 `keiro_workflows`, terminal rows included; no index can serve a text-shape test,
 so the cost grows with table size, not with the number of matches. Statement 3
 reads every current-generation step row of every active workflow. Statement 4
-runs one step-index probe per pending awakeable. None of this runs on a worker
+runs one step-index probe per pending awakeable. Statement 6 and its count each
+read every row of `keiro_workflows` once and aggregate them by stream key. None of this runs on a worker
 path. On a very large instance table, choose a quiet moment or run against a
 replica.
 
@@ -616,7 +632,18 @@ After the upgrade, a parked row shows its reason in `keiro-ops wf show <name>
 sleep timers and awakeables, and wakes a waiting parent with the cancelled
 sentinel, all without writing its journal stream. `wf resurrect` refuses a
 parked identity with `parked_workflow_identity`. `wf journal` refuses only an
-id ending in `#<digits>`, whose stream may belong to another workflow. See
+id ending in `#<digits>`, whose stream may belong to another workflow.
+
+Migration `0035` marks every member of a shared stream (`stream_share` 1 for
+the member with the smallest `(workflow_name, workflow_id)`, 2 for the others)
+and suspends the active ones with `last_error` `parked: shares journal stream
+wf:<key> with another workflow identity`. A marked row is never discovered, claimed or resurrected: `wf show`
+reports the reason from the column, `wf resurrect` answers
+`shared_journal_stream`, and `wf cancel` ends it. Collection deletes a
+duplicate's rows without its stream and collects the representative, with the
+stream, only after the last duplicate. A start of a new identity whose stream
+another identity holds is refused with `WorkflowStreamShared` and writes
+nothing; choose a different id. See
 [Durable Workflows](durable-workflows.md#stored-identities-written-by-earlier-releases)
 and [ADR-70](../adr/0070-stored-data-in-a-retired-format-is-counted-parked-and-reported.md).
 

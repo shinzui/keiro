@@ -123,10 +123,15 @@ newtype PatchId = PatchId {unPatchId :: Text}
 -- @wf:\<name\>-\<id\>@.
 --
 -- The @:@ and @-@ characters are structural, and generation streams reserve @#@.
--- Use 'mkWorkflowName' and 'mkWorkflowId' for separator-safe identities. A
--- declaration name containing @-@ can make two distinct @(name, id)@ pairs share
--- one journal stream (the v1 process-manager @pm:\<name\>-\<correlationId\>@
--- convention carries the same caveat).
+-- A declaration name containing @-@ means two distinct @(name, id)@ pairs can
+-- derive one stream name: @(order-fulfillment, x)@ and @(order, fulfillment-x)@
+-- both give @wf:order-fulfillment-x@. The encoding is kept so existing journals
+-- stay where they are; instead, at most one live identity may name a stream. The
+-- unique index @keiro_workflows_stream_key@ (migration @0035@) enforces this when
+-- an instance row is inserted, and the start fails with 'WorkflowStreamShared'.
+-- Names from 'mkWorkflowName' contain no @-@ and never collide. (The v1
+-- process-manager @pm:\<name\>-\<correlationId\>@ convention carries the same
+-- ambiguity and no such index.)
 workflowStreamName :: WorkflowName -> WorkflowId -> StreamName
 workflowStreamName (WorkflowName name) (WorkflowId wid) =
   StreamName ("wf:" <> name <> "-" <> wid)

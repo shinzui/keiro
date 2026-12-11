@@ -193,7 +193,7 @@ report; never retry for ever and never drop).
 | 6 | Close the remaining HTTP and operator-surface hazards and document the outbox migration lock | docs/plans/362-close-the-remaining-http-and-operator-surface-hazards-and-document-the-outbox-migration-lock.md | None | None | Not Started |
 | 7 | Reconcile the documentation, changelogs and upgrade edge with Language 6 as the only language | docs/plans/363-reconcile-the-documentation-changelogs-and-upgrade-edge-with-language-6-as-the-only-language.md | Final milestone: EP-1, EP-2, EP-5, EP-6, EP-9 Complete | EP-3, EP-4, EP-8 | Not Started |
 | 8 | Restore the evidence behind the release gates before the 0.28.0.0 tag | docs/plans/364-restore-the-evidence-behind-the-release-gates-before-the-0-28-0-0-tag.md | Final milestone (gate run at the tag commit): EP-1, EP-2, EP-5, EP-6, EP-7, EP-9 Complete | M7 before EP-6 M4 | Not Started |
-| 9 | Prevent two workflow identities from sharing one journal stream | docs/plans/365-prevent-two-workflow-identities-from-sharing-one-journal-stream.md | M3: EP-5 M1; M4: EP-5 M3 | EP-5 M5 (ADR), EP-6 (schema regeneration) | In Progress |
+| 9 | Prevent two workflow identities from sharing one journal stream | docs/plans/365-prevent-two-workflow-identities-from-sharing-one-journal-stream.md | M3: EP-5 M1; M4: EP-5 M3 | EP-5 M5 (ADR), EP-6 (schema regeneration) | Complete |
 
 Status values: Not Started, In Progress, Complete, Cancelled.
 Hard Deps and Soft Deps reference other rows by their # prefix (e.g., EP-1, EP-3).
@@ -406,8 +406,12 @@ scaling 1.96 to 2.01 against 2.5. EP-3 may now start (its EP-2 prerequisite is m
 EP-5 is Complete: F17, F18 and F20 fixed, ADR-70 recorded, `keiro-ops preflight
 stored-data` added, `just verify` green; paired `timer-100` drain ratios 0.994 to 1.094
 against the 1.10 ceiling (equal medians over three pairs), and `GUARD(workflow)=0` at the
-final code commit. EP-9 M3 and M4 now have their EP-5 prerequisites; the suggested order
-continues with EP-9.
+final code commit. EP-9 is Complete: BUG-25 fixed by migration `0035` and the
+`WorkflowStreamShared` start refusal, ADR-70 extended, `just verify` green; paired workflow
+medians 1.016 (fresh), 1.003 (suspend), 1.018 (patch) against the 1.05 ceiling, and
+`GUARD(workflow)=0`. One measured cost was accepted by the owner (backlog collection loses
+its parallel plan; see Surprises). Next in the suggested order: EP-8's early milestones
+(M7 before EP-6 M4), then EP-6.
 
 REV-21 is recorded and all eight child plans are drafted. A
 pre-implementation review round on 2026-12-09 read every child plan against the tree at
@@ -580,6 +584,22 @@ interactions between child plans. Provide concise evidence.
   the classifier entry point is `storedIdentityProblem`. The preflight's category list is
   `runStoredDataPreflight`'s `findings`; adding one category means one statement, one
   count and one test row in `keiro/test/RetiredStoredDataSpec.hs`.
+
+- Implementing EP-9 (2026-12-11). (1) `0035` and the stream-key rule extend ADR-70 rather
+  than a new ADR, as EP-9 allowed. (2) `WorkflowInstanceRow`, `WorkflowGcCandidate` and
+  `ResurrectOutcome` changed shape and the instance JSON gained `stream_share`; EP-7's
+  reconciliation should keep these under Breaking Changes. (3) The stored-data preflight
+  has two new categories, `shared-workflow-journal-stream-active` (blocking) and
+  `-terminal`, following EP-5's active/terminal split. (4) EP-9's collection condition is
+  planned as a parallel-restricted hashed SubPlan, so a backlog in which most rows are
+  eligible runs serially: 292 against 102 ms per batch on one million rows, equal buffers
+  and about 1.1× the CPU of the serial baseline. The retention-window case is unchanged.
+  The owner judged it an edge case and accepted the cost with no code change (2026-12-11).
+  EP-8's coverage table should list it as an accepted cost, not a pass. (5) Comparing
+  buffer counts across two databases is unreliable: the free-space map placed the probe
+  rows on different pages. EP-9 compared a template clone with the new column dropped, and
+  wrote from one session after filler rows. Later plans that count buffers should do the
+  same.
 
 
 ## Decision Log

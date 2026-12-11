@@ -84,10 +84,15 @@ goes.
   active/terminal split for parked identities, because a finding's blocking flag is fixed
   per category. `keiro-test` 859, `keiro-ops-test` 80, `keiro-ops-http-test` 72 pass;
   `preflight --help` still lists one command.
-- [ ] M5. Performance evidence recorded in Outcomes: insert and update buffer counts, index
+- [x] M5. Performance evidence recorded in Outcomes: insert and update buffer counts, index
   size, six alternating pairs of the appending `workflow` cells, the statement inventory,
-  and migration duration on a seeded table.
-- [ ] M6. ADR, changelogs, upgrade edge, Haddock, bug report closed; `just verify` passes.
+  and migration duration on a seeded table. Completed 2026-12-11. Paired medians 1.016, 1.003 and
+  1.018 (ceiling 1.05); insert +3 and update +2 buffers; heap-only on both; `0035` 1.33 s on
+  one million rows. The backlog eligibility plan loses parallelism; the owner accepted the
+  cost (Decision Log). `GUARD(workflow)=0`, `BENCH_REGRESSION=PASSED` at `9eeb346b`.
+- [x] M6. ADR, changelogs, upgrade edge, Haddock, bug report closed; `just verify` passes.
+  Completed 2026-12-11. ADR-70 gains "One live identity per journal stream"; BUG-25 is
+  `fixed`; `nix develop -c just verify` exits 0.
 
 
 ## Surprises & Discoveries
@@ -138,6 +143,13 @@ Found while implementing, 2026-12-11.
 - The `keiro-ops` header image (`lookupInstanceConditionalStmt`) gains `stream_share`,
   so a cached header image from before the upgrade differs from the new one once and is
   re-sent; nothing else in the image changes.
+- Milestone 5 found that the collection condition as drafted,
+  `NOT (w.stream_share = 1 AND EXISTS (…))`, is planned as a hashed SubPlan. A SubPlan is
+  parallel-restricted, so on a backlog where every row is eligible the eligibility
+  statement loses its parallel plan and takes 2.9× the baseline's wall time with the same
+  buffers. The selective case is unchanged. A correlated `NOT EXISTS` form keeps the
+  parallel plan at 1.24×. Recorded in Outcomes; stopped for the owner, as M5 requires, who
+  kept the drafted form (Decision Log).
 - The three-member case shows that a refusal is raised by each later identity's own run:
   `("a-b", "c-x")` and `("a-b-c", "x")` each raise `WorkflowStreamShared` naming
   themselves and `wf:a-b-c-x`, because each had no instance row yet.
@@ -416,9 +428,136 @@ or run.
   Date: 2026-12-10
 
 
+- Decision: keep `NOT (w.stream_share = 1 AND EXISTS (…))` in the eligibility statement
+  and accept that a backlog in which most rows are eligible is planned serially.
+  Rationale: Milestone 5 measured 292 against 102 ms on one million eligible rows with the
+  same buffers; the retention-window case keeps the same plan and buffers. The owner
+  judged the backlog an edge case of a background path and chose no change over the
+  correlated `NOT EXISTS` form (127 ms, one more plan node) and over a filter plus a
+  separate representative pass (one more statement on every pass).
+  Date/Author: 2026-12-11, owner (answer to the M5 stop), recorded by claude-opus-5-5.
+
 ## Outcomes & Retrospective
 
-(To be filled during and after implementation.)
+### Completion (2026-12-11)
+
+At most one live workflow identity names a journal stream. Migration `0035` adds
+`stream_share` and the unique index `keiro_workflows_stream_key`; a start whose stream
+another identity holds fails with `WorkflowStreamShared` and writes nothing, and a child
+refused this way fails its parent within the crash budget. Groups that already shared a
+stream are marked, their active members parked, and marked rows are never discovered,
+claimed or resurrected; collection deletes a shared stream only with its last member. The
+stored-data preflight reports shared streams on a 0.27 or 0.28 schema, and `wf show`
+reports the reason. BUG-25 is fixed; ADR-70 records the rule.
+
+Guarantees: `keiro-dsl` unchanged (`git diff --stat 95ea854c..HEAD -- keiro-dsl` empty);
+`Types.hs` gains only the constructor, its `displayException` and Haddock;
+`Instance/Schema.hs` and `Journal.hs` unchanged; `just verify` (conformance corpus and
+generated-name policies included) passes. Two 0.27.0.0 behaviours change and are listed as
+breaking: the migration stops active members of shared groups, and a start is refused
+while another identity holds the stream.
+
+Performance: the paired workflow medians and the counted work pass, as below. One
+criterion does not: on a backlog where most rows are eligible, collection eligibility
+loses its parallel plan (292 against 102 ms, equal buffers). The owner accepted that cost
+rather than change the statement.
+
+Lesson: a correlated condition written as `NOT (a AND EXISTS …)` is not pulled up into an
+anti join; PostgreSQL plans it as a hashed SubPlan, which is parallel-restricted. Statements
+whose baseline plan is parallel should express such a condition as a top-level
+`NOT EXISTS`, or be measured on a backlog-sized table before review.
+
+### Milestone 5 performance evidence (2026-12-11, stopped for the owner)
+
+Baseline B = `95ea854c` (M1, before any runtime or migration change), candidate =
+`9eeb346b` (M4). Apple M5 Ultra, GHC 9.12.4, PostgreSQL 18.6. Raw CSVs, logs and probe
+SQL are in the session scratchpad and are not committed.
+
+Timing, six alternating pairs of the `workflow` cells, each run under the release
+workspace lock with the guard's own options (`-j1 --time-mode wall --stdev 5 --timeout
+10s +RTS -N2`). Load average 1.6 to 2.8 throughout; no cell timed out. Ratio is candidate
+mean over baseline mean:
+
+| Cell | Pair 1 (C,B) | 2 (B,C) | 3 (C,B) | 4 (B,C) | 5 (C,B) | 6 (B,C) | Median | Ceiling |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `fresh.steps-16` | 1.028 | 1.030 | 0.946 | 1.011 | 0.964 | 1.021 | **1.016** | 1.05 |
+| `suspend.await-1` | 1.021 | 1.012 | 0.988 | 0.995 | 1.007 | 0.999 | **1.003** | 1.05 |
+| `patch.steps-4` | 1.024 | 1.012 | 1.074 | 1.007 | 1.027 | 0.968 | **1.018** | 1.05 |
+| `replay.steps-16` (control) | 1.022 | 1.009 | 0.960 | 1.018 | 1.031 | 1.018 | 1.018 | 0.95–1.05 |
+
+Means in microseconds, baseline / candidate per pair: `fresh` 6051.6/6219.7,
+5948.3/6124.6, 6549.4/6192.5, 6168.4/6236.1, 6217.1/5992.0, 6192.7/6324.9; `suspend`
+1115.6/1139.2, 1129.0/1142.3, 1170.1/1156.5, 1134.5/1128.6, 1119.2/1127.5, 1134.1/1133.4;
+`patch` 3451.5/3532.6, 3455.3/3497.7, 3464.1/3720.5, 3469.1/3493.5, 3458.9/3552.0,
+3661.2/3542.9; `replay` 325.8/333.0, 329.0/332.1, 346.5/332.5, 324.8/330.6, 323.1/333.2,
+325.4/331.3. Passes.
+
+Counted work, on one million completed rows (`md5(g)`, `order-fulfillment`) plus one
+running row. The scratch database `keiro_365_scratch` was migrated to `0034` with the
+baseline worktree's `keiro-migrate`, seeded, and probed with the baseline statement text;
+ten shared groups were added, `0035.sql` applied, the groups deleted, and the database
+probed with the candidate text. The two plain-database comparisons put the probe rows on
+different heap pages (the free-space map sent the baseline's to nearly full early pages),
+so the buffer and heap-only figures below come from `keiro_365_base0034`, a
+`CREATE DATABASE … TEMPLATE keiro_365_scratch` clone with `stream_share` dropped (which
+drops both new indexes): identical heap pages, the baseline schema.
+
+- First insert (`INSERT … ON CONFLICT DO NOTHING`), warm, same session after 2,000 filler
+  rows so both write the end page: 9 shared buffers on the baseline schema, 12 on the
+  candidate (+3; ceiling +5). Passes.
+- Status transition (`UPDATE … SET status`), same conditions: 10 and 12 (+2; ceiling +5).
+  Passes.
+- Per-step update (`SET updated_at = now()`) on rows on a page with free space: three
+  updates raise `n_tup_upd` by 3 and `n_tup_hot_upd` by 3 on both (baseline 0 → 3,
+  candidate 19 → 22), each new version on the same page. Heap-only on both. Passes. (The
+  first probe on the clone put each row on a page with one free slot; there the update
+  was not heap-only, which the plan anticipates and which holds on either side.)
+- Discovery, with 5,000 active rows on both sides: the same Bitmap Heap Scan over a
+  BitmapOr with one added filter `stream_share = 0`; 141 and 76 buffers (the baseline's
+  `running` arm chose `gc_idx` from its statistics). Passes.
+- Claim, same rows: the same primary-key Index Scan with one added filter; 19 and 6
+  buffers. Passes.
+- Collection eligibility, **selective** (`$1 = now() - 1 day`, no row eligible, the usual
+  case under a retention window): the same `gc_idx` Index Scan under a Nested Loop Anti
+  Join, 6 buffers on both, about 0.01 ms. Passes.
+- Collection eligibility, **backlog** (`$1 = now() + 1 day`, all one million rows
+  eligible, batch 100): **fails the plan-shape criterion.** The baseline runs a Gather
+  Merge over a parallel Hash Anti Join, 16,468 buffers, 98.9 / 104.3 / 101.7 ms (259 to
+  269 ms with `max_parallel_workers_per_gather = 0`). The candidate's
+  `NOT (w.stream_share = 1 AND EXISTS (…))` is planned as a hashed SubPlan, which is
+  parallel-restricted, so the whole statement runs serially as a Nested Loop Anti Join:
+  16,458 buffers (1.00×, within 1.05) but 298.9 / 287.2 / 291.3 ms, 2.9× the baseline's
+  wall time. The same rule written as a correlated
+  `AND NOT EXISTS (SELECT 1 FROM keiro.keiro_workflows d WHERE w.stream_share = 1 AND
+  d.stream_share = 2 AND <keys equal>)`, tried on the scratch database only, plans as an
+  anti join: the parallel Gather Merge returns with one more Hash Anti Join layer over
+  `keiro_workflows_stream_duplicate_idx`, 16,476 to 16,482 buffers, 125.6 / 127.8 / 127.7
+  ms (1.24× the baseline), and in the selective case the same `gc_idx` scan with one
+  never-executed anti join, 6 buffers.
+- Storage: on one million rows `keiro_workflows_stream_key` is 74 MB (77,676,544 bytes)
+  beside the primary key's 96 MB; `keiro_workflows_stream_duplicate_idx` is 16 kB.
+- Migration `0035` on 1,000,020 rows with ten shared groups (five with a running member),
+  one transaction under `\timing`: `ALTER TABLE` with the constraint scan 43.4 ms, the
+  ranked `UPDATE` (20 rows marked) 741.5 ms, `keiro_workflows_stream_key` 489.0 ms,
+  `keiro_workflows_stream_duplicate_idx` 30.4 ms; 1.33 s wall from `BEGIN` to `COMMIT`.
+  Afterwards 10 representatives completed, 5 duplicates completed and 5 duplicates
+  suspended, as the M2 test expects.
+- Statement inventory, `git diff 95ea854c..HEAD`: no `Tx.statement`, `Tx.sql`,
+  `runTransaction` or `Pool.use` call added in `keiro/src`, `keiro-ops/src` or
+  `keiro-ops-http/src`; `keiro/src/Keiro/Workflow/Instance/Schema.hs` and
+  `keiro/src/Keiro/Workflow/Journal.hs` unchanged; `keiro-dsl` unchanged.
+  `findUnfinishedWorkflowIdsStmt` gains only `AND stream_share = 0`. (The preflight's two
+  new statements run only in the read-only preflight command.)
+
+Owner decision, 2026-12-11: keep the drafted condition and accept the backlog-case cost
+(see Decision Log). The backlog plan's buffers are unchanged and its CPU is about 1.1×
+the baseline run serially (290 against 259 to 269 ms); what is lost is the baseline's
+parallel speed-up, on a background path, only while most of the table is eligible. This
+is an accepted cost, not a pass of the plan-shape criterion.
+
+The `workflow` guard (`scripts/bench-regression.sh workflow`) at the final code state
+(`9eeb346b` plus Haddock-only edits) prints `GUARD(workflow)=0` and
+`BENCH_REGRESSION=PASSED`.
 
 
 ## Context and Orientation

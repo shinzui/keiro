@@ -65,7 +65,7 @@ steps in plans 299, 300, and 301 are still unchecked.
 | [BUG-22](22-pretty-adds-silent-no-action-to-a-process-that-omits-it.md) | `fixed` | [358](../plans/358-make-the-language-6-parser-order-independent-and-its-pretty-printer-and-diagnostics-exact.md) | `pretty` prints silent no-action only where the source has it. `fixedVersion: unreleased`. REV-21 finding F3, reproduced on master with `process-reactions-silent-missing.keiro`. [Owner reproduction](evidence/BUG-22-master-pretty-adds-silent-no-action.txt). |
 | [BUG-23](23-an-all-accepted-domain-outcomes-aggregate-generates-a-classifier-with-unused-bindings.md) | `fixed` | [358](../plans/358-make-the-language-6-parser-order-independent-and-its-pretty-printer-and-diagnostics-exact.md) | The all-accepted classifier binds only the edge reference and compiles under `-Werror`. `fixedVersion: unreleased`. REV-21 finding F7; the generated classifier is quoted from a master scaffold. [Owner reproduction](evidence/BUG-23-master-all-accepted-classifier.txt). |
 | [BUG-24](24-an-enum-constructor-named-like-a-prelude-or-runtime-constructor-generates-code-that-does-not-compile.md) | `confirmed` | — | Not planned. Found under plan 358 M5; reported to the owner. [Evidence](evidence/BUG-24-master-enum-constructor-name-collision.txt). |
-| [BUG-25](25-two-workflow-identities-can-share-one-journal-stream.md) | `confirmed` | [365](../plans/365-prevent-two-workflow-identities-from-sharing-one-journal-stream.md) | Unimplemented. Two accepted identities split one string at different hyphens and share `wf:<name>-<id>`. [Reproduction](evidence/BUG-25-master-shared-workflow-journal-stream.txt). |
+| [BUG-25](25-two-workflow-identities-can-share-one-journal-stream.md) | `fixed` | [365](../plans/365-prevent-two-workflow-identities-from-sharing-one-journal-stream.md) | Migration `0035` admits one live identity per journal stream; a second start fails with `WorkflowStreamShared`, and collection keeps a shared stream until its last member is gone. `fixedVersion: unreleased`. Two accepted identities split one string at different hyphens and share `wf:<name>-<id>`. [Reproduction](evidence/BUG-25-master-shared-workflow-journal-stream.txt). |
 
 BUG-10 was added on 2026-10-13 after the historical audit above. Its two failing
 assertions share one reproduction. Later that day the owning repository validated the
@@ -118,4 +118,4 @@ under MasterPlan 49.
 BUG-24 was found on 2026-12-11 (UTC) while implementing plan 358 and has no plan yet.
 
 BUG-25 was found while drafting plan 365 on 2026-12-09 and reproduced on master on
-2026-12-11 (UTC) under its milestone M1. Plan 365, under MasterPlan 49, plans the repair.
+2026-12-11 (UTC) under its milestone M1. Plan 365, under MasterPlan 49, fixed it on master.

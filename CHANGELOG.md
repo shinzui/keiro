@@ -60,6 +60,13 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
   worker, including an `Error e` effect the caller handles outside it.
   `ReadLegacyProvenance` is renamed `ReadPositionalProvenance`.
   [ADR-70](docs/adr/0070-stored-data-in-a-retired-format-is-counted-parked-and-reported.md)
+- **keiro** admits at most one live workflow identity per journal stream
+  `wf:<name>-<id>`: a start whose stream another identity holds fails with
+  `WorkflowStreamShared` and writes nothing. **keiro-migrations** `0035` adds
+  `stream_share` and the index that enforces it, and stops every active member
+  of a stream already shared; stop every workflow process before applying it.
+  `WorkflowInstanceRow` and `WorkflowGcCandidate` gain `streamShare`, and
+  `ResurrectOutcome` gains `WorkflowSharesJournalStream`.
 - **keiro-ops** and **keiro-ops-http** no longer refuse workflow references
   with `invalid_workflow_identity`. A reference the 0.28 constructors refuse is
   looked up by its stored text and is "not found" when no row exists.
@@ -71,6 +78,8 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
   matches. Run it before upgrading from 0.27.0.0. **keiro** adds
   `Keiro.StoredDataPreflight`, `lookupStoredWorkflow`, `cancelParkedWorkflow`,
   and the `keiro.workflow.parked` and `keiro.timer.fire.errors` counters.
+  The preflight also reports journal streams that more than one workflow
+  identity names.
 
 - **keiro-dsl** adds the diagnostic codes `ProcessBindingDuplicate`,
   `ProcessCommandBindingIncomplete` and `ProcessTimerPayloadDuplicateField`.
@@ -83,7 +92,8 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
   pass, collection, or the signal, child and cancel paths that wake it (F17). A
   throwing timer fire action no longer stops the drain (F18). A sleep timer
   without a generation is dead-lettered once instead of failing on every
-  attempt (F20).
+  attempt (F20). Two workflow identities that split one string at different
+  hyphens no longer share a journal stream (BUG-25).
 - **keiro-dsl** `check` no longer accepts reaction processes with unresolved
   references and unsafe values (BUG-20).
 - **keiro-dsl** declarations parse in any order (BUG-21); `pretty` keeps

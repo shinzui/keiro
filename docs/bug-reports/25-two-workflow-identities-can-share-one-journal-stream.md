@@ -6,7 +6,9 @@ generated:
   by: process:claude-code
   at: "2026-12-11T05:26:06Z"
 bugId: BUG-25
-status: confirmed
+status: fixed
+fixedVersion: "unreleased"
+resolution: "Plan 365 adds migration 0035: a unique index over workflow_name || '-' || workflow_id admits one live identity per journal stream, so a second identity's start fails with WorkflowStreamShared and writes nothing. Pre-existing groups are marked by stream_share and their active members parked; marked rows are never run, and collection deletes the stream only with the group's last member."
 severity: data-loss
 origin: mori://shinzui/keiro
 affects: mori://shinzui/keiro/packages/keiro
@@ -60,3 +62,10 @@ Planned by
 [plan 365](../plans/365-prevent-two-workflow-identities-from-sharing-one-journal-stream.md),
 under MasterPlan 49: a unique index on the instance table admits one live identity per
 stream, and collection keeps a shared stream until its last member is gone.
+
+Fixed on master by plan 365. Both cases of the reproduction now pass in
+`keiro/test/WorkflowStreamCollisionSpec.hs`. The first case is replaced by "refuses a second
+identity for an occupied stream and writes nothing", because the second start is now
+refused. The second is seeded the way migration `0035` marks a pre-existing pair, because
+0.28 can no longer create one. `keiro-ops preflight stored-data` reports shared streams
+before an upgrade.

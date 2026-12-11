@@ -57,6 +57,13 @@ mkWorkflowName raw
 -- | Check a stable name from a workflow declaration. Published declarations
 -- admit hyphens and hashes. Keeping those characters intact preserves the
 -- definition's existing journal and deterministic step identities.
+--
+-- Because the name may contain @-@, the journal stream @wf:\<name\>-\<id\>@ does
+-- not determine the pair: @(order-fulfillment, x)@ and @(order, fulfillment-x)@
+-- name one stream. This constructor does not prevent that; the database does.
+-- The unique index @keiro_workflows_stream_key@ admits one live identity per
+-- stream, and a second start fails with
+-- 'Keiro.Workflow.Types.WorkflowStreamShared'.
 mkWorkflowDefinitionName :: Text -> Either WorkflowIdentityError WorkflowName
 mkWorkflowDefinitionName raw
   | Text.null raw = Left WorkflowNameEmpty
@@ -69,7 +76,10 @@ mkWorkflowDefinitionName raw
 --
 -- Rejects empty ids and the structural separators @:@ and @#@. The @-@ character
 -- is permitted so UUID-style ids remain valid; with a validated, hyphen-free
--- workflow name, the @wf:\<name\>-\<id\>@ boundary is the first @-@.
+-- workflow name, the @wf:\<name\>-\<id\>@ boundary is the first @-@. With a
+-- definition name that contains @-@ the boundary is ambiguous, and the unique
+-- index @keiro_workflows_stream_key@ (migration @0035@) keeps a second identity
+-- from starting on a stream another identity holds.
 mkWorkflowId :: Text -> Either WorkflowIdentityError WorkflowId
 mkWorkflowId raw
   | Text.null raw = Left WorkflowIdEmpty

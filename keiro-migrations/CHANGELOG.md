@@ -6,6 +6,17 @@ All notable changes to `keiro-migrations` are recorded here. The format follows
 
 ## [Unreleased]
 
+- Migration `0035` adds `keiro_workflows.stream_share` and the unique index
+  `keiro_workflows_stream_key` over `workflow_name || '-' || workflow_id`, so
+  at most one live workflow identity names a journal stream. It marks the
+  members of streams already shared (1 for the representative, 2 for the
+  others) and suspends the active ones. It takes an `ACCESS EXCLUSIVE` lock on
+  `keiro.keiro_workflows` for the column addition (no table rewrite), the
+  marking update and both index builds, and sets
+  `lock_timeout` to five seconds, so it fails with `55P03` and changes nothing
+  when it cannot get the lock. Stop every process that runs or starts
+  workflows before applying it.
+
 - Migration `0034` backfills the outbox enqueue sequence and rebuilds its three ordering indexes. Stop all outbox publishers and finish in-flight sends before applying migration
   `0034`. It rewrites every retained outbox row under an exclusive table lock.
   Run the normal sent-row retention GC beforehand for a large outbox. Start the

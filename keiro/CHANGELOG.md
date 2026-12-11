@@ -39,6 +39,19 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
   worker no longer reaches that handler.
 - `ReadLegacyProvenance` is renamed `ReadPositionalProvenance`. The stored
   family string `legacy-positional-v1` is unchanged.
+- At most one live workflow identity may name a journal stream
+  `wf:<name>-<id>`. A start that 0.27.0.0 accepted is now refused with the new
+  `WorkflowError` constructor `WorkflowStreamShared name id stream` while
+  another identity holds the same stream, and writes nothing; use a different
+  id. A child start refused this way fails its parent within the crash budget.
+- Migration `0035` stops every active member of a stream already shared,
+  including the member that was replaying its own steps correctly. It is
+  suspended with `last_error` naming the stream and is never resumed; cancel it
+  with `keiro-ops wf cancel`. There is no un-park command.
+- `WorkflowInstanceRow` and `WorkflowGcCandidate` gain `streamShare :: Int16`,
+  and `ResurrectOutcome` gains `WorkflowSharesJournalStream`; add these to
+  record literals and exhaustive matches. The instance JSON view adds
+  `stream_share`.
 
 ### New Features
 
@@ -49,6 +62,10 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
   and reports its identity problem. `cancelParkedWorkflow` cancels a parked
   workflow and settles its timers, awakeables and child link without writing
   its journal stream.
+- `Keiro.Workflow.workflowStreamSharedFromStoreError` recognizes the store
+  error of a refused start.
+- `runStoredDataPreflight` reports `shared-workflow-journal-stream-active`
+  (blocking) and `shared-workflow-journal-stream-terminal`.
 - `Keiro.Workflow.Types` exports `StoredIdentityProblem`,
   `storedIdentityProblem` and `renderStoredIdentityProblem`.
 - New counters `keiro.workflow.parked` and `keiro.timer.fire.errors`.
@@ -59,6 +76,10 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
   is no longer skipped forever by collection, and no longer makes a signal,
   child completion or cancellation throw (F17).
 - A throwing timer fire action no longer stops the drain (F18).
+- Two workflow identities that split one string at different hyphens, such as
+  `order-fulfillment`/`x` and `order`/`fulfillment-x`, no longer share a
+  journal stream: the second no longer replays the first's step results, and
+  collecting one no longer deletes the stream the other uses (BUG-25).
 - A workflow sleep without a generation is dead-lettered with its reason; a
   sleep owned by a terminal workflow is cancelled before its payload is read
   (F20).

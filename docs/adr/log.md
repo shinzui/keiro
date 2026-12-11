@@ -6,6 +6,8 @@
 
 * **Addition**: Record that stored data in a retired format is counted, parked and reported (ADR-70).
 
+* **Update**: Extend ADR-70 with one live workflow identity per journal stream: the stream-key index, the `stream_share` marks and the collection rule (plan 365).
+
 ## 2026-12-08
 
 * **Addition**: Record enqueue sequence as the publication order for outbox rows (ADR-68).

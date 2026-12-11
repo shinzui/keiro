@@ -20,6 +20,13 @@ All notable changes to `keiro-ops` are recorded here. The format follows
 - `preflight stored-data [--limit N]` reports stored data 0.28 parks,
   dead-letters or refuses, and exits 3 when a blocking category matches.
 - `wf resume-once` summaries add a `parked` count.
+- `preflight stored-data` reports journal streams that more than one workflow
+  identity names: `shared-workflow-journal-stream-active` (blocking) and
+  `shared-workflow-journal-stream-terminal`.
+- `wf show` reports `parked: shares a journal stream` for a row migration
+  `0035` marked, from the `stream_share` column, and the instance JSON adds
+  `stream_share`. `wf resurrect` refuses such a row with
+  `shared_journal_stream`, in the preview and with `--force`.
 - `Keiro.Ops.Workflow` exports `resolveWorkflowRef` and the abstract
   `ResolvedRef`.
 
