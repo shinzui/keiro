@@ -67,9 +67,12 @@ goes.
   report with the transcript is filed and validates. Completed 2026-12-11: BUG-25, with
   both cases failing as stated (`Completed 1` where `Completed 2` was expected; the
   shared stream gone after collecting one member) and now pending with the handle.
-- [ ] M2. Migration `0035` and the named start refusal: a second identity for an occupied
+- [x] M2. Migration `0035` and the named start refusal: a second identity for an occupied
   stream fails with `WorkflowStreamShared`, the first is untouched, and the migration marks
-  and parks a seeded pre-existing pair.
+  and parks a seeded pre-existing pair. Completed 2026-12-11. The snapshot diff is the
+  four expected lines and the `NOT NULL` line. `keiro-test` (855 examples, 1 pending: the
+  M3 collection case), `keiro-migrations-test` (35), `keiro-ops-test` (78) and
+  `keiro-ops-http-test` (72, its wide-key rows still insert) pass.
 - [ ] M3. Marked rows are never resumed or resurrected, and collection follows the
   representative rule (a duplicate never deletes the stream; the representative goes last).
 - [ ] M4. `keiro-ops preflight stored-data` reports shared streams on a 0.27 schema and a
@@ -96,6 +99,21 @@ Found while implementing, 2026-12-11.
   rows beside the BUG-25 row.
 - The M1 test module's describe label is "workflow stream collision", so the plan's
   `--match "stream collision"` selects it.
+- A crashed resume run is paced: the crash record sets `next_attempt_at`, and the next
+  passes report `paced = 1` until it elapses. "Ends `failed` after exactly
+  `maxAttempts` passes" holds only when the backoff has elapsed between passes, so the
+  crash-budget test clears `next_attempt_at` after each pass. It then fails the parent on
+  the fifth pass with `transientErrors = 0` in every pass, and the first pass's
+  `last_error` is `WorkflowStreamShared "parent" "p-1" "wf:parent-p-1"`. Without the
+  conversion the same pass reports a transient error and never consumes an attempt.
+- `Exception WorkflowError` had no `displayException`, so the instance now defines one
+  that renders `WorkflowStreamShared` and keeps `show` for the other constructors. To keep
+  `Types.hs` to the constructor, its Haddock and that instance, the recognizer and the
+  wrapper live in a new internal module, `Keiro.Workflow.StreamShare`; `Keiro.Workflow`
+  re-exports `workflowStreamSharedFromStoreError`.
+- The three-member case shows that a refusal is raised by each later identity's own run:
+  `("a-b", "c-x")` and `("a-b-c", "x")` each raise `WorkflowStreamShared` naming
+  themselves and `wf:a-b-c-x`, because each had no instance row yet.
 
 Found in the pre-implementation review of 2026-12-10, by reading the tree at `7d410f36` and
 the `kiroku-store` source in the local corpus (`mori://shinzui/kiroku`, version 0.13.0.2;

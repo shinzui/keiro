@@ -64,7 +64,7 @@ module Keiro.Workflow.Types
   )
 where
 
-import Control.Exception (Exception)
+import Control.Exception (Exception (..))
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Types (parseEither)
 import Data.Bifunctor (first)
@@ -82,9 +82,28 @@ data WorkflowError
   | WorkflowJournalDecodeError !Text
   | WorkflowJournalEncodeError !Text
   | WorkflowJournalAppendError !Text
+  | -- | A workflow identity was refused because another identity already holds
+    -- its journal stream (unique index @keiro_workflows_stream_key@, migration
+    -- @0035@). The fields are the name, id and own stream of the run in which
+    -- the refusal was raised. The refused identity is either that workflow,
+    -- when it had no instance row yet, or a child it was spawning. Nothing was
+    -- written. @keiro-ops preflight stored-data@ lists the identities per
+    -- stream; start the refused workflow with a different id.
+    WorkflowStreamShared !Text !Text !Text
   deriving stock (Eq, Show)
 
-instance Exception WorkflowError
+instance Exception WorkflowError where
+  displayException = \case
+    WorkflowStreamShared name wid stream ->
+      Text.unpack $
+        "workflow ("
+          <> name
+          <> ", "
+          <> wid
+          <> ") was refused: another workflow identity already holds journal stream "
+          <> stream
+          <> ". The refused identity is this workflow, if it had no instance row yet, or a child it was spawning; nothing was written. keiro-ops preflight stored-data lists the identities per stream."
+    other -> show other
 
 -- | The label identifying a step within a workflow. Replay matches on this
 -- label, not on source position, so reordering code between deploys does not

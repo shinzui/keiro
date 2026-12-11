@@ -295,6 +295,7 @@ column	keiro_workflows.lease_expires_at	timestamp with time zone
 column	keiro_workflows.leased_by	text
 column	keiro_workflows.next_attempt_at	timestamp with time zone
 column	keiro_workflows.status	text not null default 'running'::text
+column	keiro_workflows.stream_share	smallint not null default 0
 column	keiro_workflows.trace_awaited_step	text
 column	keiro_workflows.updated_at	timestamp with time zone not null default now()
 column	keiro_workflows.wake_after	timestamp with time zone
@@ -594,6 +595,8 @@ constraint	keiro_workflows.keiro_workflows_generation_not_null	NOT NULL generati
 constraint	keiro_workflows.keiro_workflows_pkey	PRIMARY KEY (workflow_id, workflow_name)
 constraint	keiro_workflows.keiro_workflows_status_chk	CHECK ((status = ANY (ARRAY['running'::text, 'suspended'::text, 'completed'::text, 'cancelled'::text, 'failed'::text])))
 constraint	keiro_workflows.keiro_workflows_status_not_null	NOT NULL status
+constraint	keiro_workflows.keiro_workflows_stream_share_chk	CHECK ((stream_share = ANY (ARRAY[0, 1, 2])))
+constraint	keiro_workflows.keiro_workflows_stream_share_not_null	NOT NULL stream_share
 constraint	keiro_workflows.keiro_workflows_updated_at_not_null	NOT NULL updated_at
 constraint	keiro_workflows.keiro_workflows_workflow_id_not_null	NOT NULL workflow_id
 constraint	keiro_workflows.keiro_workflows_workflow_name_not_null	NOT NULL workflow_name
@@ -658,6 +661,8 @@ index	keiro_workflow_steps_workflow_idx	CREATE INDEX keiro_workflow_steps_workfl
 index	keiro_workflows_active_idx	CREATE INDEX keiro_workflows_active_idx ON keiro.keiro_workflows USING btree (status, wake_after) WHERE (status = ANY (ARRAY['running'::text, 'suspended'::text]))
 index	keiro_workflows_gc_idx	CREATE INDEX keiro_workflows_gc_idx ON keiro.keiro_workflows USING btree (status, completed_at)
 index	keiro_workflows_pkey	CREATE UNIQUE INDEX keiro_workflows_pkey ON keiro.keiro_workflows USING btree (workflow_id, workflow_name)
+index	keiro_workflows_stream_duplicate_idx	CREATE INDEX keiro_workflows_stream_duplicate_idx ON keiro.keiro_workflows USING btree ((((workflow_name || '-'::text) || workflow_id))) WHERE (stream_share = 2)
+index	keiro_workflows_stream_key	CREATE UNIQUE INDEX keiro_workflows_stream_key ON keiro.keiro_workflows USING btree ((((workflow_name || '-'::text) || workflow_id))) WHERE (stream_share < 2)
 table	keiro_awakeables	kind=r
 table	keiro_dead_letters	kind=r
 table	keiro_external_read_contracts	kind=r

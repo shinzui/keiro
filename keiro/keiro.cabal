@@ -138,6 +138,7 @@ library
     Keiro.Workflow.Inspection.Query
     Keiro.Workflow.Instance.Schema
     Keiro.Workflow.Journal
+    Keiro.Workflow.StreamShare
     Paths_keiro
 
   reexported-modules:

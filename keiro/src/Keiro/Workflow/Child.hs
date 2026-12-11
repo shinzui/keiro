@@ -122,6 +122,7 @@ import Keiro.Workflow.Identity (renderStoredIdentityProblem)
 import Keiro.Workflow.Instance (WorkflowStatus (..), lookupInstance, upsertInstanceTx)
 import Keiro.Workflow.Instance.Schema (parkInstanceTx)
 import Keiro.Workflow.Journal (appendJournalWithMetadata, journalTraceMetadata, prepareJournalAppendWithMetadata, resolveStoredIdentity)
+import Keiro.Workflow.StreamShare (convertStreamShared)
 import Kiroku.Store.Effect (Store)
 import Kiroku.Store.Error (StoreError)
 import Kiroku.Store.Transaction (runTransaction)
@@ -323,7 +324,7 @@ runChildWorkflow ::
   WorkflowId ->
   Eff (Workflow : es) a ->
   Eff es (WorkflowOutcome a)
-runChildWorkflow opts childNm childWid action = do
+runChildWorkflow opts childNm childWid action = convertStreamShared childNm childWid $ do
   mrow <- lookupChild (unWorkflowId childWid) (unWorkflowName childNm)
   case fmap (^. #status) mrow of
     Just ChildCancelled -> do

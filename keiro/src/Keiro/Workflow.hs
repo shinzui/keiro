@@ -144,6 +144,7 @@ module Keiro.Workflow
 
     -- * Errors thrown by the runtime
     WorkflowLeaseLost (..),
+    workflowStreamSharedFromStoreError,
 
     -- * Re-exported core contracts
     module Keiro.Workflow.Types,
@@ -234,6 +235,7 @@ import Keiro.Workflow.Journal
   )
 import Keiro.Workflow.Schema (WorkflowStepRow (..), clearWorkflowWakeAfterTx, currentGeneration, findUnfinishedWorkflowIds, loadStepIndex, lookupStepResult, recordStepTx, setWorkflowWakeAfterTx, stepExists, terminalMarkers)
 import Keiro.Workflow.Snapshot (lookupWorkflowSnapshot, writeWorkflowSnapshot)
+import Keiro.Workflow.StreamShare (convertStreamShared, workflowStreamSharedFromStoreError)
 import Keiro.Workflow.Types
 import Kiroku.Store.Effect (Store)
 import Kiroku.Store.Error (StoreError)
@@ -530,7 +532,7 @@ runWorkflowWith ::
   WorkflowId ->
   Eff (Workflow : es) a ->
   Eff es (WorkflowOutcome a)
-runWorkflowWith options name wid action = withWorkflowSpan (options ^. #tracer) name wid Nothing $ \sp -> do
+runWorkflowWith options name wid action = convertStreamShared name wid $ withWorkflowSpan (options ^. #tracer) name wid Nothing $ \sp -> do
   -- EP-48: resolve the CURRENT (highest) generation once per run and operate
   -- only on it. A never-rotating workflow stays at generation 0, so naming,
   -- load, and append are byte-for-byte as before. A rotated workflow resolves
