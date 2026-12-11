@@ -466,12 +466,11 @@ ID-only API signatures remain source-compatible.
 `HsPred` machines; the application supplies a category and display encoder.
 `reactiveProcessManagerInspector` adapts a reaction manager's `sagaHandler`,
 name and stream mapping for the same `pm show/list` catalog. The two original
-constructors inspect the legacy positional manager API, which is scheduled for
-retirement alongside Languages 1–5 before 1.0; see
-[ADR-49](../adr/0049-language-6-is-the-sole-pre-1-0-coverage-and-data-support-baseline.md).
+constructors inspect hand-written positional managers, which remain supported;
+see [ADR-49](../adr/0049-language-6-is-the-sole-pre-1-0-coverage-and-data-support-baseline.md).
 Direct `ProcessManagerInspector` records must supply `provenanceMode`. Positional
 helpers select `ReadPositionalProvenance`; the reaction helper selects
-`NoReactionProvenance`, ignoring legacy-looking metadata and doing no source or
+`NoReactionProvenance`, ignoring positional metadata and doing no source or
 target evidence lookups. It reports `provenance_status: "unavailable"` with null
 provenance. The last persisted saga event can precede a silent delivery.
 Custom membership mappings must round-trip through `streamFor` and the event

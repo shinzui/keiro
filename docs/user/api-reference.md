@@ -1235,15 +1235,16 @@ state and snapshot health. `Keiro.ProcessManager.Inspect` supplies manager
 state, live input candidates and optional legacy provenance. Capture is explicit
 through `RunCommandOptions.inspectionProvenance`; the default preserves the
 ordinary metadata path. `processManagerInspector` and
-`domainProcessManagerInspector` cover legacy positional managers;
+`domainProcessManagerInspector` cover hand-written positional managers;
 `reactiveProcessManagerInspector` supplies reaction state, live input candidates
 and pending timers through the same command catalog. Direct inspector records
 require `provenanceMode`: positional helpers use `ReadPositionalProvenance` and reaction
-helpers use `NoReactionProvenance`, with no legacy metadata decode or evidence
-probes. Legacy retirement alongside Languages 1–5 is scheduled before 1.0 under
+helpers use `NoReactionProvenance`, with no positional metadata decode or evidence
+probes. Hand-written positional managers remain supported under
 [ADR-49](../adr/0049-language-6-is-the-sole-pre-1-0-coverage-and-data-support-baseline.md).
-The capture family is `legacy-positional-v1` and is legacy-only independently of
-constructor coverage. Modern reaction provenance remains unavailable.
+The stored capture family is `legacy-positional-v1`; the string is frozen even
+though the Haskell names no longer say "legacy". Reaction provenance remains
+unavailable.
 
 `Keiro.Timer` supplies pending-timer pages; `Keiro.ReadModel.Rebuild` supplies
 bounded projection-group status pages. Shard observations report lease state

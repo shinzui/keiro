@@ -93,9 +93,9 @@ their identities unambiguously keep running exactly as they did on 0.27.0.0.
   Python's RFC 4122 `uuid5` over the length-prefixed fields, and the library agreed on the
   first run. `positionalProvenanceFamily` is internal, so the test asserts the stored
   string on a captured `keiro.pm` frame.
-- [ ] M5. ADR-69, user documentation and changelogs are written and
-  `nix develop -c just verify` passes.
-- [ ] Performance evidence (see "Performance: no regression" under Validation and
+- [x] M5. ADR-70, user documentation and changelogs are written and
+  `nix develop -c just verify` passes. Completed 2026-12-11.
+- [x] Performance evidence (see "Performance: no regression" under Validation and
   Acceptance) is recorded in Outcomes & Retrospective: the `workflow` guard result at the
   final code commit, the paired `timer-100` drain timings from before and after M2, the
   added-statement inventory, and the two collection plans.
@@ -210,10 +210,19 @@ Found while implementing M1 (2026-12-11):
   scan of `keiro_workflows`, with the same 283 shared buffer hits, before and after M1;
   the regex appears only as one more conjunct of the scan filter. Both plans are copied
   into Outcomes & Retrospective.
-- The ADR handle "ADR-69" that this plan names was taken by plan 358 (ADR-69 records that
-  language 6 source meaning is independent of declaration order and formatting). M5 takes
-  the next free id from `okf id next` and updates the references in this plan and in
-  plan 365.
+- The ADR handle "ADR-69" that this plan named was taken by plan 358 (ADR-69 records that
+  language 6 source meaning is independent of declaration order and formatting). M5 took
+  the next free id from `okf id next`, ADR-70, and updated the references in this plan;
+  plan 365 names no ADR handle for this decision.
+- The first `just verify` after M4 failed in `keiro-dsl-conformance-workflow-fragment`.
+  Its fixture preloads an ordinary step (`examples-review`), activates the patch, and
+  expects the nested `examples-audit` step. Under the runtime's rule, which M4 gave to the
+  recorder, a journal past its first step with no recorded patch set decides the patch
+  off, so the nested step was not reached. The fixture now preloads
+  `__workflow_patches__ = ["examples-audit-v1"]` as well, which is what a worker would
+  have recorded on the first run; the test's intent is unchanged. Any user test that
+  preloads steps and relies on `activePatches` alone must do the same; the changelog
+  entry for `Keiro.Workflow.Recording` covers it.
 - Before M2 a sleep owned by a terminal workflow returned 'Nothing' from the sleep fire
   action, and `workflowSleepOrPmFire` then handed the already-cancelled row to the
   process-manager fallback, which could fire a workflow sleep as if it were a manager
@@ -225,9 +234,9 @@ Found while implementing M1 (2026-12-11):
   every exit-coded read already is. The HTTP boundary test now lists the domain.
 - `cancelParkedWorkflow` takes the ordinary `cancelWorkflow` path when the stored row is
   not parked, so `wf cancel` needs only one entry point for any reference the resolver
-  returns. The unreleased `keiro-ops-http` changelog line promising HTTP 400
-  `invalid_workflow_identity` for invalid coordinates is no longer true and is corrected
-  in M5.
+  returns. The unreleased `keiro-ops` and `keiro-ops-http` changelog lines about
+  `invalid_workflow_identity` are no longer true. M5 adds entries that supersede them and
+  leaves the rewrite to plan 363, which alone rewrites changelog entries.
 - Catching inside `withTimerFireSpan` would hide a fire failure from the span, because
   `inSpan'` marks an error only when an exception escapes its body. The worker sets the
   span status to `Error` with the exception text itself, as `Keiro.Outbox` and
@@ -311,7 +320,7 @@ Found while implementing M1 (2026-12-11):
 
 - Decision: the park rule stays at the three shapes and is not extended to the
   hyphen-boundary collision between two identities that `mkWorkflowIdentity` accepts (see
-  Surprises). ADR-69 states the rule's scope accurately: it covers the stored shapes the
+  Surprises). ADR-70 states the rule's scope accurately: it covers the stored shapes the
   0.28 constructors refuse, and it names the hyphen-boundary collision as a known property
   of accepted identities that this plan leaves unchanged. Owner may open a separate plan.
   Rationale: parking an accepted identity would stop workflows 0.28 runs today, which is
@@ -340,6 +349,93 @@ Summarize outcomes, gaps, and lessons learned at major milestones or at completi
 Compare the result against the original purpose. Before marking the plan complete,
 distill durable project context from the Decision Log, Surprises & Discoveries, and
 this section into docs/adr/. Keep task-local execution details here.
+
+### Completion (2026-12-11)
+
+The purpose is met. A 0.27 database that holds retired data no longer wedges a 0.28
+worker. An unambiguous stored identity runs. An ambiguous one is parked once, with its
+reason, and leaves discovery. Every wake source settles its own row instead of throwing.
+A failing timer is recorded and the drain continues, and a retired sleep is dead-lettered
+once. Before upgrading, an operator can run `keiro-ops preflight stored-data` and get a
+count, a sample and a blocking flag for each retired format. After upgrading, `wf show`
+and `wf cancel` reach any stored row. The commits are `9227d6b7` (M1), `d56c2850` (M2),
+`d6f9c705` (M3), `9f02111d` (M4), and the M5 commit that adds ADR-70.
+
+Gaps, all deliberate:
+
+- The hyphen-boundary stream collision between accepted identities is left to plan 365.
+- Two categories stay undetectable and the report says so: retired dispatch dedupe ids,
+  and raw child results shaped like an envelope.
+- The `invalid_workflow_identity` changelog lines stay for plan 363 to rewrite.
+
+Lessons:
+
+- The storage-layer modules take `Text` coordinates. So the classification had to happen
+  where rows are read, not where they are written, and one classifier now serves the
+  runtime, collection, the wake paths, the preflight's SQL (checked for agreement in a
+  test) and the operator tools.
+- Wrapping the timer fire action needed `catchSync`, not `catch`, so that cancellation
+  still stops the worker.
+- A single paired timing near the ceiling was noise. Running a third pair, as the plan
+  allowed, settled it.
+
+Durable context is in
+[ADR-70](../adr/0070-stored-data-in-a-retired-format-is-counted-parked-and-reported.md).
+
+### Workflow guard at the final code commit
+
+`nix develop -c scripts/bench-regression.sh workflow` against the working tree at
+`9f02111d` (the M4 commit; M5 adds one export and documentation only), 2026-12-11
+04:11–04:14Z, load average 2.1 to 3.6. The guard compares the candidate with the pinned
+reference build on the same machine at the ADR-58 ceiling of 1.25.
+
+```text
+case                            ratio   historical  band
+All.workflow.fresh.steps-16     0.998   0.805       0.869..1.151
+All.workflow.patch.steps-4      1.023   0.847       0.463..2.345
+All.workflow.replay.steps-16    0.987   0.877       0.834..1.168
+All.workflow.suspend.await-1    0.974   0.855       0.318..2.738
+PERFORMANCE(workflow)=PASSED cases=4
+GUARD(workflow)=0
+BENCH_REGRESSION=PASSED
+```
+
+The evidence directory
+`keiro/bench/results/release-gates/comparison-f11543e7316b4ddf9ed3a52a58fd8c1f/` is local
+and, like earlier comparison directories, not committed.
+
+### Added-statement inventory
+
+```bash
+git diff f5f50215..HEAD -- keiro/src keiro-ops/src keiro-ops-http/src \
+  | grep -nE '^\+.*(Tx\.statement|Tx\.sql|runTransaction|Pool\.use)'
+```
+
+Each matched line, by file, with the branch it runs on. Lines that the diff shows only
+because the surrounding code was re-indented are marked "moved": for those files the count
+of matching lines is the same before and after (`Gc.hs` 10, `Sleep.hs` 3,
+`WorkflowHeaderCache.hs` 1, `Child/Cancel.hs` 2).
+
+```text
+file                                  added line                                       branch
+Ops/WorkflowHeaderCache.hs            Pool.use … lookupInstanceConditionalSession     moved; accepted arm, unchanged
+StoredDataPreflight.hs                runTransaction (Tx.statement …) ×1 helper       preflight only, on request
+Timer/Schema.hs                       recordTimerFireError statement                  fire action threw
+Workflow/Awakeable.hs                 runTransaction (signal, cancel)                 Left problem (parked owner) arms
+Workflow/Child.hs                     parkInstanceTx ×2                                parked parent arms
+Workflow/Gc.hs                        delete statements                                moved; exact-text delete, same statements
+Workflow/Instance.hs                  cancelParkedWorkflow transaction, 3 statements  operator cancel of a parked row
+Workflow/Instance/Schema.hs           parkInstanceTx definition                        called only on parked arms
+Workflow/Resume.hs                    runTransaction (parkInstanceTx …)               Left problem arm
+Workflow/Sleep.hs                     append transaction                               moved; same single fire transaction
+```
+
+No line runs on a branch a supported identity takes. `keiro-ops` resolution issues its
+lookup only for a refused reference; the test "resolves an accepted reference without a
+statement and looks up only a refused one" drops `keiro.keiro_workflows` and still resolves
+an accepted reference. The plan's acceptance described an unreachable store; `withStore`
+opens a notification connection when it is acquired, so a dropped table is the
+equivalent check.
 
 ### M2 timer drain timings
 
@@ -536,7 +632,7 @@ freezes the identity derivations this plan must not change.
 the `legacy-positional-v1` frame. `docs/adr/0053-the-http-operational-surface-is-a-transport-over-the-ops-command-tree.md`
 is why the new command needs only a classifier. `docs/adr/0058-benchmark-release-gates-require-isolated-fixed-workloads-and-attributed-baselines.md`
 governs the benchmark guard named below. No cross-repository ADR applies. This plan adds
-ADR-69.
+ADR-70.
 
 
 ## Plan of Work
@@ -817,8 +913,8 @@ header to the five schema modules.
 
 ### M5. ADR, documentation, changelogs
 
-Write `docs/adr/0069-stored-data-in-a-retired-format-is-counted-parked-and-reported.md`
-(docId ADR-69, originating plan this file) recording: new admission is strict and stored
+Write `docs/adr/0070-stored-data-in-a-retired-format-is-counted-parked-and-reported.md`
+(docId ADR-70, originating plan this file) recording: new admission is strict and stored
 reads are trusted unless derivations are ambiguous; the three parked shapes and why; a
 retired format is counted, parked or dead-lettered once with its reason, reported by a
 preflight, never retried for ever and never dropped; parking uses no schema change; and

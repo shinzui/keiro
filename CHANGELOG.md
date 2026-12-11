@@ -52,8 +52,25 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
   the "baseline unavailable" line; the first query contract is reported as
   drift with an absent previous value. `language keiro-dsl 06` and
   `--min-language 06` are refused. [keiro-dsl changelog](keiro-dsl/CHANGELOG.md)
+- **keiro** parks a stored workflow whose identity has an ambiguous derivation
+  (an empty name or id, a `:` in either, or an id ending in `#<digits>`) instead
+  of running it. `ResumeSummary` gains `parked`, `JournalAppendOutcome` gains
+  `JournalRefusedParked`, and `ResumeEvent` gains `ResumeWorkflowParked`. A
+  timer fire action's synchronous exception no longer propagates out of the
+  worker, including an `Error e` effect the caller handles outside it.
+  `ReadLegacyProvenance` is renamed `ReadPositionalProvenance`.
+  [ADR-70](docs/adr/0070-stored-data-in-a-retired-format-is-counted-parked-and-reported.md)
+- **keiro-ops** and **keiro-ops-http** no longer refuse workflow references
+  with `invalid_workflow_identity`. A reference the 0.28 constructors refuse is
+  looked up by its stored text and is "not found" when no row exists.
 
 ### New Features
+
+- **keiro-ops** adds `preflight stored-data`, which counts and samples stored
+  data 0.28 parks, dead-letters or refuses, and exits 3 when a blocking category
+  matches. Run it before upgrading from 0.27.0.0. **keiro** adds
+  `Keiro.StoredDataPreflight`, `lookupStoredWorkflow`, `cancelParkedWorkflow`,
+  and the `keiro.workflow.parked` and `keiro.timer.fire.errors` counters.
 
 - **keiro-dsl** adds the diagnostic codes `ProcessBindingDuplicate`,
   `ProcessCommandBindingIncomplete` and `ProcessTimerPayloadDuplicateField`.
@@ -62,6 +79,11 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
 
 ### Bug Fixes
 
+- **keiro** a stored workflow identity 0.28 refuses no longer stops the resume
+  pass, collection, or the signal, child and cancel paths that wake it (F17). A
+  throwing timer fire action no longer stops the drain (F18). A sleep timer
+  without a generation is dead-lettered once instead of failing on every
+  attempt (F20).
 - **keiro-dsl** `check` no longer accepts reaction processes with unresolved
   references and unsafe values (BUG-20).
 - **keiro-dsl** declarations parse in any order (BUG-21); `pretty` keeps

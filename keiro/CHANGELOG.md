@@ -27,6 +27,45 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 - Use `enqueueProducerEventTx` or `freshIntegrationEvent` in place of
   `mintIntegrationEvent`. Use `recordProjectionGlobalPositionDistance` in place
   of `recordProjectionLag`.
+- Stored workflow rows are read by their exact text. A row whose name or id is
+  empty, contains `:`, or whose id ends in `#` and digits is parked: set
+  `suspended` with `last_error` `parked: <reason>` and not run. `ResumeSummary`
+  gains `parked`, `JournalAppendOutcome` gains `JournalRefusedParked`, and
+  `ResumeEvent` gains `ResumeWorkflowParked`; add these to exhaustive matches
+  and record literals.
+- A synchronous exception thrown by a timer fire action is caught per timer:
+  the row keeps `Firing` with the exception in `last_error`, and the drain
+  continues. An `Error e` effect thrown by a fire action and handled outside the
+  worker no longer reaches that handler.
+- `ReadLegacyProvenance` is renamed `ReadPositionalProvenance`. The stored
+  family string `legacy-positional-v1` is unchanged.
+
+### New Features
+
+- `Keiro.StoredDataPreflight.runStoredDataPreflight` counts and samples stored
+  data 0.28 parks, dead-letters or refuses, using only columns present at
+  migration 0033.
+- `Keiro.Workflow.Instance.lookupStoredWorkflow` finds a row by its stored text
+  and reports its identity problem. `cancelParkedWorkflow` cancels a parked
+  workflow and settles its timers, awakeables and child link without writing
+  its journal stream.
+- `Keiro.Workflow.Types` exports `StoredIdentityProblem`,
+  `storedIdentityProblem` and `renderStoredIdentityProblem`.
+- New counters `keiro.workflow.parked` and `keiro.timer.fire.errors`.
+
+### Bug Fixes
+
+- A stored identity 0.28 refuses no longer stops the resume pass behind it,
+  is no longer skipped forever by collection, and no longer makes a signal,
+  child completion or cancellation throw (F17).
+- A throwing timer fire action no longer stops the drain (F18).
+- A workflow sleep without a generation is dead-lettered with its reason; a
+  sleep owned by a terminal workflow is cancelled before its payload is read
+  (F20).
+- `Keiro.Workflow.Recording` decides a fresh patch from the recorded patch set,
+  as the runtime does. A test that preloads ordinary steps must also preload
+  `patchSetStepName` with the set the first run recorded, or a fresh `patch`
+  decides `False`.
 
 ## 0.27.0.0 — 2026-12-05
 

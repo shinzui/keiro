@@ -109,10 +109,22 @@ replay and set the effective patch set for the simulated generation. The trace
 returns raw journal keys in encounter order, including keys read from the
 preload. `recordedKeys` returns distinct keys in first-encounter order.
 
+Patch decisions follow the runtime's rule. When the preloaded journal holds no
+key except the continuation seed, the recorder first records the active patch
+set under `__workflow_patches__`, as a fresh generation does. A fresh `patch`
+decision is then membership in the recorded set, and an absent set means
+`False`. A test that preloads an ordinary step and activates a patch therefore
+sees the patch as off, as a worker would. A recorded set the active patches do
+not include still decides `True`. A malformed set raises
+`WorkflowStepDecodeError`.
+
 An unresolved await ends the recording at that label and skips its arming
-action. The recording models one invocation with an in-memory journal. Use
-the durable runner to exercise the step-index fallback, leases, cancellation,
-and arming actions. Helpers whose types require `Store` still need a handler.
+action. The recording models one invocation with an in-memory journal. Fresh
+steps still run their real actions in the caller's effects: only the journal is
+replaced. A body that calls `spawnChild`, `sleep` or `awakeable` against a real
+store writes those durable rows. Use the durable runner to exercise the
+step-index fallback, leases, cancellation, and arming actions. Helpers whose
+types require `Store` still need a handler.
 
 ## Versioning and rotation
 
@@ -192,7 +204,7 @@ query over `keiro.keiro_workflows` returning instances that are `running`, or
 workflow parked on an unresolved awakeable, child, or future-dated sleep is
 deliberately not returned. It returns a `ResumeSummary`
 (`discovered`/`advanced`/`resumed`/`completed`/`stillSuspended`/`unknownName`/
-`failed`/`transientErrors`/`leaseSkipped`/`paced`/`sleepDue`/
+`failed`/`transientErrors`/`leaseSkipped`/`paced`/`sleepDue`/`parked`/
 `unregisteredNames`), which is a `Monoid` under field-wise addition.
 `advanced` counts only durable movement; repeat bounded passes while it is
 positive. A stopped pass with `sleepDue > 0` is waiting for a due sleep's timer
@@ -211,6 +223,46 @@ an `AppHooks.workflowResume` hook. `yourapp ops wf resume-once --limit N`
 previews the candidates and, with `--force`, calls
 `resumeWorkflowsOnceUpTo`. Database-only inspection and repair remain available
 as `keiro-ops wf list|show|steps|journal|awakeable|cancel|resurrect|lease|gc`.
+
+## Stored identities written by earlier releases
+
+Keiro checks new coordinates strictly and trusts stored ones. `mkWorkflowIdentity`
+checks every new workflow and every operator reference. Rows already in
+`keiro.keiro_workflows`, `keiro_awakeables`, `keiro_workflow_children` and
+`keiro_timers` are read by their exact stored text, because an earlier release
+may have written a name or id that 0.28 refuses. Such a row runs normally unless
+the identities derived from it are ambiguous. `storedIdentityProblem` reports
+these shapes:
+
+| Stored shape | Why it is ambiguous |
+| --- | --- |
+| empty name or empty id | there is no identity to address |
+| `:` in the name or the id | journal and timer ids join their fields with `:`, so `('b', '1:x')` at generation 0 and `('b', '1')` at generation 1 derive the same ids |
+| id ending in `#` and digits | `#<n>` is a rotated generation's stream suffix, so `x#2` at generation 0 names the stream of `x` at generation 2 |
+
+A row with one of these shapes is *parked*. The resume pass sets it `suspended`
+with `last_error` = `parked: <reason>`, logs `ResumeWorkflowParked`, increments
+`keiro.workflow.parked`, reports `parked = 1` and does not discover it again. A
+wake aimed at a parked workflow settles its own row and parks the owner instead
+of throwing. A signalled or cancelled awakeable is settled. A finished child
+keeps its result. A cancelled child link is marked. The parked recipient gets no
+journal entry (`JournalRefusedParked`). A sleep timer owned by a parked workflow
+is dead-lettered with the reason. Collection deletes terminal rows by their
+exact text and never selects an id ending in `#<digits>`, because that stream
+name could belong to another workflow's rotated generation.
+
+A stored name that no registry can hold, such as `order-fulfillment v2`, is not
+parked. It is counted in `unknownName`, as any unregistered name is.
+
+An operator addresses such a row by its stored text: `keiro-ops wf show orders
+tenant:42` prints the parked reason, and `wf cancel` previews and then settles
+the workflow's rows without writing its stream. In code, `lookupStoredWorkflow`
+returns the row and its coordinates, and `cancelParkedWorkflow` performs that
+cancellation. Before upgrading, run `keiro-ops preflight stored-data` (see
+[Operations](operations.md#stored-data-preflight)) to list parked identities and
+the other formats 0.28 no longer reads.
+[ADR-70](../adr/0070-stored-data-in-a-retired-format-is-counted-parked-and-reported.md)
+records this rule and its scope.
 
 ## Writing your own wake source
 

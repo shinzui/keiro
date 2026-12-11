@@ -438,6 +438,22 @@ build validated `TimerWorkerOptions` with `maxAttempts` and
 `requeueStuckAfter`; a claimed timer beyond the ceiling is dead-lettered instead
 of fired.
 
+A fire action that throws a synchronous exception does not stop the worker. The
+row stays `Firing` with the exception text in `last_error`.
+`keiro.timer.fire.errors` counts the failure, and the fire span carries an error
+status. The pass then continues with the timers behind it. The row is requeued
+like any stale claim, and a configured `maxAttempts` eventually dead-letters it.
+`keiro-ops timer stuck list` shows these rows; read `last_error` to decide
+whether to requeue, cancel or dead-letter them. Asynchronous exceptions still
+stop the worker. So does an `Error e` effect that the caller handles outside the
+worker, which is now reported on the row instead.
+
+The workflow sleep fire action settles retired sleeps itself. A sleep owned by a
+terminal workflow is cancelled. A sleep whose payload has no generation (written
+before 0.28), or whose owner's stored identity is parked, is dead-lettered with
+the reason in `last_error`. None of these rows reaches a process-manager
+fallback action; only rows without the workflow-sleep kind do.
+
 Monitor the `keiro.timer.stuck` gauge (rows still in `Firing` past the threshold; see
 Observability) before and after a run to confirm the job is draining the backlog rather
 than churning. `Dead` is a distinct terminal state and is not counted by that gauge; track
@@ -495,6 +511,114 @@ Mutations preview before force. Three application-aware tasks remain:
 
 See the [Durable Workflows guide](../guides/durable-workflows.md) and the
 [user reference](durable-workflows.md).
+
+## Stored-data preflight
+
+Keiro 0.28 parks, dead-letters or refuses some data that earlier releases
+stored. Before migrating to 0.28, run the read-only preflight against the
+database:
+
+```bash
+keiro-ops --database-url "$DATABASE_URL" preflight stored-data [--limit N]
+```
+
+It prints one row per category, with its full count, whether the category
+blocks an upgrade, and its first sample. `--limit` (default 20, clamped to
+1..500) caps the samples read per category, and `--output json` lists every
+sample read. It exits `3` when any
+blocking category has a match and `0` otherwise. Over HTTP the same report is
+`GET /preflight/stored-data`, with a `Keiro-Ops-Exit-Code: 3` header when it
+blocks. `Keiro.StoredDataPreflight.runStoredDataPreflight` is the library form.
+
+| Category | Blocking | What it finds | Resolve before upgrading |
+| --- | --- | --- | --- |
+| `parked-workflow-identity-active` | yes | running or suspended rows whose name or id is empty, contains `:`, or whose id ends in `#` and digits | finish or cancel them on 0.27, or cancel them on 0.28 with `wf cancel` |
+| `parked-workflow-identity-terminal` | no | terminal rows of those shapes | nothing; collection removes them, except ids ending in `#<digits>`, which it never selects |
+| `unconstructible-workflow-name-active` | yes | names of active rows that neither name validator accepts | finish them on 0.27; 0.28 counts them as `unknownName` |
+| `sleep-timer-without-generation` | yes | pending sleep timers without `gen` | let them fire on 0.27; 0.28 dead-letters them |
+| `child-result-without-envelope` | yes | raw child results an active parent will replay | finish the parent on 0.27; 0.28 raises `WorkflowStepDecodeError` |
+| `unrecorded-awakeable` | yes | pending awakeables whose id no `awkid:` step of the owner records | signal them on 0.27; 0.28 allocates a new id and never sees the signal |
+| `unmanaged-read-model-registration` | yes | read models migration 0022 adopted as `$legacy-read-model:<name>` | adopt them under the catalog with 0.27 |
+
+The report also lists two categories it cannot detect. A retired dispatch dedupe
+id is a one-way UUID, and nothing stored says which rule produced it. A raw
+child result that is itself an object with an `ok` key cannot be told apart from
+an envelope.
+
+The statements use only columns present at migration 0033, the last migration
+of Keiro 0.27.0.0, so the command runs against a 0.27 or 0.28 schema. On a 0.27
+schema it first prints schema-drift warnings, which is expected for a read.
+Each statement is followed by a matching `count(*)`:
+
+```sql
+-- 1. Workflow identities 0.28 parks (active and terminal reported apart).
+SELECT workflow_name, workflow_id FROM keiro.keiro_workflows
+WHERE (workflow_name = '' OR workflow_id = ''
+   OR strpos(workflow_name, ':') > 0 OR strpos(workflow_id, ':') > 0
+   OR workflow_id ~ '#[0-9]+$')
+  AND status IN ('running', 'suspended')          -- NOT IN for the terminal sample
+ORDER BY workflow_name, workflow_id LIMIT $1;
+
+-- 1b. Names of active instances; the Unicode-aware name rule runs in Haskell.
+SELECT DISTINCT workflow_name FROM keiro.keiro_workflows
+WHERE status IN ('running', 'suspended');
+
+-- 2. Pending sleep timers without a generation.
+SELECT process_manager_name, correlation_id, fire_at, status
+FROM keiro.keiro_timers
+WHERE status IN ('scheduled', 'firing')
+  AND payload->>'kind' = 'keiro.workflow.sleep' AND NOT (payload ? 'gen')
+ORDER BY fire_at, timer_id LIMIT $1;
+
+-- 3. Child results without an envelope that an active parent will replay.
+SELECT s.workflow_name, s.workflow_id, s.generation, s.step_name
+FROM keiro.keiro_workflows w
+JOIN keiro.keiro_workflow_steps s
+  ON s.workflow_id = w.workflow_id AND s.workflow_name = w.workflow_name
+ AND s.generation = w.generation
+WHERE w.status IN ('running', 'suspended')
+  AND s.step_name LIKE 'child:%:result'
+  AND NOT (jsonb_typeof(s.result) = 'object'
+           AND (s.result ? 'ok' OR s.result->'cancelled' = 'true'::jsonb
+                OR jsonb_typeof(s.result->'failed') = 'string'))
+ORDER BY s.workflow_name, s.workflow_id, s.step_name LIMIT $1;
+
+-- 4. Pending awakeables whose id no awkid: step of the owner records.
+SELECT a.awakeable_id, a.owner_workflow_name, a.owner_workflow_id
+FROM keiro.keiro_awakeables a
+WHERE a.status = 'pending'
+  AND NOT EXISTS (
+    SELECT 1 FROM keiro.keiro_workflow_steps s
+    WHERE s.workflow_id = a.owner_workflow_id AND s.workflow_name = a.owner_workflow_name
+      AND s.step_name LIKE 'awkid:%' AND s.result = to_jsonb(a.awakeable_id::text))
+ORDER BY a.created_at, a.awakeable_id LIMIT $1;
+
+-- 5. Read models migration 0022 adopted as unmanaged.
+SELECT name, version, status FROM keiro.keiro_read_models
+WHERE rebuild_group_id LIKE '$legacy-read-model:%' ORDER BY name LIMIT $1;
+```
+
+Cost and locking: every statement is a plain `SELECT`. It takes only
+`ACCESS SHARE` locks, so it never blocks a worker's writes, and only a schema
+change blocks it. Run the preflight before starting the 0.28 migration, not
+during it. Each statement and its count run in their own transaction, so no
+snapshot is held across the report. Statement 1 and its count read every row of
+`keiro_workflows`, terminal rows included; no index can serve a text-shape test,
+so the cost grows with table size, not with the number of matches. Statement 3
+reads every current-generation step row of every active workflow. Statement 4
+runs one step-index probe per pending awakeable. None of this runs on a worker
+path. On a very large instance table, choose a quiet moment or run against a
+replica.
+
+After the upgrade, a parked row shows its reason in `keiro-ops wf show <name>
+<id>`. `keiro-ops wf cancel <name> <id>` (preview, then `--force`) sets it
+`cancelled`, records its cancellation in the step index, cancels its pending
+sleep timers and awakeables, and wakes a waiting parent with the cancelled
+sentinel, all without writing its journal stream. `wf resurrect` refuses a
+parked identity with `parked_workflow_identity`. `wf journal` refuses only an
+id ending in `#<digits>`, whose stream may belong to another workflow. See
+[Durable Workflows](durable-workflows.md#stored-identities-written-by-earlier-releases)
+and [ADR-70](../adr/0070-stored-data-in-a-retired-format-is-counted-parked-and-reported.md).
 
 ## Observability
 
@@ -651,6 +775,8 @@ Timer worker (`Keiro.Timer`):
 - `keiro.timer.requeued` — Counter, `{timer}` — timers returned from `Firing` to
   `Scheduled` after a stale claim. A rising rate means `requeueStuckAfter` is shorter than
   real handler runtimes, or workers are crashing mid-fire.
+- `keiro.timer.fire.errors` — Counter, `{error}` — fire actions that threw. The row keeps
+  the exception in `last_error` and is requeued; any increase means a handler is failing.
 
 Async projection path (`Keiro.Projection` / `Keiro.ReadModel`):
 
@@ -728,6 +854,10 @@ Durable workflows (`WorkflowRunOptions.metrics` / `WorkflowResumeOptions`):
   sized too long.
 - `keiro.workflow.awakeables.pending` — Gauge, `{awakeable}` — awakeables awaiting a
   signal, recorded each resume pass.
+- `keiro.workflow.parked` — Counter, `{workflow}` — park transitions of stored workflow
+  identities whose derived identities are ambiguous (see Stored-data preflight). During
+  a rolling upgrade a 0.27 worker can unpark a row and a 0.28 worker parks it again, so
+  this counts transitions, not distinct workflows.
 
 These names are owned by the metrics foundation plan
 (`docs/plans/33-add-an-opentelemetry-metrics-surface-to-keiro-telemetry.md`) and recorded

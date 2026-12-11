@@ -1037,6 +1037,17 @@ spec fixture = do
       workflowStatus store ref `shouldReturn` Nothing
 
   describe "retired stored identities" $ around (withFreshStore fixture) do
+    it "resolves an accepted reference without a statement and looks up only a refused one" $ \store -> do
+      -- Plan 361 performance acceptance: with the instance table gone, a
+      -- reference the constructors accept still resolves, so its arm issued no
+      -- statement; a refused one reaches the table and fails.
+      seedSql store "DROP TABLE keiro.keiro_workflows CASCADE"
+      accepted <- OpsWorkflow.resolveWorkflowRef (opsEnv False store) (OpsWorkflow.WorkflowRef "billing" "order-2")
+      isRight accepted `shouldBe` True
+      refused <- OpsWorkflow.resolveWorkflowRef (opsEnv False store) (OpsWorkflow.WorkflowRef "billing" "order:2")
+      case refused of
+        Left (Failed message) -> message `shouldSatisfy` Text.isInfixOf "keiro_workflows"
+        _ -> expectationFailure "a refused reference did not reach the store"
     it "shows a stored identity the constructors refuse and answers not found for an absent one" $ \store -> do
       seedSql store "INSERT INTO keiro.keiro_workflows (workflow_id, workflow_name, status) VALUES ('order:2', 'billing', 'suspended')"
       shown <- OpsWorkflow.runCommand (opsEnv False store) (OpsWorkflow.Show (OpsWorkflow.WorkflowRef "billing" "order:2"))

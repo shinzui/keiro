@@ -38,7 +38,13 @@ main = hspec $ describe "workflow fragment conformance" $ do
 options :: RecordingOptions
 options =
   (defaultRecordingOptions (requireWorkflowName "fixture.agent-run") (requireWorkflowId "test"))
-    { journal = Map.singleton "examples-review" (Aeson.toJSON ()),
+    { -- The instance is past its first run, so its journal holds the patch set
+      -- recorded then; as at runtime, a fresh patch decision reads that set.
+      journal =
+        Map.fromList
+          [ (Identity.patchSetStepName, Aeson.toJSON ["examples-audit-v1" :: Text]),
+            ("examples-review", Aeson.toJSON ())
+          ],
       activePatches = Set.singleton (Workflow.PatchId "examples-audit-v1")
     }
 

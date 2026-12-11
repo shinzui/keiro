@@ -11,6 +11,18 @@ All notable changes to `keiro-ops` are recorded here. The format follows
 - Workflow inspection and mutations validate names and IDs before accessing
   the store. Invalid workflow coordinates return `invalid_workflow_identity`.
 
+- **Breaking.** Supersedes the entry above: workflow references are no longer
+  refused with `invalid_workflow_identity`. A reference the 0.28 constructors
+  refuse costs one primary-key lookup by its stored text and reports "not found"
+  when no row exists. `wf show` and `--output json` add a `parked` field,
+  `wf cancel` settles a parked workflow without writing its stream, and
+  `wf resurrect` refuses a parked identity with `parked_workflow_identity`.
+- `preflight stored-data [--limit N]` reports stored data 0.28 parks,
+  dead-letters or refuses, and exits 3 when a blocking category matches.
+- `wf resume-once` summaries add a `parked` count.
+- `Keiro.Ops.Workflow` exports `resolveWorkflowRef` and the abstract
+  `ResolvedRef`.
+
 ## 0.27.0.0 — 2026-12-05
 
 ### New Features

@@ -4,6 +4,11 @@
 
 - Workflow endpoints return HTTP 400 with `invalid_workflow_identity` for
   invalid workflow coordinates.
+- **Breaking.** Supersedes the entry above: workflow endpoints no longer return
+  `invalid_workflow_identity`. A reference the 0.28 constructors refuse is
+  looked up by its stored text and returns not found when no row exists.
+- `GET /preflight/stored-data` serves the stored-data preflight report, with a
+  `Keiro-Ops-Exit-Code: 3` header when a blocking category matches.
 
 ## 0.27.0.0 — 2026-12-05
 

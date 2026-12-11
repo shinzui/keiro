@@ -189,7 +189,7 @@ report; never retry for ever and never drop).
 | 2 | Make the Language 6 parser order-independent and its pretty-printer and diagnostics exact | docs/plans/358-make-the-language-6-parser-order-independent-and-its-pretty-printer-and-diagnostics-exact.md | None | None | Complete |
 | 3 | Remove unreachable predecessor-language machinery from the keiro-dsl front end | docs/plans/359-remove-unreachable-predecessor-language-machinery-from-the-keiro-dsl-front-end.md | EP-1, EP-2 | None | Not Started |
 | 4 | Retire predecessor ledger and edition migration paths and set the keiro-dsl 1.0 library boundary | docs/plans/360-retire-predecessor-ledger-and-edition-migration-paths-and-set-the-keiro-dsl-1-0-library-boundary.md | None | EP-3 | Not Started |
-| 5 | Make retired workflow identities and data formats visible and recoverable across the 0.28 upgrade | docs/plans/361-make-retired-workflow-identities-and-data-formats-visible-and-recoverable-across-the-0-28-upgrade.md | None | None | In Progress |
+| 5 | Make retired workflow identities and data formats visible and recoverable across the 0.28 upgrade | docs/plans/361-make-retired-workflow-identities-and-data-formats-visible-and-recoverable-across-the-0-28-upgrade.md | None | None | Complete |
 | 6 | Close the remaining HTTP and operator-surface hazards and document the outbox migration lock | docs/plans/362-close-the-remaining-http-and-operator-surface-hazards-and-document-the-outbox-migration-lock.md | None | None | Not Started |
 | 7 | Reconcile the documentation, changelogs and upgrade edge with Language 6 as the only language | docs/plans/363-reconcile-the-documentation-changelogs-and-upgrade-edge-with-language-6-as-the-only-language.md | Final milestone: EP-1, EP-2, EP-5, EP-6, EP-9 Complete | EP-3, EP-4, EP-8 | Not Started |
 | 8 | Restore the evidence behind the release gates before the 0.28.0.0 tag | docs/plans/364-restore-the-evidence-behind-the-release-gates-before-the-0-28-0-0-tag.md | Final milestone (gate run at the tag commit): EP-1, EP-2, EP-5, EP-6, EP-7, EP-9 Complete | M7 before EP-6 M4 | Not Started |
@@ -402,8 +402,12 @@ Decisions that should become ADRs are listed at the end of Decomposition Strateg
 2026-12-11: EP-1 and EP-2 are Complete. EP-1: BUG-20 fixed; paired `check` timing 0.989
 to 1.050 against the 1.25 ceiling. EP-2: BUG-21 to BUG-23 fixed, ADR-69 recorded, `just
 verify` green; paired parser benchmark medians 0.995 to 1.038 against the 1.10 ceiling,
-scaling 1.96 to 2.01 against 2.5. EP-3 may now start (its EP-2 prerequisite is met);
-the suggested order continues with EP-5.
+scaling 1.96 to 2.01 against 2.5. EP-3 may now start (its EP-2 prerequisite is met).
+EP-5 is Complete: F17, F18 and F20 fixed, ADR-70 recorded, `keiro-ops preflight
+stored-data` added, `just verify` green; paired `timer-100` drain ratios 0.994 to 1.094
+against the 1.10 ceiling (equal medians over three pairs), and `GUARD(workflow)=0` at the
+final code commit. EP-9 M3 and M4 now have their EP-5 prerequisites; the suggested order
+continues with EP-9.
 
 REV-21 is recorded and all eight child plans are drafted. A
 pre-implementation review round on 2026-12-09 read every child plan against the tree at
@@ -561,6 +565,21 @@ interactions between child plans. Provide concise evidence.
   work should know this. (5) The scaffold report change (no `queryContractBaselineUnavailable`)
   and the `06` refusal are breaking; EP-7's changelog reconciliation should keep them under
   Breaking Changes.
+
+- Implementing EP-5 (2026-12-11). (1) The ADR handle EP-5 named, ADR-69, was taken by
+  EP-2; EP-5's decision is ADR-70. EP-9 names no ADR handle, so only EP-5 changed. (2)
+  `keiro-ops-http` exposes every `keiro-ops` domain automatically, so the new `preflight`
+  domain appeared as `GET /preflight/stored-data` with no HTTP change. EP-6, which edits
+  the operator surface, should expect a new top-level command to change the HTTP route
+  set and its domain test. (3) The unreleased `invalid_workflow_identity` lines in the
+  `keiro-ops` and `keiro-ops-http` changelogs are now false. EP-5 added superseding
+  entries; EP-7 rewrites the originals. (4) The pair 2 `timer-100` ratio of 1.094 sat
+  under the 1.10 ceiling, and a third pair confirmed equal medians. This repeats EP-2's
+  finding that single pairs under load are noisy. (5) Applying the parked classification
+  in EP-9 M3: rows are parked as `suspended` with `last_error` `parked: <reason>`, and
+  the classifier entry point is `storedIdentityProblem`. The preflight's category list is
+  `runStoredDataPreflight`'s `findings`; adding one category means one statement, one
+  count and one test row in `keiro/test/RetiredStoredDataSpec.hs`.
 
 
 ## Decision Log

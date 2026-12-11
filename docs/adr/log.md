@@ -4,6 +4,8 @@
 
 * **Addition**: Record that Language 6 source meaning is independent of declaration order and formatting (ADR-69).
 
+* **Addition**: Record that stored data in a retired format is counted, parked and reported (ADR-70).
+
 ## 2026-12-08
 
 * **Addition**: Record enqueue sequence as the publication order for outbox rows (ADR-68).
