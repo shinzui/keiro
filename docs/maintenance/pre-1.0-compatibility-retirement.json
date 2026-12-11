@@ -2047,15 +2047,11 @@
       "status": "verified",
       "replacement": {
         "kind": "language-6",
-        "test": "keiro-dsl/test/conformance-aggregates-language6/structural/StructuralCodecProof.hs",
-        "assertion": "current JSON golden: ArtifactRecorded.v1",
+        "test": "keiro-dsl/test/conformance-aggregates-language6/structural/Conformance/Structural/CodecCompareProof.hs",
+        "assertion": "codec comparison: an identical historical codec reports parity",
         "additionalAssertions": [
-          "mapped enum failure names the value and expected set",
-          "mapped union failure points at the tag and names every arm",
-          "nested mapped failure retains the complete field path",
-          "projection key sharing: conformance.structural.ArtifactInfo.v1/artifact_key",
-          "ArtifactCatalog generated harness has assertions and every one passes",
-          "ArtifactCatalog exported topology machine matches keiki"
+          "codec comparison: a differing historical codec reports a difference",
+          "codec comparison: declared branch coverage is complete"
         ],
         "sources": [
           "keiro-dsl/test/fixtures/structural-conformance-language6.keiro"
@@ -2077,10 +2073,10 @@
       ],
       "evidence": {
         "result": "pass",
-        "revision": "f4e6b6b7",
+        "revision": "9e2e314c",
         "command": "nix develop -c cabal test keiro-dsl:test:keiro-dsl-conformance-aggregates-language6 --test-show-details=direct"
       },
-      "assertionDisposition": "Retire comparisons against the concrete previous codec and its acceptance quirks. Current assertions cover all declared structural arms, omission/default policy, complete error paths and actual event bytes from a package-relative file. The ordinary DSL suite keeps the reusable report and opt-in scaffold tests, including parity, coverage gaps and exact report encoding."
+      "assertionDisposition": "The comparison module that scaffold --codec-comparison emits for ArtifactInfo is regenerated with its corpus, compiled into the Language 6 aggregates suite and run over five JSON goldens: a historical codec that delegates to the generated one reports parity with complete declared branch coverage, and one that spells display_name differently reports the difference. Comparisons against the concrete previous codec's acceptance quirks are retired; the ordinary DSL suite keeps the report and scaffold tests, and requires the committed module to equal the emitter's output byte for byte."
     },
     "keiro-dsl-conformance-replay": {
       "oldCase": "keiro-dsl/test/conformance-replay/Main.hs (published Language 4 replay divergence proof)",

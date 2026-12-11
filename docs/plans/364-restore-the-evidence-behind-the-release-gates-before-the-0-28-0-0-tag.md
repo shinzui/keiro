@@ -79,8 +79,9 @@ nothing.
   superseded, and `docs/corpus/keiro-dsl-corpus.md` is checked mechanically. Completed
   2026-12-11; the fifteen take 1,676 s together, over the fifteen-minute figure, so on
   the owner's decision the two slowest run only in the release gate (Decision Log).
-- [ ] M4. `scaffold --codec-comparison` output is compiled and run by a suite, and
-  `RmProjectionWithoutNode` and `ProcessInputChanged` each have a test.
+- [x] M4. `scaffold --codec-comparison` output is compiled and run by a suite, and
+  `RmProjectionWithoutNode` and `ProcessInputChanged` each have a test. Completed
+  2026-12-11 at `9e2e314c`; the retirement mapping names its three labels.
 - [x] M5. `just changelog-exports` exists with unit tests and reports today's known gaps.
   Completed 2026-12-11: 14 unit cases; 104 failures against `keiro-0.27.0.0`, handed to
   plan 363; 2.5 s on the recording machine.
@@ -97,6 +98,11 @@ nothing.
 
 
 ## Surprises & Discoveries
+
+- M4 (2026-12-11): committing a generated comparison module needs a corpus-manifest row. The
+  regen check refuses any file under a `Generated` tree that no scaffold history records,
+  unless an `extra-args` row names it as a `--comparison-out`. Commit `4bb0b11a` deleted
+  those rows together with the old suites.
 
 - M3 (2026-12-11): the fifteen proofs take 1,676 s together, about 28 minutes, against the
   plan's fifteen-minute figure; `_verify` pays this on every gate and rerun. The per-script
@@ -445,6 +451,15 @@ reruns after the repairs in Surprises; the other thirteen passed on the first ru
 corpus check (`scripts/check-corpus-document.py`) reads files only and takes 0.022 s; its
 seven unit cases take 0.054 s. `mutation-test.sh` and `mapped-surface-locality-test.sh` are
 deleted.
+
+M4 (2026-12-11). The comparison module for `ArtifactInfo` is committed, regenerated with its
+corpus through an `extra-args` row in `keiro-dsl/test/conformance-corpus-manifest.txt`, and
+run by `Conformance.Structural.CodecCompareProof`. Its three labels pass, and the differing
+codec acts as the negative control: it must report a difference at `display_name`. The
+hspec cases "warns when an aggregate projection has no read model node", "refuses
+consistency on an aggregate projection" and "classifies a removed process as breaking for
+each input field" pass. The emitter case now pins the committed bytes, and plan 359 is told
+that `RmStrongInlineOnly` is unreachable.
 
 M5 (2026-12-11). `scripts/check-changelog-exports.py` reads the tag's files through one
 `git cat-file --batch` process and finishes in 2.5 s (Apple M5 Ultra; the budget is ten
