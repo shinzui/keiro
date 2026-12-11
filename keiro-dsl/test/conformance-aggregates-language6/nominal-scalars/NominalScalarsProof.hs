@@ -44,7 +44,8 @@ runProof = do
     let checks =
             harnessAssertions
                 <> bindingLawChecks
-                <> [ ("expected wire parity: all nominal categories", expectedWireParity)
+                <> [ ("NominalLedger generated harness has assertions and every one passes", not (null harnessAssertions) && all snd harnessAssertions)
+                   , ("expected wire parity: all nominal categories", expectedWireParity)
                    , ("enum representation covers every constructor and wire spelling exactly once", enumCoverage)
                    , ("event codec exact JSON bytes", exactEventJson)
                    , ("event codec round-trip", eventRoundTrip)

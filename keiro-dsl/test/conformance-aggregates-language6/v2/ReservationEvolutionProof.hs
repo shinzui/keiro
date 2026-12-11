@@ -24,7 +24,13 @@ import Text.Read (readMaybe)
 runProof :: IO ()
 runProof = do
     goldenAssertions <- loadGoldenAssertions
-    let assertions = harnessAssertions <> goldenAssertions <> currentCodecAssertions
+    let assertions =
+            harnessAssertions
+                <> goldenAssertions
+                <> [ ("Reservation generated harness has assertions and every one passes", not (null harnessAssertions) && all snd harnessAssertions)
+                   , ("retained TransferReservationCreated.v1 golden decodes through the declared v1 upcaster", lookup "golden TransferReservationCreated.v1" goldenAssertions == Just True)
+                   ]
+                <> currentCodecAssertions
     forM_ assertions $ \(label, ok) ->
         putStrLn ((if ok then "PASS  " else "FAIL  ") <> label)
     let failed = [label | (label, ok) <- assertions, not ok]

@@ -23,7 +23,8 @@ runProof = do
       assertions =
         [ ("generated query input is AccountLookup", queryContractOk),
           ("generated ReadModel carries the typed query", runtimeTypeOk),
-          ("read-model runtime facts", readModelFactsOk)
+          ("read-model runtime facts", readModelFactsOk),
+          ("mapped structural binding and projection assertions exist and all pass", not (null structuralConformanceAssertions) && all snd structuralConformanceAssertions)
         ]
           <> [("structural/" <> label, passed) | (label, passed) <- structuralConformanceAssertions]
   forM_ assertions $ \(label, passed) ->

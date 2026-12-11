@@ -35,10 +35,11 @@ import System.Exit (exitFailure)
 main :: IO ()
 main = do
   let behavior = behaviorCoverageReport behaviorWitnesses
-  unless (behaviorConformancePassedWith True behavior) $ do
+      witnessesPinned = behaviorConformancePassedWith True behavior
+  check "generated behavior witnesses pin accepted, rejected, and no-op decisions" witnessesPinned
+  unless witnessesPinned $ do
     print behavior
     exitFailure
-  putStrLn "generated behavior witnesses pin accepted, rejected, and no-op decisions"
   withMigratedSuite $ \fixture ->
     withFreshResourceStore fixture $ \(_storeHandle, StoreRunner runStore) -> do
       dispatches <- newIORef (0 :: Int)

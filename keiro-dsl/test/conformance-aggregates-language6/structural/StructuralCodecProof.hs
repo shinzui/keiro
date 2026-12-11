@@ -1,4 +1,5 @@
 {-# LANGUAGE DataKinds #-}
+{-# LANGUAGE OverloadedRecordDot #-}
 
 module StructuralCodecProof (runProof) where
 
@@ -21,7 +22,7 @@ import Keiki.Symbolic (symIsBot)
 import Keiro.Codec.Structural (FixtureCases (..))
 import System.Exit (exitFailure)
 import Generated.StructuralConformance.ArtifactCatalog.Transducer (artifactCatalogTransducer)
-import TopologyMachineProof (proveTopologyMachines, topologyMachineProofLine, walkMachine)
+import TopologyMachineProof (MachineProof (..), proveTopologyMachines, topologyMachineProofLine, walkMachine)
 
 runProof :: IO ()
 runProof = do
@@ -32,6 +33,9 @@ runProof = do
     let assertions =
             [("structural/" <> label, passed) | (label, passed) <- structuralConformanceAssertions]
                 <> harnessAssertions
+                <> [ ("ArtifactCatalog generated harness has assertions and every one passes", not (null harnessAssertions) && all snd harnessAssertions)
+                   , ("ArtifactCatalog exported topology machine matches keiki", map fst proof.compared == ["ArtifactCatalog"])
+                   ]
                 <> projectionAssertions
                 <> decodeDiagnosticAssertions
                 <> goldenAssertions

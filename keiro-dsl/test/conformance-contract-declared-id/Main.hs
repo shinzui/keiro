@@ -57,7 +57,10 @@ main = do
           ("missing required contract field is named", rejectsMissingField),
           ("literal and declared forms retain identical JSON text", equalTemplateFields encoded),
           ("wrong-prefix consumer ID is rejected at $.claimId", rejectsWrongPrefix),
-          ("contract-only nominal conformance", all snd structuralConformanceAssertions)
+          ("contract-only nominal conformance", all snd structuralConformanceAssertions),
+          ( "malformed, wrong-prefix, noncanonical and non-v7 TypeIDs are refused at both the declared and the literal field path",
+            length (typeIdAdmissionChecks encoded) == 8 && all snd (typeIdAdmissionChecks encoded)
+          )
         ]
           <> typeIdAdmissionChecks encoded
   mapM_ (\(label, ok) -> putStrLn ((if ok then "PASS  " else "FAIL  ") <> label)) checks

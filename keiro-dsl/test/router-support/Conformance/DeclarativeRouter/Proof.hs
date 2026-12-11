@@ -80,7 +80,8 @@ verifyDeclarativeRouter registerCatalog runner@(StoreRunner runStore) = do
   second <- expectRight =<< runStore (runDeclarativeRouterOnce defaultRunCommandOptions hospitalTransferRouter sourceEvent input)
   assert "redelivery keeps B and appends C" (duplicateThenAppended second)
 
-  mapM_ (assertEventCount runner 1) ["hospital-hospital-a", "hospital-hospital-b", "hospital-hospital-c"]
+  hospitalCounts <- traverse (streamEventCount runner) ["hospital-hospital-a", "hospital-hospital-b", "hospital-hospital-c"]
+  assert "first attempt and redelivery leave exactly one event in each of hospitals A, B and C" (hospitalCounts == [1, 1, 1])
 
   let conflictTarget = entityStream hospitalCommandCategory "conflict"
       conflictingCommands =
@@ -104,7 +105,8 @@ verifyDeclarativeRouter registerCatalog runner@(StoreRunner runStore) = do
             input
         )
   assert "conflicting commands fail before dispatch" (isConflict conflict)
-  assertEventCount runner 0 "hospital-conflict"
+  conflictCount <- streamEventCount runner "hospital-conflict"
+  assert "conflicting commands append no event to the conflict stream" (conflictCount == 0)
 
   putStrLn "declarative router conformance: PASS"
 
@@ -173,10 +175,10 @@ isConflict = \case
   DeclarativeSelectionFailed SelectionConflictingCommands {} -> True
   _ -> False
 
-assertEventCount :: StoreRunner -> Int -> Text -> IO ()
-assertEventCount (StoreRunner runStore) expected streamNameValue = do
+streamEventCount :: StoreRunner -> Text -> IO Int
+streamEventCount (StoreRunner runStore) streamNameValue = do
   events <- expectRight =<< runStore (Store.readStreamForward (StreamName streamNameValue) (StreamVersion 0) 10)
-  assert ("event count in " <> show streamNameValue) (Vector.length events == expected)
+  pure (Vector.length events)
 
 expectRight :: (Show problem) => Either problem value -> IO value
 expectRight = either (error . show) pure

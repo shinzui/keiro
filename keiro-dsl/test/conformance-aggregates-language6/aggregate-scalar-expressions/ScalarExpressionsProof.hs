@@ -40,7 +40,8 @@ runProof = do
   let checks =
         [("structural/" <> label, passed) | (label, passed) <- structuralConformanceAssertions]
           <> harnessAssertions
-          <> [ ("finite scalar oracle agrees with generated execution", finiteOracleAgreement)
+          <> [ ("ScalarAccount generated harness has assertions and every one passes", not (null harnessAssertions) && all snd harnessAssertions)
+             , ("finite scalar oracle agrees with generated execution", finiteOracleAgreement)
              , ("Natural 2 - 5 is total monus zero", naturalMonusExample)
              , ("Integer/Natural oracle, concrete terms, and symbolic formulas agree", arithmeticAgreement)
              , ("Keiki 0.8 pretty predicate/update pin the authoritative tree", scalarTreeBaseline)

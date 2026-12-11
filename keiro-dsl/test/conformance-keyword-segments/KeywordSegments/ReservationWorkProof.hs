@@ -31,6 +31,7 @@ reservationWorkAssertions = do
       ("filled reservation worker handles a job assembled with generated policies", job.jobName == "reservation-work" && handledSuccessfully handled)
     ]
       <> [("derived and live queue names agree for " <> show logical, derivedQueueTrio logical == liveQueueTrio logical) | logical <- queueNames]
+      <> [("derived and live queue names agree for every logical queue", not (null queueNames) && all (\logical -> derivedQueueTrio logical == liveQueueTrio logical) queueNames)]
   where
     sample = ReservationWorkItem "rsv-123" "hsp-1" "cmd-1" True
     payload = encodeReservationWorkItem sample

@@ -31,7 +31,8 @@ runProof = do
     _ <- evaluate scalarLedgerEventStream
     let checks =
             harnessAssertions
-                <> [ ("event codec preserves picosecond Time and positive Natural", eventRoundTrip)
+                <> [ ("ScalarLedger generated harness has assertions and every one passes", not (null harnessAssertions) && all snd harnessAssertions)
+                   , ("event codec preserves picosecond Time and positive Natural", eventRoundTrip)
                    , ("event JSON is exact at picosecond precision", exactEventJson)
                    , ("snapshot codec preserves initial Time and Natural zero", snapshotRoundTrip)
                    , ("Natural JSON accepts zero", naturalJsonAccepts 0)
