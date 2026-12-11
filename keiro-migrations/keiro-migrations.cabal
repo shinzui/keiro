@@ -416,6 +416,7 @@ test-suite keiro-migrations-test
     keiro-migrations,
     kiroku-store-migrations ^>=0.7.3.0,
     pg-migrate ^>=1.2.0.0,
+    pg-migrate-import-codd ^>=1.2.0.0,
     pg-migrate-test-support ^>=1.2.0.0,
     text >=2.0 && <2.2,
     unix >=2.8 && <2.9,

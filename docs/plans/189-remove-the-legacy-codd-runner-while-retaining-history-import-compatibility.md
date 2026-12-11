@@ -69,6 +69,15 @@ that the cutover cases pass, and inspecting a Cabal build plan that contains
   history import” are in `keiro-migrations/test/Main.hs`.
   Date: 2026-08-03
 
+- Discovery: commit `1b06789d` (2026-12-08) deleted `keiro-migrations-legacy-test`, and with
+  it the sentinel-ledger realignment and `0.1.0.0` schema-relocation drills, before either
+  was ported into the default suite as this plan's first two Progress items require. The
+  same commit removed the default suite's Codd preflight, combined import and
+  poisoned-ledger recovery cases. Plan 364 milestone M1 restored those cases to
+  `keiro-migrations/test/Main.hs` (2026-12-11); the two drills remain unported, and their
+  source is recoverable with `git show 1b06789d^:keiro-migrations/test-legacy/Main.hs`.
+  Date: 2026-12-11
+
 - Discovery: `keiro-migrations/sql-migrations/` is not an input to the supported history
   importer. `Keiro.Migrations.History.Codd.keiroCoddSourcePayloads` pairs the sixteen old
   filenames with the first sixteen payloads from the native pg-migrate manifest, and the

@@ -23,6 +23,11 @@ All notable changes to `keiro-migrations` are recorded here. The format follows
   0.28.0.0 readers and publishers after migration. Mixing publisher versions gives
   workers different definitions of the head of an ordered group.
 
+- `keiro-migrations-test` again covers the Codd cutover: the
+  fresh-ledger-over-Codd preflight, `import-codd-history` for both ledger shapes,
+  and poisoned-ledger recovery. This supersedes the fixture removal below for the
+  default suite; the opt-in legacy suite stays removed.
+
 - Removed the historical Codd ledger test fixtures and the opt-in
   `keiro-migrations-legacy-test` suite. Run `keiro-migrations-test` to verify
   the native migration plan, schema, and upgrades.

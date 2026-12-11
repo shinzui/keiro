@@ -275,7 +275,14 @@ privileges for the migration owner.
 ## Repository verification
 
 The migration tests exercise the native embedded plan, ledger, schema snapshot,
-and upgrades from earlier native schemas.
+and upgrades from earlier native schemas. They also cover a database created
+under Codd: the preflight that stops `keiro-migrate up` from starting a fresh
+native ledger over a `codd.sql_migrations` or `codd_schema.sql_migrations`
+ledger, `import-codd-history` for both ledger shapes (including the refusal of a
+partial or, in strict mode, unselected source row), and recovery from a ledger
+poisoned by running `up` before the import. The rule that
+`--allow-fresh-ledger-over-codd` applies only to `up` lives in the executable
+and is not covered by the suite.
 
 ```bash
 cabal test keiro-migrations:keiro-migrations-test

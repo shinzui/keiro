@@ -68,8 +68,9 @@ nothing.
 
 ## Progress
 
-- [ ] M1. The Codd preflight, history import and poisoned-ledger recovery cases run in
-  `keiro-migrations-test` and pass.
+- [x] M1. The Codd preflight, history import and poisoned-ledger recovery cases run in
+  `keiro-migrations-test` and pass. Completed 2026-12-11: ten cases restored, 45 examples,
+  0 failures.
 - [ ] M2. The retirement check accepts only named tests in run components; the manifest's
   21 failing mappings are repaired; the conformance baseline no longer lists Languages 4
   and 5 or the word "candidate".
@@ -90,6 +91,12 @@ nothing.
 
 
 ## Surprises & Discoveries
+
+- M1 (2026-12-11): the plan's expected counts were written for 34 Keiro migrations; plan 365
+  added `0035` first. The restored cases therefore expect `replicate 19 AppliedNow` after
+  the sixteen imported Keiro migrations, a rerun of `replicate 52 AlreadyApplied`, import
+  facts `(52, 23, True)`, and pending issues ending in `0034` and `0035`. The poisoned
+  ledger's facts `(5, 5, 0)` and the 23 imported rows are unchanged.
 
 Found while drafting, by reading the code at `43edc0f6`. Each differs from REV-21.
 
@@ -330,6 +337,12 @@ Found in the second review round on 2026-12-09, by reading the tree at `7d410f36
 
 
 ## Outcomes & Retrospective
+
+M1 (2026-12-11). The Codd preflight (four cases), combined history import (four), poisoned-ledger
+recovery (one) and the legacy payload-byte case are back in `keiro-migrations-test`, with
+`validateHistoryMappingTargets` asserted in the plan-shape case. The rule in
+`keiro-migrations/app/Main.hs` that `--allow-fresh-ledger-over-codd` applies only to `up`
+needs the executable and remains untested.
 
 Summarize outcomes, gaps, and lessons learned at major milestones or at completion.
 Compare the result against the original purpose. Before marking the plan complete,

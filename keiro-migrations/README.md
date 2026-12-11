@@ -88,3 +88,7 @@ The normal migration suite is:
 ```bash
 cabal test keiro-migrations:keiro-migrations-test
 ```
+
+It covers the native plan, ledger, schema snapshot and upgrades, and the Codd
+cutover: the fresh-ledger-over-Codd preflight, `import-codd-history` for the
+`codd` and `codd_schema` ledger shapes, and poisoned-ledger recovery.
