@@ -286,7 +286,6 @@ data ScaffoldReport = ScaffoldReport
     consumerPlan :: !ConsumerPlan,
     constraintPlan :: ![Text],
     mappingDrift :: ![MappingDrift],
-    queryContractBaselineUnavailable :: !Bool,
     queryContractDrift :: ![QueryContractDrift],
     queryContractMigrations :: ![QueryContractMigration],
     semanticImpact :: !SemanticImpactReport,
@@ -1270,12 +1269,12 @@ executeServiceScaffoldWithRuntimePackageAndMigrations runtimePackage applyNameMi
                                   queryHistoryBaseline =
                                     not (null currentQueryContracts)
                                       || maybe False (.queryContractBaseline) previousRecord
-                                  queryBaselineUnavailable =
-                                    not (null currentQueryContracts)
-                                      && maybe False (not . (.queryContractBaseline)) previousRecord
+                                  -- Every ledger this release reads was written by a generator that knew
+                                  -- the query-contract row, so its absence means no query contracts, never
+                                  -- too old to know (plan 358, F9).
                                   queryDrift = case previousRecord of
-                                    Just previous | (.queryContractBaseline) previous -> queryContractDrift currentQueryContracts ((.queryContracts) previous)
-                                    _ -> []
+                                    Just previous -> queryContractDrift currentQueryContracts ((.queryContracts) previous)
+                                    Nothing -> []
                                   currentSemanticImpact = checkedSemanticImpactSnapshot service
                                   semanticReport = semanticImpactForMappingDrift (previousRecord >>= (.semanticImpact)) currentSemanticImpact drift
                                   currentRouterSelections = routerSelectionSnapshots service
@@ -1311,7 +1310,6 @@ executeServiceScaffoldWithRuntimePackageAndMigrations runtimePackage applyNameMi
                                       consumerPlan = currentConsumerPlan,
                                       constraintPlan = constraintPlanForService service currentConsumerPlan,
                                       mappingDrift = drift,
-                                      queryContractBaselineUnavailable = queryBaselineUnavailable,
                                       queryContractDrift = queryDrift,
                                       queryContractMigrations = queryMigrations,
                                       semanticImpact = semanticReport,
@@ -2079,14 +2077,11 @@ renderScaffoldReport report =
         ["process reaction holes: " <> (.processName) row]
           <> map ("  " <>) obligations
     queryContractSection =
-      [ "query contract history: baseline unavailable in the previous ledger; no legacy `()` API was inferred"
-      | (.queryContractBaselineUnavailable) report
-      ]
-        <> case (.queryContractDrift) report of
-          [] -> []
-          drifts ->
-            ["query contract drift: " <> tshow (length drifts) <> " input/result position(s) changed since the previous scaffold:"]
-              <> concatMap queryDriftLines drifts
+      case (.queryContractDrift) report of
+        [] -> []
+        drifts ->
+          ["query contract drift: " <> tshow (length drifts) <> " input/result position(s) changed since the previous scaffold:"]
+            <> concatMap queryDriftLines drifts
     queryDriftLines drift =
       [ "  " <> readModel <> " " <> queryPositionLabel position,
         "    previous: " <> maybe "(absent)" renderQueryIdentity ((.previous) drift),

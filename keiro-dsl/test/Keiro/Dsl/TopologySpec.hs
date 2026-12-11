@@ -389,6 +389,37 @@ scaffoldExportTests = do
       refusedExit `shouldBe` ExitFailure 1
       doesPathExist (directory </> "fresh") `shouldReturn` False
 
+  -- plan 358, F9: the comparison module is planned apart from the scaffold
+  -- modules, and its preflight reads an existing file that may not decode.
+  let comparisonArgs out comparison =
+        ["--codec-comparison", "ArtifactInfo", "--comparison-out", comparison, "--out", out]
+      comparisonPath out = out </> "Generated/ConsumerDemo/Structural/CodecCompare/ArtifactInfo.hs"
+
+  it "refuses an export path equal to --comparison-out, writing nothing" $
+    withTempDirectory "keiro-dsl-topology-comparison" $ \directory -> do
+      source <- resolveTestPath "test/fixtures/consumer-types.keiro" >>= makeAbsolute
+      let out = directory </> "out"
+          comparison = comparisonPath out
+      (exitCode, _, stderrText) <- runCli Nothing (["scaffold", source] <> comparisonArgs out comparison <> ["--topology-out", comparison])
+      exitCode `shouldBe` ExitFailure 1
+      stderrText `shouldSatisfy` T.isInfixOf "the --comparison-out file"
+      stderrText `shouldSatisfy` T.isInfixOf "nothing was written"
+      doesPathExist out `shouldReturn` False
+
+  it "a comparison target that cannot be read leaves no temporary topology file" $
+    withTempDirectory "keiro-dsl-topology-comparison-preflight" $ \directory -> do
+      source <- resolveTestPath "test/fixtures/consumer-types.keiro" >>= makeAbsolute
+      let out = directory </> "out"
+          comparison = comparisonPath out
+          exportPath = directory </> "topology.json"
+      createDirectoryIfMissing True (takeDirectory comparison)
+      BS.writeFile comparison "\xff\xfe not utf-8"
+      forM_ [1 :: Int, 2] $ \_ -> do
+        (exitCode, _, stderrText) <- runCli Nothing (["scaffold", source] <> comparisonArgs out comparison <> ["--topology-out", exportPath])
+        exitCode `shouldSatisfy` (/= ExitSuccess)
+        stderrText `shouldSatisfy` (not . T.isInfixOf "already exists")
+        listDirectory directory `shouldReturn` ["out"]
+
 freshnessCheckTests :: Spec
 freshnessCheckTests = do
   it "topology --check passes silently on fresh sources and names an edited member" $

@@ -104,7 +104,9 @@ The composing executable calls fragment code at the indicated point, checks
 its composition with `keiro-dsl check`, includes the selected fragments'
 patches in `WorkflowRunOptions.activePatches`, and signals their awaits in
 application code. A DSL `signal` operation targets an await declared by the
-host workflow. Generated `FragmentFacts` lists the declared body and each
+host workflow. When it names an await that a fragment declares instead, `check`
+reports `AwaitSignalMismatch` naming that fragment; signal fragment awaits from
+application code. Generated `FragmentFacts` lists the declared body and each
 kind of label in order. Use the facts with the recording interpreter to test
 a hand-written body. [Composition files](keiro-dsl-cli.md#composition-files),
 [recording journal keys](durable-workflows.md#record-journal-keys-in-unit-tests).

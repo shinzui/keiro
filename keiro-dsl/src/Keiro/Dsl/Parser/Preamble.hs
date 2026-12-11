@@ -94,6 +94,8 @@ selectSourceLanguage misplacedPreamble src input = do
 
     parsePreamble line = case T.words ((.text) line) of
       ["language", "keiro-dsl", tokenText]
+        -- A leading zero is not a version spelling: @06@ is invalid, not 6.
+        | "0" `T.isPrefixOf` tokenText && T.length tokenText > 1 -> invalid line tokenText
         | T.all (\c -> isAscii c && isDigit c) tokenText && not (T.null tokenText) ->
             case TR.decimal tokenText :: Either String (Natural, Text) of
               Right (value, "") -> case languageVersion value of
@@ -107,7 +109,7 @@ selectSourceLanguage misplacedPreamble src input = do
 
 pInitialLanguageClause :: P (Maybe InitialLanguageClause, SourceSpan)
 pInitialLanguageClause = do
-  sc
+  pSourceStart
   startSpan <- spanOf <$> withOwnedSpan (pure ())
   clause <- optional pLanguageClause
   pure (clause, startSpan)

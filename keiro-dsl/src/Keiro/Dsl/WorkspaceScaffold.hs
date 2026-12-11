@@ -432,7 +432,6 @@ data WorkspaceScaffoldReport = WorkspaceScaffoldReport
     consumerPlan :: !ConsumerPlan,
     constraintPlan :: ![Text],
     mappingDrift :: ![MappingDrift],
-    queryContractBaselineUnavailable :: !Bool,
     queryContractDrift :: ![QueryContractDrift],
     queryContractMigrations :: ![QueryContractMigration],
     semanticImpact :: !SemanticImpactReport,
@@ -618,12 +617,12 @@ executeWorkspaceScaffoldBase out forceGeneratedOverwrite editionMigration sideca
           queryHistoryBaseline =
             not (null currentQueryContracts)
               || maybe False (.queryContractBaseline) previous
-          queryBaselineUnavailable =
-            not (null currentQueryContracts)
-              && maybe False (not . (.queryContractBaseline)) previous
+          -- Every ledger this release reads was written by a generator that knew
+          -- the query-contract row, so its absence means no query contracts, never
+          -- too old to know (plan 358, F9).
           queryDrift = case previous of
-            Just record | (.queryContractBaseline) record -> queryContractDrift currentQueryContracts ((.queryContracts) record)
-            _ -> []
+            Just record -> queryContractDrift currentQueryContracts ((.queryContracts) record)
+            Nothing -> []
           currentObligations = either (const []) id (bindingHolesForService ((.checkedService) plan))
           newHoles = maybe [] (newBindingObligations currentObligations . (.bindingObligations)) previous
           currentBehavior = workspaceBehaviorRows ((.checkedService) plan) workspace
@@ -667,7 +666,6 @@ executeWorkspaceScaffoldBase out forceGeneratedOverwrite editionMigration sideca
               consumerPlan = currentPlan,
               constraintPlan = constraintPlanForService ((.checkedService) plan) currentPlan,
               mappingDrift = drift,
-              queryContractBaselineUnavailable = queryBaselineUnavailable,
               queryContractDrift = queryDrift,
               queryContractMigrations = queryMigrations,
               semanticImpact = semanticReport,
@@ -942,14 +940,11 @@ renderWorkspaceScaffoldReport report =
         "    " <> (.signature) hole <> " (" <> obligationKindLabel ((.kind) hole) <> ")"
       ]
     queryContractSection =
-      [ "query contract history: baseline unavailable in the previous ledger; no legacy `()` API was inferred"
-      | (.queryContractBaselineUnavailable) report
-      ]
-        <> case (.queryContractDrift) report of
-          [] -> []
-          drifts ->
-            ["query contract drift: " <> tshow (length drifts) <> " input/result position(s) changed since the previous scaffold:"]
-              <> concatMap queryDriftLines drifts
+      case (.queryContractDrift) report of
+        [] -> []
+        drifts ->
+          ["query contract drift: " <> tshow (length drifts) <> " input/result position(s) changed since the previous scaffold:"]
+            <> concatMap queryDriftLines drifts
     queryDriftLines drift =
       [ "  " <> readModel <> " " <> queryPositionLabel position,
         "    previous: " <> maybe "(absent)" renderQueryIdentity ((.previous) drift),

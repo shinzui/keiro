@@ -38,6 +38,15 @@ duplicate conformance fact keys, and unexpected internal planning failures use
 `ConformanceFactKeyCollision`, and `GeneratedPlanningInvariantViolation`.
 Diagnostics retain source locations where planner evidence exposes them.
 
+A repeated aggregate or other node name is the error `DuplicateNodeName`, and a
+state listed twice in one aggregate is `AggregateDuplicateState`; both name the
+repeated declaration's line. `ClockSampled` fires when a guard or register
+write reads `now`, `currentTime`, `wallClock`, `today` or `utcNow` without a
+root and the name is not a register or a field of that transition's command. A
+register or command field with one of those names is just that field, and
+`cmd.now` or `reg.now` never samples a clock. The spec-derived harness uses the
+same rule to decide which transitions are clock-free.
+
 Scaffold still owns evidence that exists only after an output tree and invocation
 options are known: exact generated-banner protection, golden-root divergence,
 explicit name-migration authorization, and stale generated evidence. It also

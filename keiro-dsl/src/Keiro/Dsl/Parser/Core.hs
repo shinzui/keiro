@@ -23,6 +23,7 @@ module Keiro.Dsl.Parser.Core
     contextualFailureAt,
     requireLanguageFeatureAt,
     sc,
+    pSourceStart,
     lexeme,
     symbol,
     keyword,
@@ -135,6 +136,12 @@ requireLanguageFeatureAt context feature span
 -- | Space consumer: spaces, newlines, and @#@ line comments are all whitespace.
 sc :: P ()
 sc = L.space space1 (L.skipLineComment "#") empty
+
+-- | The start of a source: one optional byte-order mark (U+FEFF), which some
+-- editors write, then whitespace and comments (plan 358, F8). The mark stays in
+-- the input, so offsets and member digests are unchanged.
+pSourceStart :: P ()
+pSourceStart = optional (char '\xFEFF') *> sc
 
 lexeme :: P a -> P a
 lexeme = L.lexeme sc

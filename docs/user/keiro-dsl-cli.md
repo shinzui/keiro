@@ -66,10 +66,15 @@ cabal run -v0 keiro-dsl -- new KIND
 ```
 
 Valid kinds are `aggregate`, `process`, `router`, `contract`, `intake`, `emit`,
-`publisher`, `workqueue`, `dispatch`, `workflow`, and `operation`. Every starter
+`publisher`, `workqueue`, `dispatch`, `workflow`, `operation`, `readmodel`,
+`target`, `rebuild-group`, `projection-owner`, and `fragment`. Every starter
 is a complete Language 6 service in the deprecation release. Each coupled
 starter includes the nodes it needs. The publisher starter includes a contract
 and emit, and the workqueue starter includes catalog-managed read models.
+`readmodel`, `target`, `rebuild-group` and `projection-owner` print the same
+starter, because a read model checks only with its target, rebuild group and
+projection owner. `fragment` prints a fragment-only unit that names its host
+workflow by stable name; check it together with the host in a composition.
 
 ### `parse` and `pretty`
 
@@ -115,10 +120,15 @@ records language provenance, enforcement flags, diagnostics and related
 locations, summary counts, the validation outcome, and an appended
 `processReactions` array (process, verification, version, fingerprint, hole
 obligations). Object and array-element
-keys are append-only; readers must ignore unknown keys. A parse failure and an
-unreadable or unparseable workspace manifest occur before any coded diagnostic
-exists and therefore write no report; a *composed* workspace refusal does write
-one, with `"language": null` because no service graph was formed.
+keys are append-only; readers must ignore unknown keys. Every source-language
+refusal writes a report holding its code: `MissingLanguageDeclaration`,
+`RetiredLanguageVersion`, `UnsupportedLanguageVersion`, `InvalidLanguageVersion`
+(including a version with a leading zero such as `06`), `MisplacedLanguagePreamble`,
+`DuplicateLanguagePreamble`, `ProcessReactionsRequired` and `ReadModelGroupRequired`.
+A plain syntax error in the body has no diagnostic code and writes no report, and
+neither does an unreadable or unparseable workspace manifest; a *composed* workspace
+refusal does write one, with `"language": null` because no service graph was formed.
+A source may begin with a UTF-8 byte-order mark.
 `--coverage-report` inventories structural, opaque, explicit-`Json`,
 consumer-JSON register, and nominal boundaries. Each `nominalBoundaries` row
 names its complete path and root, ID/scalar kind, ID prefix/domain version or
@@ -235,7 +245,9 @@ Options:
   scaffold succeeds; a refused scaffold removes it and any directory it created,
   and writes no topology. An existing `FILE.keiro-dsl-tmp` is refused rather than
   overwritten. The path must not name an input file, a generated or create-once
-  module, or a `keiro-dsl-*` ledger, fragment or report file under `--out`. The
+  module, the `--comparison-out` file, or a `keiro-dsl-*` ledger, fragment or
+  report file under `--out`. The `--comparison-out` target is checked before the
+  temporary file is written, so a comparison refusal leaves nothing behind. The
   file is not recorded in the scaffold ledger.
 
 The scaffold report includes a `no-modules:` line for every declared emit,

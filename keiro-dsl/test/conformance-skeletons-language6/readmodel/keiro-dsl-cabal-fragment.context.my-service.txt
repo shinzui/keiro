@@ -1,0 +1,28 @@
+-- keiro-dsl build manifest for /dev/stdin
+-- Paste the complete fragment below into the consuming Cabal stanza.
+-- The generated layer is overwritten on every scaffold; hole modules are
+-- create-if-absent (filled by hand).
+
+default-language: GHC2024
+default-extensions:
+    DuplicateRecordFields
+    NoFieldSelectors
+    OverloadedRecordDot
+    OverloadedStrings
+
+other-modules:
+    Skel6Readmodel.Generated.MyService.Inspection
+    Skel6Readmodel.Generated.MyService.ProjectionCatalog
+    Skel6Readmodel.Generated.MyService.Reservations.ReadModel
+    Skel6Readmodel.Generated.MyService.Reservations.ReadModelHarness
+    Skel6Readmodel.Generated.MyService.Reservations.ReadModelTable
+    Skel6Readmodel.MyService.ProjectionCatalog.ProjectionCatalogHoles
+    Skel6Readmodel.MyService.Reservations.ReadModelHoles
+
+build-depends:
+    , base
+    , effectful-core
+    , hasql-transaction
+    , keiro
+    , kiroku-store
+    , text

@@ -30,7 +30,7 @@ parseSurfaceSource src input = do
   sourceLanguage <- selectSourceLanguage misplacedPreamble src input
   let context = currentFrontendContext src sourceLanguage
       parser = do
-        sc
+        pSourceStart
         preamble <- withOwnedSpan (sourceLanguage <$ pDeclaredPreamble)
         pSurfaceDocument context (Just preamble) DuplicateLanguagePreamble <* eof
   case runParser parser src input of
@@ -53,7 +53,7 @@ parseSurfaceSource src input = do
     misplacedPreamble source = do
       let probeLanguage = DeclaredLanguage noLoc
           context = currentFrontendContext src probeLanguage
-          parser = sc *> pSurfaceSpec context MisplacedLanguagePreamble <* eof
+          parser = pSourceStart *> pSurfaceSpec context MisplacedLanguagePreamble <* eof
       bundle <- either Just (const Nothing) (runParser parser src source)
       contextual <- firstContextualFailure bundle
       if (.code) contextual == MisplacedLanguagePreamble

@@ -1,5 +1,10 @@
 # Keiro User Documentation Log
 
+## 2026-12-11
+
+* **Update**: DOC-34 states when `ClockSampled` fires and names the duplicate node and state diagnostics; DOC-31 describes the `AwaitSignalMismatch` report for a signal that names a fragment await.
+* **Update**: DOC-33 lists every source refusal that writes a check report, the five new `keiro-dsl new` kinds, and the rule that `--topology-out` may not name the `--comparison-out` file; DOC-23 states that declaration order never affects parsing, names the contextual words, and documents the byte-order mark and the leading-zero refusal.
+
 ## 2026-12-10
 
 * **Update**: DOC-28 lists every reference and bound check reaction processes get from check, the binding scopes and the benign-inversion warnings, and corrects which payload fields a schedule supplies.

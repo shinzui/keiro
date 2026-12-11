@@ -219,7 +219,15 @@ layout collocated
 ```
 
 The language declaration must be the first non-comment content and must appear
-immediately before `context`. `module` and `layout`, when present, must follow
+immediately before `context`. One leading UTF-8 byte-order mark is ignored. The
+version is a decimal number with no leading zero: `language keiro-dsl 06` is
+refused with `InvalidLanguageVersion`.
+
+Top-level declarations follow in any order, and the order never changes how a
+source parses. `target`, `fragment`, `extension`, `language`, `rebuild-group` and
+`external-read` are contextual words, not reserved ones: each has its meaning only
+where its declaration or clause begins, and remains usable as a state, field,
+register or type name elsewhere. `module` and `layout`, when present, must follow
 `context` and precede all declarations and nodes.
 
 `context` takes a wire word: an ASCII letter or digit followed by ASCII letters,

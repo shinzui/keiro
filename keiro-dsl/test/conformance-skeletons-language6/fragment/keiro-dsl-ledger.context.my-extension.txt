@@ -1,0 +1,10 @@
+keiro-dsl scaffold record v1
+spec: /dev/stdin
+module-root: Skel6Fragment
+layout: prefixed
+source-language {"declaredLanguageVersion":6,"effectiveLanguageVersion":6,"sourceForm":"declared"}
+semantic-contract {"languageSupport":"stable","languageVersion":6,"runtimeSemantics":"keiro-dsl/runtime-semantics/5"}
+naming-edition idiomatic-v2
+module-role {"family":"FragmentFacts","kind":"generated","ownerKind":"fragment","ownerName":"fragment ReviewFlows (line 4)","path":"Skel6Fragment/Generated/MyExtension/ReviewFlows/FragmentFacts.hs"}
+generated Skel6Fragment/Generated/MyExtension/ReviewFlows/FragmentFacts.hs
+semantic-impact {"declarations":[],"mappedSurfaceEvidenceVersion":1,"serviceInventory":[]}

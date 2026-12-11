@@ -97,11 +97,12 @@ every rotation and shuffle to the same specification".
   reported exactly; each has a negative fixture and an example. (2026-12-10.)
 - [x] M5. (F7) An all-accepted `domain-outcomes` aggregate compiles in
   `keiro-dsl-conformance-initial-guarded-pair` under `-Wall -Werror`. (2026-12-10.)
-- [ ] M6. (F8) Every `SourceLanguageFailure` writes `--report-out`; byte-order mark,
+- [x] M6. (F8) Every `SourceLanguageFailure` writes `--report-out`; byte-order mark,
   leading zero and unknown `--deny` names are pinned by examples; `new readmodel` and
-  `new fragment` exist and their output compiles in the skeleton suite.
-- [ ] M7. (F9) `--topology-out` refuses the `--comparison-out` path, no temporary file
+  `new fragment` exist and their output compiles in the skeleton suite. (2026-12-11.)
+- [x] M7. (F9) `--topology-out` refuses the `--comparison-out` path, no temporary file
   survives a failed run, and the first query contract is reported as an addition.
+  (2026-12-11.)
 - [ ] M8. Changelogs, user documentation, the ADR and the three bug reports are updated,
   and `nix develop -c just verify` passes with no unexpected corpus change. The candidate
   benchmark run passes against the M0 baseline and both CSVs are committed.
@@ -230,6 +231,37 @@ Found while implementing.
   `Keiro.EventStream.Never` in `EventStream.hs`; `check` accepts both. The fixture uses
   `Refused` and `NoChange` so that it tests F7 alone. BUG-23's reproduction source has the
   same names, so its transcript shows the classifier text, not a compile.
+
+- M6: the workspace path already writes a report for a member refused for any
+  source-language reason, as `WorkspaceMemberParseFailed`, so only the single-source
+  path changed. `ProcessReactionsRequired` and `ReadModelGroupRequired` are contextual
+  parser refusals and reach the same report.
+- M6: `corpus-regen` reads only tracked scaffold ledgers, and `keiro-dsl-ledger.*.txt` is
+  ignored repository-wide, so a new skeleton row is seeded by hand (`keiro-dsl new <kind> |
+  keiro-dsl scaffold /dev/stdin --out <dir> --module-root <root>`) and its ledger staged
+  with `git add -f` before `just corpus-regen` accepts the row. The fragment-only unit
+  regenerates and compiles; the `skeleton fragment` row was kept.
+- M6: the read-model starter's generated `ProjectionCatalogHoles.hs` exports the replay
+  event type without its constructor, which fails `-Wunused-top-binds` under the
+  suite's `-Werror`. The module is hand-owned and created once; the committed workqueue
+  skeleton had already been edited to export `(..)`, and the read-model row gets the same
+  one-word edit. The generator is unchanged, as M6 requires; a fresh service sees the
+  warning until its author fills the hole.
+
+- M6: the example "reports canonical workspace members and writes nothing before parse
+  success" used `language keiro-dsl 999999` with a garbage body to prove that a parse
+  failure writes no report. Under M6 that source is an `UnsupportedLanguageVersion`
+  refusal and does write one, so the example now uses a valid preamble with a garbage
+  body, a `BodyGrammarFailure`, which still writes none.
+- M7: both defects reproduced with the binary built before M2: with `--topology-out` equal
+  to `--comparison-out` the scaffold exited 0 and the topology document replaced the
+  comparison module; with an undecodable comparison target the run left
+  `topology.json.keiro-dsl-tmp` behind and the second run refused with "its temporary
+  file … already exists". The new examples are in `keiro-dsl/test/Keiro/Dsl/TopologySpec.hs`
+  and cover the single-source path; the workspace path makes the same two calls in the
+  same order and has no fixture with a mapped structural type to compare.
+- The wall time of the main suite before M2 was not recorded. M8 measures it instead in
+  the M0 baseline worktree (which predates M2) back to back with the candidate.
 
 Found in the pre-implementation review round of 2026-12-09, by reading the tree at commit
 `7d410f36`. Nothing was built or run in that round.

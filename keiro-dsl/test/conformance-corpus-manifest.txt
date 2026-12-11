@@ -18,6 +18,8 @@ skeleton process Skel6Process keiro-dsl/test/conformance-skeletons-language6/pro
 skeleton router Skel6Router keiro-dsl/test/conformance-skeletons-language6/router
 skeleton workflow Skel6Workflow keiro-dsl/test/conformance-skeletons-language6/workflow
 skeleton workqueue Skel6Workqueue keiro-dsl/test/conformance-skeletons-language6/workqueue
+skeleton readmodel Skel6Readmodel keiro-dsl/test/conformance-skeletons-language6/readmodel
+skeleton fragment Skel6Fragment keiro-dsl/test/conformance-skeletons-language6/fragment
 
 
 # These suites compile only the output surface under test.

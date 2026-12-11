@@ -10,6 +10,7 @@ import Data.Aeson.Text qualified as AesonText
 import Data.Aeson.Types qualified as AesonTypes
 import Data.Bifunctor (bimap)
 import Data.ByteString qualified as BS
+import Data.Char (isDigit)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.List (isPrefixOf)
 import Data.List.NonEmpty qualified as NE
@@ -32,7 +33,7 @@ import Keiro.Dsl.ExplainBindings (bindingObligationsForService, renderBindingObl
 import Keiro.Dsl.FoldFingerprint (renderFoldSurfaceError)
 import Keiro.Dsl.Goldens (emitGoldenPayloads, loadGoldenPayloads)
 import Keiro.Dsl.Grammar (Loc (..), Placement (..), Spec (..))
-import Keiro.Dsl.LanguageVersion (LanguageVersion, ParseFailure (..), ParsedSource (..), SourceLanguage (..), SourceLanguageDiagnostic (errorCode), SourceLanguageErrorCode (MissingLanguageDeclaration, RetiredLanguageVersion), declaredLanguageVersionMaybe, effectiveLanguageVersion, languageVersion, languageVersionText, sourceFormText, supportedLanguageVersions)
+import Keiro.Dsl.LanguageVersion (LanguageVersion, ParseFailure (..), ParsedSource (..), SourceLanguage (..), declaredLanguageVersionMaybe, effectiveLanguageVersion, languageVersion, languageVersionText, sourceFormText, supportedLanguageVersions)
 import Keiro.Dsl.Parser (parseSourceDocument, renderParseFailure)
 import Keiro.Dsl.PrettyPrint (renderSource, renderSpec)
 import Keiro.Dsl.ReplayImpact (renderReplayImpact, replayImpactServices)
@@ -223,7 +224,8 @@ minLanguageOpt =
 
 parseMinimumLanguage :: String -> Either String LanguageVersion
 parseMinimumLanguage raw =
-  case (readMaybe raw :: Maybe Natural) >>= languageVersion of
+  -- Spelled as in a preamble: digits only, no leading zero (plan 358, F8).
+  case (if all isDigit raw && not (leadingZero raw) then readMaybe raw else Nothing :: Maybe Natural) >>= languageVersion of
     Just version
       | version `elem` supportedLanguageVersions -> Right version
     _ ->
@@ -233,6 +235,10 @@ parseMinimumLanguage raw =
             <> " is unsupported; supported versions: "
             <> T.unpack (T.intercalate ", " (map languageVersionText (NE.toList supportedLanguageVersions)))
         )
+
+leadingZero :: String -> Bool
+leadingZero ('0' : _ : _) = True
+leadingZero _ = False
 
 denyCodesOptions :: Parser [DiagnosticCode]
 denyCodesOptions =
@@ -589,11 +595,12 @@ run (Check fp options) = do
   case parseSourceDocument fp input of
     Left failure -> do
       hPutStrLn stderr (T.unpack (renderParseFailure failure))
+      -- Every coded source-language refusal writes the report (plan 358, F8);
+      -- a plain syntax error has no code and writes none.
       case failure of
-        SourceLanguageFailure diagnostic
-          | (.errorCode) diagnostic `elem` [MissingLanguageDeclaration, RetiredLanguageVersion] ->
-              writeCheckReportFile options (CheckReport.sourceRefusalReport fp (checkReportEnforcement options) diagnostic)
-        _ -> pure ()
+        SourceLanguageFailure diagnostic ->
+          writeCheckReportFile options (CheckReport.sourceRefusalReport fp (checkReportEnforcement options) diagnostic)
+        BodyGrammarFailure _ -> pure ()
       exitFailure
     Right ParsedSourceDocument {parsedSource = parsedSource, sourceIndex = sourceIndex} -> do
       validateCheckDenyCodes options
@@ -648,8 +655,10 @@ run (Scaffold fp out cliRoot cliRuntimePackage cliCollocate forceGeneratedOverwr
           exitFailure
         (_, Left comparisonError) -> TIO.hPutStrLn stderr comparisonError >> exitFailure
         (Right modules, Right comparisonModule) -> do
-          topologyExport <- prepareTopologyOut fp out [fp] (map (.path) modules) topologyOut
+          -- The comparison preflight writes nothing and may throw, so it runs
+          -- before the topology's temporary file exists (plan 358, F9).
           comparisonReady <- preflightComparison out comparisonRequest comparisonModule
+          topologyExport <- prepareTopologyOut fp out [fp] (map (.path) modules) (snd <$> comparisonRequest) topologyOut
           discardTopologyOutOnFailure topologyExport $ case comparisonReady of
             Left comparisonError -> TIO.hPutStrLn stderr comparisonError >> exitFailure
             Right () -> do
@@ -973,17 +982,19 @@ data TopologyExport = TopologyExport
 -- @<target>.keiro-dsl-tmp@ in the target's directory. The caller renames it
 -- onto the target only after the scaffold succeeds ('writeTopologyOut') and
 -- removes it on every other path ('discardTopologyOutOnFailure').
-prepareTopologyOut :: FilePath -> FilePath -> [FilePath] -> [FilePath] -> Maybe FilePath -> IO (Maybe TopologyExport)
-prepareTopologyOut _ _ _ _ Nothing = pure Nothing
-prepareTopologyOut fp out inputs plannedModules (Just exportPath) = do
+prepareTopologyOut :: FilePath -> FilePath -> [FilePath] -> [FilePath] -> Maybe FilePath -> Maybe FilePath -> IO (Maybe TopologyExport)
+prepareTopologyOut _ _ _ _ _ Nothing = pure Nothing
+prepareTopologyOut fp out inputs plannedModules comparisonOut (Just exportPath) = do
   exportCanonical <- canonicalizePath exportPath
   outCanonical <- canonicalizePath out
-  protected <- mapM canonicalizePath (inputs <> map (out </>) plannedModules)
+  -- The comparison module is planned apart from the scaffold modules, so its
+  -- requested path is protected here too (plan 358, F9).
+  protected <- mapM canonicalizePath (inputs <> map (out </>) plannedModules <> maybe [] pure comparisonOut)
   -- Ledgers, Cabal fragments, build manifests and migration reports all live
   -- directly under --out with a keiro-dsl- prefix.
   let scaffoldRecord = takeDirectory exportCanonical == outCanonical && "keiro-dsl-" `isPrefixOf` takeFileName exportCanonical
   when (exportCanonical `elem` protected || scaffoldRecord) $ do
-    hPutStrLn stderr ("scaffold: --topology-out " <> exportPath <> " names a scaffold input, a generated or create-once module, or a keiro-dsl record under --out; nothing was written")
+    hPutStrLn stderr ("scaffold: --topology-out " <> exportPath <> " names a scaffold input, a generated or create-once module, the --comparison-out file, or a keiro-dsl record under --out; nothing was written")
     exitFailure
   let cannotWrite :: String -> IO a
       cannotWrite reason = do
@@ -1213,8 +1224,8 @@ runWorkspaceScaffold fp out cliRoot cliRuntimePackage cliCollocate forceGenerate
         (_, Left comparisonError) -> TIO.hPutStrLn stderr comparisonError >> exitFailure
         (Right plan, Right comparisonModule) -> do
           let memberInputs = [workspaceDisplayPath fp (WorkspaceMemberFile ((.path) member)) | member <- (.members) workspace]
-          topologyExport <- prepareTopologyOut fp out (fp : memberInputs) (map ((.path) . fst) ((.modules) plan)) topologyOut
           comparisonReady <- preflightComparison out comparisonRequest comparisonModule
+          topologyExport <- prepareTopologyOut fp out (fp : memberInputs) (map ((.path) . fst) ((.modules) plan)) (snd <$> comparisonRequest) topologyOut
           discardTopologyOutOnFailure topologyExport $ case comparisonReady of
             Left comparisonError -> TIO.hPutStrLn stderr comparisonError >> exitFailure
             Right () -> do

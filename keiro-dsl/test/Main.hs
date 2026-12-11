@@ -639,6 +639,36 @@ main = hspec $ do
               }
           ]
 
+    it "reports the first query contract as an addition, not a missing baseline (plan 358, F9)" $
+      withTempDirectory "keiro-dsl-query-contract-first" $ \out -> do
+        source <- mappedConsumerSurfaceSource
+        let withoutQuerySource =
+              T.unlines
+                [ line
+                | line <- T.lines source,
+                  not ("  query input =" `T.isPrefixOf` line),
+                  not ("  query result =" `T.isPrefixOf` line)
+                ]
+            scaffoldOnce label text = do
+              parsed <- case parseSource label text of
+                Left failure -> expectationFailure (show failure) >> fail "unreachable"
+                Right value -> pure value
+              let service = checkedSource parsed
+                  ctx = defaultContext ((checkedSpec service).context)
+              modules <- case planTestServiceScaffold ctx service of
+                Left refusals -> expectationFailure (show refusals) >> fail "unreachable"
+                Right values -> pure values
+              executeServiceScaffold out False "mapped-query.keiro" ((.sourceLanguage) parsed) ctx service modules
+                >>= either (\refusals -> expectationFailure (show refusals) >> fail "unreachable") pure
+        withoutQuery <- scaffoldOnce "<without-query>" withoutQuerySource
+        (.queryContractDrift) withoutQuery `shouldBe` []
+        withQuery <- scaffoldOnce "<with-query>" source
+        [((.key) drift, (.previous) drift) | drift <- (.queryContractDrift) withQuery]
+          `shouldBe` [(("ArtifactLookup", QueryInputConsumer), Nothing), (("ArtifactLookup", QueryResultConsumer), Nothing)]
+        let rendered = renderScaffoldReport withQuery
+        length (filter (T.isInfixOf "previous: (absent)") rendered) `shouldBe` 2
+        rendered `shouldSatisfy` all (not . T.isInfixOf "baseline")
+
     it "reports a retained legacy query hole until the application adopts the generated aliases" $
       withTempDirectory "keiro-dsl-query-contract-migration" $ \out -> do
         source <- mappedConsumerSurfaceSource
@@ -691,7 +721,10 @@ main = hspec $ do
                 }
           )
         first <- run >>= either (\refusals -> expectationFailure (show refusals) >> fail "unreachable") pure
-        (.queryContractBaselineUnavailable) first `shouldBe` True
+        -- No query-contract row in the previous ledger means no query contracts,
+        -- so both positions are reported as additions (plan 358, F9).
+        [((.key) drift, (.previous) drift) | drift <- (.queryContractDrift) first]
+          `shouldBe` [(("ArtifactLookup", QueryInputConsumer), Nothing), (("ArtifactLookup", QueryResultConsumer), Nothing)]
         (.queryContractMigrations) first
           `shouldBe` [ QueryContractMigration
                          { owner = "ArtifactLookup",
@@ -700,7 +733,8 @@ main = hspec $ do
                          }
                      ]
         renderScaffoldReport first `shouldSatisfy` any (T.isInfixOf "remove the local QueryInput/QueryResult type aliases")
-        renderScaffoldReport first `shouldSatisfy` any (T.isInfixOf "baseline unavailable")
+        renderScaffoldReport first `shouldSatisfy` any (T.isInfixOf "previous: (absent)")
+        renderScaffoldReport first `shouldSatisfy` all (not . T.isInfixOf "query contract history")
         currentLedger <- TIO.readFile ((.recordPath) first)
         case parseRecord currentLedger of
           Just record -> do
@@ -1322,6 +1356,53 @@ main = hspec $ do
             [] -> expectationFailure "check report had no diagnostics"
           other -> expectationFailure ("expected diagnostics array, got " <> show other)
 
+    describe "command-line refusals (plan 358, F8)" $ do
+      starter <- runIO (either (fail . T.unpack) pure (skeletonFor "aggregate"))
+      processStarter <- runIO (either (fail . T.unpack) pure (skeletonFor "process"))
+      readModelStarter <- runIO (either (fail . T.unpack) pure (skeletonFor "readmodel"))
+      let body = T.unlines (drop 1 (T.lines starter))
+          refusals =
+            [ ("UnsupportedLanguageVersion", "language keiro-dsl 7\n" <> body),
+              ("InvalidLanguageVersion", "language keiro-dsl x\n" <> body),
+              ("InvalidLanguageVersion", "language keiro-dsl 06\n" <> body),
+              ("MisplacedLanguagePreamble", body <> "language keiro-dsl 6\n"),
+              ("DuplicateLanguagePreamble", starter <> "language keiro-dsl 6\n"),
+              ("ProcessReactionsRequired", T.replace "  reactions version 1\n" "" processStarter),
+              ("ReadModelGroupRequired", T.replace "  freshness = immediate\n  group = reservation_rebuild\n" "  freshness = immediate\n" readModelStarter)
+            ]
+      forM_ (zip [1 :: Int ..] refusals) $ \(index, (code, source)) ->
+        it ("writes the check report for " <> T.unpack code <> " (case " <> show index <> ")") $
+          withTempDirectory "keiro-dsl-source-refusal" $ \out -> do
+            let sourcePath = out </> "refused.keiro"
+                reportPath = out </> "report.json"
+            TIO.writeFile sourcePath source
+            (exitCode, _, stderrText) <- runKeiroDsl ["check", sourcePath, "--report-out", reportPath]
+            exitCode `shouldBe` ExitFailure 1
+            stderrText `shouldSatisfy` isInfixOf (T.unpack code)
+            report <- decodeJsonValue reportPath
+            case jsonField "diagnostics" report of
+              Just (Aeson.Array entries) -> [jsonField "code" entry | entry <- toList entries] `shouldBe` [Just (Aeson.String code)]
+              other -> expectationFailure ("expected diagnostics array, got " <> show other)
+      it "checks a source that begins with a byte-order mark" $
+        withTempDirectory "keiro-dsl-bom" $ \out -> do
+          let sourcePath = out </> "bom.keiro"
+          BS.writeFile sourcePath ("\xEF\xBB\xBF" <> TextEncoding.encodeUtf8 starter)
+          (exitCode, stdoutText, stderrText) <- runKeiroDsl ["check", sourcePath]
+          (exitCode, stdoutText, stderrText) `shouldBe` (ExitSuccess, "OK\n", "")
+      it "refuses a leading zero in --min-language" $ do
+        (exitCode, _, stderrText) <- runKeiroDsl ["check", "test/fixtures/process-reactions-minimal.keiro", "--min-language", "06"]
+        exitCode `shouldBe` ExitFailure 1
+        stderrText `shouldSatisfy` isInfixOf "minimum keiro-dsl language version 06 is unsupported"
+      it "refuses an unknown --deny code by name" $ do
+        (exitCode, _, stderrText) <- runKeiroDsl ["check", "test/fixtures/process-reactions-minimal.keiro", "--deny", "NoSuchCode"]
+        exitCode `shouldBe` ExitFailure 1
+        stderrText `shouldSatisfy` isInfixOf "unknown diagnostic code `NoSuchCode`"
+      forM_ ["readmodel", "target", "rebuild-group", "projection-owner", "fragment"] $ \kind ->
+        it ("prints a starter for new " <> kind) $ do
+          (exitCode, stdoutText, _) <- runKeiroDsl ["new", kind]
+          exitCode `shouldBe` ExitSuccess
+          stdoutText `shouldSatisfy` isInfixOf "language keiro-dsl 6"
+
     it "marks denied warnings without changing their severity" $ do
       withTempDirectory "keiro-dsl-check-report-deny" $ \out -> do
         let deniedPath = out </> "denied.json"
@@ -1388,7 +1469,9 @@ main = hspec $ do
                 _ -> False
           other -> expectationFailure ("expected diagnostics array, got " <> show other)
 
-        TIO.writeFile unregisteredPath "language keiro-dsl 999999\nthis is intentionally not valid body syntax\n"
+        -- A plain syntax error has no diagnostic code, so it writes no report;
+        -- every source-language refusal does (plan 358, F8).
+        TIO.writeFile unregisteredPath "language keiro-dsl 6\ncontext demo\n\nthis is intentionally not valid body syntax\n"
         (parseCode, _, _) <-
           runKeiroDsl
             [ "check",

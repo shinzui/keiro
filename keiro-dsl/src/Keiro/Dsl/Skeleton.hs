@@ -30,7 +30,12 @@ skeletonKinds =
     "workqueue",
     "dispatch",
     "workflow",
-    "operation"
+    "operation",
+    "readmodel",
+    "target",
+    "rebuild-group",
+    "projection-owner",
+    "fragment"
   ]
 
 -- | The minimal valid spec text for a node kind, or a 'Left' error naming the
@@ -48,6 +53,13 @@ skeletonFor kind = case kind of
   "dispatch" -> Right (versioned workqueueSkeleton)
   "workflow" -> Right (versioned workflowSkeleton)
   "operation" -> Right (versioned workflowSkeleton)
+  -- A read model, its target, rebuild group and projection owner only check
+  -- together, so the four kinds share one coupled starter (plan 358, F8).
+  "readmodel" -> Right (versioned readModelSkeleton)
+  "target" -> Right (versioned readModelSkeleton)
+  "rebuild-group" -> Right (versioned readModelSkeleton)
+  "projection-owner" -> Right (versioned readModelSkeleton)
+  "fragment" -> Right (versioned fragmentSkeleton)
   other ->
     Left $
       "unknown kind '" <> other <> "'. Valid kinds: " <> T.intercalate ", " skeletonKinds
@@ -379,4 +391,60 @@ workflowSkeleton =
       "  run HospitalTransferReservation",
       "    input ReservationWorkflowInput",
       "    outcome -> ReservationWorkflowRun"
+    ]
+
+readModelSkeleton :: Text
+readModelSkeleton =
+  T.unlines
+    [ "context my-service",
+      "",
+      "target reservation_rows {",
+      "  schema = \"my_service\"",
+      "  table = \"reservations\"",
+      "  reset = clear",
+      "}",
+      "",
+      "rebuild-group reservation_rebuild {",
+      "  targets = [ reservation_rows ]",
+      "  order = [ reservation_rows ]",
+      "}",
+      "",
+      "projection-owner reservations_writer {",
+      "  source = category \"reservations\"",
+      "  delivery = subscription",
+      "  group = reservation_rebuild",
+      "  targets = [ reservation_rows ]",
+      "  order = 10",
+      "  subscription = \"reservations\"",
+      "  dedup = \"reservations-v1\"",
+      "  checkpoint-on-missing = from-beginning",
+      "  replay = explicit",
+      "}",
+      "",
+      "readmodel reservations {",
+      "  columns {",
+      "    reservation_id text required",
+      "    hospital_id text required",
+      "  }",
+      "  version = 1",
+      "  shape = \"fnv1a:5c91c3c0a3a2c01b\"",
+      "  freshness = immediate",
+      "  group = reservation_rebuild",
+      "  targets = [ reservation_rows ]",
+      "}"
+    ]
+
+-- | A fragment-only unit: the host workflow is declared by another unit and
+-- named by its stable name; check it with a composition.
+fragmentSkeleton :: Text
+fragmentSkeleton =
+  T.unlines
+    [ "context my-extension",
+      "",
+      "fragment ReviewFlows",
+      "  name \"review\"",
+      "  of \"hospital-transfer-reservation\" at flows",
+      "  body",
+      "    step review-classify -> Classification",
+      "    await review-decision -> ReviewDecision"
     ]
