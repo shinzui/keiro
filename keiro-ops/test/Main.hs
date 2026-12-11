@@ -1066,6 +1066,11 @@ spec fixture = do
         other -> expectationFailure (show other)
       OpsWorkflow.runCommand (opsEnv False store) (journal "order#A2") >>= (`shouldSatisfy` isSucceeded)
 
+    it "shows the shared-stream reason from the column" $ \store -> do
+      seedSql store "INSERT INTO keiro.keiro_workflows (workflow_id, workflow_name, status, stream_share, last_error) VALUES ('x', 'order-fulfillment', 'suspended', 2, 'overwritten by a later wake')"
+      shown <- OpsWorkflow.runCommand (opsEnv False store) (OpsWorkflow.Show (OpsWorkflow.WorkflowRef "order-fulfillment" "x"))
+      humanField "parked" shown `shouldBe` Just "parked: shares a journal stream"
+
     it "refuses to resurrect a failed row that shares its journal stream" $ \store -> do
       seedSql store "INSERT INTO keiro.keiro_workflows (workflow_id, workflow_name, status, stream_share) VALUES ('fulfillment-x', 'order', 'failed', 1)"
       let resurrect = OpsWorkflow.Resurrect (OpsWorkflow.WorkflowRef "order" "fulfillment-x")

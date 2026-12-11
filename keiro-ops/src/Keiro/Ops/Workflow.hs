@@ -705,7 +705,7 @@ workflowListRow row =
   ]
 
 workflowDetailsResult :: Maybe Text -> (Instance.WorkflowInstanceRow, [Child.ChildRow], [Awakeable.AwakeableRow]) -> OpsResult
-workflowDetailsResult parked (row, children, awakeables) =
+workflowDetailsResult storedProblem (row, children, awakeables) =
   OpsResult
     { headers = ["name", "id", "generation", "status", "attempts", "lease", "wake_after", "children", "awakeables", "parked"],
       rows =
@@ -729,6 +729,12 @@ workflowDetailsResult parked (row, children, awakeables) =
             "parked" .= parked
           ]
     }
+  where
+    -- Read from the column, not from last_error, which a later wake may
+    -- overwrite.
+    parked
+      | row.streamShare > 0 = Just "parked: shares a journal stream"
+      | otherwise = storedProblem
 
 stepsResult :: Int -> [WorkflowSchema.WorkflowStepRow] -> OpsResult
 stepsResult generation steps =

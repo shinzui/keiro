@@ -275,6 +275,15 @@ spec fixture = describe "retired stored data" do
             ('p1', 'orders', 'running', 0),
             ('p2', 'orders', 'completed', 0),
             ('a1', 'orders', 'suspended', 1);
+          -- Shared journal streams, marked as migration 0035 leaves them, and a near
+          -- miss whose keys differ (a-b-x, a-b-y).
+          INSERT INTO keiro.keiro_workflows (workflow_id, workflow_name, status, stream_share) VALUES
+            ('fulfillment-x', 'order', 'running', 1),
+            ('x', 'order-fulfillment', 'suspended', 2),
+            ('b-c', 'a', 'completed', 1),
+            ('c', 'a-b', 'failed', 2),
+            ('x', 'a-b', 'running', 0),
+            ('b-y', 'a', 'running', 0);
           INSERT INTO keiro.keiro_timers (timer_id, process_manager_name, correlation_id, fire_at, payload) VALUES
             ('00000000-0000-4000-8000-000000000101', 'orders', 'p1', now(), '{"kind": "keiro.workflow.sleep", "step": "sleep:a"}'),
             ('00000000-0000-4000-8000-000000000102', 'orders', 'p1', now(), '{"kind": "keiro.workflow.sleep", "step": "sleep:b", "gen": 0}');
@@ -305,11 +314,33 @@ spec fixture = describe "retired stored data" do
               ("unconstructible-workflow-name-active", ["order-fulfillment v2"]),
               ("child-result-without-envelope", ["orders p1 generation 0 child:c1:result"]),
               ("unrecorded-awakeable", ["00000000-0000-4000-8000-000000000201 owned by orders p1"]),
-              ("unmanaged-read-model-registration", ["old_counts version 1 (live)"])
+              ("unmanaged-read-model-registration", ["old_counts version 1 (live)"]),
+              ("shared-workflow-journal-stream-active", ["wf:order-fulfillment-x: order / fulfillment-x, order-fulfillment / x (2 of 2 active)"]),
+              ("shared-workflow-journal-stream-terminal", ["wf:a-b-c: a / b-c, a-b / c (0 of 2 active)"])
             ]
         timerSamples `shouldSatisfy` \case
           [sample] -> "orders p1 fire_at=" `Text.isPrefixOf` sample && " (scheduled)" `Text.isSuffixOf` sample
           _ -> False
+        reportBlocks report `shouldBe` True
+
+      it "reports a shared journal stream on a schema without stream_share" $ \store -> do
+        -- keiro_workflows as Keiro 0.27.0.0 left it: no column or index of 0035.
+        sql
+          store
+          """
+          ALTER TABLE keiro.keiro_workflows DROP COLUMN stream_share;
+          INSERT INTO keiro.keiro_workflows (workflow_id, workflow_name, status) VALUES
+            ('fulfillment-x', 'order', 'running'),
+            ('x', 'order-fulfillment', 'completed'),
+            ('c', 'a-b', 'completed'),
+            ('b-c', 'a', 'completed')
+          """
+        report <- expectStore store (runStoredDataPreflight 20)
+        let shared = [(finding.category, finding.count, finding.samples) | finding <- report.findings, "shared-" `Text.isPrefixOf` finding.category]
+        shared
+          `shouldBe` [ ("shared-workflow-journal-stream-active", 1, ["wf:order-fulfillment-x: order / fulfillment-x, order-fulfillment / x (1 of 2 active)"]),
+                       ("shared-workflow-journal-stream-terminal", 1, ["wf:a-b-c: a / b-c, a-b / c (0 of 2 active)"])
+                     ]
         reportBlocks report `shouldBe` True
 
     describe "operator cancellation" do
@@ -360,7 +391,9 @@ preflightCategories =
     "sleep-timer-without-generation",
     "child-result-without-envelope",
     "unrecorded-awakeable",
-    "unmanaged-read-model-registration"
+    "unmanaged-read-model-registration",
+    "shared-workflow-journal-stream-active",
+    "shared-workflow-journal-stream-terminal"
   ]
 
 quietOptions :: WorkflowResumeOptions

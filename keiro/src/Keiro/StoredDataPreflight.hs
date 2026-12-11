@@ -90,6 +90,9 @@ runStoredDataPreflight requested = do
   awakeableRows <- query limit awakeablesSampleStmt
   readModelCount <- query () (countOf readModelsWhere)
   readModelRows <- query limit readModelsSampleStmt
+  (activeShared, terminalShared) <- query () sharedStreamCountsStmt
+  activeSharedRows <- query limit (sharedStreamSampleStmt True)
+  terminalSharedRows <- query limit (sharedStreamSampleStmt False)
   pure
     StoredDataReport
       { findings =
@@ -99,7 +102,9 @@ runStoredDataPreflight requested = do
             StoredDataFinding "sleep-timer-without-generation" timerCount True (map timerSample timerRows),
             StoredDataFinding "child-result-without-envelope" childCount True (map childSample childRows),
             StoredDataFinding "unrecorded-awakeable" awakeableCount True (map awakeableSample awakeableRows),
-            StoredDataFinding "unmanaged-read-model-registration" readModelCount True (map readModelSample readModelRows)
+            StoredDataFinding "unmanaged-read-model-registration" readModelCount True (map readModelSample readModelRows),
+            StoredDataFinding "shared-workflow-journal-stream-active" activeShared True (map sharedSample activeSharedRows),
+            StoredDataFinding "shared-workflow-journal-stream-terminal" terminalShared False (map sharedSample terminalSharedRows)
           ]
       }
   where
@@ -122,6 +127,16 @@ runStoredDataPreflight requested = do
       UUID.toText awakeable <> " owned by " <> name <> " " <> wid
     readModelSample (name, version, status) =
       name <> " version " <> Text.pack (show version) <> " (" <> status <> ")"
+    sharedSample (streamKey, members, active, identities) =
+      "wf:"
+        <> streamKey
+        <> ": "
+        <> Text.intercalate ", " identities
+        <> " ("
+        <> Text.pack (show active)
+        <> " of "
+        <> Text.pack (show members)
+        <> " active)"
 
 -- ---------------------------------------------------------------------------
 -- 1. Workflow identities 0.28 parks
@@ -255,6 +270,54 @@ readModelsSampleStmt =
     ("SELECT name, version, status " <> readModelsWhere <> " ORDER BY name LIMIT $1")
     (E.param (E.nonNullable E.int4))
     (D.rowList ((,,) <$> text <*> D.column (D.nonNullable D.int8) <*> text))
+
+-- ---------------------------------------------------------------------------
+-- 6. Journal streams shared by more than one workflow identity (plan 365)
+-- ---------------------------------------------------------------------------
+
+-- Each identity of such a group has replayed the others' steps. Migration 0035
+-- stops the active members; cancel them on 0.27.0.0 with @keiro-ops wf cancel@
+-- first, or accept the stop. One sequential scan and one aggregate over
+-- @keiro_workflows@; no column added by 0035 is read.
+sharedStreamGroups :: Text
+sharedStreamGroups =
+  """
+  SELECT workflow_name || '-' || workflow_id AS stream_key,
+         count(*) AS members,
+         count(*) FILTER (WHERE status IN ('running', 'suspended')) AS active_members,
+         array_agg(workflow_name || ' / ' || workflow_id ORDER BY workflow_name, workflow_id) AS identities
+  FROM keiro.keiro_workflows
+  GROUP BY 1 HAVING count(*) > 1
+  """
+
+sharedStreamCountsStmt :: Statement () (Int64, Int64)
+sharedStreamCountsStmt =
+  preparable
+    ( "SELECT count(*) FILTER (WHERE active_members > 0), count(*) FILTER (WHERE active_members = 0) FROM ("
+        <> sharedStreamGroups
+        <> ") AS shared_groups"
+    )
+    E.noParams
+    (D.singleRow ((,) <$> D.column (D.nonNullable D.int8) <*> D.column (D.nonNullable D.int8)))
+
+sharedStreamSampleStmt :: Bool -> Statement Int32 [(Text, Int64, Int64, [Text])]
+sharedStreamSampleStmt active =
+  preparable
+    ( "SELECT stream_key, members, active_members, identities FROM ("
+        <> sharedStreamGroups
+        <> ") AS shared_groups WHERE "
+        <> (if active then "active_members > 0" else "active_members = 0")
+        <> " ORDER BY stream_key LIMIT $1"
+    )
+    (E.param (E.nonNullable E.int4))
+    ( D.rowList
+        ( (,,,)
+            <$> text
+            <*> D.column (D.nonNullable D.int8)
+            <*> D.column (D.nonNullable D.int8)
+            <*> D.column (D.nonNullable (D.listArray (D.nonNullable D.text)))
+        )
+    )
 
 -- ---------------------------------------------------------------------------
 

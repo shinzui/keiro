@@ -337,7 +337,8 @@ instanceToJson row =
       "lease_expires_at" .= row.leaseExpiresAt,
       "created_at" .= row.createdAt,
       "updated_at" .= row.updatedAt,
-      "completed_at" .= row.completedAt
+      "completed_at" .= row.completedAt,
+      "stream_share" .= row.streamShare
     ]
 
 childToJson :: Child.ChildRow -> Value

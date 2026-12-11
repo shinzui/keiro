@@ -77,8 +77,13 @@ goes.
   representative rule (a duplicate never deletes the stream; the representative goes last). Completed 2026-12-11. The M1
   collection case passes, no longer pending; `keiro-test` 858 examples with none pending,
   `keiro-ops-test` 79, `keiro-ops-http-test` 72.
-- [ ] M4. `keiro-ops preflight stored-data` reports shared streams on a 0.27 schema and a
-  0.28 schema, and `wf show` prints the reason.
+- [x] M4. `keiro-ops preflight stored-data` reports shared streams on a 0.27 schema and a
+  0.28 schema, and `wf show` prints the reason. Completed 2026-12-11. Category 6 is two
+  categories, `shared-workflow-journal-stream-active` (blocking) and
+  `shared-workflow-journal-stream-terminal` (informational), following plan 361's
+  active/terminal split for parked identities, because a finding's blocking flag is fixed
+  per category. `keiro-test` 859, `keiro-ops-test` 80, `keiro-ops-http-test` 72 pass;
+  `preflight --help` still lists one command.
 - [ ] M5. Performance evidence recorded in Outcomes: insert and update buffer counts, index
   size, six alternating pairs of the appending `workflow` cells, the statement inventory,
   and migration duration on a seeded table.
@@ -123,6 +128,13 @@ Found while implementing, 2026-12-11.
   `WorkflowSharesJournalStream`, decided from the `lookupInstance` row that
   `resurrectFailedWorkflow` already reads. The `keiro-ops wf resurrect` preview reports
   the same code before `--force`. Both are public types and go in the changelog.
+- "A database migrated only to `0033`" is tested by dropping `stream_share` (and with it
+  both indexes of `0035`) from a fresh database's `keiro_workflows`, because the test
+  support creates databases at the current migration; `0034` touches only the outbox, so
+  the table is then as `0033` left it.
+- `Inspection.instanceToJson` gains `stream_share`, the one additive field on the
+  instance view, so `wf show --json`, `wf list --json`, the header view and the HTTP
+  workflow view all carry it.
 - The `keiro-ops` header image (`lookupInstanceConditionalStmt`) gains `stream_share`,
   so a cached header image from before the upgrade differs from the new one once and is
   re-sent; nothing else in the image changes.
