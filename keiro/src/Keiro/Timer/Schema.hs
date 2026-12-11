@@ -73,6 +73,7 @@ module Keiro.Timer.Schema
     cancelTimerTx,
     cancelTimer,
     deadLetterTimer,
+    recordTimerFireError,
   )
 where
 
@@ -688,6 +689,14 @@ deadLetterTimer timerId reason =
   runTransaction $
     Tx.statement (timerIdToUuid timerId, reason) deadLetterTimerStmt
 
+-- | Record why a fire action threw on a timer that is still @Firing@. The row
+-- keeps its status, so the usual requeue (and a configured attempt ceiling)
+-- still applies; only @last_error@ changes. Returns 'True' when a row changed.
+recordTimerFireError :: (Store :> es) => TimerId -> Text -> Eff es Bool
+recordTimerFireError timerId reason =
+  runTransaction $
+    Tx.statement (timerIdToUuid timerId, reason) recordTimerFireErrorStmt
+
 scheduleTimerStmt :: Statement (UUID, Text, Text, UTCTime, Value, Text, Maybe Text, Maybe Text) ()
 scheduleTimerStmt =
   preparable
@@ -928,6 +937,22 @@ cancelTimerStmt =
       AND resume_claim_token IS NULL
     """
     (E.param (E.nonNullable E.uuid))
+    ((> 0) <$> D.rowsAffected)
+
+recordTimerFireErrorStmt :: Statement (UUID, Text) Bool
+recordTimerFireErrorStmt =
+  preparable
+    """
+    UPDATE keiro.keiro_timers
+    SET last_error = $2,
+        updated_at = now()
+    WHERE timer_id = $1
+      AND status = 'firing'
+    """
+    ( contrazip2
+        (E.param (E.nonNullable E.uuid))
+        (E.param (E.nonNullable E.text))
+    )
     ((> 0) <$> D.rowsAffected)
 
 deadLetterTimerStmt :: Statement (UUID, Text) Bool

@@ -99,12 +99,14 @@ import Data.Text qualified as Text
 import Data.Time.Clock (NominalDiffTime, diffUTCTime)
 import Data.UUID qualified as UUID
 import Effectful (Eff, IOE, (:>))
+import Effectful.Exception (catchSync, displayException)
 import Keiro.Prelude
 import Keiro.Telemetry
   ( KeiroMetrics,
     Tracer,
     recordTimerAttempts,
     recordTimerBacklog,
+    recordTimerFireErrors,
     recordTimerFireLag,
     recordTimerRequeued,
     recordTimerStuck,
@@ -115,7 +117,7 @@ import Keiro.Timer.Schema
 import Keiro.Timer.Types
 import Kiroku.Store.Effect (Store)
 import Kiroku.Store.Types (EventId)
-import OpenTelemetry.Trace.Core (addAttribute)
+import OpenTelemetry.Trace.Core (SpanStatus (..), addAttribute, setStatus)
 
 -- | Options controlling 'runTimerWorkerWith'.
 data TimerWorkerOptions = TimerWorkerOptions
@@ -172,6 +174,12 @@ mkTimerWorkerOptions opts =
 -- UPDATE), or 'Nothing' when nothing is due. A @fire@ that returns 'Nothing'
 -- leaves the timer @Firing@ until it becomes stale and is requeued on a later
 -- worker pass.
+--
+-- A @fire@ that throws a synchronous exception is treated the same way, and the
+-- exception text is recorded in the row's @last_error@ and counted in
+-- @keiro.timer.fire.errors@ (and set as the fire span's error status when
+-- tracing). The worker returns the claimed row instead of rethrowing, so a
+-- drain goes on to the timers behind it. Asynchronous exceptions propagate.
 --
 -- A timer may fire more than once if a worker crashes after the external action
 -- but before 'markTimerFired', or if @fire@ takes longer than 'requeueStuckAfter'.
@@ -244,18 +252,27 @@ claimAndFireOne metrics options now fire = do
                   ("timer exceeded attempt ceiling of " <> Text.pack (show attemptCeiling))
               pure (Just timer)
         _ -> case options ^. #tracer of
-          Nothing -> fireAndMark timer
+          Nothing -> fireAndMark Nothing timer
           Just tracer ->
             withTimerFireSpan (Just tracer) (timer ^. #processManagerName) (case timer ^. #timerId of TimerId uuid -> UUID.toText uuid) (timer ^. #traceContext) $ \mSpan -> do
               for_ mSpan $ \sp -> do
                 let !lag = realToFrac (now `diffUTCTime` (timer ^. #fireAt)) * 1000 :: Double
                 addAttribute sp "keiro.timer.fire_lag" lag
-              fireAndMark timer
+              fireAndMark mSpan timer
   where
-    -- Keep the original fire/mark path when tracing is disabled.
-    fireAndMark timer = do
-      fired <- fire timer
-      for_ fired (\eventId -> void (markTimerFired (timer ^. #timerId) eventId))
+    -- A fire action that throws is recorded on its still-firing row and does
+    -- not stop the pass: the row is requeued as before, and the timers behind
+    -- it in a drain still fire. Asynchronous exceptions are not caught.
+    fireAndMark mSpan timer = do
+      attempt <- (Right <$> fire timer) `catchSync` (pure . Left)
+      case attempt of
+        Right fired ->
+          for_ fired (\eventId -> void (markTimerFired (timer ^. #timerId) eventId))
+        Left failure -> do
+          let message = Text.pack (displayException failure)
+          for_ mSpan (\sp -> setStatus sp (Error message))
+          void (recordTimerFireError (timer ^. #timerId) message)
+          recordTimerFireErrors metrics 1
       pure (Just timer)
 
 -- | Claim and fire up to @limit@ timers due at @now@ in one pass, returning how

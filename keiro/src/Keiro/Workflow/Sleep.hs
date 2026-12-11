@@ -115,6 +115,7 @@ import Keiro.Timer
     TimerWorkerOptions (..),
     cancelTimer,
     captureTimerTraceContext,
+    deadLetterTimer,
     defaultTimerWorkerOptions,
     drainDueTimersWith,
     runTimerWorkerWith,
@@ -140,7 +141,7 @@ import Keiro.Workflow
     unWorkflowId,
     unWorkflowName,
   )
-import Keiro.Workflow.Identity (mkWorkflowIdentity)
+import Keiro.Workflow.Identity (renderStoredIdentityProblem, storedIdentityProblem, storedWorkflowCoordinates)
 import Keiro.Workflow.Instance qualified as Instance
 import Keiro.Workflow.Journal (journalTraceMetadata, prepareJournalAppendWithMetadata)
 import Kiroku.Store.Effect (Store)
@@ -167,6 +168,13 @@ sleepTimerPayload gen fullStep =
       "step" Aeson..= fullStep,
       "gen" Aeson..= gen
     ]
+
+-- | Whether a timer payload carries the workflow-sleep discriminator. Decoding
+-- its fields is 'parseSleepPayload''s job.
+isWorkflowSleepPayload :: Value -> Bool
+isWorkflowSleepPayload = \case
+  Object fields -> KeyMap.lookup "kind" fields == Just (String workflowSleepKind)
+  _ -> False
 
 -- | Recognise a workflow-sleep timer and read its journal step and generation.
 -- Other timer kinds return @Right Nothing@ for dispatch to their own handler.
@@ -291,14 +299,19 @@ sleep delta = do
 -- ---------------------------------------------------------------------------
 
 -- | The fire action for workflow-sleep timers. For a 'TimerRow' whose payload
--- is a workflow-sleep discriminator, reconstruct the workflow identity from the
--- row's @processManagerName@ (= workflow name) and @correlationId@ (= workflow
--- id), resolve the generation that armed the timer, append a @StepRecorded@
+-- is a workflow-sleep discriminator, read the owning workflow from the row's
+-- @processManagerName@ (= workflow name) and @correlationId@ (= workflow id),
+-- resolve the generation that armed the timer, append a @StepRecorded@
 -- completion (@result = null@) to that generation's journal, and return the
--- deterministic 'EventId' so the worker marks the timer @Fired@. Returns
--- 'Nothing' for a row whose payload is __not__ a workflow sleep, or for a sleep
--- owned by a terminal workflow (whose timer is cancelled), so a mixed worker can
--- delegate that row to its process-manager fire action.
+-- deterministic 'EventId' so the worker marks the timer @Fired@.
+--
+-- 'Nothing' means the row needs no @Fired@ mark: either its payload is not a
+-- workflow sleep, or this action already settled it. A sleep owned by a
+-- terminal workflow is cancelled. A sleep whose owner's stored identity is
+-- parked, or whose payload a release before 0.28 wrote without @gen@, is
+-- dead-lettered with the reason in @last_error@. Use 'workflowSleepOrPmFire'
+-- (through 'runWorkflowTimerWorker' or 'drainWorkflowSleepTimers') to
+-- delegate only non-sleep rows to a process-manager fire action.
 --
 -- Idempotent: 'prepareJournalAppend' pre-checks the generation-scoped step and
 -- the event id is deterministic, so at-least-once timer firing yields
@@ -310,62 +323,84 @@ workflowSleepFireAction = workflowSleepFireActionTraced Nothing
 -- | Explicitly trace the wake append using the timer fire span.
 workflowSleepFireActionTraced :: (Store :> es, IOE :> es) => Maybe Tracer -> TimerRow -> Eff es (Maybe EventId)
 workflowSleepFireActionTraced tracer row =
-  case parseSleepPayload (row ^. #payload) of
-    Left problem -> throwIO (WorkflowStepDecodeError "workflow-sleep timer payload" problem)
-    Right Nothing -> pure Nothing
-    Right (Just (full, targetGen)) -> do
-      (name, wid) <-
-        either
-          (throwIO . WorkflowStepDecodeError "workflow-sleep timer owner" . Text.pack . show)
-          pure
-          (mkWorkflowIdentity (row ^. #processManagerName) (row ^. #correlationId))
+  sleepFire tracer row <&> \case
+    NotASleep -> Nothing
+    SleepSettled fired -> fired
+
+-- | What the sleep fire action did with one claimed row.
+data SleepFire
+  = -- | Not a workflow sleep: another fire action owns the row.
+    NotASleep
+  | -- | A workflow sleep this action settled: fired (with the journal event to
+    -- mark it by), or already cancelled or dead-lettered (with 'Nothing').
+    SleepSettled !(Maybe EventId)
+
+-- The owner is checked before the payload is decoded, so a malformed or
+-- retired sleep of a terminal workflow is cancelled like any other, and only a
+-- live owner's sleep is dead-lettered.
+sleepFire :: (Store :> es, IOE :> es) => Maybe Tracer -> TimerRow -> Eff es SleepFire
+sleepFire tracer row
+  | not (isWorkflowSleepPayload (row ^. #payload)) = pure NotASleep
+  | otherwise = do
+      let nameText = row ^. #processManagerName
+          widText = row ^. #correlationId
+          (name, wid) = storedWorkflowCoordinates nameText widText
+          deadLetter reason = SleepSettled Nothing <$ deadLetterTimer (row ^. #timerId) reason
       Instance.lookupInstance name wid >>= \case
         Just instanceRow
           | instanceRow ^. #status
-              `elem` [Instance.WfCompleted, Instance.WfCancelled, Instance.WfFailed] -> do
-              void (cancelTimer (row ^. #timerId))
-              pure Nothing
-        _ -> do
-          now <- liftIO getCurrentTime
-          metadata <- journalTraceMetadata tracer
-          appendTx <-
-            prepareJournalAppendWithMetadata
-              metadata
-              name
-              wid
-              targetGen
-              (StepRecorded {stepName = full, result = Null, recordedAt = now})
-          -- Only a *fresh* append is a successful fire, and only a successful
-          -- fire clears the wake hint. A re-fire (the first fire committed its
-          -- append but the worker crashed before marking the timer fired) sees
-          -- JournalAlreadyPresent; by then the workflow may have armed a
-          -- \*different* sleep whose insert wrote the current hint, and only a
-          -- first arm ever writes it, so clearing here would erase a live hint
-          -- that nothing rewrites — hot-polling the workflow until the newer
-          -- timer fires.
-          outcome <-
-            runTransaction $ do
-              outcome <- appendTx
-              case outcome of
-                JournalAppended {} -> clearWorkflowWakeAfterTx name wid
-                _ -> pure ()
-              pure outcome
-          case outcome of
-            JournalAppended {} ->
-              pure (Just (deterministicJournalId name wid targetGen full))
-            JournalAlreadyPresent {} ->
-              pure (Just (deterministicJournalId name wid targetGen full))
-            -- The workflow went terminal between the instance lookup above and
-            -- this transaction, so the sleep completion was declined. The timer
-            -- is still this action's to settle: returning the id marks it fired
-            -- rather than leaving it to be requeued forever against a workflow
-            -- that will never accept it.
-            JournalRefusedTerminal {} ->
-              pure (Just (deterministicJournalId name wid targetGen full))
-            JournalRefusedParked {} ->
-              pure (Just (deterministicJournalId name wid targetGen full))
-            JournalAppendConflict err ->
-              throwIO (WorkflowJournalAppendError (Text.pack (show err)))
+              `elem` [Instance.WfCompleted, Instance.WfCancelled, Instance.WfFailed] ->
+              SleepSettled Nothing <$ cancelTimer (row ^. #timerId)
+        _ -> case storedIdentityProblem nameText widText of
+          Just problem -> deadLetter (renderStoredIdentityProblem problem)
+          Nothing -> case parseSleepPayload (row ^. #payload) of
+            Left problem -> deadLetter problem
+            -- Unreachable: the kind was checked above.
+            Right Nothing -> pure NotASleep
+            Right (Just (full, targetGen)) -> SleepSettled <$> fireSleep tracer name wid full targetGen
+
+fireSleep :: (Store :> es, IOE :> es) => Maybe Tracer -> WorkflowName -> WorkflowId -> Text -> Int -> Eff es (Maybe EventId)
+fireSleep tracer name wid full targetGen = do
+  now <- liftIO getCurrentTime
+  metadata <- journalTraceMetadata tracer
+  appendTx <-
+    prepareJournalAppendWithMetadata
+      metadata
+      name
+      wid
+      targetGen
+      (StepRecorded {stepName = full, result = Null, recordedAt = now})
+  -- Only a *fresh* append is a successful fire, and only a successful
+  -- fire clears the wake hint. A re-fire (the first fire committed its
+  -- append but the worker crashed before marking the timer fired) sees
+  -- JournalAlreadyPresent; by then the workflow may have armed a
+  -- \*different* sleep whose insert wrote the current hint, and only a
+  -- first arm ever writes it, so clearing here would erase a live hint
+  -- that nothing rewrites — hot-polling the workflow until the newer
+  -- timer fires.
+  outcome <-
+    runTransaction $ do
+      outcome <- appendTx
+      case outcome of
+        JournalAppended {} -> clearWorkflowWakeAfterTx name wid
+        _ -> pure ()
+      pure outcome
+  case outcome of
+    JournalAppended {} ->
+      pure (Just (deterministicJournalId name wid targetGen full))
+    JournalAlreadyPresent {} ->
+      pure (Just (deterministicJournalId name wid targetGen full))
+    -- The workflow went terminal between the instance lookup above and
+    -- this transaction, so the sleep completion was declined. The timer
+    -- is still this action's to settle: returning the id marks it fired
+    -- rather than leaving it to be requeued forever against a workflow
+    -- that will never accept it.
+    JournalRefusedTerminal {} ->
+      pure (Just (deterministicJournalId name wid targetGen full))
+    JournalRefusedParked {} ->
+      pure (Just (deterministicJournalId name wid targetGen full))
+    JournalAppendConflict err ->
+      throwIO (WorkflowJournalAppendError (Text.pack (show err)))
 
 -- | A timer worker pass that handles __both__ workflow-sleep timers and
 -- ordinary process-manager timers. For each claimed timer: if its payload is a
@@ -423,8 +458,7 @@ workflowSleepOrPmFire ::
   (TimerRow -> Eff es (Maybe EventId)) ->
   TimerRow ->
   Eff es (Maybe EventId)
-workflowSleepOrPmFire tracer pmFire row = do
-  handled <- workflowSleepFireActionTraced tracer row
-  case handled of
-    Just eid -> pure (Just eid)
-    Nothing -> pmFire row
+workflowSleepOrPmFire tracer pmFire row =
+  sleepFire tracer row >>= \case
+    SleepSettled fired -> pure fired
+    NotASleep -> pmFire row

@@ -13415,7 +13415,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       sleepStepName (StepName "cool") `shouldBe` "sleep:cool"
 
     around (withFreshStore fixture) $ do
-      it "refuses a retired workflow sleep payload without journaling or routing to the process worker" $ \storeHandle -> do
+      it "dead-letters a retired workflow sleep payload without journaling or routing to the process worker" $ \storeHandle -> do
         let name = requireWorkflowName "sleepdemo"
             wid = requireWorkflowId "retired"
             stepKey = "sleep:cool"
@@ -13432,12 +13432,15 @@ main = withMigratedSuite $ \fixture -> hspec $ do
                 }
         Right () <- Store.runStoreIO storeHandle $ Store.runTransaction (scheduleTimerTx request)
         fallbackCalled <- newIORef False
-        Store.runStoreIO
-          storeHandle
-          (runWorkflowTimerWorker Nothing now (\_ -> liftIO (writeIORef fallbackCalled True) *> pure Nothing))
-          `shouldThrow` \case
-            WorkflowStepDecodeError _ problem -> "gen" `Text.isInfixOf` problem
-            _ -> False
+        -- Plan 361 M2: a retired sleep is settled (dead, with the parser's
+        -- reason) instead of thrown, so the timers behind it still fire.
+        Right (Just _) <-
+          Store.runStoreIO
+            storeHandle
+            (runWorkflowTimerWorker Nothing now (\_ -> liftIO (writeIORef fallbackCalled True) *> pure Nothing))
+        Right (Just inspected) <- Store.runStoreIO storeHandle (lookupTimerInspection timerId)
+        inspected ^. #timer . #status `shouldBe` Dead
+        inspected ^. #lastError `shouldSatisfy` maybe False ("gen" `Text.isInfixOf`)
         readIORef fallbackCalled `shouldReturn` False
         Store.runStoreIO storeHandle (stepExists name wid 0 stepKey) `shouldReturn` Right False
 

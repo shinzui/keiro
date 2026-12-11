@@ -36,6 +36,7 @@ import Keiro.Workflow.Awakeable (AwakeableId (..), cancelAwakeable, signalAwakea
 import Keiro.Workflow.Child (childCompletionHook)
 import Keiro.Workflow.Gc (WorkflowGcPolicy (..), WorkflowGcSummary (..), gcWorkflowsOnce)
 import Keiro.Workflow.Resume
+import Keiro.Workflow.Sleep (drainWorkflowSleepTimers)
 import Keiro.Workflow.Types qualified as Identity
 import Kiroku.Store.Connection (KirokuStore)
 import Kiroku.Store.Effect (Store, runStoreIO)
@@ -187,6 +188,68 @@ spec fixture = describe "retired stored data" do
           status `shouldBe` "suspended"
           lastError `shouldBe` Just "parked: workflow id contains ':'"
 
+    describe "timers" do
+      it "dead-letters a sleep without gen for a running workflow and fires the sleep behind it" $ \store -> do
+        sql
+          store
+          """
+          INSERT INTO keiro.keiro_workflows (workflow_id, workflow_name, status) VALUES ('w1', 'orders', 'running'), ('w2', 'orders', 'running');
+          INSERT INTO keiro.keiro_timers (timer_id, process_manager_name, correlation_id, fire_at, payload) VALUES
+            ('00000000-0000-4000-8000-000000000101', 'orders', 'w1', now() - interval '2 minutes', '{"kind": "keiro.workflow.sleep", "step": "sleep:a"}'),
+            ('00000000-0000-4000-8000-000000000102', 'orders', 'w2', now() - interval '1 minute', '{"kind": "keiro.workflow.sleep", "step": "sleep:a", "gen": 0}')
+          """
+        now <- getCurrentTime
+        expectStore store (drainWorkflowSleepTimers Nothing now 10 (\_ -> pure Nothing)) `shouldReturn` 2
+        timerState store 101 >>= \(status, lastError) -> do
+          status `shouldBe` "dead"
+          lastError `shouldSatisfy` maybe False ("missing gen" `Text.isInfixOf`)
+        fst <$> timerState store 102 `shouldReturn` "fired"
+
+      it "cancels a sleep without gen whose workflow is completed" $ \store -> do
+        sql
+          store
+          """
+          INSERT INTO keiro.keiro_workflows (workflow_id, workflow_name, status, completed_at) VALUES ('w1', 'orders', 'completed', now());
+          INSERT INTO keiro.keiro_timers (timer_id, process_manager_name, correlation_id, fire_at, payload) VALUES
+            ('00000000-0000-4000-8000-000000000101', 'orders', 'w1', now() - interval '1 minute', '{"kind": "keiro.workflow.sleep", "step": "sleep:a"}')
+          """
+        now <- getCurrentTime
+        expectStore store (drainWorkflowSleepTimers Nothing now 10 (\_ -> pure Nothing)) `shouldReturn` 1
+        fst <$> timerState store 101 `shouldReturn` "cancelled"
+
+      it "dead-letters a sleep whose owner is parked without calling the fallback" $ \store -> do
+        sql
+          store
+          """
+          INSERT INTO keiro.keiro_workflows (workflow_id, workflow_name, status) VALUES ('tenant:42', 'orders', 'running');
+          INSERT INTO keiro.keiro_timers (timer_id, process_manager_name, correlation_id, fire_at, payload) VALUES
+            ('00000000-0000-4000-8000-000000000101', 'orders', 'tenant:42', now() - interval '1 minute', '{"kind": "keiro.workflow.sleep", "step": "sleep:a", "gen": 0}')
+          """
+        fallbackCalls <- newIORef (0 :: Int)
+        now <- getCurrentTime
+        expectStore store (drainWorkflowSleepTimers Nothing now 10 (\_ -> Nothing <$ liftIO (modifyIORef' fallbackCalls (+ 1)))) `shouldReturn` 1
+        timerState store 101 >>= \(status, lastError) -> do
+          status `shouldBe` "dead"
+          lastError `shouldBe` Just "parked: workflow id contains ':'"
+        readIORef fallbackCalls `shouldReturn` 0
+        count store "SELECT count(*) FROM kiroku.streams WHERE stream_name LIKE 'wf:%'" `shouldReturn` 0
+
+      it "records a throwing fire action on its row and fires the timer behind it" $ \store -> do
+        sql
+          store
+          """
+          INSERT INTO keiro.keiro_workflows (workflow_id, workflow_name, status) VALUES ('w2', 'orders', 'running');
+          INSERT INTO keiro.keiro_timers (timer_id, process_manager_name, correlation_id, fire_at, payload) VALUES
+            ('00000000-0000-4000-8000-000000000101', 'billing', 'invoice-1', now() - interval '2 minutes', '{"kind": "billing.reminder"}'),
+            ('00000000-0000-4000-8000-000000000102', 'orders', 'w2', now() - interval '1 minute', '{"kind": "keiro.workflow.sleep", "step": "sleep:a", "gen": 0}')
+          """
+        now <- getCurrentTime
+        expectStore store (drainWorkflowSleepTimers Nothing now 10 (\_ -> liftIO (ioError (userError "billing is down")))) `shouldReturn` 2
+        timerState store 101 >>= \(status, lastError) -> do
+          status `shouldBe` "firing"
+          lastError `shouldSatisfy` maybe False ("billing is down" `Text.isInfixOf`)
+        fst <$> timerState store 102 `shouldReturn` "fired"
+
 notParked :: [(Text, Text)]
 notParked = [("orders", "42"), ("order-fulfillment v2", "x"), ("orders", "inv#A12"), ("orders", "x#0a")]
 
@@ -213,6 +276,20 @@ requireName = either (error . show) id . Identity.mkWorkflowName
 
 requireId :: Text -> Identity.WorkflowId
 requireId = either (error . show) id . Identity.mkWorkflowId
+
+timerState :: KirokuStore -> Int -> IO (Text, Maybe Text)
+timerState store n =
+  expectStore store . runTransaction $
+    Tx.statement ("00000000-0000-4000-8000-000000000" <> Text.pack (show n), "") $
+      preparable
+        "SELECT status, last_error FROM keiro.keiro_timers WHERE timer_id = $1::uuid AND $2 = ''"
+        textPair
+        ( Decoders.singleRow
+            ( (,)
+                <$> Decoders.column (Decoders.nonNullable Decoders.text)
+                <*> Decoders.column (Decoders.nullable Decoders.text)
+            )
+        )
 
 rowState :: KirokuStore -> Text -> Text -> IO (Text, Maybe Text)
 rowState store name wid =

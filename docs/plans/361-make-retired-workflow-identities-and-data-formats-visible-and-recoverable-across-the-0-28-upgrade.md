@@ -75,9 +75,11 @@ their identities unambiguously keep running exactly as they did on 0.27.0.0.
   their own rows instead of throwing (`keiro/test/RetiredStoredDataSpec.hs` identity cases
   pass). Completed 2026-12-11. The parked-child cancel case moved to M3
   (see Surprises); the sleep-timer decode in `Sleep.hs` is M2's.
-- [ ] M2. A timer whose fire action fails is recorded and does not stop the batch; a
+- [x] M2. A timer whose fire action fails is recorded and does not stop the batch; a
   retired or parked sleep timer is dead-lettered with its reason and a terminal owner is
-  checked first (timer cases in the same spec pass).
+  checked first (timer cases in the same spec pass). Completed 2026-12-11. The existing
+  `keiro/test/Main.hs` example that expected a retired sleep payload to throw
+  `WorkflowStepDecodeError` now expects the row `Dead` with the reason in `last_error`.
 - [ ] M3. `keiro-ops preflight stored-data` reports every category on a 0.27 or 0.28
   schema, and `keiro-ops wf show|cancel` work for any stored identity
   (`keiro-ops:keiro-ops-test` passes).
@@ -205,6 +207,15 @@ Found while implementing M1 (2026-12-11):
   language 6 source meaning is independent of declaration order and formatting). M5 takes
   the next free id from `okf id next` and updates the references in this plan and in
   plan 365.
+- Before M2 a sleep owned by a terminal workflow returned 'Nothing' from the sleep fire
+  action, and `workflowSleepOrPmFire` then handed the already-cancelled row to the
+  process-manager fallback, which could fire a workflow sleep as if it were a manager
+  timer. The internal `SleepFire` result (`NotASleep | SleepSettled`) closes that: only a
+  row without the sleep kind reaches the fallback.
+- Catching inside `withTimerFireSpan` would hide a fire failure from the span, because
+  `inSpan'` marks an error only when an exception escapes its body. The worker sets the
+  span status to `Error` with the exception text itself, as `Keiro.Outbox` and
+  `Keiro.Command` already do.
 
 
 ## Decision Log
