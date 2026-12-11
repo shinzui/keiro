@@ -61,7 +61,7 @@ import Data.ByteString qualified as ByteString
 import Data.ByteString.Lazy qualified as LazyByteString
 import Data.Functor.Compose (Compose (..))
 import Data.Functor.Contravariant ((>$<))
-import Data.Int (Int32)
+import Data.Int (Int16, Int32)
 import Data.List (nub)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict qualified as Map
@@ -151,7 +151,12 @@ data WorkflowInstanceRow = WorkflowInstanceRow
     leaseExpiresAt :: !(Maybe UTCTime),
     createdAt :: !UTCTime,
     updatedAt :: !UTCTime,
-    completedAt :: !(Maybe UTCTime)
+    completedAt :: !(Maybe UTCTime),
+    -- | Membership of a journal stream that more than one identity held before
+    -- migration @0035@: 0 not shared, 1 the group's representative, 2 a
+    -- duplicate. A row with a non-zero value is never discovered, claimed or
+    -- resurrected, and collection keeps the stream until the last member goes.
+    streamShare :: !Int16
   }
   deriving stock (Generic, Eq, Show)
 
@@ -184,6 +189,10 @@ data ResurrectOutcome
   = WorkflowResurrected
   | WorkflowNotFailed
   | WorkflowNotFound
+  | -- | The failed row shares its journal stream with another identity
+    -- (@stream_share > 0@, migration @0035@); running it would replay the
+    -- other identity's steps.
+    WorkflowSharesJournalStream
   deriving stock (Generic, Eq, Show)
 
 -- | Honest result of an operator cancellation request.
@@ -712,6 +721,7 @@ resurrectFailedWorkflow name@(WorkflowName nameText) wid@(WorkflowId widText) =
     Nothing -> pure WorkflowNotFound
     Just row
       | row ^. #status /= WfFailed -> pure WorkflowNotFailed
+      | row ^. #streamShare /= 0 -> pure WorkflowSharesJournalStream
       | otherwise -> do
           gen <- currentGeneration name wid
           revived <-
@@ -732,7 +742,7 @@ lookupInstanceStmt =
     """
     SELECT workflow_id, workflow_name, generation, status, attempts,
            last_error, next_attempt_at, wake_after, leased_by, lease_expires_at,
-           created_at, updated_at, completed_at
+           created_at, updated_at, completed_at, stream_share
     FROM keiro.keiro_workflows
     WHERE workflow_id = $1 AND workflow_name = $2
     """
@@ -766,7 +776,8 @@ lookupInstanceConditionalStmt =
                extract(epoch FROM (updated_at AT TIME ZONE 'UTC')::time)) ELSE to_jsonb(updated_at::text) END AS updated_at,
              CASE WHEN completed_at IS NOT NULL THEN CASE WHEN isfinite(completed_at) THEN jsonb_build_array(
                (completed_at AT TIME ZONE 'UTC')::date - DATE '2000-01-01',
-               extract(epoch FROM (completed_at AT TIME ZONE 'UTC')::time)) ELSE to_jsonb(completed_at::text) END END AS completed_at
+               extract(epoch FROM (completed_at AT TIME ZONE 'UTC')::time)) ELSE to_jsonb(completed_at::text) END END AS completed_at,
+             stream_share
       FROM keiro.keiro_workflows
       WHERE workflow_id = ($1::jsonb ->> 'workflow_id')
         AND workflow_name = ($1::jsonb ->> 'workflow_name')
@@ -815,6 +826,7 @@ lookupInstanceConditionalStmt =
         <*> (row .: "created_at" >>= timestampImage)
         <*> (row .: "updated_at" >>= timestampImage)
         <*> (row .: "completed_at" >>= traverse timestampImage)
+        <*> row .: "stream_share"
     -- Separate days from seconds so epoch division cannot round a distant
     -- timestamp's microseconds. BC dates also avoid textual JSON date parsing.
     -- Match the existing binary decoder's Int64 microsecond interpretation
@@ -837,7 +849,7 @@ listWorkflowInstancesStmt =
     """
     SELECT workflow_id, workflow_name, generation, status, attempts,
            last_error, next_attempt_at, wake_after, leased_by, lease_expires_at,
-           created_at, updated_at, completed_at
+           created_at, updated_at, completed_at, stream_share
     FROM keiro.keiro_workflows
     WHERE ($1::text[] IS NULL OR status = ANY($1))
       AND ($2::text IS NULL OR workflow_name = $2)
@@ -886,6 +898,7 @@ claimInstanceStmt =
       AND status IN ('running', 'suspended')
       AND (lease_expires_at IS NULL OR lease_expires_at < $4)
       AND (next_attempt_at IS NULL OR next_attempt_at <= $4)
+      AND stream_share = 0
     RETURNING TRUE
     """
     ( contrazip5
@@ -1038,6 +1051,7 @@ reviveFailedInstanceStmt =
     WHERE workflow_id = $1
       AND workflow_name = $2
       AND status = 'failed'
+      AND stream_share = 0
     """
     ( contrazip2
         (E.param (E.nonNullable E.text))
@@ -1066,6 +1080,7 @@ instanceFields required optional =
     <*> required D.timestamptz
     <*> required D.timestamptz
     <*> optional D.timestamptz
+    <*> required D.int2
 
 -- | Inspection-only parameterized statement shapes. Absent filters are omitted
 -- from SQL rather than hidden behind nullable ORs that defeat generic plans.
@@ -1112,7 +1127,7 @@ inspectionInstanceStatement query position count = preparable sql params decoder
         ]
     (next, predicates, filterParams) = foldl' (\(index, clauses, encoders) (render, width, encoder) -> (index + width, clauses <> [render index], encoders <> encoder)) (1, [], mempty) filters
     order = case query.ordering of ByKey -> "workflow_id, workflow_name"; ByCreatedDesc -> "created_at DESC, workflow_name DESC, workflow_id DESC"
-    columns = "workflow_id, workflow_name, generation, status, attempts, last_error, next_attempt_at, wake_after, leased_by, lease_expires_at, created_at, updated_at, completed_at"
+    columns = "workflow_id, workflow_name, generation, status, attempts, last_error, next_attempt_at, wake_after, leased_by, lease_expires_at, created_at, updated_at, completed_at, stream_share"
     -- Classification is inspection-only. Reuse existing status/key access;
     -- no generated column or inspection index adds work to ordinary writes.
     sql =

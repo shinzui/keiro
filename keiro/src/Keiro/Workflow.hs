@@ -524,6 +524,13 @@ runWorkflow = runWorkflowWith defaultWorkflowRunOptions
 -- 'Failed'. To /propagate/ a finished child's result to its parent, drive the
 -- child through 'Keiro.Workflow.Child.runChildWorkflow' rather than this function
 -- directly.
+--
+-- A start whose journal stream another workflow identity already holds is
+-- refused with 'WorkflowStreamShared' and writes nothing. A row that migration
+-- @0035@ marked as sharing a stream (@stream_share > 0@) is never discovered,
+-- claimed or resurrected, but a direct call here for such an identity is not
+-- refused: it would replay the other identities' steps. Do not drive a marked
+-- workflow by hand; cancel it instead.
 runWorkflowWith ::
   forall a es.
   (IOE :> es, Store :> es, Error StoreError :> es) =>

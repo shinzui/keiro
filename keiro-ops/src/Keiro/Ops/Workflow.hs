@@ -877,8 +877,10 @@ cancelPreviewDisposition row journalExists = case row of
 
 resurrectPreviewDisposition :: Maybe Instance.WorkflowInstanceRow -> Text
 resurrectPreviewDisposition = \case
-  Just row | row.status == Instance.WfFailed -> "would_resurrect"
-  Just _ -> "not_failed"
+  Just row
+    | row.status /= Instance.WfFailed -> "not_failed"
+    | row.streamShare /= 0 -> "shared_journal_stream"
+    | otherwise -> "would_resurrect"
   Nothing -> "not_found"
 
 leasePreviewDisposition :: Maybe Instance.WorkflowInstanceRow -> Text
@@ -898,6 +900,7 @@ resurrectOutcomeText = \case
   Instance.WorkflowResurrected -> "resurrected"
   Instance.WorkflowNotFailed -> "not_failed"
   Instance.WorkflowNotFound -> "not_found"
+  Instance.WorkflowSharesJournalStream -> "shared_journal_stream"
 
 workflowLabel :: WorkflowRef -> Text
 workflowLabel ref = ref.workflowName <> "/" <> ref.workflowId

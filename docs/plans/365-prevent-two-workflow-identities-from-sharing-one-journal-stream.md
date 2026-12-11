@@ -73,8 +73,10 @@ goes.
   four expected lines and the `NOT NULL` line. `keiro-test` (855 examples, 1 pending: the
   M3 collection case), `keiro-migrations-test` (35), `keiro-ops-test` (78) and
   `keiro-ops-http-test` (72, its wide-key rows still insert) pass.
-- [ ] M3. Marked rows are never resumed or resurrected, and collection follows the
-  representative rule (a duplicate never deletes the stream; the representative goes last).
+- [x] M3. Marked rows are never resumed or resurrected, and collection follows the
+  representative rule (a duplicate never deletes the stream; the representative goes last). Completed 2026-12-11. The M1
+  collection case passes, no longer pending; `keiro-test` 858 examples with none pending,
+  `keiro-ops-test` 79, `keiro-ops-http-test` 72.
 - [ ] M4. `keiro-ops preflight stored-data` reports shared streams on a 0.27 schema and a
   0.28 schema, and `wf show` prints the reason.
 - [ ] M5. Performance evidence recorded in Outcomes: insert and update buffer counts, index
@@ -111,6 +113,19 @@ Found while implementing, 2026-12-11.
   `Types.hs` to the constructor, its Haddock and that instance, the recognizer and the
   wrapper live in a new internal module, `Keiro.Workflow.StreamShare`; `Keiro.Workflow`
   re-exports `workflowStreamSharedFromStoreError`.
+- After M2 the M1 collection case can no longer build its pair through `runWorkflow`,
+  because the index refuses the second identity. M3 seeds the pair the way `0035` marks
+  it (the first identity's run writes the stream; its row becomes the duplicate, 2, and
+  `("order", "fulfillment-x")` is inserted as the representative, 1, because
+  `order` < `order-fulfillment`). That is the state an upgraded database holds.
+- `WorkflowGcCandidate` gained `streamShare`, because `deleteWorkflow` needs the value
+  and the candidate is what the pass hands it; `ResurrectOutcome` gained
+  `WorkflowSharesJournalStream`, decided from the `lookupInstance` row that
+  `resurrectFailedWorkflow` already reads. The `keiro-ops wf resurrect` preview reports
+  the same code before `--force`. Both are public types and go in the changelog.
+- The `keiro-ops` header image (`lookupInstanceConditionalStmt`) gains `stream_share`,
+  so a cached header image from before the upgrade differs from the new one once and is
+  re-sent; nothing else in the image changes.
 - The three-member case shows that a refusal is raised by each later identity's own run:
   `("a-b", "c-x")` and `("a-b-c", "x")` each raise `WorkflowStreamShared` naming
   themselves and `wf:a-b-c-x`, because each had no instance row yet.

@@ -422,8 +422,9 @@ findUnfinishedWorkflowIdsStmt =
     """
     SELECT workflow_id, workflow_name
     FROM keiro.keiro_workflows
-    WHERE status = 'running'
-       OR (status = 'suspended' AND wake_after IS NOT NULL AND wake_after <= $1)
+    WHERE (status = 'running'
+           OR (status = 'suspended' AND wake_after IS NOT NULL AND wake_after <= $1))
+      AND stream_share = 0
     ORDER BY workflow_name, workflow_id
     """
     (E.param (E.nonNullable E.timestamptz))

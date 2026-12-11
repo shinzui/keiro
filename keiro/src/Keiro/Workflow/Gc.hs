@@ -27,7 +27,7 @@ where
 import Contravariant.Extras (contrazip2, contrazip3, contrazip4)
 import Control.Concurrent (threadDelay)
 import Control.Monad (forever)
-import Data.Int (Int32)
+import Data.Int (Int16, Int32)
 import Data.Text qualified as Text
 import Data.Time (NominalDiffTime, addUTCTime)
 import Effectful (Eff, IOE, (:>))
@@ -58,7 +58,10 @@ data WorkflowGcPolicy = WorkflowGcPolicy
 
 data WorkflowGcCandidate = WorkflowGcCandidate
   { workflowId :: !Text,
-    workflowName :: !Text
+    workflowName :: !Text,
+    -- | The row's @stream_share@ (migration @0035@). A duplicate (2) is
+    -- collected without its stream, which its group's representative keeps.
+    streamShare :: !Int16
   }
   deriving stock (Generic, Eq, Show)
 
@@ -87,7 +90,7 @@ gcWorkflowsOnce ::
   Eff es WorkflowGcSummary
 gcWorkflowsOnce now policy = do
   eligible <- listWorkflowGcCandidates now policy
-  outcomes <- traverse (deleteWorkflowIsolated . candidateCoordinates) eligible
+  outcomes <- traverse deleteWorkflowIsolated eligible
   pure WorkflowGcSummary {scanned = length eligible, deleted = length (filter id outcomes)}
 
 -- | Preview the exact candidates one garbage-collection pass would attempt.
@@ -103,13 +106,9 @@ listWorkflowGcCandidates ::
 listWorkflowGcCandidates now policy = do
   let cutoff = addUTCTime (negate (policy ^. #retention)) now
       limit = max 0 (policy ^. #batchSize)
-  map (uncurry WorkflowGcCandidate)
+  map (\(wid, name, share) -> WorkflowGcCandidate wid name share)
     <$> runTransaction
       (Tx.statement (cutoff, fromIntegral limit :: Int32) eligibleWorkflowsStmt)
-
-candidateCoordinates :: WorkflowGcCandidate -> (Text, Text)
-candidateCoordinates candidate =
-  (candidate ^. #workflowId, candidate ^. #workflowName)
 
 -- | 'runWorkflowGcWorkerWith' with a compact stderr logger.
 runWorkflowGcWorker ::
@@ -164,21 +163,26 @@ defaultGcLog msg = hPutStrLn stderr ("keiro workflow gc: " <> Text.unpack msg)
 -- workflow was not (fully) collected; the batch continues either way.
 deleteWorkflowIsolated ::
   (Store :> es, Error StoreError :> es) =>
-  (Text, Text) ->
+  WorkflowGcCandidate ->
   Eff es Bool
-deleteWorkflowIsolated pair =
-  deleteWorkflow pair
+deleteWorkflowIsolated candidate =
+  deleteWorkflow candidate
     `Error.catchError` (\_ (_ :: StoreError) -> pure False)
     `catchSync` (\_ -> pure False)
 
-deleteWorkflow :: (Store :> es) => (Text, Text) -> Eff es Bool
-deleteWorkflow (widText, nameText) = do
+deleteWorkflow :: (Store :> es) => WorkflowGcCandidate -> Eff es Bool
+deleteWorkflow candidate = do
   -- Deletion uses the exact stored text of row keys and stream names, so a row
   -- the 0.28 constructors refuse is still collected. Only an id ending in
   -- '#<digits>' makes a stream name ambiguous, and eligibility never selects it.
-  let (name, wid) = storedWorkflowCoordinates nameText widText
+  let widText = candidate ^. #workflowId
+      nameText = candidate ^. #workflowName
+      (name, wid) = storedWorkflowCoordinates nameText widText
   gen <- currentGeneration name wid
-  for_ [0 .. gen] $ \generation -> do
+  -- A duplicate member of a shared stream (2) never deletes the stream or its
+  -- snapshots: the group's representative keeps them, and eligibility holds
+  -- the representative back until every duplicate is gone.
+  when (candidate ^. #streamShare /= 2) $ for_ [0 .. gen] $ \generation -> do
     let streamName = workflowGenerationStreamName name wid generation
     mStreamId <- lookupStreamId streamName
     for_ mStreamId $ \(StreamId sid) ->
@@ -198,16 +202,20 @@ deleteWorkflow (widText, nameText) = do
 workflowSleepKindLiteral :: Text
 workflowSleepKindLiteral = "keiro.workflow.sleep"
 
-eligibleWorkflowsStmt :: Statement (UTCTime, Int32) [(Text, Text)]
+eligibleWorkflowsStmt :: Statement (UTCTime, Int32) [(Text, Text, Int16)]
 eligibleWorkflowsStmt =
   preparable
     """
-    SELECT w.workflow_id, w.workflow_name
+    SELECT w.workflow_id, w.workflow_name, w.stream_share
     FROM keiro.keiro_workflows w
     WHERE w.status IN ('completed', 'cancelled', 'failed')
       AND w.completed_at IS NOT NULL
       AND w.completed_at <= $1
       AND w.workflow_id !~ '#[0-9]+$'
+      AND NOT (w.stream_share = 1 AND EXISTS (
+        SELECT 1 FROM keiro.keiro_workflows d
+        WHERE d.stream_share = 2
+          AND d.workflow_name || '-' || d.workflow_id = w.workflow_name || '-' || w.workflow_id))
       AND NOT EXISTS (
         SELECT 1
         FROM keiro.keiro_workflow_children c
@@ -225,7 +233,7 @@ eligibleWorkflowsStmt =
         (E.param (E.nonNullable E.timestamptz))
         (E.param (E.nonNullable E.int4))
     )
-    (D.rowList ((,) <$> D.column (D.nonNullable D.text) <*> D.column (D.nonNullable D.text)))
+    (D.rowList ((,,) <$> D.column (D.nonNullable D.text) <*> D.column (D.nonNullable D.text) <*> D.column (D.nonNullable D.int2)))
 
 deleteSnapshotStmt :: Statement Int64 ()
 deleteSnapshotStmt =

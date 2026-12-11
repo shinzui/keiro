@@ -1066,6 +1066,14 @@ spec fixture = do
         other -> expectationFailure (show other)
       OpsWorkflow.runCommand (opsEnv False store) (journal "order#A2") >>= (`shouldSatisfy` isSucceeded)
 
+    it "refuses to resurrect a failed row that shares its journal stream" $ \store -> do
+      seedSql store "INSERT INTO keiro.keiro_workflows (workflow_id, workflow_name, status, stream_share) VALUES ('fulfillment-x', 'order', 'failed', 1)"
+      let resurrect = OpsWorkflow.Resurrect (OpsWorkflow.WorkflowRef "order" "fulfillment-x")
+      OpsWorkflow.runCommand (opsEnv False store) resurrect >>= (`shouldSatisfy` isPreview)
+      resurrected <- OpsWorkflow.runCommand (opsEnv True store) resurrect
+      humanField "outcome" resurrected `shouldBe` Just "shared_journal_stream"
+      sqlCount store "SELECT count(*) FROM keiro.keiro_workflows WHERE status = 'failed'" `shouldReturn` 1
+
     it "previews and then cancels a parked identity without writing its stream" $ \store -> do
       seedSql store "INSERT INTO keiro.keiro_workflows (workflow_id, workflow_name, status) VALUES ('order:2', 'billing', 'running')"
       seedSql store "INSERT INTO keiro.keiro_timers (timer_id, process_manager_name, correlation_id, fire_at, payload) VALUES ('00000000-0000-4000-8000-000000000101', 'billing', 'order:2', now() + interval '1 hour', '{\"kind\": \"keiro.workflow.sleep\", \"step\": \"sleep:a\", \"gen\": 0}')"
