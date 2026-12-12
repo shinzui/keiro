@@ -285,7 +285,7 @@ runAction ::
 runAction env action onSuccess = do
   result <- runStoreIO env.store action
   pure $ case result of
-    Left storeError -> Failed (Text.pack (show storeError))
+    Left storeError -> InternalFailure (Text.pack (show storeError))
     Right value -> onSuccess value
 
 timerListResult :: [TimerRow] -> OpsResult

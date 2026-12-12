@@ -120,12 +120,20 @@ The delivery amendment implemented by
 [Plan 318](../plans/318-harden-the-http-operational-surface-against-cross-site-mutations-and-permit-exhaustion.md)
 keeps shared admission through delivery and adds a separate configurable delivery deadline
 (default 30 seconds). Expiry unwinds delivery, returns the permit and terminates the
-incomplete response without issuing a second response. `/health` shares admission and
-may return inspection_busy during saturation. The guarantee is recovery after bounded work
-unwinds, not continuous health availability while all slots are held. The HTTP suite verifies four blocked callbacks expire once and return every permit,
+incomplete response without issuing a second response. Plan 362 (F25) replaced the
+earlier rule that `/health` shares admission: `/health` is now liveness, answered with no
+permit and no SQL, so it stays available while all slots are held, and `/ready` carries
+the former schema-checking body under admission. Readiness may return inspection_busy
+during saturation; the guarantee there is recovery after bounded work unwinds. A
+mutation's confirmation body is read after the origin and mutations-disabled checks but
+before admission, under the read deadline (408 `confirmation_timeout` on expiry), so a
+slow or invalid body never holds a permit. Failures whose text can carry database detail
+(an `InternalFailure` from the command tree, or verification that could not run) answer a
+fixed message (`store_error`, `schema_verification_failed`, readiness
+`{"status":"unavailable"}`) and write the detail to standard error (F24). The HTTP suite verifies four blocked callbacks expire once and return every permit,
 then proves actual Warp backpressure with a 32-MiB body and a 4-KiB client receive
 buffer. The delivery callback is still active before expiry; after cancellation the
-socket terminates with a truncated response and health succeeds. Network exceptions
+socket terminates with a truncated response and readiness is admitted again. Network exceptions
 retain the same bracket-owned permit cleanup.
 
 ## Consequences

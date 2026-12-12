@@ -191,7 +191,7 @@ discriminatorMatches expected row =
 runAction :: OpsEnv -> Eff '[Store, Error StoreError, IOE] a -> (a -> OpsOutcome) -> IO OpsOutcome
 runAction env action onSuccess = do
   result <- runStoreIO env.store action
-  pure $ either (Failed . Text.pack . show) onSuccess result
+  pure $ either (InternalFailure . Text.pack . show) onSuccess result
 
 snapshotResult :: Text -> Maybe SnapshotRow -> OpsResult
 snapshotResult name row =

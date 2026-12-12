@@ -44,7 +44,7 @@ runCommand :: OpsEnv -> Command -> IO OpsOutcome
 runCommand env (StoredData limit) = do
   result <- runStoreIO env.store (runStoredDataPreflight limit)
   pure $ case result of
-    Left storeError -> Failed (Text.pack (show storeError))
+    Left storeError -> InternalFailure (Text.pack (show storeError))
     Right report
       | reportBlocks report -> SucceededWithExit (storedDataResult report) (ExitFailure 3)
       | otherwise -> Succeeded (storedDataResult report)

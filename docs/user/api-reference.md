@@ -1058,8 +1058,10 @@ Build application capabilities by updating `emptyAppHooks`. `aggregates` and
 `timerFire` mount executable recovery behavior, and `replayAudit` and
 `projectionCatalog` mount candidate-code validation/rebuild operations. Pure
 `aggregate types` and `pm types` list mounted descriptors. `OpsOutcome` includes
-`InspectionFailed` for structured inspection errors; exhaustive embedders must
-handle it. The optional HTTP package uses these same hooks.
+`InspectionFailed` for structured inspection errors and `InternalFailure` for a
+store, pool or session error whose text is for the operator only; exhaustive
+embedders must handle both. `commandErrorCarriesStoreDetail` says whether a
+`CommandError` belongs to the second kind. The optional HTTP package uses these same hooks.
 
 `serviceTopology` mounts an application's committed keiro-dsl service topology
 (`Keiro.Ops.Topology`, re-exported from `Keiro.Ops`). `decodeServiceTopology ::
@@ -1262,7 +1264,10 @@ prefixes while preserving their responses and WebSocket protocols. Every request
 `validateAllowedHosts`, `hostNotAllowedResponse`, and `originAllowed`, whose first
 argument is now the host list. `ComposeConfig` is a record of `allowedOrigins` and
 `allowedHosts`, and `ComposeError` gains `InvalidAllowedHosts`.
-`Keiro.Ops.Http.Host` exports `effectiveAllowedHosts` and `allowedHostsForBind`.
+`Keiro.Ops.Http.Host` exports `effectiveAllowedHosts` and `allowedHostsForBind`. `GET /health` is
+liveness (no permit, no SQL); `GET /ready` verifies the schema under admission. A
+command that fails with `Keiro.Ops.Render.InternalFailure` (database detail) answers
+500 `store_error` with a fixed message.
 See [Serve Keiro Ops over HTTP](../guides/serve-keiro-ops-over-http.md),
 [Stream Keiro Inspection Views](../guides/stream-keiro-inspection-views.md) and
 [Compose Runtime Inspection Surfaces](../guides/compose-runtime-inspection-surfaces.md).

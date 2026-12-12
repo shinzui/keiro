@@ -76,6 +76,10 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
   `[::1]`), `ComposeConfig` becomes a record with `allowedHosts`, and
   `Cors.originAllowed` takes the host list first. Hosts reached by another name
   pass `--allow-host`.
+- **keiro-ops-http** `/health` is liveness outside admission and no longer
+  reports the schema; readiness, with the former body, is `/ready`. Database
+  failures answer 500 `store_error` with a fixed message. **keiro-ops**
+  `OpsOutcome` gains `InternalFailure`.
 
 ### New Features
 
@@ -96,7 +100,8 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
 
 - **keiro-ops-http** a page whose DNS name was re-pointed at loopback can no
   longer read inspection data or run a mutation through the same-origin
-  fallback (F22).
+  fallback (F22). Error bodies no longer carry database error text (F24), and
+  liveness and a slow confirmation no longer contend for admission (F25).
 - **keiro** a stored workflow identity 0.28 refuses no longer stops the resume
   pass, collection, or the signal, child and cancel paths that wake it (F17). A
   throwing timer fire action no longer stops the drain (F18). A sleep timer

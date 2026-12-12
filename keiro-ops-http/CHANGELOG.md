@@ -23,9 +23,20 @@
 - `ComposeConfig` is a record of `allowedOrigins` and `allowedHosts`
   (`defaultComposeConfig` uses `defaultAllowedHosts`); `ComposeError` gains
   `InvalidAllowedHosts`.
+- `GET /health` is liveness: it takes no admission permit, runs no SQL, and
+  answers 200 `{"status":"ok","mutations_enabled":<bool>}`. The former body and
+  meaning, schema verification under admission, moved to `GET /ready`. Point
+  readiness probes and anything that reads `schema_drift` at `/ready`.
+- A command failure caused by the database answers 500 `store_error` with a
+  fixed message instead of 422 `command_failed` with the error text. Schema
+  verification that cannot run answers a fixed message, and an unverifiable
+  `/ready` answers 503 `{"status":"unavailable"}` without a `message`.
+- A mutation's confirmation body is read before admission, under the read
+  deadline; one that does not arrive in time gets 408 `confirmation_timeout`.
 
 ### New Features
 
+- `GET /ready`, the readiness check (see Breaking Changes).
 - `--allow-host HOST[:PORT]` (repeatable). The standalone host also accepts its
   `--bind` address unless that is a wildcard, warns when a wildcard bind leaves
   only loopback names, and names the accepted hosts when it starts.
@@ -38,6 +49,13 @@
 - A page whose DNS name was re-pointed at `127.0.0.1` (DNS rebinding) could read
   inspection data and, with mutations enabled, run one, because the origin check
   trusted any `Origin` equal to the request's own `Host` (F22).
+- Error responses no longer carry database error text, which could name the
+  host, database, role or SQL; the detail goes to standard error as one line,
+  truncated to 4,096 characters (F24).
+- `/health` no longer answers `inspection_busy` while every slot is held, and a
+  slow or invalid confirmation body no longer holds a permit (F25).
+- The backpressured-delivery test waits until a request is admitted again
+  instead of probing once, which raced the permit's release (F36).
 
 ## 0.27.0.0 — 2026-12-05
 

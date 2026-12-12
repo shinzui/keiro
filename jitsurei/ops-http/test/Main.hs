@@ -42,10 +42,12 @@ main = do
           withHost (options url defaultOpsHttpConfig) hooks $ \host -> do
             manager <- Client.newManager Client.defaultManagerSettings
             let get path = requestJson manager host methodGet path [] status200
-            health <- get "/health"
-            field "status" health `shouldBe` Aeson.String "ok"
-            field "schema_drift" health `shouldBe` Aeson.toJSON ([] :: [Text])
-            field "mutations_enabled" health `shouldBe` Aeson.Bool False
+            ready <- get "/ready"
+            field "status" ready `shouldBe` Aeson.String "ok"
+            field "schema_drift" ready `shouldBe` Aeson.toJSON ([] :: [Text])
+            field "mutations_enabled" ready `shouldBe` Aeson.Bool False
+            live <- get "/health"
+            field "status" live `shouldBe` Aeson.String "ok"
             types <- get "/aggregate/types"
             map (field "name") (items types) `shouldBe` map Aeson.String ["credit-limit", "incident", "order"]
             managerTypes <- get "/pm/types"

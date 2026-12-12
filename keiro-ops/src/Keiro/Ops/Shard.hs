@@ -89,7 +89,7 @@ ownedBuckets worker rows = [bucket | (bucket, Just owner, _) <- rows, owner == w
 runAction :: OpsEnv -> Eff '[Store, Error StoreError, IOE] a -> (a -> OpsOutcome) -> IO OpsOutcome
 runAction env action onSuccess = do
   result <- runStoreIO env.store action
-  pure $ either (Failed . Text.pack . show) onSuccess result
+  pure $ either (InternalFailure . Text.pack . show) onSuccess result
 
 statusResult :: ShardOwnershipView -> OpsResult
 statusResult view =

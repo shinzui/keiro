@@ -322,6 +322,7 @@ finishOutcome env = \case
     Text.IO.hPutStrLn stderr ("preview only; re-run with --force: " <> reinvocation)
     pure (Exit.ExitFailure 1)
   Failed message -> operationalFailure message
+  InternalFailure message -> operationalFailure message
   InspectionFailed code message -> operationalFailure (code <> ": " <> message)
 
 operationalFailure :: Text.Text -> IO Exit.ExitCode

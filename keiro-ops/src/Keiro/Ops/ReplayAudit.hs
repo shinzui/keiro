@@ -71,7 +71,7 @@ runCommand env config (Audit options) =
     targets -> do
       result <- runStoreIO env.store (Audit.auditTargets options.mode budget targets)
       pure $ case result of
-        Left storeError -> Failed (Text.pack (show storeError))
+        Left storeError -> InternalFailure (Text.pack (show storeError))
         Right reports -> auditOutcome reports
   where
     selectedTargets =

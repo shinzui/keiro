@@ -28,6 +28,7 @@ import Keiro.Ops.Env (OpsEnv (..), OutputMode (Json))
 import Keiro.Ops.Http.Budget
 import Keiro.Ops.Http.Config
 import Keiro.Ops.Http.Cors
+import Keiro.Ops.Http.Diagnostics (reportDetail)
 import Keiro.Ops.Http.Route
 import Keiro.Ops.Render
 import Keiro.Ops.WorkflowHeaderCache (newWorkflowHeaderCache)
@@ -145,9 +146,15 @@ opsApplicationPrepared config budget hooks store verify execute = do
     dispatch parse flags request
       | inputBytes request > limits.maxRequestBytes = immediate (failure status413 "inspection_request_too_large" "request path and query exceed the host limit")
       | pathInfo request == [] = immediate (failure status404 "not_found" "no inspection command at this path")
+      -- Liveness: no permit, no SQL, so it answers while every slot is held.
       | pathInfo request == ["health"] =
           if requestMethod request == methodGet
-            then pure (Inspected False health)
+            then immediate (responseLBS status200 jsonHeaders (Aeson.encode (object ["status" .= ("ok" :: Text), "mutations_enabled" .= (config.mutations == MutationsEnabled)])))
+            else immediate (methodFailure methodGet)
+      -- Readiness: verifies the schema under admission, as health once did.
+      | pathInfo request == ["ready"] =
+          if requestMethod request == methodGet
+            then pure (Inspected False ready)
             else immediate (methodFailure methodGet)
       | otherwise = case translate flags request of
           Left message -> immediate (failure status400 "invalid_request" message)
@@ -167,29 +174,37 @@ opsApplicationPrepared config budget hooks store verify execute = do
                       else
                         if mutation && config.mutations == MutationsDisabled
                           then immediate (failure status403 "mutations_disabled" "this surface was mounted without mutations")
-                          else budgetedCommand request command mutation
+                          else
+                            if mutation
+                              then do
+                                -- Read the confirmation before admission, under the read
+                                -- deadline: a slow or invalid body never holds a permit.
+                                confirmation <- withInspectionDeadline limits.readDeadlineSeconds (readConfirmation request)
+                                case confirmation of
+                                  Left _ -> immediate (failure status408 "confirmation_timeout" "the confirmation body did not arrive within the read deadline")
+                                  Right (Left response) -> immediate response
+                                  Right (Right confirmed) -> budgetedCommand command True confirmed
+                              else budgetedCommand command False False
     translate flags request = do
       query <- either (Left . Text.pack . displayException) Right (traverse decodeQuery (queryString request))
       either (Left . renderRouteError) Right (translateRequest (flags (pathInfo request)) (pathInfo request) query)
     decodeQuery (key, value) = (,) <$> Text.decodeUtf8' key <*> traverse Text.decodeUtf8' value
     inputBytes request = ByteString.length (rawPathInfo request) + ByteString.length (rawQueryString request)
     methodFailure method = mapResponseHeaders ((hAllow, method) :) (failure status405 "method_not_allowed" "method does not match the command classification")
-    budgetedCommand request command mutation =
+    budgetedCommand command mutation confirmed =
       pure $ Inspected mutation $ do
-        confirmation <- if mutation then readConfirmation request else pure (Right False)
-        case confirmation of
-          Left err -> pure err
-          Right confirmed -> do
-            verified <- verify
-            case verified of
-              Left message -> pure (failure status500 "schema_verification_failed" message)
-              Right drift
-                | not (null drift) && config.schemaDrift == RefuseOnDrift ->
-                    boundedJson status409 [] (errorValue (OpsHttpError status409 "schema_drift" "the live schema differs from this binary; refusing to serve until they agree" (Just (object ["drift" .= drift]))))
-                | otherwise -> do
-                    let env = OpsEnv store Json (mutation && confirmed) drift (config.schemaDrift == AllowDrift)
-                    (outcome, prepared) <- execute env command
-                    renderOutcome mutation drift prepared outcome
+        verified <- verify
+        case verified of
+          Left detail -> do
+            reportDetail "schema_verification_failed" detail
+            pure (failure status500 "schema_verification_failed" "schema verification could not be completed")
+          Right drift
+            | not (null drift) && config.schemaDrift == RefuseOnDrift ->
+                boundedJson status409 [] (errorValue (OpsHttpError status409 "schema_drift" "the live schema differs from this binary; refusing to serve until they agree" (Just (object ["drift" .= drift]))))
+            | otherwise -> do
+                let env = OpsEnv store Json (mutation && confirmed) drift (config.schemaDrift == AllowDrift)
+                (outcome, prepared) <- execute env command
+                renderOutcome mutation drift prepared outcome
     immediate = pure . Immediate
     internalError = failure status500 "internal_error" "inspection failed"
     budgetFailure mutation = \case
@@ -197,10 +212,12 @@ opsApplicationPrepared config budget hooks store verify execute = do
       InspectionTimedOut
         | mutation -> failure status504 "mutation_outcome_unknown" "deadline exceeded; the mutation may have committed; inspect state before deciding whether to retry"
         | otherwise -> failure status504 "inspection_timeout" "inspection exceeded the host deadline"
-    health = do
+    ready = do
       result <- verify
       case result of
-        Left message -> boundedJson status503 [] (object ["status" .= ("unavailable" :: Text), "message" .= message])
+        Left detail -> do
+          reportDetail "schema_verification_failed" detail
+          boundedJson status503 [] (object ["status" .= ("unavailable" :: Text)])
         Right drift ->
           boundedJson
             (if null drift || config.schemaDrift == AllowDrift then status200 else status503)
@@ -220,6 +237,9 @@ opsApplicationPrepared config budget hooks store verify execute = do
               | otherwise = status400
          in boundedJson status [] (errorValue (OpsHttpError status code message Nothing))
       Failed message -> boundedJson status422 [] (errorValue (OpsHttpError status422 "command_failed" message Nothing))
+      InternalFailure detail -> do
+        reportDetail "store_error" detail
+        pure (failure status500 "store_error" "the database operation failed or timed out; narrow the request or see the host log")
       PreviewRequired result invocation -> boundedJson status200 (driftHeaders drift) (object ["outcome" .= ("preview" :: Text), "result" .= result.jsonValue, "cli_reinvocation" .= invocation])
       Succeeded result -> success result ExitSuccess
       SucceededWithExit result exitCode -> success result exitCode

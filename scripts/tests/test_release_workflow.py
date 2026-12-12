@@ -437,6 +437,35 @@ class ConsumerControls(unittest.TestCase):
             self.assertEqual(created[-1], dropped[-1])
             self.assertTrue(created[-1].startswith("keiro_release_"))
 
+    def test_health_check_reads_readiness_and_compares_it_exactly(self):
+        class Server:
+            def __init__(self):
+                self.stdout = io.StringIO("4321\n")
+
+            def poll(self):
+                return None
+
+            def send_signal(self, _signal):
+                pass
+
+            def wait(self, timeout=None):
+                return 0
+
+        for body, accepted in (({"status": "ok", "schema_drift": [], "mutations_enabled": False}, True),
+                               ({"status": "ok", "mutations_enabled": False}, False)):
+            with tempfile.TemporaryDirectory() as scratch, \
+                    patch.object(consumer.subprocess, "run"), \
+                    patch.object(consumer.subprocess, "Popen", return_value=Server()), \
+                    patch.object(consumer.select, "select", side_effect=lambda readers, *_: (readers, [], [])), \
+                    patch.object(consumer.urllib.request, "urlopen",
+                                 return_value=io.BytesIO(json.dumps(body).encode())) as request:
+                if accepted:
+                    self.assertEqual(consumer.health_check("server", "migrator", Path(scratch), Path(scratch), io.StringIO()), body)
+                else:
+                    with self.assertRaises(RuntimeError):
+                        consumer.health_check("server", "migrator", Path(scratch), Path(scratch), io.StringIO())
+                self.assertEqual(request.call_args.args[0], "http://127.0.0.1:4321/keiro/ready")
+
     def test_default_dependency_closure_ignores_unreachable_git_pins(self):
         units = [
             {"id": "root", "pkg-name": "keiro", "type": "configured", "component-name": "lib", "depends": ["dep"]},

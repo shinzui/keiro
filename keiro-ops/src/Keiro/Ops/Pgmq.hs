@@ -172,7 +172,7 @@ previewFromDepth env operation queue requested arguments =
 handlePgmq :: IO (Either PgmqRuntimeError a) -> (a -> OpsOutcome) -> IO OpsOutcome
 handlePgmq operation onSuccess = do
   result <- operation
-  pure $ either (Failed . Text.pack . show) onSuccess result
+  pure $ either (InternalFailure . Text.pack . show) onSuccess result
 
 pgmqRuntime :: OpsEnv -> JobRuntime
 pgmqRuntime env = JobRuntime env.store.pool Nothing

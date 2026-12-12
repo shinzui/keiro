@@ -408,7 +408,7 @@ resolveWorkflowRef env ref = case validateWorkflowRef ref of
   Nothing -> do
     found <- runStoreIO env.store (Instance.lookupStoredWorkflow ref.workflowName ref.workflowId)
     pure $ case found of
-      Left storeError -> Left (Failed (Text.pack (show storeError)))
+      Left storeError -> Left (InternalFailure (Text.pack (show storeError)))
       Right Nothing -> Left (Failed (workflowLabel ref <> " was not found"))
       Right (Just stored) -> Right (ResolvedRef stored.storedName stored.storedId (Just stored))
 
@@ -674,7 +674,7 @@ runAction ::
 runAction env action onSuccess = do
   result <- runStoreIO env.store action
   pure $ case result of
-    Left storeError -> Failed (Text.pack (show storeError))
+    Left storeError -> InternalFailure (Text.pack (show storeError))
     Right value -> onSuccess value
 
 resolveGeneration :: (Store :> es) => InspectOptions -> WorkflowName -> WorkflowId -> Eff es Int

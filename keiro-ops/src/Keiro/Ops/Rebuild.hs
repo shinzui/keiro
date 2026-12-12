@@ -496,7 +496,7 @@ runCatalogAction ::
 runCatalogAction env action onSuccess = do
   result <- runStoreIO env.store action
   pure $ case result of
-    Left storeError -> Failed (Text.pack (show storeError))
+    Left storeError -> InternalFailure (Text.pack (show storeError))
     Right (Left catalogError) -> Failed (catalogOpsErrorText catalogError)
     Right (Right value) -> onSuccess value
 
@@ -507,7 +507,7 @@ runCatalogValue ::
   IO OpsOutcome
 runCatalogValue env action onSuccess = do
   result <- runStoreIO env.store action
-  pure $ either (Failed . Text.pack . show) onSuccess result
+  pure $ either (InternalFailure . Text.pack . show) onSuccess result
 
 inventoryResult :: CatalogInventoryReport -> OpsResult
 inventoryResult report =

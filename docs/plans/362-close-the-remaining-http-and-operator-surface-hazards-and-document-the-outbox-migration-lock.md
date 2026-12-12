@@ -72,10 +72,15 @@ when the `enqueue_seq` column has lost its identity sequence.
   check, on port 19092 because another session holds 9092, printed 200, 421, 421 and 200.
   With the guard disabled, the three synthetic cases fail; the `/ws` case still passes,
   because `feedServerApp` refuses with its own 421.
-- [ ] Milestone 2 (F24, F25, F36): `/health` is a liveness answer outside admission,
+- [x] Milestone 2 (F24, F25, F36): `/health` is a liveness answer outside admission,
   `/ready` keeps schema verification, the confirmation body is read before admission, no
   response carries `show` of a database error, and the backpressure test passes 200
   consecutive runs under load.
+  Completed 2026-12-12. Passing: keiro-ops-http 82 examples (0 failures), keiro-ops 81,
+  jitsurei-ops-http 5, and `test_release_workflow.py` 39 tests.
+  F36 check: with `threadDelay 200000` added before the permit decrement (reverted after),
+  the old single probe failed 3 of 3 with a 503 and the rewritten test passed 3 of 3. The
+  200-run loop, eight copies in parallel, printed `ALL-PASSED`.
 - [ ] Milestone 3 (F23): `outbox list` and `inbox list` run one keyset page in SQL with
   `--after`; a test proves that a source with 5,000 rows returns `--limit 2` by fetching
   two rows.
@@ -95,6 +100,20 @@ when the `enqueue_seq` column has lost its identity sequence.
 
 
 ## Surprises & Discoveries
+
+- M2 (2026-12-12): plain domain errors are not the only failures with database text.
+  `CommandError` has three constructors that carry a `StoreError`: `StoreFailed`,
+  `RetryExhausted` and `ConflictFixpoint`. Two inspection errors wrap a `CommandError`:
+  `AggregateHydrationFailed` and `ProcessManagerHydrationFailed`. Those two sites now ask
+  `commandErrorCarriesStoreDetail` and report `InternalFailure` only when it holds.
+  Sites judged and left alone:
+  - Timer, projection and workflow read errors, and catalog errors: they carry no
+    database text.
+  - `ReplayAudit`'s `"error"` field: part of a successful result value, not a failure.
+  - The topology file `IOException`: a local file path chosen by the host, not database
+    detail.
+  The keiro-ops test "retired stored identities" expected `Failed` for a dropped table and
+  now expects `InternalFailure`.
 
 Found while drafting, by reading the code at commit `43edc0f6`.
 
@@ -201,6 +220,17 @@ Found in the pre-implementation review round of 2026-12-09, by reading the tree 
 
 
 ## Decision Log
+
+- Decision (M2, 2026-12-12): three additions beyond the plan.
+  - `reportDetail` also escapes CR and LF, so one detail is one log line and cannot
+    forge a second entry.
+  - A test for 408 `confirmation_timeout`: a stalled body under a one-second read
+    deadline, with `/ready` admitted meanwhile.
+  - The keiro-ops CLI case runs end to end: it holds `ACCESS EXCLUSIVE` on
+    `keiro_outbox` and sets `PGOPTIONS=-c lock_timeout=200`, so `outbox list` fails with
+    a real store error, and asserts that the "lock timeout" text reaches standard error.
+    `finishOutcome` is not exported, and this proves the whole path.
+  Date: 2026-12-12
 
 - Decision (M1, 2026-12-12): host entries are parsed by prefixing them with both
   `http://` and `https://` and comparing the two effective ports. Equal ports mean an

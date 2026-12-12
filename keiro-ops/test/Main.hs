@@ -84,8 +84,9 @@ import Kiroku.Store.Types
 import Options.Applicative qualified as Optparse
 import Pgmq.Migration qualified as PgmqMigration
 import ReactionInspectionSpec qualified
+import System.Environment (getEnvironment)
 import System.Exit (ExitCode (..))
-import System.Process (readProcessWithExitCode)
+import System.Process (CreateProcess (env), proc, readCreateProcessWithExitCode, readProcessWithExitCode)
 import Test.Hspec
 import TopologySpec qualified
 
@@ -814,6 +815,26 @@ spec fixture = do
       mutationExit `shouldBe` ExitFailure 1
       mutationError `shouldSatisfy` Text.isInfixOf "refusing mutation" . Text.pack
 
+    it "prints a store failure's detail exactly as it prints any other failure" $ \connectionString -> do
+      executable <- keiroOpsExecutable
+      environment <- getEnvironment
+      -- Hold an exclusive lock on the outbox so the list fails with a store
+      -- error (lock timeout); the catalog-only schema check is unaffected.
+      let acquire = Hasql.acquire (HasqlSettings.connectionString connectionString) >>= either (fail . show) pure
+          script connection sql = Hasql.use connection (HasqlSession.script sql) >>= either (fail . show) pure
+      bracket acquire Hasql.release $ \holder -> do
+        script holder "BEGIN; LOCK TABLE keiro.keiro_outbox IN ACCESS EXCLUSIVE MODE"
+        (listExit, _, listError) <-
+          readCreateProcessWithExitCode
+            (proc executable ["--database-url", Text.unpack connectionString, "outbox", "list", "--source", "billing", "--json"])
+              { env = Just (("PGOPTIONS", "-c lock_timeout=200") : filter ((/= "PGOPTIONS") . fst) environment)
+              }
+            ""
+        script holder "ROLLBACK"
+        listExit `shouldBe` ExitFailure 1
+        listError `shouldSatisfy` Text.isPrefixOf "keiro-ops: " . Text.pack
+        listError `shouldSatisfy` Text.isInfixOf "lock timeout" . Text.pack
+
     it "does not treat a registered binding view as schema drift" $ \connectionString -> do
       executable <- keiroOpsExecutable
       executeSql
@@ -1046,7 +1067,7 @@ spec fixture = do
       isRight accepted `shouldBe` True
       refused <- OpsWorkflow.resolveWorkflowRef (opsEnv False store) (OpsWorkflow.WorkflowRef "billing" "order:2")
       case refused of
-        Left (Failed message) -> message `shouldSatisfy` Text.isInfixOf "keiro_workflows"
+        Left (InternalFailure message) -> message `shouldSatisfy` Text.isInfixOf "keiro_workflows"
         _ -> expectationFailure "a refused reference did not reach the store"
     it "shows a stored identity the constructors refuse and answers not found for an absent one" $ \store -> do
       seedSql store "INSERT INTO keiro.keiro_workflows (workflow_id, workflow_name, status) VALUES ('order:2', 'billing', 'suspended')"

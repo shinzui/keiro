@@ -73,6 +73,7 @@ import Network.Socket qualified as Socket
 import Network.Socket.ByteString qualified as Socket
 import Network.Wai
 import Network.Wai.Test hiding (request)
+import Network.Wai.Test qualified
 import Options.Applicative qualified as Options
 import Options.Applicative.Common (mapParser)
 import Options.Applicative.Types qualified as Types
@@ -217,7 +218,7 @@ spec fixture = do
         app <- opsApplication config Ops.emptyAppHooks store
         oversized <- call app methodGet "/snapshot/show?stream=snapshot-large" ""
         assertError oversized status413 "inspection_result_too_large"
-        health <- call app methodGet "/health" ""
+        health <- call app methodGet "/ready" ""
         simpleStatus health `shouldBe` status200
         small <- call app methodGet "/snapshot/show?stream=missing" ""
         simpleStatus small `shouldBe` status200
@@ -673,7 +674,7 @@ spec fixture = do
         app <- opsApplication config Ops.emptyAppHooks store
         tooLarge <- call app methodGet ("/wf/list?name=" <> Text.replicate 100 "x") ""
         assertError tooLarge status413 "inspection_request_too_large"
-        health <- call app methodGet "/health" ""
+        health <- call app methodGet "/ready" ""
         assertError health status413 "inspection_result_too_large"
         enabled <- opsApplication defaultOpsHttpConfig {mutations = MutationsEnabled} hooks store
         oversized <- call enabled methodPost "/outbox/maintenance-pass" (LazyByteString.replicate 1025 32)
@@ -715,13 +716,13 @@ spec fixture = do
         budget <- newInspectionBudget config.inspectionLimits
         app <- opsApplicationWithOperations config budget Ops.emptyAppHooks store operations
         let slow request respond = app request (\response -> putMVar entered () >> takeMVar gate >> respond response)
-        withAsync (call slow methodGet "/health" "") $ \job -> do
+        withAsync (call slow methodGet "/ready" "") $ \job -> do
           takeMVar entered
-          refused <- call app methodGet "/health" ""
+          refused <- call app methodGet "/ready" ""
           assertError refused status503 "inspection_busy"
           readIORef count `shouldReturn` 1
           cancel job
-        recovered <- call app methodGet "/health" ""
+        recovered <- call app methodGet "/ready" ""
         simpleStatus recovered `shouldBe` status200
       it "expires four blocked deliveries once, returns all permits, and recovers health" $ \store -> do
         entered <- newChan
@@ -739,9 +740,9 @@ spec fixture = do
                     writeChan entered ()
                     (takeMVar blocked >> respond response) `finally` atomicModifyIORef' cancelled (\n -> (n + 1, ()))
                 )
-        jobs <- replicateM 4 (async (try (call slow methodGet "/health" "") :: IO (Either SomeException SResponse)))
+        jobs <- replicateM 4 (async (try (call slow methodGet "/ready" "") :: IO (Either SomeException SResponse)))
         timeout 1000000 (replicateM 4 (readChan entered)) `shouldReturn` Just [(), (), (), ()]
-        refused <- call app methodGet "/health" ""
+        refused <- call app methodGet "/ready" ""
         assertError refused status503 "inspection_busy"
         finished <- timeout 3000000 (mapM wait jobs)
         case finished of
@@ -749,7 +750,88 @@ spec fixture = do
           Nothing -> mapM_ cancel jobs >> expectationFailure "delivery did not terminate"
         readIORef responses `shouldReturn` 4
         readIORef cancelled `shouldReturn` 4
-        call app methodGet "/health" "" >>= \response -> simpleStatus response `shouldBe` status200
+        call app methodGet "/ready" "" >>= \response -> simpleStatus response `shouldBe` status200
+      it "answers liveness without a permit or verification while every slot is held" $ \store -> do
+        entered <- newChan
+        release <- newEmptyMVar
+        count <- newIORef (0 :: Int)
+        let config = defaultOpsHttpConfig {inspectionLimits = defaultInspectionLimits {maxConcurrentReads = 4}}
+            operations = OpsHttpOperations (atomicModifyIORef' count (\n -> (n + 1, ())) >> pure (Right [])) (\_ _ -> pure (Succeeded emptyResult))
+        budget <- newInspectionBudget config.inspectionLimits
+        app <- opsApplicationWithOperations config budget Ops.emptyAppHooks store operations
+        let slow request respond = app request (\response -> writeChan entered () >> readMVar release >> respond response)
+        jobs <- replicateM 4 (async (call slow methodGet "/ready" ""))
+        timeout 1000000 (replicateM 4 (readChan entered)) `shouldReturn` Just [(), (), (), ()]
+        verified <- readIORef count
+        live <- call app methodGet "/health" ""
+        simpleStatus live `shouldBe` status200
+        body live `shouldBe` object ["status" .= ("ok" :: Text), "mutations_enabled" .= False]
+        readIORef count `shouldReturn` verified
+        refused <- call app methodGet "/ready" ""
+        assertError refused status503 "inspection_busy"
+        putMVar release ()
+        mapM_ wait jobs
+      it "keeps database and verification detail out of every response body" $ \store -> do
+        let secret = "secret-host:5432 password" :: Text
+            config = defaultOpsHttpConfig {mutations = MutationsEnabled}
+            unverifiable = OpsHttpOperations (pure (Left secret)) (\_ _ -> pure (Succeeded emptyResult))
+            failing = OpsHttpOperations (pure (Right [])) (\_ _ -> pure (InternalFailure secret))
+            leaks response = "secret" `Char8.isInfixOf` LazyByteString.toStrict (simpleBody response)
+        budget <- newInspectionBudget config.inspectionLimits
+        unverified <- opsApplicationWithOperations config budget Ops.emptyAppHooks store unverifiable
+        ready <- call unverified methodGet "/ready" ""
+        simpleStatus ready `shouldBe` status503
+        body ready `shouldBe` object ["status" .= ("unavailable" :: Text)]
+        listed <- call unverified methodGet "/wf/list" ""
+        assertError listed status500 "schema_verification_failed"
+        mutated <- call unverified methodPost "/outbox/maintenance-pass" "{\"confirm\":\"execute\"}"
+        assertError mutated status500 "schema_verification_failed"
+        failed <- opsApplicationWithOperations config budget Ops.emptyAppHooks store failing
+        storeRead <- call failed methodGet "/wf/list" ""
+        assertError storeRead status500 "store_error"
+        storeMutation <- call failed methodPost "/outbox/maintenance-pass" "{\"confirm\":\"execute\"}"
+        assertError storeMutation status500 "store_error"
+        forM_ [ready, listed, mutated, storeRead, storeMutation] $ \response -> response `shouldNotSatisfy` leaks
+      it "reads and refuses a confirmation body before admission" $ \store -> do
+        entered <- newEmptyMVar
+        release <- newEmptyMVar
+        count <- newIORef (0 :: Int)
+        let config = defaultOpsHttpConfig {mutations = MutationsEnabled, inspectionLimits = defaultInspectionLimits {maxConcurrentReads = 1}}
+            operations = OpsHttpOperations (atomicModifyIORef' count (\n -> (n + 1, ())) >> pure (Right [])) (\_ _ -> pure (Succeeded emptyResult))
+        budget <- newInspectionBudget config.inspectionLimits
+        app <- opsApplicationWithOperations config budget Ops.emptyAppHooks store operations
+        let slow request respond = app request (\response -> putMVar entered () >> readMVar release >> respond response)
+        withAsync (call slow methodGet "/ready" "") $ \job -> do
+          takeMVar entered
+          held <- readIORef count
+          oversized <- call app methodPost "/outbox/maintenance-pass" (LazyByteString.replicate 2048 32)
+          assertError oversized status413 "inspection_request_too_large"
+          let plain = (setPath localRequest "/outbox/maintenance-pass") {requestMethod = methodPost, requestHeaders = [(hHost, "localhost"), (hContentType, "text/plain")]}
+          unsupported <- runSession (srequest (SRequest plain "{\"confirm\":\"execute\"}")) app
+          assertError unsupported status415 "unsupported_media_type"
+          invalid <- call app methodPost "/outbox/maintenance-pass" "{\"confirm\":\"maybe\"}"
+          assertError invalid status400 "invalid_confirmation"
+          readIORef count `shouldReturn` held
+          putMVar release ()
+          simpleStatus <$> wait job `shouldReturn` status200
+      it "answers 408 when the confirmation body stalls past the read deadline" $ \store -> do
+        count <- newIORef (0 :: Int)
+        let config = defaultOpsHttpConfig {mutations = MutationsEnabled, inspectionLimits = defaultInspectionLimits {maxConcurrentReads = 1, readDeadlineSeconds = 1}}
+            operations = OpsHttpOperations (atomicModifyIORef' count (\n -> (n + 1, ())) >> pure (Right [])) (\_ _ -> pure (Succeeded emptyResult))
+        budget <- newInspectionBudget config.inspectionLimits
+        app <- opsApplicationWithOperations config budget Ops.emptyAppHooks store operations
+        let stalled =
+              setRequestBodyChunks
+                (threadDelay 10000000 >> pure "")
+                (setPath localRequest "/outbox/maintenance-pass") {requestMethod = methodPost, requestHeaders = [(hHost, "localhost"), (hContentType, "application/json")]}
+        withAsync (runSession (Network.Wai.Test.request stalled) app) $ \job -> do
+          -- While the body is outstanding, the only permit is still free.
+          threadDelay 200000
+          ready <- call app methodGet "/ready" ""
+          simpleStatus ready `shouldBe` status200
+          response <- wait job
+          assertError response status408 "confirmation_timeout"
+        readIORef count `shouldReturn` 1
       it "mounts idly without recurring verification and skips SQL for disabled/invalid requests" $ \store -> do
         count <- newIORef (0 :: Int)
         budget <- newInspectionBudget defaultInspectionLimits
@@ -811,11 +893,13 @@ spec fixture = do
             tryTakeMVar delivered `shouldReturn` Nothing
             -- The 32-MiB response exceeds socket buffers; no response bytes
             -- have been read. The callback is still inside actual Warp delivery.
-            refused <- call app methodGet "/health" ""
+            refused <- call app methodGet "/ready" ""
             assertError refused status503 "inspection_busy"
             timeout 3000000 (takeMVar delivered) `shouldReturn` Just ()
-            recovered <- call app methodGet "/health" ""
-            simpleStatus recovered `shouldBe` status200
+            -- `delivered` is filled inside the response callback; the permit is
+            -- returned only after the callback unwinds to the admission bracket.
+            -- What must hold is that a request is admitted again.
+            eventuallyStatus app "/ready" status200
             Socket.setSocketOption client Socket.RecvBuffer (1024 * 1024)
             let drain total = do
                   chunk <- Socket.recv client 65536
@@ -944,14 +1028,16 @@ spec fixture = do
       it "detects drift after construction, refuses previews/confirmation, and supports explicit policy" $ \url ->
         withStore (defaultConnectionSettings url) $ \store -> do
           app <- opsApplication defaultOpsHttpConfig {mutations = MutationsEnabled} Ops.emptyAppHooks store
-          healthy <- call app methodGet "/health" ""
+          healthy <- call app methodGet "/ready" ""
           simpleStatus healthy `shouldBe` status200
           executeSql url "ALTER TABLE keiro.keiro_timers ADD COLUMN http_test_drift text"
           forM_ [(methodGet, "/wf/list", ""), (methodPost, "/outbox/maintenance-pass", ""), (methodPost, "/outbox/maintenance-pass", "{\"confirm\":\"execute\"}")] $ \(method, path, payload) -> do
             response <- call app method path payload
             assertError response status409 "schema_drift"
-          health <- call app methodGet "/health" ""
+          health <- call app methodGet "/ready" ""
           simpleStatus health `shouldBe` status503
+          live <- call app methodGet "/health" ""
+          simpleStatus live `shouldBe` status200
           allowed <- opsApplication defaultOpsHttpConfig {Keiro.Ops.Http.Config.schemaDrift = AllowDrift} Ops.emptyAppHooks store
           response <- call allowed methodGet "/wf/list" ""
           simpleStatus response `shouldBe` status200
@@ -1031,6 +1117,20 @@ body response = either error id (Aeson.eitherDecode (simpleBody response))
 field :: Aeson.Key -> Value -> Maybe Value
 field key (Object value) = KeyMap.lookup key value
 field _ _ = Nothing
+
+-- | Request @path@ every 10 ms until it answers @expected@, for at most five
+-- seconds, and fail with the last status otherwise.
+eventuallyStatus :: Application -> Text -> Status -> Expectation
+eventuallyStatus app path expected = go (500 :: Int)
+  where
+    go remaining = do
+      response <- call app methodGet path ""
+      if simpleStatus response == expected
+        then pure ()
+        else
+          if remaining <= 1
+            then expectationFailure ("expected " <> show expected <> " from " <> Text.unpack path <> " within five seconds; last " <> show (simpleStatus response))
+            else threadDelay 10000 >> go (remaining - 1)
 
 assertError :: SResponse -> Status -> Text -> Expectation
 assertError response expected code = do

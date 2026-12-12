@@ -98,7 +98,8 @@ def health_check(executable, migrator, work, root, log):
                         break
             if port is None:
                 raise RuntimeError("Consumer server did not publish its port within 45 seconds")
-            with urllib.request.urlopen(f"http://127.0.0.1:{port}/keiro/health", timeout=10) as response:
+            # Readiness, not liveness: /keiro/health no longer reports the schema.
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/keiro/ready", timeout=10) as response:
                 health = json.load(response)
             if health != {"status": "ok", "schema_drift": [], "mutations_enabled": False}:
                 raise RuntimeError(f"Unexpected consumer health: {health}")

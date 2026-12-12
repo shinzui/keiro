@@ -246,7 +246,8 @@ runSetTruncate env name before expected skipPreflight = do
           Left storeError -> pure (Just (Left (Text.pack (show storeError))))
           Right evidence -> pure (Just (Right evidence))
   case checked of
-    Just (Left message) -> pure (Failed message)
+    -- The only Left is a store error from the preflight read.
+    Just (Left message) -> pure (InternalFailure message)
     Just (Right evidence)
       | not evidence.passed ->
           pure (Failed ("snapshot preflight failed: " <> evidence.reason))
@@ -307,7 +308,7 @@ runCausation env eventId =
 runAction :: OpsEnv -> Eff '[Store, Error StoreError, IOE] a -> (a -> OpsOutcome) -> IO OpsOutcome
 runAction env action onSuccess = do
   result <- runStoreIO env.store action
-  pure $ either (Failed . Text.pack . show) onSuccess result
+  pure $ either (InternalFailure . Text.pack . show) onSuccess result
 
 streamResult :: Text -> Maybe StreamInfo -> [RecordedEvent] -> OpsResult
 streamResult name info events =

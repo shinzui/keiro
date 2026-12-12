@@ -469,7 +469,8 @@ Artifacts and SHA-256 checksums land in `dist-release/<version>/`. One Haddock i
 with verification, avoiding repeated target plans and concurrent Cabal reconfiguration. The staged
 consumer depends on all eight packages at the exact shared version, consumes
 those tarballs, solves external dependencies only from secure HTTPS Hackage,
-builds and serves `/keiro/health` against a freshly migrated disposable database.
+builds and serves `/keiro/ready`, the readiness check that compares the schema,
+against a freshly migrated disposable database.
 It uses an explicit isolated Cabal config and package cache, never the global
 HTTP mirror/index or copied credentials. The companion migrator comes from the
 matching workspace and is identified in the result; the consumer libraries and

@@ -1,6 +1,7 @@
 module Keiro.Ops.Render
   ( OpsOutcome (..),
     OpsResult (..),
+    commandErrorCarriesStoreDetail,
     emptyResult,
     jsonText,
     messageResult,
@@ -19,6 +20,7 @@ import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.Encoding qualified as Text.Encoding
 import Data.Text.IO qualified as Text.IO
+import Keiro.Command (CommandError (..))
 import Keiro.Ops.Env (OpsEnv (..), OutputMode (..))
 import System.Exit (ExitCode)
 
@@ -35,7 +37,21 @@ data OpsOutcome
   | PreviewRequired !OpsResult !Text
   | Failed !Text
   | InspectionFailed !Text !Text
+  | -- | The operation failed for a reason whose text is for the operator only:
+    -- the 'Show' of a store, pool or session error, which can name the host,
+    -- the database, a role or the SQL. The CLI prints it exactly as it prints
+    -- 'Failed'; an HTTP transport logs it and answers with a fixed message.
+    InternalFailure !Text
   deriving stock (Eq, Show)
+
+-- | Whether a command error's text can carry a store error, so that a caller
+-- reports it as 'InternalFailure' rather than 'Failed'.
+commandErrorCarriesStoreDetail :: CommandError -> Bool
+commandErrorCarriesStoreDetail = \case
+  StoreFailed _ -> True
+  RetryExhausted _ _ -> True
+  ConflictFixpoint _ _ -> True
+  _ -> False
 
 emptyResult :: OpsResult
 emptyResult = OpsResult [] [] (Aeson.Array mempty)

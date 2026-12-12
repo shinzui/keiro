@@ -67,7 +67,7 @@ runHeaderCached cache env ref = case validateWorkflowRef ref of
   Nothing -> do
     found <- runStoreIO env.store (Instance.lookupStoredWorkflow ref.workflowName ref.workflowId)
     case found of
-      Left err -> pure (Failed (Text.pack (show err)), Nothing)
+      Left err -> pure (InternalFailure (Text.pack (show err)), Nothing)
       Right Nothing -> pure (headerOutcome ref Nothing, Nothing)
       Right (Just stored) -> cached stored.storedName stored.storedId
   where
@@ -80,7 +80,7 @@ runHeaderCached cache env ref = case validateWorkflowRef ref of
           failure code message = forget >> pure (InspectionFailed code message, Nothing)
       observed <- Pool.use env.store.pool (Instance.lookupInstanceConditionalSession cache.imageLimit key name identifier)
       case observed of
-        Left err -> forget >> pure (Failed (Text.pack (show (mapGenericUsageError err))), Nothing)
+        Left err -> forget >> pure (InternalFailure (Text.pack (show (mapGenericUsageError err))), Nothing)
         Right Nothing -> forget >> pure (headerOutcome ref Nothing, Nothing)
         Right (Just Instance.HeaderImageTooLarge) -> failure "inspection_result_too_large" "workflow header image exceeds the host limit"
         Right (Just Instance.HeaderUnchanged) -> case previous of

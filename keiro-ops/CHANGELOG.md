@@ -29,6 +29,11 @@ All notable changes to `keiro-ops` are recorded here. The format follows
   `shared_journal_stream`, in the preview and with `--force`.
 - `Keiro.Ops.Workflow` exports `resolveWorkflowRef` and the abstract
   `ResolvedRef`.
+- **Breaking.** `OpsOutcome` gains `InternalFailure !Text` for a failure whose
+  text is the `show` of a store, pool or session error. Every command reports
+  such failures with it instead of `Failed`; code matching `OpsOutcome`
+  exhaustively must handle it. The CLI prints it exactly as it prints `Failed`.
+  `Keiro.Ops.Render` exports `commandErrorCarriesStoreDetail`.
 
 ## 0.27.0.0 — 2026-12-05
 

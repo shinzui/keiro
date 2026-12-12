@@ -106,11 +106,13 @@ runAction :: OpsEnv -> Eff '[Store, Error StoreError, IOE] (Either Aggregate.Agg
 runAction env action render = do
   result <- runStoreIO env.store action
   pure $ case result of
-    Left err -> Failed (Text.pack (show err))
+    Left err -> InternalFailure (Text.pack (show err))
     Right (Left err) -> case err of
       Aggregate.InvalidPageSize _ -> InspectionFailed "invalid_page_size" (Aggregate.inspectionErrorText err)
       Aggregate.InvalidCursor _ -> InspectionFailed "invalid_cursor" (Aggregate.inspectionErrorText err)
       Aggregate.ResultTooLarge -> InspectionFailed "inspection_result_too_large" (Aggregate.inspectionErrorText err)
+      Aggregate.AggregateHydrationFailed _ commandError
+        | commandErrorCarriesStoreDetail commandError -> InternalFailure (Aggregate.inspectionErrorText err)
       _ -> Failed (Aggregate.inspectionErrorText err)
     Right (Right value) -> Succeeded (render value)
 

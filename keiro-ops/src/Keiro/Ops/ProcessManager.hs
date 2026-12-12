@@ -86,7 +86,9 @@ runCommand catalog env command = case validateCommand command of
       Just (PM.SomeProcessManagerInspector inspector) -> do
         result <- runStoreIO env.store (PM.inspectProcessManagerInstance inspector (PM.InstanceViewRequest options.timerLimit) options.correlationId)
         pure $ case result of
-          Left err -> Failed (Text.pack (show err))
+          Left err -> InternalFailure (Text.pack (show err))
+          Right (Left err@(PM.ProcessManagerHydrationFailed commandError))
+            | commandErrorCarriesStoreDetail commandError -> InternalFailure (Text.pack (show err))
           Right (Left err) -> Failed (Text.pack (show err))
           Right (Right value) ->
             Succeeded
@@ -100,7 +102,7 @@ runCommand catalog env command = case validateCommand command of
       Just (PM.SomeProcessManagerInspector inspector) -> do
         result <- runStoreIO env.store (PM.listProcessManagerInstances inspector (PM.InstanceListRequest options.limit options.after))
         pure $ case result of
-          Left err -> Failed (Text.pack (show err))
+          Left err -> InternalFailure (Text.pack (show err))
           Right (Left err) -> uncurry InspectionFailed (listError err)
           Right (Right page) ->
             Succeeded

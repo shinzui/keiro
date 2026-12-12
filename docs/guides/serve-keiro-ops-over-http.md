@@ -20,11 +20,16 @@ authorization, or TLS. It binds loopback by default. The package is published wi
 ```bash
 nix develop -c cabal run keiro-ops-http:exe:keiro-ops-http -- --database-url "$DATABASE_URL" --port 9092
 curl -s http://127.0.0.1:9092/health
+curl -s http://127.0.0.1:9092/ready
 curl -s http://127.0.0.1:9092/wf/list
 ```
 
-The health body on a migrated database is
-`{"status":"ok","schema_drift":[],"mutations_enabled":false}`. The workflow
+`/health` is liveness: it answers 200 `{"mutations_enabled":false,"status":"ok"}`
+without an admission permit or any SQL, so it answers even while every slot is held.
+`/ready` is readiness: it takes a permit, verifies the live schema, and on a migrated
+database answers `{"status":"ok","schema_drift":[],"mutations_enabled":false}`. Point
+a load balancer's liveness probe at `/health` and its readiness probe, and anything
+that must see the schema, at `/ready`. The workflow
 body equals `keiro-ops wf list --json` against the same state. The executable
 accepts `--bind`, `--port` (0 chooses a free port), repeated `--allow-origin`,
 repeated `--allow-host` (see "Host policy"), `--enable-mutations`, `--allow-schema-drift`, and `--request-timeout`. Database
@@ -423,14 +428,18 @@ their own measurements.
 
 Each admitted operation verifies the current PostgreSQL 18 schema. Drift that
 appears after startup is refused: command routes return 409 `schema_drift` with
-`details.drift`; `/health` returns 503 with `status: "schema_drift"`. No cache
+`details.drift`; `/ready` returns 503 with `status: "schema_drift"`. No cache
 weakens this check. With explicit `AllowDrift`, successful responses carry
-`Keiro-Ops-Schema-Drift` and health is 200. Disabled mutations return 403
+`Keiro-Ops-Schema-Drift` and readiness is 200. `/health` never checks the schema. Disabled mutations return 403
 `mutations_disabled` before schema work, even when confirmed. Invalid requests
 and excess admission also do no schema work.
 
 Errors have `{"error":{"code":"...","message":"...","details":...}}`;
-`details` is omitted when absent.
+`details` is omitted when absent. A failure whose cause is the database, or schema
+verification that could not run, answers a fixed message; the detail (which can name
+the host, database, role or SQL) is written to standard error as one line,
+`keiro-ops-http: <code>: <detail>`, truncated to 4,096 characters. Readiness that
+cannot verify answers 503 `{"status":"unavailable"}`.
 
 | HTTP | Code | Meaning |
 |---|---|---|
@@ -442,6 +451,7 @@ Errors have `{"error":{"code":"...","message":"...","details":...}}`;
 | 403 | `mutations_disabled` | Host has not enabled mutation routes |
 | 404 | `not_found` | No command at the root path |
 | 405 | `method_not_allowed` | Method disagrees with classification; see `Allow` |
+| 408 | `confirmation_timeout` | A mutation's confirmation body did not arrive within the read deadline |
 | 400 | `invalid_page_size` | Inspection page size is outside its supported range |
 | 400 | `invalid_cursor` | Invalid or obsolete inspection cursor |
 | 409 | `cursor_generation_mismatch` | Workflow rotated since the cursor was issued |
@@ -450,7 +460,8 @@ Errors have `{"error":{"code":"...","message":"...","details":...}}`;
 | 413 | `inspection_result_too_large` | Encoded result or required continuation exceeds its byte cap |
 | 415 | `unsupported_media_type` | A nonempty confirmation body requires application/json |
 | 422 | `command_failed` | Supported handler returned a failure |
-| 500 | `schema_verification_failed` | Verification could not run |
+| 500 | `schema_verification_failed` | Verification could not run; detail on standard error |
+| 500 | `store_error` | The database operation failed or timed out; detail on standard error |
 | 500 | `internal_error` | Handler raised a synchronous exception |
 | 503 | `inspection_busy` | All admission slots are occupied |
 | 504 | `inspection_timeout` | Read deadline expired |
@@ -532,7 +543,13 @@ charset are accepted), within 1 KiB, and exactly the supported confirmation obje
 in microseconds. It bounds the response callback separately from verification,
 execution and encoding. On expiry the callback is cancelled, admission is returned,
 and the connection terminates; the application never attempts a second response.
-Health shares admission and may return `inspection_busy` while all slots are held.
-It recovers after delivery cancellation returns those permits. This is bounded
-recovery, not a reserved health slot or a promise that a 30-second delivery expires
-within the five-second computation deadline.
+`/health` takes no permit, so it answers while all slots are held. `/ready` shares
+admission and may return `inspection_busy` then; it recovers once delivery
+cancellation returns those permits. This is bounded recovery, not a reserved readiness
+slot or a promise that a 30-second delivery expires within the five-second computation
+deadline.
+
+A mutation's confirmation body is read after the origin and `mutations_disabled`
+checks and before admission, under the read deadline. A slow, oversized (413),
+non-JSON (415) or invalid (400) body is refused without ever holding a permit; one
+that does not arrive within the deadline gets 408 `confirmation_timeout`.

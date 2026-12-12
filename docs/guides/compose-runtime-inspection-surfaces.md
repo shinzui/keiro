@@ -98,6 +98,7 @@ Run the example from the repository's Nix shell against a migrated database:
 nix develop -c cabal run keiro-ops-http-compose-example -- --database-url "$DATABASE_URL" --port 9092
 curl -s http://127.0.0.1:9092/
 curl -s http://127.0.0.1:9092/keiro/health
+curl -s http://127.0.0.1:9092/keiro/ready
 curl -s http://127.0.0.1:9092/kiroku/capabilities
 ```
 
@@ -110,5 +111,6 @@ uses it even when an outer wrapper supplies CORS headers. Normalized comparisons
 cover HTTP/HTTPS scheme, host and effective port. Explicitly configure the public
 HTTPS origin behind TLS termination. Every child retains its own admission,
 computation and delivery limits; Keiro's default 30-second delivery deadline bounds
-stalled response callbacks and returns shared health/feed permits on cancellation.
+stalled response callbacks and returns shared readiness/feed permits on cancellation.
+`/keiro/health` is liveness and takes no permit; `/keiro/ready` verifies the schema.
 The composer preserves a child's existing CORS headers rather than adding duplicates.

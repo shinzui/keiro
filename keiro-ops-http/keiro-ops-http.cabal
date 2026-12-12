@@ -66,6 +66,7 @@ library
     Keiro.Ops.Http.WebSocket
 
   other-modules:
+    Keiro.Ops.Http.Diagnostics
     Keiro.Ops.Http.Feed.Driver
     Keiro.Ops.Http.Feed.Queue
 
