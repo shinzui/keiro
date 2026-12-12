@@ -44,11 +44,10 @@ import Keiro.Dsl.AggregateType
 import Keiro.Dsl.ConsumerTypePlan (ConsumerTypePlan (..), ImportRequirement (..), planConsumerType)
 import Keiro.Dsl.GeneratedHaskellLanguage (generatedHaskellDefaultExtensions, generatedHaskellDefaultLanguage)
 import Keiro.Dsl.Grammar
-import Keiro.Dsl.IdDomain (contractIdDomainContractFor)
 import Keiro.Dsl.MappedConsumer (ConsumerPlan (..), consumerPlanForService)
 import Keiro.Dsl.NominalType
 import Keiro.Dsl.Scaffold (ScaffoldModule (..))
-import Keiro.Dsl.SemanticContract (CheckedService, checkedLanguageContract, checkedSpec, checkedTypeGraph)
+import Keiro.Dsl.SemanticContract (CheckedService, checkedSpec, checkedTypeGraph)
 import Keiro.Dsl.TypeGraph
 
 -- | Render a Cabal-pasteable manifest from the modules a scaffold run produced
@@ -209,7 +208,7 @@ depsForNode service n = case n of
     hasTypedContractId contract =
       or
         [ case contractScalar ((.valueType) field) of
-            CTypeId prefix -> contractIdDomainContractFor (checkedLanguageContract service) prefix /= Nothing
+            CTypeId {} -> True
             CDeclaredId {} -> True
             _ -> False
         | event <- (.events) contract,

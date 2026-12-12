@@ -55,7 +55,7 @@ import Keiro.Dsl.Goldens (GoldenPayload (..))
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.HaskellImport
 import Keiro.Dsl.HaskellName qualified as HaskellName
-import Keiro.Dsl.IdDomain (idDomainContractFor, idDomainContractForAdmission, idDomainSampleText)
+import Keiro.Dsl.IdDomain (idDomainContractForAdmission, idDomainSampleText)
 import Keiro.Dsl.NominalType
 import Keiro.Dsl.PrettyPrint (renderExpr)
 import Keiro.Dsl.ProcessReaction (CheckedProcessReaction (..), checkProcessReaction, processReactionFingerprintFrom)
@@ -236,7 +236,7 @@ routerHarnessFactValuesForService service router = case (.source) ((.resolve) ro
     graph = case checkedTypeGraph service of
       Left errors -> error ("checked declarative router harness type graph failed: " <> show errors)
       Right value -> value
-    selection = case checkRouterSelection (checkedLanguageContract service) graph (checkedSpec service) router of
+    selection = case checkRouterSelection graph (checkedSpec service) router of
       Left diagnostics -> error ("checked declarative router harness selection failed: " <> show diagnostics)
       Right value -> value
     checkedEmptyPolicyText CheckedEmptyAck = "ack"
@@ -886,7 +886,7 @@ emitHarness goldens a =
           "import Keiki.Core (" <> T.intercalate ", " coreImports <> ")",
           codecDecodeRawImport
         ]
-          ++ generatedNominalTypeImportsForService (aggregateCheckedService a) ((.context) a) (generatedNominalHarnessTypes a)
+          ++ generatedNominalTypeImportsForService ((.context) a) (generatedNominalHarnessTypes a)
           ++ mappedHarnessImports a
           ++ nominalHarnessImports a
           ++ ["import " <> structuralProjectionModule ((.context) a) <> " qualified as StructuralProjections" | harnessSamplesStructuralByKey a]
@@ -1072,22 +1072,20 @@ harnessSampleDeclarations aggregate =
     generatedIds =
       [ nominal
       | nominal <- generatedNominalHarnessTypes aggregate,
-        IdRepresentation prefix _ <- [(.representation) nominal],
-        idDomainContractFor ((.languageContract) aggregate) prefix /= Nothing
+        IdRepresentation {} <- [(.representation) nominal]
       ]
     generatedIdDeclaration nominal = case (.representation) nominal of
-      IdRepresentation prefix admission -> case idDomainContractForAdmission ((.languageContract) aggregate) admission prefix of
-        Just contract ->
-          let typeName = (.name) nominal
-              constantName = generatedIdSampleName nominal
-           in [ "",
-                constantName <> " :: " <> typeName,
-                constantName <> " =",
-                "  case parse" <> typeName <> " " <> tshow (idDomainSampleText contract) <> " of",
-                "    Right parsed -> parsed",
-                "    Left problem -> error (show problem)"
-              ]
-        Nothing -> []
+      IdRepresentation prefix admission ->
+        let contract = idDomainContractForAdmission admission prefix
+            typeName = (.name) nominal
+            constantName = generatedIdSampleName nominal
+         in [ "",
+              constantName <> " :: " <> typeName,
+              constantName <> " =",
+              "  case parse" <> typeName <> " " <> tshow (idDomainSampleText contract) <> " of",
+              "    Right parsed -> parsed",
+              "    Left problem -> error (show problem)"
+            ]
       _ -> []
     timeDeclaration
       | harnessUsesTime aggregate =
@@ -1225,7 +1223,7 @@ registerInitialSample owner register = case (.initial) register of
       GeneratedNominal ->
         fromMaybe
           (renderRegisterInitial ((.initial) register))
-          (generatedIdSampleName nominal <$ generatedIdSampleHaskell owner nominal)
+          (generatedIdSampleName nominal <$ generatedIdSampleHaskell nominal)
     _ -> renderRegisterInitial ((.initial) register)
 
 structuralEnumDeclaration :: Agg -> StructuralEnumEquality -> Maybe StructuralDecl
@@ -1359,7 +1357,7 @@ sampleValue :: Agg -> Text -> ResolvedAggregateType -> Text
 sampleValue a name ty = case ty of
   AggregateNominal nominal
     | GeneratedNominal <- (.ownership) nominal,
-      Just _ <- generatedIdSampleHaskell a nominal ->
+      Just _ <- generatedIdSampleHaskell nominal ->
         generatedIdSampleName nominal
   AggregateNominal nominal
     | ConsumerNominal binding <- (.ownership) nominal ->
@@ -1455,8 +1453,7 @@ enforcedConsumerNominalIdHarnessTypes :: Agg -> [ResolvedNominalType]
 enforcedConsumerNominalIdHarnessTypes aggregate =
   [ nominal
   | nominal <- consumerNominalHarnessTypes aggregate,
-    IdRepresentation prefix _ <- [(.representation) nominal],
-    idDomainContractFor ((.languageContract) aggregate) prefix /= Nothing
+    IdRepresentation {} <- [(.representation) nominal]
   ]
 
 nominalHarnessDeclarations :: Agg -> [Text]
@@ -1498,46 +1495,46 @@ nominalHarnessDeclarations aggregate
           fixtureName = renderHarnessReference aggregate (harnessQualifiedValueReference ((.fixtures) binding))
           fixtures = "(NonEmpty.toList (nominalFixtureCases " <> fixtureName <> "))"
     idDomainAssertions name bindingName fixtures nominal = case (.representation) nominal of
-      IdRepresentation prefix admission
-        | Just contract <- idDomainContractForAdmission ((.languageContract) aggregate) admission prefix ->
-            let firstSample = idDomainSampleText contract
-                samples = [firstSample, T.dropEnd 1 firstSample <> "r"]
-                wrongPrefix = "wrong_" <> T.drop (T.length prefix + 1) firstSample
-             in [ ( "nominal ID projection agreement: " <> name,
-                    "all (\\fixture -> fieldWitnessAgrees NominalProjections."
-                      <> lowerFirst name
-                      <> "EqualityWitness (KindID.toText . nominalToRepresentation "
-                      <> bindingName
-                      <> ") (nominalFixtureDomain fixture)) "
-                      <> fixtures
-                  ),
-                  ( "nominal ID fixture domain agreement: " <> name,
-                    "all (\\fixture -> case validateIdDomainText ("
-                      <> idDomainExpression admission prefix
-                      <> ") (KindID.toText (nominalToRepresentation "
-                      <> bindingName
-                      <> " (nominalFixtureDomain fixture))) of Right () -> True; Left _ -> False) "
-                      <> fixtures
-                  ),
-                  ( "nominal ID binding preserves canonical representations: " <> name,
-                    "all (nominalRepresentationRoundTrip "
-                      <> bindingName
-                      <> ") ["
-                      <> T.intercalate ", " (map (renderKindId prefix) samples)
-                      <> "]"
-                  ),
-                  ( "nominal ID boundary rejects wrong-prefix and normalized text: " <> name,
-                    "case (validateIdDomainText ("
-                      <> idDomainExpression admission prefix
-                      <> ") "
-                      <> tshow wrongPrefix
-                      <> ", validateIdDomainText ("
-                      <> idDomainExpression admission prefix
-                      <> ") (T.toUpper "
-                      <> tshow firstSample
-                      <> ")) of (Left _, Left _) -> True; _ -> False"
-                  )
-                ]
+      IdRepresentation prefix admission ->
+        let contract = idDomainContractForAdmission admission prefix
+            firstSample = idDomainSampleText contract
+            samples = [firstSample, T.dropEnd 1 firstSample <> "r"]
+            wrongPrefix = "wrong_" <> T.drop (T.length prefix + 1) firstSample
+         in [ ( "nominal ID projection agreement: " <> name,
+                "all (\\fixture -> fieldWitnessAgrees NominalProjections."
+                  <> lowerFirst name
+                  <> "EqualityWitness (KindID.toText . nominalToRepresentation "
+                  <> bindingName
+                  <> ") (nominalFixtureDomain fixture)) "
+                  <> fixtures
+              ),
+              ( "nominal ID fixture domain agreement: " <> name,
+                "all (\\fixture -> case validateIdDomainText ("
+                  <> idDomainExpression admission prefix
+                  <> ") (KindID.toText (nominalToRepresentation "
+                  <> bindingName
+                  <> " (nominalFixtureDomain fixture))) of Right () -> True; Left _ -> False) "
+                  <> fixtures
+              ),
+              ( "nominal ID binding preserves canonical representations: " <> name,
+                "all (nominalRepresentationRoundTrip "
+                  <> bindingName
+                  <> ") ["
+                  <> T.intercalate ", " (map (renderKindId prefix) samples)
+                  <> "]"
+              ),
+              ( "nominal ID boundary rejects wrong-prefix and normalized text: " <> name,
+                "case (validateIdDomainText ("
+                  <> idDomainExpression admission prefix
+                  <> ") "
+                  <> tshow wrongPrefix
+                  <> ", validateIdDomainText ("
+                  <> idDomainExpression admission prefix
+                  <> ") (T.toUpper "
+                  <> tshow firstSample
+                  <> ")) of (Left _, Left _) -> True; _ -> False"
+              )
+            ]
       _ -> []
       where
         renderKindId prefix value =

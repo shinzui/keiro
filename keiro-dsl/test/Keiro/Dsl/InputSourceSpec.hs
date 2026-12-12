@@ -194,7 +194,7 @@ identities service = do
   reactions <- forM [process | NProcess process <- spec.nodes, ReactionProcessBody _ <- [process.body]] $ \process ->
     either (fail . show) (pure . (,) process.id . processReactionFingerprint) (checkProcessReaction contract graph spec process)
   selections <- forM [router | NRouter router <- spec.nodes] $ \router ->
-    either (fail . show) (pure . (,) router.id . routerSelectionFingerprint) (checkRouterSelection contract graph spec router)
+    either (fail . show) (pure . (,) router.id . routerSelectionFingerprint) (checkRouterSelection graph spec router)
   pure (folds, reactions, selections)
 
 --------------------------------------------------------------------------------

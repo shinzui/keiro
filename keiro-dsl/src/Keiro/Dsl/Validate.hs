@@ -51,15 +51,14 @@ import Keiro.Dsl.Expression
 import Keiro.Dsl.FieldIdentity
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.HaskellName qualified as HaskellName
-import Keiro.Dsl.IdDomain (contractIdDomainContractFor, idDomainContractForDeclaration)
-import Keiro.Dsl.LanguageVersion (LanguageVersion, RuntimeCapability (..), SourceLanguage (..), declaredSourceForm, effectiveLanguageVersion, languageVersionText, runtimeProfileHasCapability)
+import Keiro.Dsl.LanguageVersion (LanguageVersion, SourceLanguage (..), declaredSourceForm, effectiveLanguageVersion, languageVersionText)
 import Keiro.Dsl.NominalType qualified as Nominal
 import Keiro.Dsl.ProcessReaction qualified as ProcessReaction
 import Keiro.Dsl.ProjectionSupply
 import Keiro.Dsl.ReadModelShape (deriveShapeHash)
 import Keiro.Dsl.RouterSelection qualified as RouterSelection
 import Keiro.Dsl.RuntimePackage (isCabalPackageName)
-import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract, checkedLanguageContract, checkedProjectionSupplies, checkedSpec, checkedTypeGraph, runtimeProfile)
+import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract, checkedLanguageContract, checkedProjectionSupplies, checkedSpec, checkedTypeGraph)
 import Keiro.Dsl.TypeGraph
 import Keiro.Integration.Event qualified as Event
 import Numeric (showHex)
@@ -891,31 +890,15 @@ validateService service =
 
 validateCheckedSpec :: EffectiveLanguageContract -> Either (NE.NonEmpty TypeGraphError) TypeGraph -> ProjectionSupplyAnalysis -> Spec -> [Diagnostic]
 validateCheckedSpec languageContract typeGraphResult supplyAnalysis spec =
-  sortOn (.line) (validateNames languageContract typeGraphResult spec ++ validateMapped languageContract typeGraphResult spec ++ validateNominal languageContract spec ++ validateAggregateTypes languageContract typeGraphResult spec ++ specLevelRules languageContract supplyAnalysis spec ++ validateSpecFragments spec ++ concatMap (validateNode languageContract typeGraphResult supplyAnalysis spec) ((.nodes) spec))
+  sortOn (.line) (validateNames typeGraphResult spec ++ validateMapped typeGraphResult spec ++ validateNominal spec ++ validateAggregateTypes typeGraphResult spec ++ specLevelRules supplyAnalysis spec ++ validateSpecFragments spec ++ concatMap (validateNode languageContract typeGraphResult supplyAnalysis spec) ((.nodes) spec))
 
--- | Rules added before language 4 ships consult the effective semantic
--- contract, not the numeric source spelling. Versions 1 through 3 retain their
--- released acceptance; runtime semantics 3 is the unreleased tightening gate.
-enforcesSpecSurfaceClosures :: EffectiveLanguageContract -> Bool
-enforcesSpecSurfaceClosures languageContract =
-  runtimeProfileHasCapability (runtimeProfile languageContract) StrictSpecSurfaceValidation
-
-hasProjectionCatalog :: EffectiveLanguageContract -> Bool
-hasProjectionCatalog languageContract =
-  runtimeProfileHasCapability (runtimeProfile languageContract) ProjectionCatalogRuntime
-
-hasSeparatedProjectionQueryPolicy :: EffectiveLanguageContract -> Bool
-hasSeparatedProjectionQueryPolicy languageContract =
-  runtimeProfileHasCapability (runtimeProfile languageContract) SeparatedProjectionQueryPolicy
-
-validateNominal :: EffectiveLanguageContract -> Spec -> [Diagnostic]
-validateNominal languageContract spec = domainErrors <> resolutionErrors
+validateNominal :: Spec -> [Diagnostic]
+validateNominal spec = domainErrors <> resolutionErrors
   where
     domainErrors =
       [ mkErr (locLine ((.loc) declaration)) NominalInvalidIdPrefix $
           "id '" <> (.name) declaration <> "' has invalid TypeID prefix '" <> (.prefix) declaration <> "': " <> T.pack (show reason)
       | declaration <- (.ids) spec,
-        Just _ <- [idDomainContractForDeclaration languageContract declaration],
         Just reason <- [TypeID.checkPrefix ((.prefix) declaration)]
       ]
     resolutionErrors = case Nominal.resolveNominalTypes spec of
@@ -949,8 +932,8 @@ nominalTypeDiagnostic nominalError = case nominalError of
     problem loc diagnosticCode detail = mkErr (locLine loc) diagnosticCode (detail <> "; GHC and conformance validate consumer function bodies")
 
 -- | Resolve every direct aggregate type once at the earliest semantic gate.
-validateAggregateTypes :: EffectiveLanguageContract -> Either (NE.NonEmpty TypeGraphError) TypeGraph -> Spec -> [Diagnostic]
-validateAggregateTypes languageContract typeGraphResult spec = case Nominal.resolveNominalTypes spec of
+validateAggregateTypes :: Either (NE.NonEmpty TypeGraphError) TypeGraph -> Spec -> [Diagnostic]
+validateAggregateTypes typeGraphResult spec = case Nominal.resolveNominalTypes spec of
   Left _ -> []
   Right _ -> concatMap aggregateRules aggregates
   where
@@ -991,25 +974,8 @@ validateAggregateTypes languageContract typeGraphResult spec = case Nominal.reso
                   "aggregate '" <> (.name) aggregate <> "' declares unknown or unsupported " <> label <> " outcome type '" <> name <> "'"
               ]
 
-    transitionRules aggregate transition = capabilityRules ++ ownershipRules ++ outcomeExpressionRules
+    transitionRules aggregate transition = ownershipRules ++ outcomeExpressionRules
       where
-        capabilityRules
-          | runtimeProfileHasCapability (runtimeProfile languageContract) StructuralEnumEqualityGuards = []
-          | otherwise =
-              [ mkErr (locLine expression.loc) AggregateGuardCapabilityUnsupported "mapped structural enum equality and constructors require Language 6"
-              | Right expression <- maybe [] (pure . resolveGuardExpr environment) transition.guard <> map (uncurry (resolveWriteExpr environment)) transition.writes,
-                usesStructuralEnumEquality expression
-              ]
-        usesStructuralEnumEquality expression = case expression.node of
-          TypedEqual left right -> isStructuralEnum left.valueType || usesStructuralEnumEquality left || usesStructuralEnumEquality right
-          TypedNotEqual left right -> isStructuralEnum left.valueType || usesStructuralEnumEquality left || usesStructuralEnumEquality right
-          TypedLiteral ScalarEnumValue {} -> isStructuralEnum expression.valueType
-          TypedMappedLift _ _ child -> usesStructuralEnumEquality child
-          TypedAnd left right -> usesStructuralEnumEquality left || usesStructuralEnumEquality right
-          TypedOr left right -> usesStructuralEnumEquality left || usesStructuralEnumEquality right
-          _ -> False
-        isStructuralEnum AggregateStructuralEnum {} = True
-        isStructuralEnum _ = False
         environment = expressionEnvironmentFromGraphResult typeGraphResult spec aggregate transition
         ownershipRules = case (.implementation) transition of
           GeneratedImplementation ->
@@ -1033,11 +999,7 @@ validateAggregateTypes languageContract typeGraphResult spec = case Nominal.reso
             Left _ -> []
             Right expected ->
               case resolveScalarExpr environment (ExpectScalarType expected) expression of
-                Right typed
-                  | not (runtimeProfileHasCapability (runtimeProfile languageContract) StructuralEnumEqualityGuards),
-                    usesStructuralEnumEquality typed ->
-                      [mkErr (locLine typed.loc) AggregateGuardCapabilityUnsupported "mapped structural enum equality and constructors require Language 6"]
-                  | otherwise -> []
+                Right _ -> []
                 Left diagnostics -> map (outcomeExpressionDiagnostic label . id) (NE.toList diagnostics)
           where
             declaration = case (.domainOutcomeTypes) aggregate of
@@ -1151,14 +1113,14 @@ renderAggregateUseSite useSite = case useSite of
 -- Haskell. Symbol-shaped facts are checked lexically here; GHC remains the
 -- authority for whether the named packages, modules, values, types, and
 -- instances actually exist with the promised types.
-validateMapped :: EffectiveLanguageContract -> Either (NE.NonEmpty TypeGraphError) TypeGraph -> Spec -> [Diagnostic]
-validateMapped languageContract typeGraphResult spec =
+validateMapped :: Either (NE.NonEmpty TypeGraphError) TypeGraph -> Spec -> [Diagnostic]
+validateMapped typeGraphResult spec =
   mappedLexicalRules spec
     ++ mappedIdentityRules spec
     ++ mappedConflictRules spec
     ++ case typeGraphResult of
       Left errors -> concatMap (typeGraphDiagnostic spec) (NE.toList errors)
-      Right graph -> nominalLeafLanguageRules languageContract spec graph ++ mappedGraphRules spec graph
+      Right graph -> mappedGraphRules spec graph
 
 typeGraphDiagnostic :: Spec -> TypeGraphError -> [Diagnostic]
 typeGraphDiagnostic spec = \case
@@ -1376,128 +1338,6 @@ mappedConflictRules spec = sourceCollisions ++ canonicalCollisions ++ packageCol
       ]
     conflict declaration detail = mkErr (locLine (mappedLoc declaration)) MappedImportConflict detail
     maybeToList = maybe [] pure
-
-nominalLeafLanguageRules :: EffectiveLanguageContract -> Spec -> TypeGraph -> [Diagnostic]
-nominalLeafLanguageRules languageContract spec graph
-  | runtimeProfileHasCapability (runtimeProfile languageContract) StructuralNominalLeaves = []
-  | otherwise =
-      concatMap declarationRules (Map.elems ((.declarations) graph))
-        <> concatMap rootRule [site | site <- (.nominalRootSites) graph, candidateOnlyRoot ((.root) site)]
-  where
-    declarationRules =
-      foldMappedDecl
-        MappedDeclAlgebra
-          { onStructuralDecl = \declaration shape ->
-              foldMappedShape
-                MappedShapeAlgebra
-                  { onRecord = \_ _ fields ->
-                      [ languageError ((.loc) field) ("mapped declaration '" <> (.name) declaration <> "' field '" <> (.haskell) field <> "'") nominal
-                      | field <- fields,
-                        nominal <- Set.toAscList (nominalNamesInExpr ((.valueType) field))
-                      ],
-                    onEnum = const [],
-                    onUnion = \_ arms ->
-                      [ languageError ((.loc) arm) ("mapped declaration '" <> (.name) declaration <> "' arm '" <> (.ctor) arm <> "'") nominal
-                      | arm <- arms,
-                        payload <- maybeToList ((.payload) arm),
-                        nominal <- Set.toAscList (nominalNamesInExpr payload)
-                      ],
-                    onBare = \expression ->
-                      [ languageError ((.loc) declaration) ("mapped declaration '" <> (.name) declaration <> "' bare value") nominal
-                      | nominal <- Set.toAscList (nominalNamesInExpr expression)
-                      ],
-                    onRefined = const []
-                  }
-                shape,
-            onOpaqueDecl = const []
-          }
-    rootRule site =
-      [languageError (rootRefLoc spec ((.root) site)) (renderRootOwner ((.root) site)) ((.nominal) site)]
-    languageError loc owner nominal =
-      mkErr (locLine loc) MappedNominalLeafRequiresLanguage $
-        owner <> " uses nominal '" <> nominal <> "'; nominal leaves require language 6"
-    renderRootOwner = \case
-      RootCommandField aggregate command field -> "aggregate '" <> aggregate <> "' command '" <> command <> "' field '" <> field <> "'"
-      RootEventField aggregate event field -> "aggregate '" <> aggregate <> "' event '" <> event <> "' field '" <> field <> "'"
-      RootRegister aggregate register -> "aggregate '" <> aggregate <> "' register '" <> register <> "'"
-      RootWorkqueueField workqueue field -> "workqueue '" <> workqueue <> "' payload field '" <> field <> "'"
-      RootReadModelQueryInput readModel -> "readmodel '" <> readModel <> "' query input"
-      RootReadModelQueryResult readModel -> "readmodel '" <> readModel <> "' query result"
-      RootContractField contract event field -> "contract '" <> contract <> "' event '" <> event <> "' field '" <> field <> "'"
-    candidateOnlyRoot = \case
-      RootWorkqueueField {} -> True
-      RootReadModelQueryInput {} -> True
-      RootReadModelQueryResult {} -> True
-      RootContractField {} -> True
-      RootCommandField {} -> False
-      RootEventField {} -> False
-      RootRegister {} -> False
-    maybeToList = maybe [] pure
-
-nominalNamesInExpr :: ResolvedTypeExpr -> Set Name
-nominalNamesInExpr =
-  foldTypeExpr
-    TypeExprAlgebra
-      { onText = Set.empty,
-        onInt = Set.empty,
-        onInteger = Set.empty,
-        onBool = Set.empty,
-        onNatural = Set.empty,
-        onTime = Set.empty,
-        onDay = Set.empty,
-        onTextSet = Set.empty,
-        onJson = Set.empty,
-        onOptional = id,
-        onList = id,
-        onMap = id,
-        onKeyedMap = \key value -> Set.insert ((.name) key) value,
-        onRef = const Set.empty,
-        onNominal = Set.singleton . (.name)
-      }
-
-rootRefLoc :: Spec -> RootRef -> Loc
-rootRefLoc spec = \case
-  RootCommandField aggregateName commandName fieldName ->
-    firstLoc
-      [ (.loc) field
-      | aggregate <- [value | NAggregate value <- (.nodes) spec, (.name) value == aggregateName],
-        command <- (.commands) aggregate,
-        (.name) command == commandName,
-        field <- (.fields) command,
-        (.name) field == fieldName
-      ]
-  RootEventField aggregateName eventName fieldName ->
-    firstLoc
-      [ (.loc) field
-      | aggregate <- [value | NAggregate value <- (.nodes) spec, (.name) value == aggregateName],
-        event <- (.events) aggregate,
-        (.name) event == eventName,
-        field <- case (.body) event of
-          EventFields fields -> fields
-          EventFromCommand commandName -> concat [(.fields) command | command <- (.commands) aggregate, (.name) command == commandName],
-        (.name) field == fieldName
-      ]
-  RootRegister aggregateName registerName ->
-    firstLoc [(.loc) register | aggregate <- [value | NAggregate value <- (.nodes) spec, (.name) value == aggregateName], register <- (.regs) aggregate, (.name) register == registerName]
-  RootWorkqueueField workqueueName fieldName ->
-    firstLoc [(.loc) field | workqueue <- [value | NWorkqueue value <- (.nodes) spec, (.name) value == workqueueName], field <- (.payload) workqueue, (.name) field == fieldName]
-  RootReadModelQueryInput readModelName ->
-    firstLoc [inputLoc | readModel <- [value | NReadModel value <- (.nodes) spec, (.name) value == readModelName], Just ReadModelQueryTypes {inputLoc} <- [(.queryTypes) readModel]]
-  RootReadModelQueryResult readModelName ->
-    firstLoc [resultLoc | readModel <- [value | NReadModel value <- (.nodes) spec, (.name) value == readModelName], Just ReadModelQueryTypes {resultLoc} <- [(.queryTypes) readModel]]
-  RootContractField contractName eventName fieldName ->
-    firstLoc
-      [ (.loc) field
-      | contract <- [value | NContract value <- (.nodes) spec, (.name) value == contractName],
-        event <- (.events) contract,
-        (.name) event == eventName,
-        field <- (.fields) event,
-        (.name) field == fieldName
-      ]
-  where
-    firstLoc = \case
-      loc : _ -> loc
-      [] -> noLoc
 
 mappedGraphRules :: Spec -> TypeGraph -> [Diagnostic]
 mappedGraphRules spec graph =
@@ -1804,8 +1644,8 @@ headOr fallback = \case
 -- | Check every logical name before a renderer can turn it into Haskell.  The
 -- parser enforces the ASCII alphabet; 'HaskellName' owns word segmentation,
 -- casing, keywords, and normalized collision keys.
-validateNames :: EffectiveLanguageContract -> Either (NE.NonEmpty TypeGraphError) TypeGraph -> Spec -> [Diagnostic]
-validateNames languageContract typeGraphResult spec =
+validateNames :: Either (NE.NonEmpty TypeGraphError) TypeGraph -> Spec -> [Diagnostic]
+validateNames typeGraphResult spec =
   concat
     [ concatMap idNames ((.ids) spec),
       concatMap enumNames ((.enums) spec),
@@ -2090,8 +1930,7 @@ validateNames languageContract typeGraphResult spec =
               Nominal.GeneratedNominal <- [(.ownership) nominal],
               Nominal.IdRepresentation {} <- [(.representation) nominal],
               declaration <- (.ids) spec,
-              (.name) declaration == (.name) nominal,
-              idDomainContractForDeclaration languageContract declaration /= Nothing
+              (.name) declaration == (.name) nominal
             ]
         timeFields = [field | (field, AggregateTime) <- resolvedHarnessFields]
         timeSample = case filter ((== "observedAt") . (.name)) timeFields of
@@ -2311,8 +2150,8 @@ validPostgresIdentifier identifier =
           && T.all (\character -> asciiLower character || (character >= '0' && character <= '9') || character == '_') rest
 
 -- | Rules over namespaces shared by the whole specification.
-specLevelRules :: EffectiveLanguageContract -> ProjectionSupplyAnalysis -> Spec -> [Diagnostic]
-specLevelRules languageContract supplyAnalysis spec = duplicateNodes ++ duplicateEnumMembers ++ duplicateIdPrefixes ++ duplicateDeclarations ++ runtimeIdentities ++ duplicateRuntimeIdentities ++ catalogRules ++ ruleDiagnostics
+specLevelRules :: ProjectionSupplyAnalysis -> Spec -> [Diagnostic]
+specLevelRules supplyAnalysis spec = duplicateNodes ++ duplicateEnumMembers ++ duplicateIdPrefixes ++ duplicateDeclarations ++ runtimeIdentities ++ duplicateRuntimeIdentities ++ catalogRules ++ ruleDiagnostics
   where
     duplicateNodes =
       [ mkErr (locLine loc) DuplicateNodeName $
@@ -2339,8 +2178,7 @@ specLevelRules languageContract supplyAnalysis spec = duplicateNodes ++ duplicat
     duplicateDeclarations =
       [ mkErr (locLine loc) NominalDuplicateDeclaration $
           "duplicate " <> category <> " declaration '" <> name <> "'; the last declaration would silently replace the earlier one"
-      | enforcesSpecSurfaceClosures languageContract,
-        (category, name, loc) <- duplicatesBy (\(category, name, _) -> (category, name)) declarationOrigins
+      | (category, name, loc) <- duplicatesBy (\(category, name, _) -> (category, name)) declarationOrigins
       ]
     declarationOrigins =
       [("id", (.name) value, (.loc) value) | value <- (.ids) spec]
@@ -2351,23 +2189,19 @@ specLevelRules languageContract supplyAnalysis spec = duplicateNodes ++ duplicat
     runtimeIdentities =
       [ mkErr (locLine loc) RuntimeIdentityInvalid $
           kind <> " stable identity " <> T.pack (show identity) <> " " <> reason
-      | enforcesSpecSurfaceClosures languageContract,
-        (kind, identity, loc) <- stableIdentityOrigins,
+      | (kind, identity, loc) <- stableIdentityOrigins,
         Just reason <- [stableIdentityError identity]
       ]
     duplicateRuntimeIdentities =
       [ mkErr (locLine loc) RuntimeIdentityDuplicate $
           kind <> " stable identity " <> T.pack (show identity) <> " is already used by another workflow, process, or router"
-      | enforcesSpecSurfaceClosures languageContract,
-        (kind, identity, loc) <- duplicatesBy (\(_, identity, _) -> identity) stableIdentityOrigins
+      | (kind, identity, loc) <- duplicatesBy (\(_, identity, _) -> identity) stableIdentityOrigins
       ]
     stableIdentityOrigins =
       [("workflow", (.stable) workflow, workflowNodeLoc workflow) | NWorkflow workflow <- (.nodes) spec]
         <> [("process", (.name) process, (.loc) process) | NProcess process <- (.nodes) spec]
         <> [("router", (.name) router, (.loc) router) | NRouter router <- (.nodes) spec]
-    catalogRules
-      | hasProjectionCatalog languageContract = validateProjectionCatalogFleet supplyAnalysis spec
-      | otherwise = []
+    catalogRules = validateProjectionCatalogFleet supplyAnalysis spec
     ruleDiagnostics = concatMap (validateRule spec) ((.rules) spec)
 
 nodeIdentity :: Node -> (Text, Name, Loc)
@@ -2391,31 +2225,31 @@ nodeIdentity (NWorkflow w) = ("workflow", (.id) w, workflowNodeLoc w)
 nodeIdentity (NOperation o) = ("operation", (.name) o, (.loc) o)
 
 validateNode :: EffectiveLanguageContract -> Either (NE.NonEmpty TypeGraphError) TypeGraph -> ProjectionSupplyAnalysis -> Spec -> Node -> [Diagnostic]
-validateNode languageContract typeGraphResult _supplyAnalysis spec (NAggregate agg) = validateAggregate languageContract typeGraphResult spec agg
+validateNode _languageContract typeGraphResult _supplyAnalysis spec (NAggregate agg) = validateAggregate typeGraphResult spec agg
 validateNode languageContract typeGraphResult _supplyAnalysis spec (NProcess p) =
   validateProcess languageContract typeGraphResult spec p
     <> concatMap (validateInputSource spec ("process '" <> (.id) p <> "'")) (processBodyInputs ((.body) p))
-validateNode languageContract typeGraphResult _supplyAnalysis spec (NRouter router) =
-  validateRouter languageContract typeGraphResult spec router
+validateNode _languageContract typeGraphResult _supplyAnalysis spec (NRouter router) =
+  validateRouter typeGraphResult spec router
     <> validateInputSource spec ("router '" <> (.id) router <> "'") ((.input) router)
-validateNode languageContract _typeGraphResult _supplyAnalysis spec (NContract contract) = validateContract languageContract spec contract
-validateNode languageContract _typeGraphResult _supplyAnalysis spec (NIntake i) = validateIntake languageContract i ++ intakeCoupling languageContract spec i
-validateNode languageContract _typeGraphResult _supplyAnalysis spec (NEmit e) = validateEmit languageContract spec e
-validateNode languageContract _typeGraphResult _supplyAnalysis spec (NPublisher p) = validatePublisher languageContract spec p
-validateNode languageContract _typeGraphResult _supplyAnalysis _spec (NWorkqueue w) = validateWorkqueue languageContract w
-validateNode languageContract _typeGraphResult _supplyAnalysis spec (NPgmqDispatch d) = validatePgmqDispatch languageContract spec d
-validateNode languageContract _typeGraphResult supplyAnalysis spec (NReadModel readModel) = validateReadModel languageContract supplyAnalysis spec readModel
-validateNode languageContract _typeGraphResult _supplyAnalysis _spec (NProjectionTarget target) = validateProjectionTarget languageContract target
-validateNode languageContract _typeGraphResult _supplyAnalysis spec (NRebuildGroup groupNode) = validateRebuildGroup languageContract spec groupNode
-validateNode languageContract _typeGraphResult _supplyAnalysis spec (NProjectionRevision revision) = validateProjectionRevision languageContract spec revision
-validateNode languageContract _typeGraphResult _supplyAnalysis spec (NExternalRead externalRead) = validateExternalRead languageContract spec externalRead
-validateNode languageContract _typeGraphResult supplyAnalysis spec (NProjectionOwner owner) = validateProjectionOwner languageContract supplyAnalysis spec owner
+validateNode _languageContract _typeGraphResult _supplyAnalysis spec (NContract contract) = validateContract spec contract
+validateNode _languageContract _typeGraphResult _supplyAnalysis spec (NIntake i) = validateIntake i ++ intakeCoupling spec i
+validateNode _languageContract _typeGraphResult _supplyAnalysis spec (NEmit e) = validateEmit spec e
+validateNode _languageContract _typeGraphResult _supplyAnalysis spec (NPublisher p) = validatePublisher spec p
+validateNode _languageContract _typeGraphResult _supplyAnalysis _spec (NWorkqueue w) = validateWorkqueue w
+validateNode _languageContract _typeGraphResult _supplyAnalysis spec (NPgmqDispatch d) = validatePgmqDispatch spec d
+validateNode _languageContract _typeGraphResult supplyAnalysis spec (NReadModel readModel) = validateReadModel supplyAnalysis spec readModel
+validateNode _languageContract _typeGraphResult _supplyAnalysis _spec (NProjectionTarget target) = validateProjectionTarget target
+validateNode _languageContract _typeGraphResult _supplyAnalysis spec (NRebuildGroup groupNode) = validateRebuildGroup spec groupNode
+validateNode _languageContract _typeGraphResult _supplyAnalysis spec (NProjectionRevision revision) = validateProjectionRevision spec revision
+validateNode _languageContract _typeGraphResult _supplyAnalysis spec (NExternalRead externalRead) = validateExternalRead spec externalRead
+validateNode _languageContract _typeGraphResult supplyAnalysis spec (NProjectionOwner owner) = validateProjectionOwner supplyAnalysis spec owner
 validateNode _ _ _ _ (NFragment f) = validateFragment f
 validateNode _languageContract _typeGraphResult _supplyAnalysis _spec (NWorkflow w) = validateWorkflow w
 validateNode _languageContract _typeGraphResult _supplyAnalysis spec (NOperation o) = validateOperation spec o
 
-validateContract :: EffectiveLanguageContract -> Spec -> ContractNode -> [Diagnostic]
-validateContract languageContract spec contract =
+validateContract :: Spec -> ContractNode -> [Diagnostic]
+validateContract spec contract =
   emptyContract
     <> typeIdPrefixErrors
     <> declaredIdErrors
@@ -2450,7 +2284,6 @@ validateContract languageContract spec contract =
       | event <- (.events) contract,
         field <- (.fields) event,
         CTypeId prefix <- [contractScalar ((.valueType) field)],
-        Just _ <- [contractIdDomainContractFor languageContract prefix],
         Just reason <- [TypeID.checkPrefix prefix]
       ]
     declaredIdErrors =
@@ -2481,14 +2314,12 @@ validateContract languageContract spec contract =
     schemaVersionFloor =
       [ mkErr (locLine ((.loc) contract)) ContractSchemaVersionBelowMinimum $
           "contract '" <> (.name) contract <> "' schemaVersion must be at least 1"
-      | enforcesSpecSurfaceClosures languageContract,
-        (.schemaVersion) contract < 1
+      | (.schemaVersion) contract < 1
       ]
     topicNames =
       [ mkErr (locLine ((.loc) contract)) ContractTopicNameInvalid $
           "contract '" <> (.name) contract <> "' topic alias '" <> alias <> "' has invalid Kafka topic " <> T.pack (show topic) <> ": " <> reason
       | (alias, topic) <- (.topics) contract,
-        T.null topic || enforcesSpecSurfaceClosures languageContract,
         Just reason <- [kafkaTopicError topic]
       ]
     duplicateEvents =
@@ -2516,8 +2347,7 @@ validateContract languageContract spec contract =
             <> "' field '"
             <> (.name) field
             <> "' shadows the payload discriminator"
-      | enforcesSpecSurfaceClosures languageContract,
-        event <- (.events) contract,
+      | event <- (.events) contract,
         field <- (.fields) event,
         Just bodyKey <- [contractBodyDiscriminator contract],
         (.wireKey) (resolveContractFieldIdentity field) == bodyKey
@@ -2533,8 +2363,7 @@ validateContract languageContract spec contract =
     unresolvedTopicAliases =
       [ mkErr (locLine ((.loc) contract)) ContractTopicAliasUnresolved $
           "contract '" <> (.name) contract <> "' event '" <> (.name) event <> "' names undeclared topic alias '" <> (.topic) event <> "'"
-      | enforcesSpecSurfaceClosures languageContract,
-        event <- (.events) contract,
+      | event <- (.events) contract,
         (.topic) event `notElem` map fst ((.topics) contract)
       ]
 
@@ -3045,19 +2874,16 @@ projectionSupplyIssueDiagnostics = \case
         }
     ]
 
-validateProjectionTarget :: EffectiveLanguageContract -> ProjectionTargetNode -> [Diagnostic]
-validateProjectionTarget languageContract target =
+validateProjectionTarget :: ProjectionTargetNode -> [Diagnostic]
+validateProjectionTarget target =
   [ mkErr (locLine ((.loc) target)) ReadModelIdentifierInvalid $
       "target '" <> (.name) target <> "' " <> kind <> " " <> T.pack (show identifier) <> " is not a PostgreSQL unquoted identifier"
-  | hasProjectionCatalog languageContract,
-    (kind, identifier) <- [("schema", (.schema) target), ("table", (.table) target)],
+  | (kind, identifier) <- [("schema", (.schema) target), ("table", (.table) target)],
     not (validPostgresIdentifier identifier)
   ]
 
-validateRebuildGroup :: EffectiveLanguageContract -> Spec -> RebuildGroupNode -> [Diagnostic]
-validateRebuildGroup languageContract spec groupNode
-  | not (hasProjectionCatalog languageContract) = []
-  | otherwise = emptyTargets <> unknownTargets <> invalidOrder
+validateRebuildGroup :: Spec -> RebuildGroupNode -> [Diagnostic]
+validateRebuildGroup spec groupNode = emptyTargets <> unknownTargets <> invalidOrder
   where
     targetNames = [(.name) target | NProjectionTarget target <- (.nodes) spec]
     emptyTargets =
@@ -3079,10 +2905,8 @@ validateRebuildGroup languageContract spec groupNode
           || length ((.targets) groupNode) /= Set.size (Set.fromList ((.targets) groupNode))
       ]
 
-validateProjectionRevision :: EffectiveLanguageContract -> Spec -> ProjectionRevisionNode -> [Diagnostic]
-validateProjectionRevision languageContract spec revisionNode
-  | not (hasProjectionCatalog languageContract) = []
-  | otherwise = noTargets <> unknownGroup <> unknownTargets <> duplicateTargets <> targetSetMismatch <> invalidIdentities <> invalidPromotionNames
+validateProjectionRevision :: Spec -> ProjectionRevisionNode -> [Diagnostic]
+validateProjectionRevision spec revisionNode = noTargets <> unknownGroup <> unknownTargets <> duplicateTargets <> targetSetMismatch <> invalidIdentities <> invalidPromotionNames
   where
     declaredTargets = [(.name) target | NProjectionTarget target <- (.nodes) spec]
     matchingGroups = [groupNode | NRebuildGroup groupNode <- (.nodes) spec, (.name) groupNode == (.group) revisionNode]
@@ -3138,18 +2962,16 @@ validateProjectionRevision languageContract spec revisionNode
           || length names /= Set.size (Set.fromList names)
       ]
 
-validateExternalRead :: EffectiveLanguageContract -> Spec -> ExternalReadNode -> [Diagnostic]
-validateExternalRead languageContract spec externalRead
-  | not (hasProjectionCatalog languageContract) = []
-  | otherwise =
-      invalidIdentity
-        <> invalidVersion
-        <> unknownQuery
-        <> invalidTargetCardinality
-        <> invalidCompatibility
-        <> unknownRevisions
-        <> revisionGroupMismatch
-        <> invalidSurfaceGeneration
+validateExternalRead :: Spec -> ExternalReadNode -> [Diagnostic]
+validateExternalRead spec externalRead =
+  invalidIdentity
+    <> invalidVersion
+    <> unknownQuery
+    <> invalidTargetCardinality
+    <> invalidCompatibility
+    <> unknownRevisions
+    <> revisionGroupMismatch
+    <> invalidSurfaceGeneration
   where
     diagnosticLine = locLine ((.loc) externalRead)
     readModels = [readModel | NReadModel readModel <- (.nodes) spec]
@@ -3221,10 +3043,8 @@ validateExternalRead languageContract spec externalRead
       | (.surfaceGeneration) externalRead <= 0
       ]
 
-validateProjectionOwner :: EffectiveLanguageContract -> ProjectionSupplyAnalysis -> Spec -> ProjectionOwnerNode -> [Diagnostic]
-validateProjectionOwner languageContract supplyAnalysis spec owner
-  | not (hasProjectionCatalog languageContract) = []
-  | otherwise = noSources <> noTargets <> unknownGroup <> outsideGroup <> sourceRules <> identityRules <> checkpointRules <> asyncQueryBinding <> replayRules
+validateProjectionOwner :: ProjectionSupplyAnalysis -> Spec -> ProjectionOwnerNode -> [Diagnostic]
+validateProjectionOwner supplyAnalysis spec owner = noSources <> noTargets <> unknownGroup <> outsideGroup <> sourceRules <> identityRules <> checkpointRules <> asyncQueryBinding <> replayRules
   where
     groups = [groupNode | NRebuildGroup groupNode <- (.nodes) spec]
     targets = [target | NProjectionTarget target <- (.nodes) spec]
@@ -3317,8 +3137,8 @@ validateProjectionOwner languageContract supplyAnalysis spec owner
            ]
 
 -- | Validate captured identity, feed semantics, and the declared column surface.
-validateReadModel :: EffectiveLanguageContract -> ProjectionSupplyAnalysis -> Spec -> ReadModelNode -> [Diagnostic]
-validateReadModel languageContract supplyAnalysis spec readModel =
+validateReadModel :: ProjectionSupplyAnalysis -> Spec -> ReadModelNode -> [Diagnostic]
+validateReadModel supplyAnalysis spec readModel =
   shapeFixture ++ columnTypes ++ freshnessCapability ++ versionFloor ++ identifiers ++ runtimeIdentities ++ duplicateColumns ++ catalogBinding
   where
     readModelLine = locLine ((.loc) readModel)
@@ -3341,44 +3161,42 @@ validateReadModel languageContract supplyAnalysis spec readModel =
       | columnDecl <- (.columns) readModel,
         (.rmcType) columnDecl `Set.notMember` allowedColumnTypes
       ]
-    freshnessCapability
-      | not (hasSeparatedProjectionQueryPolicy languageContract) = []
-      | otherwise = case (.freshness) readModel of
-          FreshnessImmediate -> []
-          requested@(FreshnessWaitForHead requestedScope) ->
-            case resolvedOwner of
-              Nothing
-                | not (null implicitProjectionOwners) ->
-                    [ waitError
-                        CatalogQueryWaitWithoutCompatibleCursor
-                        requested
-                        "implicit aggregate projection"
-                        "inline"
-                        []
-                        "move the projection into a subscription projection-owner or use freshness = immediate"
-                    ]
-                | otherwise -> []
-              Just owner ->
-                case compatibleCursorCandidates requestedScope owner of
-                  [] ->
-                    [ waitError
-                        CatalogQueryWaitWithoutCompatibleCursor
-                        requested
-                        ("projection-owner '" <> (.name) owner <> "'")
-                        (deliveryText ((.delivery) owner))
-                        (allCursorCandidates owner)
-                        "use freshness = immediate or give the supplying owner one compatible subscription cursor"
-                    ]
-                  [_] -> []
-                  candidates ->
-                    [ waitError
-                        CatalogQueryWaitWithAmbiguousCursor
-                        requested
-                        ("projection-owner '" <> (.name) owner <> "'")
-                        (deliveryText ((.delivery) owner))
-                        candidates
-                        "leave exactly one compatible subscription cursor or use freshness = immediate"
-                    ]
+    freshnessCapability = case (.freshness) readModel of
+      FreshnessImmediate -> []
+      requested@(FreshnessWaitForHead requestedScope) ->
+        case resolvedOwner of
+          Nothing
+            | not (null implicitProjectionOwners) ->
+                [ waitError
+                    CatalogQueryWaitWithoutCompatibleCursor
+                    requested
+                    "implicit aggregate projection"
+                    "inline"
+                    []
+                    "move the projection into a subscription projection-owner or use freshness = immediate"
+                ]
+            | otherwise -> []
+          Just owner ->
+            case compatibleCursorCandidates requestedScope owner of
+              [] ->
+                [ waitError
+                    CatalogQueryWaitWithoutCompatibleCursor
+                    requested
+                    ("projection-owner '" <> (.name) owner <> "'")
+                    (deliveryText ((.delivery) owner))
+                    (allCursorCandidates owner)
+                    "use freshness = immediate or give the supplying owner one compatible subscription cursor"
+                ]
+              [_] -> []
+              candidates ->
+                [ waitError
+                    CatalogQueryWaitWithAmbiguousCursor
+                    requested
+                    ("projection-owner '" <> (.name) owner <> "'")
+                    (deliveryText ((.delivery) owner))
+                    candidates
+                    "leave exactly one compatible subscription cursor or use freshness = immediate"
+                ]
       where
         resolvedOwner = do
           ownerName <- case [ (.projectionOwner) supply
@@ -3433,14 +3251,12 @@ validateReadModel languageContract supplyAnalysis spec readModel =
     versionFloor =
       [ mkErr readModelLine ReadModelVersionBelowMinimum $
           "readmodel '" <> (.name) readModel <> "' version must be at least 1"
-      | enforcesSpecSurfaceClosures languageContract,
-        (.version) readModel < 1
+      | (.version) readModel < 1
       ]
     identifiers =
       [ mkErr readModelLine ReadModelIdentifierInvalid $
           "readmodel '" <> (.name) readModel <> "' " <> kind <> " " <> T.pack (show identifier) <> " is not a PostgreSQL unquoted identifier"
-      | enforcesSpecSurfaceClosures languageContract,
-        (kind, identifier) <-
+      | (kind, identifier) <-
           [ (kind, identifier)
           | (.group) readModel == Nothing,
             (kind, identifier) <- [("schema", (.schema) readModel), ("table", (.table) readModel)]
@@ -3451,19 +3267,15 @@ validateReadModel languageContract supplyAnalysis spec readModel =
     runtimeIdentities =
       [ mkErr readModelLine RuntimeIdentityInvalid $
           "readmodel '" <> (.name) readModel <> "' scope category " <> T.pack (show category) <> " " <> reason
-      | enforcesSpecSurfaceClosures languageContract,
-        FreshnessWaitForHead (RmCategory category) <- [(.freshness) readModel],
+      | FreshnessWaitForHead (RmCategory category) <- [(.freshness) readModel],
         Just reason <- [runtimeIdentityError False category]
       ]
     duplicateColumns =
       [ mkErr readModelLine ReadModelDuplicateColumn $
           "readmodel '" <> (.name) readModel <> "' declares column '" <> (.rmcName) columnDecl <> "' more than once"
-      | enforcesSpecSurfaceClosures languageContract,
-        columnDecl <- duplicatesBy (.rmcName) ((.columns) readModel)
+      | columnDecl <- duplicatesBy (.rmcName) ((.columns) readModel)
       ]
-    catalogBinding
-      | not (hasProjectionCatalog languageContract) = []
-      | otherwise = missingGroup <> unknownGroup <> physicalOverride <> backingRequired <> backingUnobserved
+    catalogBinding = missingGroup <> unknownGroup <> physicalOverride <> backingRequired <> backingUnobserved
       where
         groups = [groupNode | NRebuildGroup groupNode <- (.nodes) spec]
         missingGroup =
@@ -3518,8 +3330,8 @@ validateReadModel languageContract supplyAnalysis spec readModel =
 -- | EP-5 workqueue rules: the captured physical name must match the queueRef
 -- derivation; the disposition inversions (storeFailure transient => must retry;
 -- decodeFailure poison => must dead-letter); and dlq=on requires a retry ceiling.
-validateWorkqueue :: EffectiveLanguageContract -> WorkqueueNode -> [Diagnostic]
-validateWorkqueue languageContract w = concat [divergence, completeness, duplicateRows, inversions, retryCeiling, orderingRules, groupKeyRules, payloadTypes, windows, provisionRules]
+validateWorkqueue :: WorkqueueNode -> [Diagnostic]
+validateWorkqueue w = concat [divergence, completeness, duplicateRows, inversions, retryCeiling, orderingRules, groupKeyRules, payloadTypes, windows, provisionRules]
   where
     wl = locLine ((.loc) w)
     rows = (.disposition) w
@@ -3597,8 +3409,7 @@ validateWorkqueue languageContract w = concat [divergence, completeness, duplica
     payloadTypes =
       [ mkErr wl WqPayloadTypeUnknown $
           "workqueue '" <> (.name) w <> "' payload field '" <> (.name) field <> "' has unknown type '" <> queueScalarName scalar <> "'; expected text, int, or bool"
-      | enforcesSpecSurfaceClosures languageContract,
-        field <- (.payload) w,
+      | field <- (.payload) w,
         LegacyQueueScalar scalar@(QueueOther _) <- [(.valueType) field]
       ]
     isDirectText (LegacyQueueScalar QueueText) = True
@@ -3607,9 +3418,9 @@ validateWorkqueue languageContract w = concat [divergence, completeness, duplica
     queuePayloadTypeText (LegacyQueueScalar scalar) = queueScalarName scalar
     queuePayloadTypeText (TypedQueueExpression _) = "mapped expression"
     windows =
-      windowRangeRule languageContract wl ("workqueue '" <> (.name) w <> "' delay") ((.delay) w)
+      windowRangeRule wl ("workqueue '" <> (.name) w <> "' delay") ((.delay) w)
         ++ concat
-          [ windowRangeRule languageContract (locLine ((.loc) row)) ("workqueue '" <> (.name) w <> "' retry") window
+          [ windowRangeRule (locLine ((.loc) row)) ("workqueue '" <> (.name) w <> "' retry") window
           | row <- rows,
             IRetry window <- [(.action) row]
           ]
@@ -3631,8 +3442,8 @@ validateWorkqueue languageContract w = concat [divergence, completeness, duplica
         ]
 
 -- | EP-5 dispatch rule: the @enqueue to@ target must resolve to a declared workqueue.
-validatePgmqDispatch :: EffectiveLanguageContract -> Spec -> PgmqDispatchNode -> [Diagnostic]
-validatePgmqDispatch languageContract spec d = enqueueRef ++ dedupQueueRef ++ sourceReadModelRef ++ sourceReadModelField ++ dedupReadModelRef ++ dedupReadModelField ++ dedupKeyField ++ fanoutFunctionName
+validatePgmqDispatch :: Spec -> PgmqDispatchNode -> [Diagnostic]
+validatePgmqDispatch spec d = enqueueRef ++ dedupQueueRef ++ sourceReadModelRef ++ sourceReadModelField ++ dedupReadModelRef ++ dedupReadModelField ++ dedupKeyField ++ fanoutFunctionName
   where
     dl = locLine ((.loc) d)
     -- The top-level `dedup key` is the logical value being deduped. Its two
@@ -3643,7 +3454,7 @@ validatePgmqDispatch languageContract spec d = enqueueRef ++ dedupQueueRef ++ so
     dedupKeyField = case [readModel | NReadModel readModel <- (.nodes) spec, (.name) readModel == (.sourceReadModel) d] of
       [] -> []
       readModel : _ ->
-        [ mkSurfaceRefusal languageContract dl DispatchReadModelFieldUnknown $
+        [ mkErr dl DispatchReadModelFieldUnknown $
             "dispatch '"
               <> (.name) d
               <> "' dedup key '"
@@ -3660,7 +3471,7 @@ validatePgmqDispatch languageContract spec d = enqueueRef ++ dedupQueueRef ++ so
     -- legal Haskell value identifier cannot be the name of any function anyone
     -- could write, which is decidable here. ExecPlan 197 parked this too.
     fanoutFunctionName =
-      [ mkSurfaceRefusal languageContract dl PgmqFanoutFunctionInvalid $
+      [ mkErr dl PgmqFanoutFunctionInvalid $
           "dispatch '"
             <> (.name) d
             <> "' fanout body '"
@@ -3690,8 +3501,7 @@ validatePgmqDispatch languageContract spec d = enqueueRef ++ dedupQueueRef ++ so
       readModel : _ ->
         [ mkErr dl DispatchReadModelFieldUnknown $
             "dispatch '" <> (.name) d <> "' source key '" <> (.sourceKey) d <> "' is not a generated logical selector for a column of readmodel '" <> (.sourceReadModel) d <> "'"
-        | enforcesSpecSurfaceClosures languageContract,
-          (.sourceKey) d `notElem` map (logicalFieldSelector . (.rmcName)) ((.columns) readModel)
+        | (.sourceKey) d `notElem` map (logicalFieldSelector . (.rmcName)) ((.columns) readModel)
         ]
     dedupReadModelRef =
       resolveReadModelRef DispatchReadModelUnresolved spec ((.loc) d) ("dispatch '" <> (.name) d <> "' dedup") ((.dedupReadModel) d)
@@ -3708,15 +3518,15 @@ specContracts :: Spec -> [ContractNode]
 specContracts spec = [c | NContract c <- (.nodes) spec]
 
 -- | EP-4 cross-node coupling: an intake's contract/topic/accepted-events resolve.
-intakeCoupling :: EffectiveLanguageContract -> Spec -> IntakeNode -> [Diagnostic]
-intakeCoupling languageContract spec i = bindFlagWarnings ++ bindHeaderNames ++ contractCoupling
+intakeCoupling :: Spec -> IntakeNode -> [Diagnostic]
+intakeCoupling spec i = bindFlagWarnings ++ bindHeaderNames ++ contractCoupling
   where
     -- The Kafka inbox reconstructs an envelope from the canonical header names
     -- in "Keiro.Integration.Event"; nothing reads a spec-declared header. A row
     -- naming a canonical header is descriptive and true, so it stays silent. A
     -- row naming any other header reads like remapping and silently is not.
     bindHeaderNames =
-      [ mkSurfaceRefusal languageContract (locLine ((.loc) i)) IntakeBindHeaderUnknown $
+      [ mkErr (locLine ((.loc) i)) IntakeBindHeaderUnknown $
           "intake '"
             <> (.name) i
             <> "' binds '"
@@ -3749,25 +3559,21 @@ intakeCoupling languageContract spec i = bindFlagWarnings ++ bindHeaderNames ++ 
             ],
             [ mkErr (locLine ((.loc) i)) IntakeBindUnresolved $
                 "intake '" <> (.name) i <> "' binds undeclared envelope or accepted-event field '" <> (.field) binding <> "'"
-            | enforcesSpecSurfaceClosures languageContract,
-              binding <- (.binds) i,
+            | binding <- (.binds) i,
               (.field) binding `Set.notMember` resolvableFields c
             ],
             [ mkErr (locLine ((.loc) i)) ContractListFieldUsedAsKey $
                 "intake '" <> (.name) i <> "' dedupe key '" <> (.dedupeKey) i <> "' is a List field of accepted events " <> T.intercalate ", " (listDedupeEvents c) <> "; dedupe identity must be a scalar envelope or event field"
-            | enforcesSpecSurfaceClosures languageContract,
-              not (null (listDedupeEvents c))
+            | not (null (listDedupeEvents c))
             ],
             [ mkErr (locLine ((.loc) i)) ContractOptionalFieldUsedAsKey $
                 "intake '" <> (.name) i <> "' dedupe key '" <> (.dedupeKey) i <> "' is an Optional field of accepted events " <> T.intercalate ", " (optionalDedupeEvents c) <> "; dedupe identity must be a required scalar envelope or event field"
-            | enforcesSpecSurfaceClosures languageContract,
-              null (listDedupeEvents c),
+            | null (listDedupeEvents c),
               not (null (optionalDedupeEvents c))
             ],
             [ mkErr (locLine ((.loc) i)) IntakeDedupeKeyUnresolved $
                 "intake '" <> (.name) i <> "' dedupe key '" <> (.dedupeKey) i <> "' is not an envelope or accepted-event field"
-            | enforcesSpecSurfaceClosures languageContract,
-              null (listDedupeEvents c),
+            | null (listDedupeEvents c),
               null (optionalDedupeEvents c),
               (.dedupeKey) i `Set.notMember` resolvableFields c
             ],
@@ -3780,8 +3586,7 @@ intakeCoupling languageContract spec i = bindFlagWarnings ++ bindHeaderNames ++ 
                   <> (.name) c
                   <> "' schemaVersion "
                   <> tInt ((.schemaVersion) c)
-            | enforcesSpecSurfaceClosures languageContract,
-              (.bodySchemaVersion) ((.decode) i) /= (.schemaVersion) c
+            | (.bodySchemaVersion) ((.decode) i) /= (.schemaVersion) c
             ]
           ]
     bindFlagWarnings =
@@ -3831,8 +3636,8 @@ intakeCoupling languageContract spec i = bindFlagWarnings ++ bindHeaderNames ++ 
 -- it would fire on every emit node in every spec and carry no information. The
 -- fact that an emit generates no module is reported once, per scaffold run, by
 -- the report's inert-node line. See ExecPlan 199.
-validateEmit :: EffectiveLanguageContract -> Spec -> EmitNode -> [Diagnostic]
-validateEmit languageContract spec e = skipRule ++ duplicateCases ++ coupling
+validateEmit :: Spec -> EmitNode -> [Diagnostic]
+validateEmit spec e = skipRule ++ duplicateCases ++ coupling
   where
     el = locLine ((.loc) e)
     skipRule =
@@ -3842,8 +3647,7 @@ validateEmit languageContract spec e = skipRule ++ duplicateCases ++ coupling
     duplicateCases =
       [ mkErr (locLine ((.loc) row)) EmitMapDuplicateCase $
           "emit '" <> (.name) e <> "' repeats map discriminant '" <> (.value) row <> "'; the first row would shadow this row"
-      | enforcesSpecSurfaceClosures languageContract,
-        row <- duplicatesBy (.value) ((.map) e)
+      | row <- duplicatesBy (.value) ((.map) e)
       ]
     coupling = case [c | c <- specContracts spec, (.name) c == (.contract) e] of
       [] -> [mkErr el EmitUnresolvedContract ("emit '" <> (.name) e <> "' references undeclared contract '" <> (.contract) e <> "'")]
@@ -3863,8 +3667,8 @@ validateEmit languageContract spec e = skipRule ++ duplicateCases ++ coupling
                (.topic) event /= (.topic) e
              ]
 
-validatePublisher :: EffectiveLanguageContract -> Spec -> PublisherNode -> [Diagnostic]
-validatePublisher languageContract spec p =
+validatePublisher :: Spec -> PublisherNode -> [Diagnostic]
+validatePublisher spec p =
   unresolvedEmit ++ orderingVocabulary ++ backoffPolicy ++ attemptsFloor ++ outboxField ++ windows
   where
     publisherLine = locLine ((.loc) p)
@@ -3889,27 +3693,23 @@ validatePublisher languageContract spec p =
     attemptsFloor =
       [ mkErr publisherLine PublisherMaxAttemptsBelowMinimum $
           "publisher '" <> (.name) p <> "' maxAttempts must be at least 1"
-      | enforcesSpecSurfaceClosures languageContract,
-        (.maxAttempts) p < 1
+      | (.maxAttempts) p < 1
       ]
     outboxField = case [emitNode | NEmit emitNode <- (.nodes) spec, (.name) emitNode == (.emit) p] of
       [] -> []
       emitNode : _ ->
         [ mkErr publisherLine ContractListFieldUsedAsKey $
             "publisher '" <> (.name) p <> "' outboxId field '" <> (.outboxField) p <> "' is a List field of an event mapped by emit '" <> (.emit) p <> "'; outbox identity must be messageId, idempotencyKey, or a scalar contract field"
-        | enforcesSpecSurfaceClosures languageContract,
-          usesListIdentity emitNode
+        | usesListIdentity emitNode
         ]
           ++ [ mkErr publisherLine ContractOptionalFieldUsedAsKey $
                  "publisher '" <> (.name) p <> "' outboxId field '" <> (.outboxField) p <> "' is an Optional field of an event mapped by emit '" <> (.emit) p <> "'; outbox identity must be messageId, idempotencyKey, or a required scalar contract field"
-             | enforcesSpecSurfaceClosures languageContract,
-               not (usesListIdentity emitNode),
+             | not (usesListIdentity emitNode),
                usesOptionalIdentity emitNode
              ]
           ++ [ mkErr publisherLine PublisherOutboxFieldUnresolved $
                  "publisher '" <> (.name) p <> "' outboxId field '" <> (.outboxField) p <> "' is not messageId, idempotencyKey, or a field of an event mapped by emit '" <> (.emit) p <> "'"
-             | enforcesSpecSurfaceClosures languageContract,
-               not (usesListIdentity emitNode),
+             | not (usesListIdentity emitNode),
                not (usesOptionalIdentity emitNode),
                (.outboxField) p `Set.notMember` allowedOutboxFields emitNode
              ]
@@ -3940,8 +3740,8 @@ validatePublisher languageContract spec p =
         field <- (.fields) event
       ]
     windows =
-      windowRangeRule languageContract publisherLine ("publisher '" <> (.name) p <> "' backoff") ((.window) ((.backoff) p))
-        ++ maybe [] (windowRangeRule languageContract publisherLine ("publisher '" <> (.name) p <> "' maximum backoff")) ((.max) ((.backoff) p))
+      windowRangeRule publisherLine ("publisher '" <> (.name) p <> "' backoff") ((.window) ((.backoff) p))
+        ++ maybe [] (windowRangeRule publisherLine ("publisher '" <> (.name) p <> "' maximum backoff")) ((.max) ((.backoff) p))
 
 publisherOrderings :: Set Name
 publisherOrderings = Set.fromList ["PerKeyHeadOfLine", "PerSourceStream", "StopTheLine", "BestEffort"]
@@ -3987,25 +3787,24 @@ windowSecondsBounded window = case T.unsnoc window of
     unitFactor 'h' = Just 3600
     unitFactor _ = Nothing
 
-windowRangeRule :: EffectiveLanguageContract -> Int -> Text -> Text -> [Diagnostic]
-windowRangeRule languageContract diagnosticLine context window =
+windowRangeRule :: Int -> Text -> Text -> [Diagnostic]
+windowRangeRule diagnosticLine context window =
   [ mkErr diagnosticLine WindowOutOfRange $
       context <> " window '" <> window <> "' " <> reason
-  | enforcesSpecSurfaceClosures languageContract,
-    Left reason <- [windowSecondsBounded window]
+  | Left reason <- [windowSecondsBounded window]
   ]
 
 -- | EP-4 inbox disposition rules: the table must be complete over the seven
 -- outcomes, and the three dangerous inversions must be stated the safe way.
-validateIntake :: EffectiveLanguageContract -> IntakeNode -> [Diagnostic]
-validateIntake languageContract i = concat [completeness, duplicateRows, inversions, dedupeVocabulary, delegatedPersistence, decodeVersionFloor, envelopeVocabulary, decodePosture, windows]
+validateIntake :: IntakeNode -> [Diagnostic]
+validateIntake i = concat [completeness, duplicateRows, inversions, dedupeVocabulary, delegatedPersistence, decodeVersionFloor, envelopeVocabulary, decodePosture, windows]
   where
     il = locLine ((.loc) i)
     -- `decBodyStrict` reaches nothing but the pretty-printer: generated contract
     -- codecs require every body field not declared Optional and admit no lenient
     -- mode, so `body strict` describes what happens and `body lenient` does not.
     decodePosture =
-      [ mkSurfaceRefusal languageContract il DecodeBodyPostureUnsupported $
+      [ mkErr il DecodeBodyPostureUnsupported $
           "intake '"
             <> (.name) i
             <> "' declares 'body lenient', but generated contract codecs decode a body strictly: every field not declared Optional is required and no lenient fallback is emitted. Write 'body strict' to describe what runs"
@@ -4027,7 +3826,7 @@ validateIntake languageContract i = concat [completeness, duplicateRows, inversi
       ]
     windows =
       concat
-        [ windowRangeRule languageContract (locLine ((.loc) row)) ("intake '" <> (.name) i <> "' retry") window
+        [ windowRangeRule (locLine ((.loc) row)) ("intake '" <> (.name) i <> "' retry") window
         | row <- rows,
           IRetry window <- [(.action) row]
         ]
@@ -4051,14 +3850,12 @@ validateIntake languageContract i = concat [completeness, duplicateRows, inversi
     decodeVersionFloor =
       [ mkErr il IntakeDecodeSchemaVersionBelowMinimum $
           "intake '" <> (.name) i <> "' decode schemaVersion must be at least 1"
-      | enforcesSpecSurfaceClosures languageContract,
-        (.bodySchemaVersion) ((.decode) i) < 1
+      | (.bodySchemaVersion) ((.decode) i) < 1
       ]
     envelopeVocabulary =
       [ mkErr il IntakeEnvelopePolicyUnknown $
           "intake '" <> (.name) i <> "' has unsupported envelope policy " <> T.pack (show ((.envelope) ((.decode) i))) <> "; expected \"strict-required lenient-optional\""
-      | enforcesSpecSurfaceClosures languageContract,
-        (.envelope) ((.decode) i) /= "strict-required lenient-optional"
+      | (.envelope) ((.decode) i) /= "strict-required lenient-optional"
       ]
     firstRow outcome = case [row | row <- rows, (.outcome) row == outcome] of
       (row : _) -> Just row
@@ -4624,8 +4421,8 @@ logicalFieldSelector raw =
         }
 
 -- | EP-108 rules for a stateless content-based router.
-validateRouter :: EffectiveLanguageContract -> Either (NE.NonEmpty TypeGraphError) TypeGraph -> Spec -> RouterNode -> [Diagnostic]
-validateRouter languageContract typeGraphResult spec router =
+validateRouter :: Either (NE.NonEmpty TypeGraphError) TypeGraph -> Spec -> RouterNode -> [Diagnostic]
+validateRouter typeGraphResult spec router =
   concat
     [ references,
       keyField,
@@ -4642,7 +4439,7 @@ validateRouter languageContract typeGraphResult spec router =
     -- say the same thing because both runtimes do: a successful append is
     -- always acked.
     onAppendedArm =
-      [ mkSurfaceRefusal languageContract dispatchLine DispatchOnAppendedUnsupported $
+      [ mkErr dispatchLine DispatchOnAppendedUnsupported $
           "router dispatch '"
             <> (.command) dispatch
             <> "' maps on-appended => "
@@ -4727,15 +4524,14 @@ validateRouter languageContract typeGraphResult spec router =
           readModel : _ ->
             [ mkErr (locLine ((.loc) ((.resolve) router))) RouterReadModelUnverified $
                 "router '" <> (.id) router <> "' resolve row field '" <> column <> "' is not a declared column of readmodel '" <> name <> "'"
-            | enforcesSpecSurfaceClosures languageContract,
-              column <- (.row) ((.resolve) router),
+            | column <- (.row) ((.resolve) router),
               column `notElem` map (logicalFieldSelector . (.rmcName)) ((.columns) readModel)
             ]
 
     selectionChecks = case (.source) ((.resolve) router) of
       ResolveDeclarative {} -> case typeGraphResult of
         Left _ -> []
-        Right graph -> case RouterSelection.checkRouterSelection languageContract graph spec router of
+        Right graph -> case RouterSelection.checkRouterSelection graph spec router of
           Right _ -> []
           Left diagnostics -> map routerSelectionDiagnostic (NE.toList diagnostics)
       _ -> []
@@ -4763,7 +4559,6 @@ routerSelectionDiagnostic diagnostic =
 routerSelectionDiagnosticCode :: RouterSelection.RouterSelectionDiagnosticCode -> DiagnosticCode
 routerSelectionDiagnosticCode = \case
   RouterSelection.SelectionNotDeclarative -> RouterSelectionNotDeclarative
-  RouterSelection.SelectionCapabilityUnavailable -> RouterSelectionCapabilityUnavailable
   RouterSelection.SelectionIdentityEmpty -> RouterSelectionIdentityEmpty
   RouterSelection.SelectionVersionInvalid -> RouterSelectionVersionInvalid
   RouterSelection.SelectionQueryUnknown -> RouterSelectionQueryUnknown
@@ -4833,8 +4628,8 @@ policyConsistency nodeName nodeLoc rejectedPolicy dispatches = contradictions ++
     isDeadLetter DDeadLetter {} = True
     isDeadLetter _ = False
 
-validateAggregate :: EffectiveLanguageContract -> Either (NE.NonEmpty TypeGraphError) TypeGraph -> Spec -> Aggregate -> [Diagnostic]
-validateAggregate languageContract typeGraphResult spec agg =
+validateAggregate :: Either (NE.NonEmpty TypeGraphError) TypeGraph -> Spec -> Aggregate -> [Diagnostic]
+validateAggregate typeGraphResult spec agg =
   concat
     [ emptyAggregate,
       duplicateMembers,
@@ -4932,8 +4727,7 @@ validateAggregate languageContract typeGraphResult spec agg =
 
     wirePolicyRules = case (.wire) agg of
       Just wire
-        | enforcesSpecSurfaceClosures languageContract,
-          (.kind) wire /= "ctorName" || (.fields) wire /= "camelCase" ->
+        | (.kind) wire /= "ctorName" || (.fields) wire /= "camelCase" ->
             [ mkErr (locLine ((.loc) agg)) WireClauseUnsupported $
                 "aggregate '"
                   <> (.name) agg
@@ -4971,8 +4765,7 @@ validateAggregate languageContract typeGraphResult spec agg =
            ]
         ++ [ mkErr (locLine ((.loc) register)) AggregateDuplicateRegister $
                "aggregate '" <> (.name) agg <> "' declares register '" <> (.name) register <> "' more than once"
-           | enforcesSpecSurfaceClosures languageContract,
-             register <- duplicatesBy (.name) ((.regs) agg)
+           | register <- duplicatesBy (.name) ((.regs) agg)
            ]
         ++ [ mkErr (locLine ((.loc) transition)) TransitionDuplicateUnguarded $
                "aggregate '"
@@ -4994,8 +4787,7 @@ validateAggregate languageContract typeGraphResult spec agg =
                  <> (.command) guarded
                  <> "' overlaps an unguarded sibling at line "
                  <> tInt (locLine ((.loc) unguarded))
-           | enforcesSpecSurfaceClosures languageContract,
-             guarded <- liveTransitions,
+           | guarded <- liveTransitions,
              (.guard) guarded /= Nothing,
              unguarded : _ <- [[candidate | candidate <- unguardedTransitions, transitionKey candidate == transitionKey guarded]]
            ]
@@ -5155,8 +4947,7 @@ validateAggregate languageContract typeGraphResult spec agg =
     projectionKeyResolution =
       [ mkErr (locLine ((.loc) projection)) AggProjectionKeyUnresolved $
           "projection '" <> (.table) projection <> "' key '" <> (.key) projection <> "' is not a register, command field, or event field of aggregate '" <> (.name) agg <> "'"
-      | enforcesSpecSurfaceClosures languageContract,
-        Just projection <- [(.projection) agg],
+      | Just projection <- [(.projection) agg],
         (.key) projection `Set.notMember` projectionFields
       ]
     projectionFields =
@@ -5485,23 +5276,6 @@ dispText :: Disp -> Text
 dispText DAckOk = "AckOk"
 dispText DRetry = "Retry"
 dispText (DDeadLetter reason) = "DeadLetter " <> T.pack (show reason)
-
--- | A spec surface the grammar accepts but no runtime implements.
---
--- Released languages below 4 keep their acceptance and only warn, so an
--- existing source does not stop checking when it is pinned to an older
--- language. From language 4 — which promised strict spec-surface validation —
--- the same sentence is an error. The message never changes with the severity, so
--- an author reads one explanation before and after the tightening.
-mkSurfaceRefusal :: EffectiveLanguageContract -> Int -> DiagnosticCode -> Text -> Diagnostic
-mkSurfaceRefusal languageContract l c m =
-  Diagnostic
-    { line = l,
-      severity = if enforcesSpecSurfaceClosures languageContract then Error else Warning,
-      code = c,
-      relatedLocations = [],
-      message = m
-    }
 
 wireKeyRulesForRecord :: Text -> Maybe (Text, Text) -> [ResolvedFieldIdentity] -> [Diagnostic]
 wireKeyRulesForRecord owner reservedKey fields = invalidKeys <> duplicateKeys <> reservedCollisions

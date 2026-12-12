@@ -95,7 +95,7 @@ import Keiro.Dsl.ProcessReaction (processReactionFingerprintFrom)
 import Keiro.Dsl.ProjectionMappedImpact qualified as ProjectionImpact
 import Keiro.Dsl.ProjectionSupply
 import Keiro.Dsl.ReadModelShape (registryNameFor)
-import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract, checkedLanguageContract, checkedServiceWithSpec, checkedSource, checkedSpec, checkedTypeGraph, effectiveLanguageContract, effectiveRuntimeSemantics)
+import Keiro.Dsl.SemanticContract (CheckedService, checkedLanguageContract, checkedServiceWithSpec, checkedSource, checkedSpec, checkedTypeGraph, effectiveLanguageContract, effectiveRuntimeSemantics)
 import Keiro.Dsl.SemanticImpact (MappedConsequence (..), MappedConsumer (..), MappedImpactDelta (..), MappedQueryPosition (..), diffSemanticImpact, mappedConsumerIdentity, mappedImpactForDeclarations, semanticImpact, semanticImpactForService, semanticImpactSnapshot)
 import Keiro.Dsl.TransitionFamily (ReplayBodyDelta (..), ReplayBodyKey, ReplayBodyStatus (..), TransitionFamilyKey (..), guardAlternatives, guardImplies, guardUnion, replayBodyDeltas, replayBodyKey)
 import Keiro.Dsl.TypeGraph (DerivedMappedConsumer (..), MappedKey (..), PathSeg (..), RootRef (..), UsePath (..), nominalUsePaths, renderUsePath, resolveTypeGraph)
@@ -864,15 +864,15 @@ diffServices oldService newService = do
             : [nominalUseChange use IdDomainContractChanged detail | use <- nominalBoundaryUses oldSpec newSpec ((.name) newDeclaration)]
         | newDeclaration <- (.ids) newSpec,
           Just oldDeclaration <- [find ((== (.name) newDeclaration) . (.name)) ((.ids) oldSpec)],
-          let oldContract = idDomainContractForDeclaration (checkedLanguageContract oldService) oldDeclaration,
-          let newContract = idDomainContractForDeclaration (checkedLanguageContract newService) newDeclaration,
+          let oldContract = idDomainContractForDeclaration oldDeclaration,
+          let newContract = idDomainContractForDeclaration newDeclaration,
           oldContract /= newContract,
           let detail =
                 "ID admission contract changed "
-                  <> renderIdDomainContract oldContract
+                  <> renderIdDomainContract (Just oldContract)
                   <> " -> "
-                  <> renderIdDomainContract newContract
-                  <> renderIdDomainDirection oldContract newContract
+                  <> renderIdDomainContract (Just newContract)
+                  <> renderIdDomainDirection (Just oldContract) (Just newContract)
         ]
     contractTypeIdDomainChanges =
       [ breaking
@@ -893,8 +893,8 @@ diffServices oldService newService = do
         newField <- (.fields) newEvent,
         Just oldField <- [find ((== (.name) newField) . (.name)) ((.fields) oldEvent)],
         (.valueType) oldField == (.valueType) newField,
-        let oldContract = contractFieldIdDomain oldSpec (checkedLanguageContract oldService) oldField,
-        let newContract' = contractFieldIdDomain newSpec (checkedLanguageContract newService) newField,
+        let oldContract = contractFieldIdDomain oldSpec oldField,
+        let newContract' = contractFieldIdDomain newSpec newField,
         oldContract /= newContract'
       ]
 
@@ -903,12 +903,12 @@ renderIdDomainContract Nothing = "legacy-unchecked"
 renderIdDomainContract (Just contract) =
   idDomainVersion contract <> "(prefix=" <> idDomainPrefix contract <> ",json=" <> idDomainJsonRepresentation contract <> ")"
 
-contractFieldIdDomain :: Spec -> EffectiveLanguageContract -> ContractField -> Maybe IdDomainContract
-contractFieldIdDomain spec languageContract field = case contractScalar ((.valueType) field) of
-  CTypeId prefix -> contractIdDomainContractFor languageContract prefix
+contractFieldIdDomain :: Spec -> ContractField -> Maybe IdDomainContract
+contractFieldIdDomain spec field = case contractScalar ((.valueType) field) of
+  CTypeId prefix -> Just (contractIdDomainContractFor prefix)
   CDeclaredId name -> do
     declaration <- find ((== name) . (.name)) ((.ids) spec)
-    contractIdDomainContractForAdmission languageContract ((.admission) declaration) ((.prefix) declaration)
+    pure (contractIdDomainContractForAdmission ((.admission) declaration) ((.prefix) declaration))
   _ -> Nothing
 
 renderIdDomainDirection :: Maybe IdDomainContract -> Maybe IdDomainContract -> Text
@@ -2826,8 +2826,8 @@ contractEventDiff env oldContract newContract oldEvent newEvent =
           (False, True) -> "; deployed consumers still require the key"
           (True, False) -> "; retained messages that omit the key no longer decode"
           _ -> ""
-        oldDomain = contractFieldIdDomain ((.old) env) (checkedLanguageContract ((.oldService) env)) oldField
-        newDomain = contractFieldIdDomain ((.new) env) (checkedLanguageContract ((.newService) env)) newField
+        oldDomain = contractFieldIdDomain ((.old) env) oldField
+        newDomain = contractFieldIdDomain ((.new) env) newField
         literalDeclaredSamePrefix =
           isLiteralDeclaredTransition ((.valueType) oldField) ((.valueType) newField)
             && isJust oldDomain

@@ -37,8 +37,7 @@ import Data.Text qualified as T
 import GHC.Generics (Generic)
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.IdDomain (enforcedIdDomainVersion, v5OrV7IdDomainVersion)
-import Keiro.Dsl.LanguageVersion (RuntimeCapability (..), runtimeProfileHasCapability)
-import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract, checkedLanguageContract, checkedSpec, runtimeProfile)
+import Keiro.Dsl.SemanticContract (CheckedService, checkedSpec)
 import Keiro.Dsl.TypeGraph
 
 data NominalRepresentation
@@ -55,14 +54,10 @@ data NominalEqualityKey
   deriving stock (Eq, Ord, Show, Generic)
 
 -- | The exactness Keiro can honestly claim for a nominal equality projection.
--- Released generated IDs still wrap arbitrary 'Text', so their projection is
--- total but unconstrained until the enforcing language contract lands. A
--- consumer-bound ID is backed by a checked @KindID prefix@ representation and
--- therefore has the exact TypeID text image. Enums always have a finite image.
+-- An ID has the exact text image of its enforced TypeID admission contract.
+-- Enums always have a finite image.
 data NominalEqualityDomain
-  = LegacyUnrestrictedTextDomain
-  | TypeIdTextDomain !Text
-  | EnforcedTypeIdTextDomain !Text !Text
+  = EnforcedTypeIdTextDomain !Text !Text
   | FiniteTextDomain !(NonEmpty Text)
   deriving stock (Eq, Ord, Show, Generic)
 
@@ -101,22 +96,14 @@ nominalTypes (NominalTypeRegistry values) = values
 lookupNominalType :: Name -> NominalTypeRegistry -> Maybe ResolvedNominalType
 lookupNominalType name = Map.lookup name . nominalTypes
 
-nominalEqualityContractForService :: EffectiveLanguageContract -> ResolvedNominalType -> Maybe CheckedNominalEquality
-nominalEqualityContractForService languageContract nominal = case (.representation) nominal of
+nominalEqualityContractForService :: ResolvedNominalType -> Maybe CheckedNominalEquality
+nominalEqualityContractForService nominal = case (.representation) nominal of
   IdRepresentation prefix admission ->
     Just
       CheckedNominalEquality
         { keyRepresentation = NominalTextEqualityKey,
-          domain =
-            if enforcesNominalEqualityV2
-              then EnforcedTypeIdTextDomain prefix (idAdmissionVersion admission)
-              else case (.ownership) nominal of
-                GeneratedNominal -> LegacyUnrestrictedTextDomain
-                ConsumerNominal {} -> TypeIdTextDomain prefix,
-          contractVersion =
-            if enforcesNominalEqualityV2
-              then "keiro-dsl/nominal-equality/2"
-              else nominalEqualityContractVersion
+          domain = EnforcedTypeIdTextDomain prefix (idAdmissionVersion admission),
+          contractVersion = "keiro-dsl/nominal-equality/2"
         }
   EnumRepresentation constructors ->
     Just
@@ -126,16 +113,13 @@ nominalEqualityContractForService languageContract nominal = case (.representati
           contractVersion = nominalEqualityContractVersion
         }
   ScalarRepresentation {} -> Nothing
-  where
-    enforcesNominalEqualityV2 =
-      runtimeProfileHasCapability (runtimeProfile languageContract) NominalEqualityV2
 
 -- | Stable, checked identity used by generated projection tags, fingerprints,
 -- scaffold history, and explain output. It includes the existing binding
 -- authority rather than introducing a second consumer equality function.
-nominalEqualityIdentityForService :: EffectiveLanguageContract -> ResolvedNominalType -> Maybe Text
-nominalEqualityIdentityForService languageContract nominal = do
-  equality <- nominalEqualityContractForService languageContract nominal
+nominalEqualityIdentityForService :: ResolvedNominalType -> Maybe Text
+nominalEqualityIdentityForService nominal = do
+  equality <- nominalEqualityContractForService nominal
   pure . T.intercalate "|" $
     [ "nominal-equality",
       "name=" <> (.name) nominal,
@@ -146,8 +130,6 @@ nominalEqualityIdentityForService languageContract nominal = do
     ]
   where
     renderEqualityKey NominalTextEqualityKey = "Text"
-    renderEqualityDomain LegacyUnrestrictedTextDomain = "legacy-unrestricted-text"
-    renderEqualityDomain (TypeIdTextDomain prefix) = "typeid-text:" <> prefix
     renderEqualityDomain (EnforcedTypeIdTextDomain prefix contractVersion) =
       ( if contractVersion == enforcedIdDomainVersion
           then "typeid-v7-text:"
@@ -173,7 +155,7 @@ nominalEqualityIdentitiesForService service = case resolveNominalTypes spec of
   Right registry ->
     [ identity
     | nominal <- Map.elems (nominalTypes registry),
-      Just identity <- [nominalEqualityIdentityForService (checkedLanguageContract service) nominal]
+      Just identity <- [nominalEqualityIdentityForService nominal]
     ]
   where
     spec = checkedSpec service

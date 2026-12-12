@@ -132,8 +132,8 @@ import Keiro.Dsl.GeneratedHaskellLanguage
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.HaskellImport
 import Keiro.Dsl.HaskellName qualified as HaskellName
-import Keiro.Dsl.IdDomain (IdDomainContract, contractIdDomainContractFor, idDomainAdmission, idDomainContractFor, idDomainContractForAdmission, idDomainPrefix, idDomainSampleText)
-import Keiro.Dsl.LanguageVersion (SourceLanguage (DeclaredLanguage), languageVersionText)
+import Keiro.Dsl.IdDomain (IdDomainContract, idDomainAdmission, idDomainContractForAdmission, idDomainPrefix, idDomainSampleText)
+import Keiro.Dsl.LanguageVersion (languageVersionText)
 import Keiro.Dsl.MappedCodecPlan
 import Keiro.Dsl.NominalType
 import Keiro.Dsl.PrettyPrint (renderExpr)
@@ -142,7 +142,7 @@ import Keiro.Dsl.ProjectionMappedImpact (projectionAggregateSourceFingerprint, p
 import Keiro.Dsl.ProjectionSupply
 import Keiro.Dsl.ReadModelShape (fnv1a64, registryNameFor)
 import Keiro.Dsl.RouterSelection
-import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract, checkedLanguageContract, checkedProjectionSupplies, checkedSpec, checkedTypeGraph, contractLanguageVersion, effectiveLanguageContract)
+import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract, checkedProjectionSupplies, checkedSpec, checkedTypeGraph, contractLanguageVersion)
 import Keiro.Dsl.SourceIndex qualified as SourceIndex
 import Keiro.Dsl.TypeGraph
 import Keiro.Dsl.Validate (sagaCategoryError)
@@ -492,7 +492,6 @@ hasAllowedExplicitImportList allowed line =
 data Agg = Agg
   { context :: !Context,
     checkedService :: !CheckedService,
-    languageContract :: !EffectiveLanguageContract,
     spec :: !Spec,
     aggregate :: !Aggregate,
     ctxPascal :: !Text,
@@ -561,7 +560,6 @@ resolveAggForService ctx service agg =
   Agg
     { context = ctx,
       checkedService = service,
-      languageContract = checkedLanguageContract service,
       spec = spec,
       aggregate = agg,
       ctxPascal = ctxPascal,
@@ -1434,7 +1432,7 @@ generatedNominalOwners ctx service = case planNominalGenerationForService ctx se
   Right owners ->
     [ ( ScaffoldModule
           { path = T.unpack (T.replace "." "/" (generatedNominalModule ctx) <> ".hs"),
-            text = emitGeneratedNominals languageContract ctx owners,
+            text = emitGeneratedNominals ctx owners,
             kind = Generated,
             origin = "context " <> (.context) spec <> " generated nominal declarations"
           },
@@ -1457,11 +1455,10 @@ generatedNominalOwners ctx service = case planNominalGenerationForService ctx se
         | owner <- owners,
           let nominal = (.declaration) owner,
           IdRepresentation prefix admission <- [(.representation) nominal],
-          Just contract <- [idDomainContractForAdmission languageContract admission prefix]
+          let contract = idDomainContractForAdmission admission prefix
         ]
   where
     spec = checkedSpec service
-    languageContract = checkedLanguageContract service
 
 -- | One context-level admission authority for every nominal leaf used by a
 -- structural codec, a direct workqueue codec, or a declared-ID contract field. Read-model query aliases need
@@ -1703,8 +1700,8 @@ emitStructuralNominalLeaves ctx keyedNames leaves =
 generatedNominalInternalModule :: Context -> Text
 generatedNominalInternalModule ctx = generatedNominalModule ctx <> ".Internal"
 
-emitGeneratedNominals :: EffectiveLanguageContract -> Context -> [NominalGenerationOwner] -> Text
-emitGeneratedNominals languageContract ctx owners =
+emitGeneratedNominals :: Context -> [NominalGenerationOwner] -> Text
+emitGeneratedNominals ctx owners =
   nl
     ( renderGeneratedLanguagePragmas localExtensions
         <> [ generatedBanner,
@@ -1727,26 +1724,24 @@ emitGeneratedNominals languageContract ctx owners =
       | owner <- owners,
         let nominal = (.declaration) owner,
         case (.representation) nominal of
-          IdRepresentation prefix _ -> not (isJust (idDomainContractFor languageContract prefix))
+          IdRepresentation {} -> False
           EnumRepresentation {} -> True
           ScalarRepresentation {} -> False
       ]
     hasExactEnum = any (\owner -> case (.representation) ((.declaration) owner) of EnumRepresentation {} -> True; _ -> False) exactEqualityOwners
-    hasExactEnforcedId = any (\owner -> case (.representation) ((.declaration) owner) of IdRepresentation prefix _ -> isJust (idDomainContractFor languageContract prefix); _ -> False) exactEqualityOwners
+    hasExactEnforcedId = any (\owner -> case (.representation) ((.declaration) owner) of IdRepresentation {} -> True; _ -> False) exactEqualityOwners
     equalityIdDomainImports =
       ["idDomainTextPattern"]
         <> idDomainConstructorImports
           [ admission
           | owner <- exactEqualityOwners,
-            IdRepresentation prefix admission <- [(.representation) ((.declaration) owner)],
-            isJust (idDomainContractFor languageContract prefix)
+            IdRepresentation _ admission <- [(.representation) ((.declaration) owner)]
           ]
     enforcingIds =
       [ nominal
       | owner <- owners,
         let nominal = (.declaration) owner,
-        IdRepresentation prefix _ <- [(.representation) nominal],
-        Just _ <- [idDomainContractFor languageContract prefix]
+        IdRepresentation {} <- [(.representation) nominal]
       ]
     moduleHeader
       | null enforcingIds = "module " <> generatedNominalModule ctx <> " where"
@@ -1762,9 +1757,7 @@ emitGeneratedNominals languageContract ctx owners =
         nominal = (.declaration) owner
         name = (.name) nominal
         baseExports = case (.representation) nominal of
-          IdRepresentation prefix _
-            | Just _ <- idDomainContractFor languageContract prefix ->
-                [name, "parse" <> name, "mk" <> name, nominalTextName nominal]
+          IdRepresentation {} -> [name, "parse" <> name, "mk" <> name, nominalTextName nominal]
           _ -> [name <> " (..)", nominalTextName nominal]
         equalityExports =
           if (.equalityUsed) owner
@@ -1806,33 +1799,20 @@ emitGeneratedNominals languageContract ctx owners =
       | not (null enforcingIds)
       ]
     declarations = T.dropWhileEnd (== '\n') (sectionsOf [map emitOwner owners])
-    emitOwner owner = emitGeneratedNominal languageContract ((.equalityUsed) owner) ((.declaration) owner)
+    emitOwner owner = emitGeneratedNominal ((.equalityUsed) owner) ((.declaration) owner)
     exactOwner nominal = case (.representation) nominal of
       EnumRepresentation {} -> True
-      IdRepresentation prefix _ -> isJust (idDomainContractFor languageContract prefix)
+      IdRepresentation {} -> True
       ScalarRepresentation {} -> False
     nominalUsesDeriveAnyClass nominal = case (.representation) nominal of
-      IdRepresentation prefix _ -> not (isJust (idDomainContractFor languageContract prefix))
+      IdRepresentation {} -> False
       EnumRepresentation {} -> True
       ScalarRepresentation {} -> False
 
-emitGeneratedNominal :: EffectiveLanguageContract -> Bool -> ResolvedNominalType -> Text
-emitGeneratedNominal languageContract equalityUsed nominal = case (.representation) nominal of
-  IdRepresentation prefix _
-    | Just _ <- idDomainContractFor languageContract prefix ->
-        nl equalitySection
+emitGeneratedNominal :: Bool -> ResolvedNominalType -> Text
+emitGeneratedNominal equalityUsed nominal = case (.representation) nominal of
   IdRepresentation {} ->
-    nl $
-      [ "newtype " <> name <> " = " <> name <> " Text",
-        "  deriving stock (Generic, Eq, Ord, Show)",
-        "  deriving anyclass (ToJSON, FromJSON)",
-        "",
-        "instance CanonicalTypeName " <> name,
-        "",
-        nominalTextName nominal <> " :: " <> name <> " -> Text",
-        nominalTextName nominal <> " (" <> name <> " value) = value"
-      ]
-        <> equalitySection
+    nl equalitySection
   EnumRepresentation constructors ->
     nl $
       [ "data " <> name <> " = " <> T.intercalate " | " (map fst (NE.toList constructors)),
@@ -1850,10 +1830,10 @@ emitGeneratedNominal languageContract equalityUsed nominal = case (.representati
     error "generated nominal scalar reached generated declaration emission"
   where
     name = (.name) nominal
-    equalitySection = if equalityUsed then ["", emitGeneratedNominalEquality languageContract nominal] else []
+    equalitySection = if equalityUsed then ["", emitGeneratedNominalEquality nominal] else []
 
-emitGeneratedNominalEquality :: EffectiveLanguageContract -> ResolvedNominalType -> Text
-emitGeneratedNominalEquality languageContract nominal =
+emitGeneratedNominalEquality :: ResolvedNominalType -> Text
+emitGeneratedNominalEquality nominal =
   nl $
     [ "data " <> tagName,
       "",
@@ -1873,21 +1853,19 @@ emitGeneratedNominalEquality languageContract nominal =
     name = (.name) nominal
     tagName = nominalEqualityTagName nominal
     witnessName = nominalEqualityWitnessName nominal
-    equalityIdentity = fromMaybe (error "generated nominal equality contract missing") (nominalEqualityIdentityForService languageContract nominal)
+    equalityIdentity = fromMaybe (error "generated nominal equality contract missing") (nominalEqualityIdentityForService nominal)
     (exactInstance, witnessConstructor) = case (.representation) nominal of
-      IdRepresentation prefix admission -> case idDomainContractFor languageContract prefix of
-        Nothing -> ([], "fieldWitness")
-        Just _ ->
-          ( [ "",
-              patternName <> " :: TextPattern",
-              patternName <> " = either (error . show) id (idDomainTextPattern (" <> idDomainContractExpression admission prefix <> "))",
-              "",
-              "instance ExactFieldProjection " <> tagName <> " where",
-              "  fieldProjectionDomain _ = textProjectionDomain " <> patternName,
-              "  reconstructFieldOwner _ = either (const Nothing) Just . parse" <> name
-            ],
-            "exactFieldWitness"
-          )
+      IdRepresentation prefix admission ->
+        ( [ "",
+            patternName <> " :: TextPattern",
+            patternName <> " = either (error . show) id (idDomainTextPattern (" <> idDomainContractExpression admission prefix <> "))",
+            "",
+            "instance ExactFieldProjection " <> tagName <> " where",
+            "  fieldProjectionDomain _ = textProjectionDomain " <> patternName,
+            "  reconstructFieldOwner _ = either (const Nothing) Just . parse" <> name
+          ],
+          "exactFieldWitness"
+        )
       EnumRepresentation constructors ->
         ( [ "",
             "instance ExactFieldProjection " <> tagName <> " where",
@@ -2010,9 +1988,9 @@ generatedNominalTypeImports ctx nominals =
       <> ")"
   ]
 
-generatedNominalTypeImportsForService :: CheckedService -> Context -> [ResolvedNominalType] -> [Text]
-generatedNominalTypeImportsForService service ctx nominals =
-  generatedNominalTypeImportsWithParsers service ctx nominals nominals
+generatedNominalTypeImportsForService :: Context -> [ResolvedNominalType] -> [Text]
+generatedNominalTypeImportsForService ctx nominals =
+  generatedNominalTypeImportsWithParsers ctx nominals nominals
 
 -- | As 'generatedNominalTypeImportsForService', but importing an enforced ID's
 -- @parse\<Name\>@ only for the nominals in @parsing@.
@@ -2020,9 +1998,9 @@ generatedNominalTypeImportsForService service ctx nominals =
 -- The parser is emitted only where a literal of that ID is constructed. A module
 -- that merely mentions the type — a guard operand, say — needs the type name and
 -- nothing else, and importing the parser there is an unused import.
-generatedNominalTypeImportsWithParsers :: CheckedService -> Context -> [ResolvedNominalType] -> [ResolvedNominalType] -> [Text]
-generatedNominalTypeImportsWithParsers _ _ [] _ = []
-generatedNominalTypeImportsWithParsers service ctx nominals parsing =
+generatedNominalTypeImportsWithParsers :: Context -> [ResolvedNominalType] -> [ResolvedNominalType] -> [Text]
+generatedNominalTypeImportsWithParsers _ [] _ = []
+generatedNominalTypeImportsWithParsers ctx nominals parsing =
   [ "import "
       <> generatedNominalModule ctx
       <> " ("
@@ -2032,15 +2010,14 @@ generatedNominalTypeImportsWithParsers service ctx nominals parsing =
   where
     parsingNames = map (.name) (stableNominals parsing)
     importsFor nominal = case (.representation) nominal of
-      IdRepresentation prefix _
-        | Just _ <- idDomainContractFor (checkedLanguageContract service) prefix ->
-            [(.name) nominal]
-              <> ["parse" <> (.name) nominal | (.name) nominal `elem` parsingNames]
+      IdRepresentation {} ->
+        [(.name) nominal]
+          <> ["parse" <> (.name) nominal | (.name) nominal `elem` parsingNames]
       _ -> [(.name) nominal <> " (..)"]
 
-generatedNominalCodecImports :: CheckedService -> Context -> [ResolvedNominalType] -> [Text]
-generatedNominalCodecImports _ _ [] = []
-generatedNominalCodecImports service ctx nominals =
+generatedNominalCodecImports :: Context -> [ResolvedNominalType] -> [Text]
+generatedNominalCodecImports _ [] = []
+generatedNominalCodecImports ctx nominals =
   [ "import "
       <> generatedNominalModule ctx
       <> " ("
@@ -2062,14 +2039,12 @@ generatedNominalCodecImports service ctx nominals =
        ]
   where
     publicImports nominal = case (.representation) nominal of
-      IdRepresentation prefix _
-        | Just _ <- idDomainContractFor (checkedLanguageContract service) prefix -> [nominalTextName nominal]
+      IdRepresentation {} -> [nominalTextName nominal]
       _ -> [(.name) nominal <> " (..)", nominalTextName nominal]
     enforcingIds =
       [ nominal
       | nominal <- stableNominals nominals,
-        IdRepresentation prefix _ <- [(.representation) nominal],
-        Just _ <- [idDomainContractFor (checkedLanguageContract service) prefix]
+        IdRepresentation {} <- [(.representation) nominal]
       ]
 
 legacyNominalConstructorName :: ResolvedNominalType -> Text
@@ -2126,7 +2101,7 @@ nominalProjectionOwners ctx service = case nominalProjectionTypes (checkedTypeGr
   nominals ->
     [ ( ScaffoldModule
           { path = T.unpack (T.replace "." "/" (nominalProjectionModule ctx) <> ".hs"),
-            text = emitNominalProjections (checkedLanguageContract service) ctx nominals,
+            text = emitNominalProjections ctx nominals,
             kind = Generated,
             origin = "context " <> (.context) spec <> " nominal scalar projection facade"
           },
@@ -2159,8 +2134,8 @@ nominalProjectionTypes typeGraphResult spec =
         Right resolved <- [inferAggregateFieldType symbols aggregate CommandFieldUse field]
       ]
 
-emitNominalProjections :: EffectiveLanguageContract -> Context -> [ResolvedNominalType] -> Text
-emitNominalProjections languageContract ctx nominals =
+emitNominalProjections :: Context -> [ResolvedNominalType] -> Text
+emitNominalProjections ctx nominals =
   nl $
     renderGeneratedLanguagePragmas [ExtTypeFamilies]
       <> [ generatedBanner,
@@ -2179,20 +2154,15 @@ emitNominalProjections languageContract ctx nominals =
           "Keiro.Codec.Nominal (" <> T.intercalate ", " nominalCodecImports <> ")"
         ]
           <> ["Data.KindID qualified as KindID" | any hasId nominals]
-          <> ["Keiro.Codec.IdDomain (" <> T.intercalate ", " enforcedIdDomainImports <> ")" | any hasEnforcedId nominals]
-          <> ["Data.List.NonEmpty (NonEmpty (..))" | any hasEnum nominals || any hasUnenforcedId nominals]
+          <> ["Keiro.Codec.IdDomain (" <> T.intercalate ", " enforcedIdDomainImports <> ")" | any hasId nominals]
+          <> ["Data.List.NonEmpty (NonEmpty (..))" | any hasEnum nominals]
           <> ["Data.Text (Text)" | any usesText nominals]
           <> ["Data.Time (UTCTime)" | any (hasScalar NominalTime) nominals]
-          -- The four text combinators build the legacy hand-rolled TypeID
-          -- pattern and are used only by the unenforced-ID branch; importing
-          -- them unconditionally warns under -Wunused-imports whenever every
-          -- exact-domain nominal is an enum or an enforced ID.
           <> [ "Keiki.ProjectionDomain ("
                  <> T.intercalate
                    ", "
                    ( (if any hasId nominals then ["TextPattern", "matchesTextPattern", "textProjectionDomain"] else [])
                        <> ["finiteProjectionDomain" | any hasEnum nominals]
-                       <> (if any hasUnenforcedId nominals then ["textCharSet", "textConcat", "textLiteral", "textRepeatBetween"] else [])
                    )
                  <> ")"
              | any hasExactDomain nominals
@@ -2211,19 +2181,12 @@ emitNominalProjections languageContract ctx nominals =
     hasScalar wanted nominal = (.representation) nominal == ScalarRepresentation wanted
     hasId nominal = case (.representation) nominal of IdRepresentation {} -> True; _ -> False
     hasEnum nominal = case (.representation) nominal of EnumRepresentation {} -> True; _ -> False
-    hasEnforcedId nominal = case (.representation) nominal of
-      IdRepresentation prefix _ -> isJust (idDomainContractFor languageContract prefix)
-      _ -> False
-    hasUnenforcedId nominal = case (.representation) nominal of
-      IdRepresentation prefix _ -> isNothing (idDomainContractFor languageContract prefix)
-      _ -> False
     enforcedIdDomainImports =
       ["idDomainTextPattern"]
         <> idDomainConstructorImports
           [ admission
           | nominal <- nominals,
-            IdRepresentation prefix admission <- [(.representation) nominal],
-            isJust (idDomainContractFor languageContract prefix)
+            IdRepresentation _ admission <- [(.representation) nominal]
           ]
         <> ["validateIdDomainText"]
     hasExactDomain nominal = case (.representation) nominal of ScalarRepresentation {} -> False; _ -> True
@@ -2317,25 +2280,13 @@ emitNominalProjections languageContract ctx nominals =
         patternName = lowerFirst name <> "EqualityPattern"
         ownerType = renderReferenceOrDie importPlan (haskellTypeReference ((.haskell) binding))
         bindingName = renderReferenceOrDie importPlan (qualifiedValueReference ((.binding) binding))
-        equalityIdentity = fromMaybe (error "consumer ID equality contract missing") (nominalEqualityIdentityForService languageContract nominal)
-        enforced = isJust (idDomainContractFor languageContract prefix)
-        patternLines
-          | enforced =
-              [ patternName <> " :: TextPattern",
-                patternName <> " = either (error . show) id (idDomainTextPattern (" <> idDomainContractExpression admission prefix <> "))"
-              ]
-          | otherwise =
-              [ patternName <> " :: TextPattern",
-                patternName <> " = either (error . show) id $ do",
-                "  prefix <- textLiteral " <> tshow (prefix <> "_"),
-                "  leading <- textCharSet ('0' :| \"1234567\")",
-                "  crockford <- textCharSet ('0' :| \"123456789abcdefghjkmnpqrstvwxyz\")",
-                "  suffix <- textRepeatBetween 25 25 crockford",
-                "  pure (textConcat (prefix :| [leading, suffix]))"
-              ]
+        equalityIdentity = fromMaybe (error "consumer ID equality contract missing") (nominalEqualityIdentityForService nominal)
+        patternLines =
+          [ patternName <> " :: TextPattern",
+            patternName <> " = either (error . show) id (idDomainTextPattern (" <> idDomainContractExpression admission prefix <> "))"
+          ]
         validationGuard =
           [ "    | Left _ <- validateIdDomainText (" <> idDomainContractExpression admission prefix <> ") value = Nothing"
-          | enforced
           ]
     emitConsumerEnumProjection nominal binding constructors =
       nl $
@@ -2369,7 +2320,7 @@ emitNominalProjections languageContract ctx nominals =
         representationModule = nominalRepresentationModule ctx name
         encoderName = renderReferenceOrDie importPlan (HaskellReference representationModule (lowerFirst name <> "RepresentationText") ValueNamespace RequireQualified)
         representationConstructor constructor = renderReferenceOrDie importPlan (HaskellReference representationModule constructor ConstructorNamespace RequireQualified)
-        equalityIdentity = fromMaybe (error "consumer enum equality contract missing") (nominalEqualityIdentityForService languageContract nominal)
+        equalityIdentity = fromMaybe (error "consumer enum equality contract missing") (nominalEqualityIdentityForService nominal)
     scalarHaskellType representation = case representation of
       ScalarRepresentation NominalText -> "Text"
       ScalarRepresentation NominalInt -> "Int"
@@ -4059,24 +4010,23 @@ holeModule a body =
 -- compiles standalone — the cross-service schema both producer and consumer agree
 -- on. No keiki symbolic operator (firewall holds).
 scaffoldContract :: Context -> ContractNode -> [ScaffoldModule]
-scaffoldContract ctx = scaffoldContractWithLanguage ctx (effectiveLanguageContract (DeclaredLanguage noLoc)) Map.empty
+scaffoldContract ctx = scaffoldContractWithLeaves ctx Map.empty
 
 -- | Emit a contract under the checked service's released semantic contract.
--- Language versions 1 through 3 retain the legacy Text representation; only
--- runtime semantics 3 lowers declared TypeID fields to prefix-indexed KindIDs.
+-- Declared TypeID fields lower to prefix-indexed KindIDs.
 scaffoldContractForService :: Context -> CheckedService -> ContractNode -> [ScaffoldModule]
 scaffoldContractForService ctx service =
-  scaffoldContractWithLanguage ctx (checkedLanguageContract service) leaves
+  scaffoldContractWithLeaves ctx leaves
   where
     leaves = case checkedTypeGraph service of
       Left failures -> error ("checked contract type graph failed during scaffolding: " <> show failures)
       Right graph -> (.nominalLeaves) graph
 
-scaffoldContractWithLanguage :: Context -> EffectiveLanguageContract -> Map.Map Name NominalLeaf -> ContractNode -> [ScaffoldModule]
-scaffoldContractWithLanguage ctx languageContract nominalLeaves c =
+scaffoldContractWithLeaves :: Context -> Map.Map Name NominalLeaf -> ContractNode -> [ScaffoldModule]
+scaffoldContractWithLeaves ctx nominalLeaves c =
   [ ScaffoldModule
       { path = T.unpack (T.replace "." "/" genPrefix <> "/Contract.hs"),
-        text = emitContractGen ctx languageContract genPrefix nominalLeaves c,
+        text = emitContractGen ctx genPrefix nominalLeaves c,
         kind = Generated,
         origin = nodeOrigin "contract" ((.name) c) ((.loc) c)
       }
@@ -4084,8 +4034,8 @@ scaffoldContractWithLanguage ctx languageContract nominalLeaves c =
   where
     genPrefix = genPrefixFor ctx (pascal ((.name) c))
 
-emitContractGen :: Context -> EffectiveLanguageContract -> Text -> Map.Map Name NominalLeaf -> ContractNode -> Text
-emitContractGen ctx languageContract genPrefix nominalLeaves c =
+emitContractGen :: Context -> Text -> Map.Map Name NominalLeaf -> ContractNode -> Text
+emitContractGen ctx genPrefix nominalLeaves c =
   ( nl $
       pragmas
         ++ [generatedBanner]
@@ -4113,7 +4063,7 @@ emitContractGen ctx languageContract genPrefix nominalLeaves c =
         ++ [ "",
              "-- the closed payload set (discriminated by " <> maybe "the envelope's event type" tshow bodyDiscriminator <> ")"
            ]
-        ++ [emitPayloadAdt languageContract contractValueType payloadTy ((.events) c)]
+        ++ [emitPayloadAdt contractValueType payloadTy ((.events) c)]
         ++ [ "",
              "messageTypeOf :: " <> payloadTy <> " -> Text",
              "messageTypeOf = \\case"
@@ -4218,9 +4168,7 @@ emitContractGen ctx languageContract genPrefix nominalLeaves c =
     contractValueType (COptional scalar) = "(Maybe " <> contractScalarType scalar <> ")"
     contractScalarType CText = "Text"
     contractScalarType CInt = "Int"
-    contractScalarType (CTypeId prefix)
-      | isJust (contractIdDomainContractFor languageContract prefix) = "(KindID " <> tshow prefix <> ")"
-      | otherwise = "Text"
+    contractScalarType (CTypeId prefix) = "(KindID " <> tshow prefix <> ")"
     contractScalarType (CDeclaredId name) =
       renderReferenceOrDie importPlan (nominalLeafTypeReference ctx (declaredLeaf name))
     pragmas =
@@ -4249,10 +4197,10 @@ emitContractGen ctx languageContract genPrefix nominalLeaves c =
               [lowerFirst alias <> "Topic :: Text\n" <> lowerFirst alias <> "Topic = " <> tshow topic | (alias, topic) <- (.topics) c]
           ]
       | otherwise = [lowerFirst alias <> "Topic :: Text\n" <> lowerFirst alias <> "Topic = " <> tshow topic | (alias, topic) <- (.topics) c]
-    isTypedTypeId (CTypeId prefix) = isJust (contractIdDomainContractFor languageContract prefix)
+    isTypedTypeId CTypeId {} = True
     isTypedTypeId CDeclaredId {} = True
     isTypedTypeId _ = False
-    isLiteralTypedTypeId (CTypeId prefix) = isJust (contractIdDomainContractFor languageContract prefix)
+    isLiteralTypedTypeId CTypeId {} = True
     isLiteralTypedTypeId _ = False
     aesonTypesImport =
       "import Data.Aeson.Types ("
@@ -4324,8 +4272,7 @@ emitContractGen ctx languageContract genPrefix nominalLeaves c =
         encoded = case elementEncoder (contractScalar ((.valueType) field)) of
           Nothing -> payloadField
           Just encoder -> (if contractIsList ((.valueType) field) then "map " else "") <> encoder <> " " <> payloadField
-    elementEncoder (CTypeId prefix)
-      | isJust (contractIdDomainContractFor languageContract prefix) = Just "KindID.toText"
+    elementEncoder CTypeId {} = Just "KindID.toText"
     elementEncoder (CDeclaredId name) = Just (renderedDeclaredLeafHelper "encode" name)
     elementEncoder _ = Nothing
     decodeField field = case (.valueType) field of
@@ -4334,15 +4281,13 @@ emitContractGen ctx languageContract genPrefix nominalLeaves c =
         | isTypedTypeId scalar -> "explicitParseFieldMaybe " <> elementParser scalar <> " o " <> tshow wireKey
         | otherwise -> "o .:? " <> tshow wireKey
       CScalar scalar -> case scalar of
-        CTypeId prefix
-          | isJust (contractIdDomainContractFor languageContract prefix) ->
-              "explicitParseField (parseKindIdV7Value @" <> tshow prefix <> ") o " <> tshow wireKey
+        CTypeId prefix ->
+          "explicitParseField (parseKindIdV7Value @" <> tshow prefix <> ") o " <> tshow wireKey
         CDeclaredId name -> "explicitParseField " <> renderedDeclaredLeafHelper "parse" name <> " o " <> tshow wireKey
         _ -> "o .: " <> tshow wireKey
       where
         wireKey = (.wireKey) (resolveContractFieldIdentity field)
-    elementParser (CTypeId prefix)
-      | isJust (contractIdDomainContractFor languageContract prefix) = "(parseKindIdV7Value @" <> tshow prefix <> ")"
+    elementParser (CTypeId prefix) = "(parseKindIdV7Value @" <> tshow prefix <> ")"
     elementParser (CDeclaredId name) = renderedDeclaredLeafHelper "parse" name
     elementParser _ = "parseJSON"
     listParserHelper =
@@ -4359,12 +4304,12 @@ contractNeedsDuplicateRecordFields = hasDuplicateNames . concatMap (map ((.selec
 contractUsesRecordDot :: ContractNode -> Bool
 contractUsesRecordDot = any (not . null . (.fields)) . (.events)
 
-emitPayloadAdt :: EffectiveLanguageContract -> (ContractType -> Text) -> Text -> [ContractEvent] -> Text
-emitPayloadAdt languageContract valueType tyName events =
+emitPayloadAdt :: (ContractType -> Text) -> Text -> [ContractEvent] -> Text
+emitPayloadAdt valueType tyName events =
   sectionsOf [map dataRecord events, [sumDecl]]
   where
     hasTypedTypeIds = any (any (isTypedTypeId . contractScalar . (.valueType)) . (.fields)) events
-    isTypedTypeId (CTypeId prefix) = isJust (contractIdDomainContractFor languageContract prefix)
+    isTypedTypeId CTypeId {} = True
     isTypedTypeId CDeclaredId {} = True
     isTypedTypeId _ = False
     dataRecord e =
@@ -6111,7 +6056,7 @@ scaffoldRouterForService ctx service router = case (.source) ((.resolve) router)
     graph = case checkedTypeGraph service of
       Left errors -> error ("checked declarative router type graph failed: " <> show errors)
       Right value -> value
-    selection = case checkRouterSelection (checkedLanguageContract service) graph spec router of
+    selection = case checkRouterSelection graph spec router of
       Left diagnostics -> error ("checked declarative router selection failed: " <> show diagnostics)
       Right value -> value
     readModel = case [value | NReadModel value <- (.nodes) spec, (.name) value == (.name) ((.query) selection)] of
@@ -7153,7 +7098,7 @@ emitInitialRegs importPlan a =
 -- | The Haskell initial value for a register, by the category of its type.
 regInitialValue :: HaskellImportPlan -> Agg -> ResolvedRegister -> Text
 regInitialValue importPlan aggregate register = case (.initial) register of
-  InitialId name -> case find ((== name) . (.name)) ((.generatedNominals) aggregate) >>= generatedIdSampleHaskell aggregate of
+  InitialId name -> case find ((== name) . (.name)) ((.generatedNominals) aggregate) >>= generatedIdSampleHaskell of
     Just value -> value
     Nothing -> renderRegisterInitial ((.initial) register)
   InitialNominal _ value -> renderReferenceOrDie importPlan (qualifiedValueReference value)
@@ -7204,10 +7149,9 @@ generatedNominalDomainImports aggregate
   where
     nominals = stableNominals ((.generatedNominals) aggregate)
     importsFor nominal = case (.representation) nominal of
-      IdRepresentation prefix _
-        | Just _ <- idDomainContractFor ((.languageContract) aggregate) prefix ->
-            (.name) nominal
-              : ["parse" <> (.name) nominal | needsParser nominal]
+      IdRepresentation {} ->
+        (.name) nominal
+          : ["parse" <> (.name) nominal | needsParser nominal]
       _ -> [(.name) nominal <> " (..)"]
     needsParser nominal =
       any
@@ -7288,7 +7232,7 @@ emitCodec a =
            "",
            "import " <> (.genPrefix) a <> ".Domain"
          ]
-      ++ generatedNominalCodecImports (aggregateCheckedService a) ((.context) a) (codecGeneratedNominals a)
+      ++ generatedNominalCodecImports ((.context) a) (codecGeneratedNominals a)
       ++ ["import Control.Monad (unless)" | codecUsesUnknownFieldRejection a]
       ++ [codecAesonImport a]
       ++ ["import Data.Aeson.Key qualified as Key" | codecUsesKeyMap a || codecUsesMap a]
@@ -7304,7 +7248,7 @@ emitCodec a =
          ]
       ++ ["import Data.KindID qualified as KindID" | hasConsumerNominalIdCodec a]
       ++ [ "import Keiro.Codec.IdDomain (" <> T.intercalate ", " (idDomainConstructorImports (codecEnforcedConsumerIdAdmissions a) <> ["validateIdDomainText"]) <> ")"
-         | hasEnforcedConsumerNominalIdCodec a
+         | hasConsumerNominalIdCodec a
          ]
       ++ ["import Keiro.Codec.CalendarDay (encodeCalendarDay, parseCalendarDay)" | codecUsesDay a]
       ++ ["import Keiro.Codec.TextSet (encodeTextSet, parseTextSet)" | codecUsesTextSet a]
@@ -7727,21 +7671,11 @@ hasConsumerNominalIdCodec aggregate =
     (\nominal -> case (.representation) nominal of IdRepresentation {} -> True; _ -> False)
     (codecConsumerNominals aggregate)
 
-hasEnforcedConsumerNominalIdCodec :: Agg -> Bool
-hasEnforcedConsumerNominalIdCodec aggregate =
-  any
-    ( \nominal -> case (.representation) nominal of
-        IdRepresentation prefix _ -> isJust (idDomainContractFor ((.languageContract) aggregate) prefix)
-        _ -> False
-    )
-    (codecConsumerNominals aggregate)
-
 codecEnforcedConsumerIdAdmissions :: Agg -> [IdAdmission]
 codecEnforcedConsumerIdAdmissions aggregate =
   [ admission
   | nominal <- codecConsumerNominals aggregate,
-    IdRepresentation prefix admission <- [(.representation) nominal],
-    isJust (idDomainContractFor ((.languageContract) aggregate) prefix)
+    IdRepresentation _ admission <- [(.representation) nominal]
   ]
 
 emitEnumParsers :: Agg -> Text
@@ -7789,19 +7723,13 @@ emitConsumerNominalParsers importPlan aggregate = sectionsOf [map emitParser (co
             <> ["  tag -> " <> renderUnknownFailure ((.name) nominal <> " wire value") "tag" (map snd (NE.toList constructors))]
       _ -> ""
     parserName nominal = "parse" <> (.name) nominal <> "Nominal"
-    parserBody nominal prefix admission binding = case idDomainContractFor ((.languageContract) aggregate) prefix of
-      Nothing ->
-        [ parserName nominal <> " input = case KindID.parseText @" <> tshow prefix <> " input of",
-          "  Left reason -> fail (show reason)",
-          "  Right representation -> pure (nominalFromRepresentation " <> renderReferenceOrDie importPlan (qualifiedValueReference ((.binding) binding)) <> " representation)"
-        ]
-      Just _ ->
-        [ parserName nominal <> " input = case validateIdDomainText (" <> idDomainContractExpression admission prefix <> ") input of",
-          "  Left reason -> fail (show reason)",
-          "  Right () -> case KindID.parseText @" <> tshow prefix <> " input of",
-          "    Left reason -> fail (show reason)",
-          "    Right representation -> pure (nominalFromRepresentation " <> renderReferenceOrDie importPlan (qualifiedValueReference ((.binding) binding)) <> " representation)"
-        ]
+    parserBody nominal prefix admission binding =
+      [ parserName nominal <> " input = case validateIdDomainText (" <> idDomainContractExpression admission prefix <> ") input of",
+        "  Left reason -> fail (show reason)",
+        "  Right () -> case KindID.parseText @" <> tshow prefix <> " input of",
+        "    Left reason -> fail (show reason)",
+        "    Right representation -> pure (nominalFromRepresentation " <> renderReferenceOrDie importPlan (qualifiedValueReference ((.binding) binding)) <> " representation)"
+      ]
 
 emitCodecValue :: Agg -> Text
 emitCodecValue a =
@@ -7977,9 +7905,7 @@ emitDecode importPlan a =
     decodeMapped _ _ = error "non-mapped aggregate type reached mapped codec lowering"
     decodeNominalField name nominal = case (.ownership) nominal of
       GeneratedNominal -> case (.representation) nominal of
-        IdRepresentation prefix _ -> case idDomainContractFor ((.languageContract) a) prefix of
-          Nothing -> "(" <> (.name) nominal <> " <$> o .: " <> tshow name <> ")"
-          Just _ -> "(" <> legacyNominalConstructorName nominal <> " <$> o .: " <> tshow name <> ")"
+        IdRepresentation {} -> "(" <> legacyNominalConstructorName nominal <> " <$> o .: " <> tshow name <> ")"
         EnumRepresentation {} ->
           "explicitParseField (withText "
             <> tshow ((.name) nominal)
@@ -9079,14 +9005,14 @@ renderKeikiLiteral importPlan aggregate scalarType = \case
     _ -> error "validated enum literal lost its nominal type"
   ScalarIdValue typeName value -> case scalarType of
     AggregateNominal nominal -> case (.ownership) nominal of
-      GeneratedNominal -> case idDomainContractFor ((.languageContract) aggregate) =<< idPrefixOf nominal of
-        Nothing -> "K.lit (" <> typeName <> " " <> tshow value <> ")"
-        Just _ ->
+      GeneratedNominal -> case (.representation) nominal of
+        IdRepresentation {} ->
           "K.lit (case parse"
             <> typeName
             <> " "
             <> tshow value
             <> " of Right parsed -> parsed; Left _ -> error \"validated ID literal failed to parse\")"
+        _ -> "K.lit (" <> typeName <> " " <> tshow value <> ")"
       ConsumerNominal binding -> case (.representation) nominal of
         IdRepresentation prefix _ ->
           "K.lit (nominalFromRepresentation "
@@ -9098,18 +9024,14 @@ renderKeikiLiteral importPlan aggregate scalarType = \case
             <> " of Right parsed -> parsed; Left _ -> error \"validated ID literal failed to parse\"))"
         _ -> error "validated ID literal lost its ID representation"
     _ -> error "validated ID literal lost its nominal type"
-  where
-    idPrefixOf nominal = case (.representation) nominal of
-      IdRepresentation prefix _ -> Just prefix
-      _ -> Nothing
 
-generatedIdSampleHaskell :: Agg -> ResolvedNominalType -> Maybe Text
-generatedIdSampleHaskell aggregate nominal = do
+generatedIdSampleHaskell :: ResolvedNominalType -> Maybe Text
+generatedIdSampleHaskell nominal = do
   (prefix, admission) <- case (.representation) nominal of
     IdRepresentation value selectedAdmission -> Just (value, selectedAdmission)
     _ -> Nothing
-  contract <- idDomainContractForAdmission ((.languageContract) aggregate) admission prefix
-  let name = (.name) nominal
+  let contract = idDomainContractForAdmission admission prefix
+      name = (.name) nominal
       sample = idDomainSampleText contract
   pure
     ( "(case parse"
@@ -9142,7 +9064,6 @@ emitGeneratedTransducer aggregate =
       ++ ["import Data.Time.Clock (UTCTime (..), picosecondsToDiffTime)" | expressionUsesTimeLiteral]
       ++ ["import Numeric.Natural (Natural)" | expressionUsesNaturalLiteral]
       ++ generatedNominalTypeImportsWithParsers
-        (aggregateCheckedService aggregate)
         ((.context) aggregate)
         generatedImportedNominals
         generatedLiteralNominals
@@ -9684,7 +9605,6 @@ emitEventStream a =
       stableNominals (concatMap typedParsedLiteralNominals outcomeExpressions)
     generatedOutcomeNominalImports =
       generatedNominalTypeImportsWithParsers
-        (aggregateCheckedService a)
         ((.context) a)
         generatedOutcomeNominals
         generatedLiteralNominals

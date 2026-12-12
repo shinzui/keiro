@@ -31,9 +31,8 @@ import Keiro.Dsl.CanonicalEncoding (canonicalExpr, foldFingerprint128)
 import Keiro.Dsl.EventOutput
 import Keiro.Dsl.Expression
 import Keiro.Dsl.Grammar
-import Keiro.Dsl.LanguageVersion (RuntimeCapability (NominalEqualityV2), runtimeProfileHasCapability)
 import Keiro.Dsl.NominalType
-import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract, checkedLanguageContract, checkedSpec, checkedTypeGraph, runtimeProfile, runtimeSemanticsFingerprintSegments)
+import Keiro.Dsl.SemanticContract (CheckedService, checkedLanguageContract, checkedSpec, checkedTypeGraph, runtimeSemanticsFingerprintSegments)
 import Keiro.Dsl.TransitionFamily (ReplayBodyKey, TransitionFamilyKey (..), replayBodyKey)
 import Keiro.Dsl.TypeGraph
 
@@ -162,11 +161,8 @@ aggregateFoldEvidenceForService service aggregate = do
       guardEvidence <- case transition.guard of
         Nothing -> Right Map.empty
         Just syntax -> case resolveGuardExpr (expressionEnvironmentFromGraph graph spec aggregate transition) syntax of
-          Right expression -> Right (equalitySites (checkedLanguageContract service) syntax expression)
-          Left detail
-            | runtimeProfileHasCapability (runtimeProfile (checkedLanguageContract service)) NominalEqualityV2 ->
-                Left (FoldGuardResolutionFailed aggregate.name transition.command (showText detail))
-            | otherwise -> Right Map.empty
+          Right expression -> Right (equalitySites syntax expression)
+          Left detail -> Left (FoldGuardResolutionFailed aggregate.name transition.command (showText detail))
       pure
         ( (TransitionFamilyKey transition.mode transition.source transition.command, replayBodyKey transition),
           BodyEvidence
@@ -252,16 +248,7 @@ nominalLeafRepresentationSegment = \case
 -- retain the old fold fingerprint.
 nominalEqualityUses :: TypeGraph -> CheckedService -> Aggregate -> [Transition] -> Either FoldSurfaceError [(Name, Text)]
 nominalEqualityUses graph service aggregate transitions =
-  if runtimeProfileHasCapability (runtimeProfile (checkedLanguageContract service)) NominalEqualityV2
-    then fmap concat (traverse transitionIdentities transitions)
-    else
-      Right
-        [ identity
-        | transition <- transitions,
-          guardSyntax <- maybeToList ((.guard) transition),
-          Right guardExpression <- [resolveGuardExpr (expressionEnvironmentFromGraph graph spec aggregate transition) guardSyntax],
-          identity <- equalityIdentities (checkedLanguageContract service) guardExpression
-        ]
+  fmap concat (traverse transitionIdentities transitions)
   where
     spec = checkedSpec service
     transitionIdentities transition = case (.guard) transition of
@@ -271,10 +258,10 @@ nominalEqualityUses graph service aggregate transitions =
           mapLeft
             (FoldGuardResolutionFailed ((.name) aggregate) ((.command) transition) . showText)
             (resolveGuardExpr (expressionEnvironmentFromGraph graph spec aggregate transition) guardSyntax)
-        pure (equalityIdentities (checkedLanguageContract service) guardExpression)
+        pure (equalityIdentities guardExpression)
 
-equalityIdentities :: EffectiveLanguageContract -> TypedScalarExpr -> [(Name, Text)]
-equalityIdentities languageContract expression =
+equalityIdentities :: TypedScalarExpr -> [(Name, Text)]
+equalityIdentities expression =
   current <> children
   where
     current = case (.node) expression of
@@ -283,10 +270,10 @@ equalityIdentities languageContract expression =
       _ -> []
     equalityIdentity operand = case (.valueType) operand of
       AggregateStructuralEnum evidence -> [(unMappedKey evidence.key, structuralEnumEqualityIdentity evidence)]
-      AggregateNominal nominal -> [((.name) nominal, identity) | identity <- maybeToList (nominalEqualityIdentityForService languageContract nominal)]
+      AggregateNominal nominal -> [((.name) nominal, identity) | identity <- maybeToList (nominalEqualityIdentityForService nominal)]
       _ -> []
     children = case (.node) expression of
-      TypedMappedLift _ _ child -> equalityIdentities languageContract child
+      TypedMappedLift _ _ child -> equalityIdentities child
       TypedMappedInitial {} -> []
       TypedLiteral {} -> []
       TypedRoot {} -> []
@@ -299,20 +286,20 @@ equalityIdentities languageContract expression =
       TypedCompare _ left right -> recurse left right
       TypedAnd left right -> recurse left right
       TypedOr left right -> recurse left right
-    recurse left right = equalityIdentities languageContract left <> equalityIdentities languageContract right
+    recurse left right = equalityIdentities left <> equalityIdentities right
 
 -- Compare retained equality expressions even when a surrounding guard is
 -- loosened or split. Empty evidence matters: a nominal-to-primitive edit must
 -- not disappear just because the new expression no longer uses a nominal.
-equalitySites :: EffectiveLanguageContract -> Expr -> TypedScalarExpr -> Map.Map Text (Set Text)
-equalitySites contract syntax expression =
-  Map.unionsWith Set.union (current : zipWith (equalitySites contract) syntaxChildren typedChildren)
+equalitySites :: Expr -> TypedScalarExpr -> Map.Map Text (Set Text)
+equalitySites syntax expression =
+  Map.unionsWith Set.union (current : zipWith equalitySites syntaxChildren typedChildren)
   where
     current = case expression.node of
       TypedEqual {} -> site
       TypedNotEqual {} -> site
       _ -> Map.empty
-    site = Map.singleton (canonicalExpr syntax) (Set.fromList (map snd (equalityIdentities contract expression)))
+    site = Map.singleton (canonicalExpr syntax) (Set.fromList (map snd (equalityIdentities expression)))
     syntaxChildren = case syntax of
       EWriteMapped _ child -> [child]
       EOr left right -> [left, right]

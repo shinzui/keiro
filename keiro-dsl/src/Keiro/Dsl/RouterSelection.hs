@@ -43,9 +43,7 @@ import GHC.Generics (Generic)
 import Keiro.Codec.IdDomain (typeIdV5OrV7Domain, typeIdV7Domain, validateIdDomainText)
 import Keiro.Dsl.AggregateType
 import Keiro.Dsl.Grammar
-import Keiro.Dsl.LanguageVersion (LanguageFeature (DeclarativeRouterSelectionSyntax), languageSupportsFeature)
 import Keiro.Dsl.NominalType (NominalRepresentation (..), ResolvedNominalType (..))
-import Keiro.Dsl.SemanticContract (EffectiveLanguageContract, contractLanguageVersion)
 import Keiro.Dsl.TypeGraph
 import Numeric (showHex)
 import Numeric.Natural (Natural)
@@ -159,7 +157,6 @@ data CheckedRouterSelection = CheckedRouterSelection
 
 data RouterSelectionDiagnosticCode
   = SelectionNotDeclarative
-  | SelectionCapabilityUnavailable
   | SelectionIdentityEmpty
   | SelectionVersionInvalid
   | SelectionQueryUnknown
@@ -196,8 +193,8 @@ data RouterSelectionDiagnostic = RouterSelectionDiagnostic
   }
   deriving stock (Eq, Show, Generic)
 
-checkRouterSelection :: EffectiveLanguageContract -> TypeGraph -> Spec -> RouterNode -> Either (NonEmpty RouterSelectionDiagnostic) CheckedRouterSelection
-checkRouterSelection languageContract graph spec router = case (.source) ((.resolve) router) of
+checkRouterSelection :: TypeGraph -> Spec -> RouterNode -> Either (NonEmpty RouterSelectionDiagnostic) CheckedRouterSelection
+checkRouterSelection graph spec router = case (.source) ((.resolve) router) of
   ResolveReadModel {} -> selectionFailure ((.loc) ((.resolve) router)) SelectionNotDeclarative "custom-unverified router selection has no checked declarative contract"
   ResolveHole -> selectionFailure ((.loc) ((.resolve) router)) SelectionNotDeclarative "custom-unverified router selection has no checked declarative contract"
   ResolveDeclarative declaration -> checkDeclaration declaration
@@ -205,7 +202,6 @@ checkRouterSelection languageContract graph spec router = case (.source) ((.reso
     symbols = aggregateSymbolsFromGraph graph spec
 
     checkDeclaration declaration = do
-      requireFeature declaration
       identity <- requireIdentity declaration
       version <- requirePositive ((.versionLoc) declaration) SelectionVersionInvalid "selection version" ((.version) declaration)
       recipientLimit <- case (.limit) declaration of
@@ -250,10 +246,6 @@ checkRouterSelection languageContract graph spec router = case (.source) ((.reso
                 useSites = queryUseSites ((.query) declaration)
               }
       pure (setRouterSelectionFingerprint (routerSelectionFingerprint initial) initial)
-
-    requireFeature declaration
-      | languageSupportsFeature (contractLanguageVersion languageContract) DeclarativeRouterSelectionSyntax = Right ()
-      | otherwise = selectionFailure ((.loc) declaration) SelectionCapabilityUnavailable "use language keiro-dsl 6 to declare router selection"
 
     setRouterSelectionFingerprint fingerprint selection =
       CheckedRouterSelection

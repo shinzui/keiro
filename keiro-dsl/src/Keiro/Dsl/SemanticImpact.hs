@@ -473,7 +473,7 @@ semanticImpactForService service graph =
       [ ((.id) router, checked)
       | NRouter router <- (.nodes) (checkedSpec service),
         ResolveDeclarative {} <- [(.source) ((.resolve) router)],
-        let checked = case checkRouterSelection (checkedLanguageContract service) graph (checkedSpec service) router of
+        let checked = case checkRouterSelection graph (checkedSpec service) router of
               Right value -> value
               Left failures -> error ("validated declarative router selection did not check: " <> show failures)
       ]

@@ -6,6 +6,46 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- The language registry has its frozen shape. Language 6 is the only language,
+  so the lifecycle bookkeeping is removed from `Keiro.Dsl.LanguageVersion`
+  with no replacement:
+  - `LanguageMaturity`, `LanguageLifecycle`;
+  - the `LanguageDefinition` fields `predecessor`, `maturity` and `lifecycle`;
+  - the `LanguageSupport` constructors `CompatibilityOnly` and `Candidate`.
+    `Stable` remains, and `languageSupport` serializes as before;
+  - `currentAuthoringLanguageVersion`. Use `currentStableLanguageVersion`;
+  - `languageFeatureMinimumVersion`. Every feature belongs to Language 6.
+
+  Two functions have replacements:
+  - `sourceFormText` is replaced by the constant `declaredSourceForm`;
+  - `declaredLanguageVersionMaybe` is replaced by
+    `Just . effectiveLanguageVersion`.
+
+  Registration refuses a runtime profile that lacks any capability of the new
+  `language6RuntimeCapabilities` floor.
+- Generated code assumes every Language 6 runtime capability, so the
+  selectors no longer take a language contract or return `Maybe`:
+  - `idDomainContractFor :: Text -> IdDomainContract`
+    (was `EffectiveLanguageContract -> Text -> Maybe IdDomainContract`);
+  - `idDomainContractForAdmission :: IdAdmission -> Text -> IdDomainContract`;
+  - `idDomainContractForDeclaration :: IdDecl -> IdDomainContract`;
+  - `contractIdDomainContractFor :: Text -> IdDomainContract`;
+  - `contractIdDomainContractForAdmission :: IdAdmission -> Text -> IdDomainContract`;
+  - `nominalEqualityContractForService` and `nominalEqualityIdentityForService`
+    drop their first `EffectiveLanguageContract` argument;
+  - `checkRouterSelection` drops its first `EffectiveLanguageContract`
+    argument;
+  - `generatedIdSampleHaskell :: ResolvedNominalType -> Maybe Text` (was
+    `Agg -> ResolvedNominalType -> Maybe Text`);
+  - `generatedNominalTypeImportsForService :: Context -> [ResolvedNominalType]
+    -> [Text]` (was `CheckedService -> Context -> …`).
+- Removed with no replacement, because nothing could construct them:
+  - `RouterSelectionDiagnosticCode.SelectionCapabilityUnavailable`;
+  - `NominalEqualityDomain.LegacyUnrestrictedTextDomain` and `TypeIdTextDomain`;
+  - the `Agg` field `languageContract`.
+
 ## 0.28.0.0 — 2026-12-12
 
 ### Breaking Changes

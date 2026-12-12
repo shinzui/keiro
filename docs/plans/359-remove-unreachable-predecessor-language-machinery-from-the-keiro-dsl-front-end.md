@@ -78,8 +78,16 @@ keeps exiting 0 and prints one notice saying the code is retired.
   - The floor, `language6RuntimeCapabilities`, is an explicit fifteen-element list rather
     than `[minBound .. maxBound]`. Removing a capability from `currentRuntimeProfile`
     therefore fails registration instead of lowering the floor with it.
-- [ ] M2. No generator, validator or fold-evidence code has a "capability absent" arm;
+- [x] M2. No generator, validator or fold-evidence code has a "capability absent" arm;
   the corpus regenerates byte-identically.
+  Done 2026-12-12:
+  - `runtimeProfileHasCapability` has 0 uses in src and app, down from 20; only its
+    definition remains.
+  - The capture is IDENTICAL, `keiro-dsl-test` passes 1,011 examples (also with the
+    three Validate predicates returning `True` before they were inlined), and
+    `conformance-corpus-policy` regenerates with no diff.
+  - The keiro-dsl Unreleased changelog names the M1 and M2 API changes, and
+    `changelog-exports` passes.
 - [ ] M3. The parser has no predecessor-grammar branch and `Keiro.Dsl.Grammar` exports no
   type the parser cannot produce; a full-corpus differential against the baseline binary
   shows only the two reworded refusal messages.
@@ -91,6 +99,16 @@ keeps exiting 0 and prints one notice saying the code is retired.
 
 
 ## Surprises & Discoveries
+
+- M2 (2026-12-12), for M4: with the capability tests gone,
+  `RouterSelectionCapabilityUnavailable` and `MappedNominalLeafRequiresLanguage` have no
+  emitter. M4's derivation should list them; `AggregateGuardCapabilityUnsupported`
+  keeps other emitters. Deleting the absent arms left about 30 functions with an
+  unused parameter. Those parameters are dropped, and the change takes out
+  `Agg.languageContract`, `hasEnforcedConsumerNominalIdCodec` and two
+  `NominalEqualityDomain` constructors nothing built. `Diff.hs` keeps its `Maybe`
+  handling of `contractFieldIdDomain`, which is not capability-gated: it returns
+  `Nothing` for non-ID fields and for an ID missing from one side.
 
 - From plan 364 M4 (2026-12-11): `RmStrongInlineOnly` is unreachable. Its only emitter,
   `projectionSafety` in `keiro-dsl/src/Keiro/Dsl/Validate.hs`, requires

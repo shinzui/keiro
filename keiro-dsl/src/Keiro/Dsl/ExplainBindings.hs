@@ -27,9 +27,8 @@ import Keiro.Dsl.AggregateType
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.HaskellName qualified as HaskellName
 import Keiro.Dsl.IdDomain (idDomainContractForDeclaration, idDomainVersion)
-import Keiro.Dsl.LanguageVersion (RuntimeCapability (StructuralEnumEqualityGuards), runtimeProfileHasCapability)
 import Keiro.Dsl.NominalType
-import Keiro.Dsl.SemanticContract (CheckedService, checkedLanguageContract, checkedSpec, checkedTypeGraph, runtimeProfile)
+import Keiro.Dsl.SemanticContract (CheckedService, checkedLanguageContract, checkedSpec, checkedTypeGraph)
 import Keiro.Dsl.TypeGraph
 
 data BindingResolutionError
@@ -142,16 +141,14 @@ instance FromJSON BindingHole where
 -- | Declaration-scoped capability provenance. Executable binding laws remain
 -- separate qualification evidence; checking cannot execute consumer functions.
 structuralEnumEqualityIdentitiesForService :: CheckedService -> [Text]
-structuralEnumEqualityIdentitiesForService service
-  | runtimeProfileHasCapability (runtimeProfile (checkedLanguageContract service)) StructuralEnumEqualityGuards =
-      case checkedTypeGraph service of
-        Left _ -> []
-        Right graph ->
-          [ structuralEnumEqualityIdentity evidence
-          | ResolvedStructural declaration REnum {} <- Map.elems graph.declarations,
-            Right (AggregateStructuralEnum evidence) <- [resolveAggregateType (aggregateSymbolsFromGraph graph (checkedSpec service)) declaration.loc EqualityGuardUse (TRef declaration.name)]
-          ]
-  | otherwise = []
+structuralEnumEqualityIdentitiesForService service =
+  case checkedTypeGraph service of
+    Left _ -> []
+    Right graph ->
+      [ structuralEnumEqualityIdentity evidence
+      | ResolvedStructural declaration REnum {} <- Map.elems graph.declarations,
+        Right (AggregateStructuralEnum evidence) <- [resolveAggregateType (aggregateSymbolsFromGraph graph (checkedSpec service)) declaration.loc EqualityGuardUse (TRef declaration.name)]
+      ]
 
 bindingObligationsForService :: CheckedService -> Either (NonEmpty BindingResolutionError) [BindingObligation]
 bindingObligationsForService service = do
@@ -168,8 +165,7 @@ bindingObligationsForService service = do
     spec = checkedSpec service
     withEquality graph declaration obligation =
       case resolveAggregateType (aggregateSymbolsFromGraph graph spec) declaration.loc EqualityGuardUse (TRef declaration.name) of
-        Right (AggregateStructuralEnum evidence)
-          | runtimeProfileHasCapability (runtimeProfile (checkedLanguageContract service)) StructuralEnumEqualityGuards -> obligation {equalityContract = Just (structuralEnumEqualityIdentity evidence)}
+        Right (AggregateStructuralEnum evidence) -> obligation {equalityContract = Just (structuralEnumEqualityIdentity evidence)}
         _ -> obligation
 
 bindingHolesForService :: CheckedService -> Either (NonEmpty BindingResolutionError) [BindingHole]
@@ -373,11 +369,11 @@ nominalObligationsFor service graph nominal = case (.ownership) nominal of
         ScalarRepresentation NominalBool -> "Bool"
         ScalarRepresentation NominalTime -> "UTCTime"
       canonical = Just (unCanonicalTypeId ((.canonical) binding))
-      equalityContract = nominalEqualityIdentityForService (checkedLanguageContract service) nominal
+      equalityContract = nominalEqualityIdentityForService nominal
       idContract = case (.representation) nominal of
         IdRepresentation {} -> do
           declaration <- find ((== name) . (.name)) ((.ids) spec)
-          idDomainVersion <$> idDomainContractForDeclaration (checkedLanguageContract service) declaration
+          pure (idDomainVersion (idDomainContractForDeclaration declaration))
         _ -> Nothing
       bindingEntry = nominalObligation name binding category ((.binding) binding) BindingValue ("NominalBinding " <> consumerType <> " " <> representation) paths (Just (unBindingVersion ((.bindingVersion) binding))) canonical equalityContract idContract
       fixtureEntry = nominalObligation name binding category ((.fixtures) binding) FixtureValue ("NominalFixtureCases " <> consumerType) paths Nothing canonical Nothing Nothing

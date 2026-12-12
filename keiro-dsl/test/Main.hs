@@ -1527,9 +1527,9 @@ main = hspec $ do
       let contract = effectiveLanguageContract currentTestLanguage
       runtimeSemanticsFingerprintSegments contract
         `shouldBe` ["semantic-contract:keiro-dsl/projection-catalog/1", "semantic-contract:keiro-dsl/runtime-semantics/2"]
-      idDomainContractFor contract "ord" `shouldBe` Just (typeIdV7Domain "ord")
-      contractIdDomainContractFor contract "ord" `shouldBe` Just (typeIdV7Domain "ord")
-      fmap (.contractVersion) (nominalEqualityContractForService contract nominal)
+      idDomainContractFor "ord" `shouldBe` typeIdV7Domain "ord"
+      contractIdDomainContractFor "ord" `shouldBe` typeIdV7Domain "ord"
+      fmap (.contractVersion) (nominalEqualityContractForService nominal)
         `shouldBe` Just "keiro-dsl/nominal-equality/2"
       map (.code) (validateService (checkedServiceForContract contract strictSpec))
         `shouldContain` [AggregateDuplicateRegister]
@@ -7526,7 +7526,7 @@ main = hspec $ do
       let spec = checkedSpec service
       graph <- shouldResolveTypeGraph spec
       case [router | NRouter router <- (.nodes) spec, (.id) router == "TemplateDeliveryRouter"] of
-        [router] -> case RouterSelection.checkRouterSelection (checkedLanguageContract service) graph spec router of
+        [router] -> case RouterSelection.checkRouterSelection graph spec router of
           Left diagnostics -> expectationFailure (show diagnostics)
           Right selection -> do
             (.valueType) ((.key) selection) `shouldBe` RouterSelection.SelectionNominal "ClaimId"
@@ -7553,7 +7553,7 @@ main = hspec $ do
       parseSource "declarative-router-roundtrip.keiro" (renderSource parsed) `shouldBe` Right parsed
       graph <- shouldResolveTypeGraph spec
       case [router | NRouter router <- (.nodes) spec] of
-        [router] -> case RouterSelection.checkRouterSelection (checkedLanguageContract service) graph spec router of
+        [router] -> case RouterSelection.checkRouterSelection graph spec router of
           Left diagnostics -> expectationFailure (show diagnostics)
           Right selection -> do
             (.identity) selection `shouldBe` "hospital-transfer-selection"

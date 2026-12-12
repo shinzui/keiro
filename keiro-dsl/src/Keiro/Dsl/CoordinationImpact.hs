@@ -305,7 +305,7 @@ routerSelectionStates service = case checkedTypeGraph service of
     spec = checkedSpec service
     routers = [router | NRouter router <- (.nodes) spec]
     routerState graph router = case (.source) ((.resolve) router) of
-      ResolveDeclarative {} -> case checkRouterSelection (checkedLanguageContract service) graph spec router of
+      ResolveDeclarative {} -> case checkRouterSelection graph spec router of
         Left failures -> error ("validated declarative router selection did not check for coordination: " <> show failures)
         Right selection ->
           RouterSelectionState

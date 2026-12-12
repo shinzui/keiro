@@ -27,40 +27,27 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Keiro.Codec.IdDomain
 import Keiro.Dsl.Grammar (ContractEvent (..), ContractField (..), ContractNode (..), ContractScalarType (..), IdDecl (..), Node (..), Spec (..), contractScalar)
-import Keiro.Dsl.LanguageVersion (RuntimeCapability (..), runtimeProfileHasCapability)
-import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract, checkedLanguageContract, checkedSpec, runtimeProfile)
+import Keiro.Dsl.SemanticContract (CheckedService, checkedSpec)
 
--- | Versions 1 and 2 intentionally return 'Nothing': their generated IDs
--- admitted arbitrary text. Runtime-semantics generation 2 is the first
--- enforcing contract. The candidate explicit-domain capability lets a
--- declaration select the wider frozen v5-or-v7 policy.
-idDomainContractFor :: EffectiveLanguageContract -> Text -> Maybe IdDomainContract
-idDomainContractFor languageContract prefix
-  | runtimeProfileHasCapability (runtimeProfile languageContract) GeneratedIdDomainTypeIdV7 =
-      Just (typeIdV7Domain prefix)
-  | otherwise = Nothing
+-- | Generated aggregate IDs use the frozen TypeID-v7 admission contract. An
+-- explicit domain declaration may select the wider frozen v5-or-v7 policy.
+idDomainContractFor :: Text -> IdDomainContract
+idDomainContractFor = typeIdV7Domain
 
-idDomainContractForAdmission :: EffectiveLanguageContract -> IdAdmission -> Text -> Maybe IdDomainContract
-idDomainContractForAdmission languageContract admission prefix
-  | runtimeProfileHasCapability (runtimeProfile languageContract) GeneratedIdDomainTypeIdV7 =
-      Just (contractForAdmission admission prefix)
-  | otherwise = Nothing
+idDomainContractForAdmission :: IdAdmission -> Text -> IdDomainContract
+idDomainContractForAdmission = contractForAdmission
 
-idDomainContractForDeclaration :: EffectiveLanguageContract -> IdDecl -> Maybe IdDomainContract
-idDomainContractForDeclaration languageContract declaration =
-  idDomainContractForAdmission languageContract ((.admission) declaration) ((.prefix) declaration)
+idDomainContractForDeclaration :: IdDecl -> IdDomainContract
+idDomainContractForDeclaration declaration =
+  idDomainContractForAdmission ((.admission) declaration) ((.prefix) declaration)
 
--- | Public contract DTOs adopt the frozen TypeID-v7 admission contract only
--- in runtime semantics 3. Aggregate IDs retain the independent selector above.
-contractIdDomainContractFor :: EffectiveLanguageContract -> Text -> Maybe IdDomainContract
-contractIdDomainContractFor languageContract prefix
-  | runtimeProfileHasCapability (runtimeProfile languageContract) ContractIdDomainTypeIdV7 = Just (typeIdV7Domain prefix)
-  | otherwise = Nothing
+-- | Public contract DTOs adopt the frozen TypeID-v7 admission contract.
+-- Aggregate IDs retain the independent selector above.
+contractIdDomainContractFor :: Text -> IdDomainContract
+contractIdDomainContractFor = typeIdV7Domain
 
-contractIdDomainContractForAdmission :: EffectiveLanguageContract -> IdAdmission -> Text -> Maybe IdDomainContract
-contractIdDomainContractForAdmission languageContract admission prefix
-  | runtimeProfileHasCapability (runtimeProfile languageContract) ContractIdDomainTypeIdV7 = Just (contractForAdmission admission prefix)
-  | otherwise = Nothing
+contractIdDomainContractForAdmission :: IdAdmission -> Text -> IdDomainContract
+contractIdDomainContractForAdmission = contractForAdmission
 
 contractForAdmission :: IdAdmission -> Text -> IdDomainContract
 contractForAdmission TypeIdV7 = typeIdV7Domain
@@ -86,11 +73,10 @@ idDomainIdentitiesForService service =
   aggregateIdentities <> contractIdentities
   where
     spec = checkedSpec service
-    languageContract = checkedLanguageContract service
     aggregateIdentities =
       [ idDomainIdentity ((.name) declaration) contract
       | declaration <- (.ids) spec,
-        Just contract <- [idDomainContractForDeclaration languageContract declaration]
+        let contract = idDomainContractForDeclaration declaration
       ]
     contractIdentities =
       [ idDomainIdentity ("contract:" <> (.name) contractNode <> "." <> (.name) event <> "." <> (.name) field) contract
@@ -98,7 +84,7 @@ idDomainIdentitiesForService service =
         event <- (.events) contractNode,
         field <- (.fields) event,
         Just (admission, prefix) <- [contractFieldAdmission field],
-        Just contract <- [contractIdDomainContractForAdmission languageContract admission prefix]
+        let contract = contractIdDomainContractForAdmission admission prefix
       ]
     contractFieldAdmission field = case contractScalar ((.valueType) field) of
       CTypeId prefix -> Just (TypeIdV7, prefix)
