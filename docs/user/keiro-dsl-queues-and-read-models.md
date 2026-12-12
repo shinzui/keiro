@@ -12,8 +12,16 @@ generated:
 # Keiro DSL Queues and Read Models
 
 This page covers PGMQ work queues, read-model-driven dispatch, read models,
-projection catalogs, and external-read contracts. It is part of the [Keiro DSL Reference](keiro-dsl-reference.md), which
-introduces the language, its versions, and source file structure.
+projection catalogs, and external-read contracts. The reference lists the
+clauses of [`workqueue`](keiro-dsl-reference.md#workqueue),
+[`dispatch`](keiro-dsl-reference.md#dispatch),
+[`readmodel`](keiro-dsl-reference.md#readmodel),
+[`target`](keiro-dsl-reference.md#target),
+[`rebuild-group`](keiro-dsl-reference.md#rebuild-group),
+[`projection-revision`](keiro-dsl-reference.md#projection-revision),
+[`projection-owner`](keiro-dsl-reference.md#projection-owner) and
+[`external-read`](keiro-dsl-reference.md#external-read) in order; this page
+explains how to use them.
 
 ## Work queues and dispatch
 

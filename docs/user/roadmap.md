@@ -7,7 +7,7 @@ tags: [keiro, roadmap, planning, reference]
 generated:
   by: human:nadeem
   at: 2026-09-18T04:06:27Z
-timestamp: 2026-12-12T03:10:00Z
+timestamp: 2026-12-12T05:00:00Z
 ---
 
 # Keiro Roadmap
@@ -94,7 +94,8 @@ Language 6 is stable and `keiro-dsl new` prints a Language 6 starter.
 Language 6 includes process reactions, delegated
 intake, `fifo-heads`, nominal structural leaves, checked value mappings, contract
 lists, mapped-register construction, and exact structural enum equality.
-The [DSL reference](keiro-dsl-reference.md) lists the gates and topic references.
+The [DSL reference](keiro-dsl-reference.md) gives the source preamble and, for each of
+the 22 top-level declarations, its clauses in order with a checked example.
 
 The pre-1.0 policy in
 [ADR 49](../adr/0049-language-6-is-the-sole-pre-1-0-coverage-and-data-support-baseline.md)

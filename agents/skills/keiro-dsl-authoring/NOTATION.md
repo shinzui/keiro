@@ -617,6 +617,42 @@ Contract fields may name a declared `id` directly instead of `typeid "prefix"`, 
 `reservationId: TransferReservationId`; the field keeps that declaration's prefix, admission
 domain, and Haskell type. Only `id` declarations are accepted there.
 
+A contract field may also be `Optional <scalar>` (`typeid "p"`, a declared id, `text` or `int`;
+no nesting with `List`). An omitted key and `null` both decode as absent, the encoder omits the
+key, and an optional field may not be a publisher `outboxId` or intake `dedupe` key
+(`ContractOptionalFieldUsedAsKey`). When the event type travels only in the envelope, as from a
+producer that does not write a body discriminator, write `discriminator from envelope` in place
+of `discriminator <key>`:
+
+```keiro
+language keiro-dsl 6
+context registration-intake
+
+id MemberId prefix=member
+
+contract registration {
+  schemaVersion 1
+  discriminator from envelope                            # event type comes from the envelope
+  topic completed "registration.completed.v1"
+  event RegistrationCompleted on completed {
+    registrationId: typeid "registration"
+    messageType: text                                    # legal: the body has no discriminator key
+    ownerEmail: Optional text                            # omitted key or null reads as absent
+    memberId: Optional MemberId
+  }
+}
+```
+
+The encoder writes no discriminator key, and the module exports
+`parse<Contract>PayloadAs :: Text -> Value -> Either Text <Contract>Payload` in place of
+`parse<Contract>Payload`; pass it to keiro-core's `decodeJsonIntegrationEventWith`, which supplies
+the envelope's `eventType`. The parser rejects an event type the contract does not declare, even
+with one event, and a declared event name must equal the envelope's event type exactly. Moving
+between a body key and `from envelope` is breaking `ContractDiscriminatorChanged`
+(`producer-last` toward the envelope, `producer-first` with `drain-required` back). Mapping a
+foreign producer's own header names onto the envelope stays in a hand-written adapter. See
+`docs/user/keiro-dsl-integration.md#payloads-without-a-body-discriminator`.
+
 Kafka sharding and consumer-group settings are absent permanently; they vary by deployment and
 remain hole-kind 8 runtime config, not deterministic service semantics.
 
@@ -845,6 +881,51 @@ only conditionally terminal. Workflows intentionally generate facts and live-run
 wiring only—the behavior-bearing body remains hand code, with no domain scaffold or
 hole stub.
 
+### Extension points and fragments
+
+A host workflow may declare a top-level `extension <point>` (open) or `extension <point> prefixed`
+in its body. A
+`fragment`, usually in another package's source, names the host by its stable `name` (the
+string after `of`) and attaches at that point. `"$K" new fragment` prints a starter.
+
+```keiro
+language keiro-dsl 6
+context agent
+
+workflow AgentRun
+  name "agent.run"
+  in RunJob { jobId:Id }
+  out RunResult
+  id from input.jobId via idText
+  body
+    step open-session -> SessionId
+    extension flows prefixed                               # fragments journal here
+    step finish -> RunResult
+
+fragment ExamplesFlows                                     # normally in its own package's source
+  name "examples"
+  of "agent.run" at flows                                  # host's stable name, then the point
+  body
+    step examples-classify -> Classification               # prefixed point: "examples-" required
+    await examples-review -> ReviewDecision
+    patch examples-audit-v1 {
+      step examples-audit -> AuditRecord
+    }
+```
+
+A fragment body may hold steps, awaits, sleeps, children and nested patches; the host owns
+rotation, so a fragment cannot declare `continueAsNew` (`FragmentItemNotAllowed`). At a `prefixed` point every label and patch id
+starts with the fragment's stable name and a hyphen (`FragmentLabelPrefixRequired`); an open
+point admits any valid label. Every fragment shares the host's journal, so labels and patch ids
+are unique across all of its points. A fragment source checks alone without its host; the host
+checks are applied when `check` sees both, in one source or through a `.keiro-composition`
+(see the CLI section). A DSL `signal` operation may target only a host await
+(`AwaitSignalMismatch` names the fragment otherwise); the composing executable signals fragment
+awaits, calls the fragment code at its point, and adds the fragments' patches to
+`WorkflowRunOptions.activePatches`. Generated `FragmentFacts` lists the declared labels for a
+recording-interpreter unit test. Adding a point or a fragment is additive; removing or moving
+either is breaking (ADR-66).
+
 ## CLI
 
 Run from the keiro repo root (or use the `keiro-dsl/bin/keiro-dsl` wrapper on your `PATH`).
@@ -861,6 +942,11 @@ keiro-dsl diff     --since <git-ref> <file.keiro>   # classify ADDITIVE/WARNING/
 keiro-dsl check    <service.keiro-workspace>        # compose and validate all members
 keiro-dsl scaffold <service.keiro-workspace> --out DIR
 keiro-dsl diff     --since <git-ref> <service.keiro-workspace>
+keiro-dsl pretty   <file.keiro>                     # print the canonical source form
+keiro-dsl topology <file> [--format json] [--check topology.json]   # export or verify the service topology
+keiro-dsl behavior-obligations <file> [--format text|json]          # list static aggregate behavior obligations
+keiro-dsl check    <agent.keiro-composition>        # check a host and its selected fragments together
+keiro-dsl diff     --since <git-ref> [--explain] <agent.keiro-composition>
 ```
 
 ### Workspace manifest
@@ -883,6 +969,22 @@ exactly equal. One or more `spec` paths follow, relative to the manifest directo
 confined beneath it, and ending in `.keiro`. Membership is canonically sorted, so source
 order changes neither meaning nor generated bytes. Shared ids, enums, rules, and mapped
 declarations have exactly one owning member; identical duplicates do not merge.
+
+A `.keiro-composition` file records the units one executable links: a host workflow's unit and
+the fragment units attached to it.
+
+```text
+composition agent
+host ../host/service.keiro-workspace
+fragments ../examples/examples.keiro
+fragments ../reports/reports.keiro
+```
+
+The first clause is `composition <name>`, then exactly one `host <path>` and any number of
+`fragments <path>` lines. Each path is relative to the composition file (`..` allowed, absolute
+refused), names a `.keiro` or `.keiro-workspace` unit, and may not be both host and fragment; `#`
+starts a comment. `check` validates each unit, then host resolution, prefixes, labels and patch
+ids across units; `diff` reads the manifest and units at the earlier revision.
 
 - `new <kind>` — `kind` ∈ aggregate, process, router, contract, intake, emit, publisher,
   workqueue, dispatch, workflow, operation, readmodel, target, rebuild-group, projection-owner,

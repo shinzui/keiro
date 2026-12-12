@@ -7,7 +7,7 @@ tags: [keiro, dsl, types, mappings, reference]
 generated:
   by: openai-codex/gpt-6.1-sol
   at: 2026-10-26T23:15:24Z
-timestamp: 2026-12-12T04:00:00Z
+timestamp: 2026-12-12T05:00:00Z
 ---
 
 # Keiro DSL Types and Mappings
@@ -15,10 +15,12 @@ timestamp: 2026-12-12T04:00:00Z
 For commands run from this repository, enter `nix develop` first. It supplies
 the project compiler, PostgreSQL, and Z3 used by the tests.
 
-This page covers the shared declarations and types that every node can use:
-IDs, enums, rules, nominal declarations, direct aggregate types, and
-consumer-owned mapped types with their binding obligations. It is part of the [Keiro DSL Reference](keiro-dsl-reference.md), which
-introduces the language, its versions, and source file structure.
+This page covers the shared declarations and types that every node can use: IDs,
+enums, rules, nominal declarations, direct aggregate types, and consumer-owned
+mapped types with their binding obligations. The reference lists the clauses of
+[`id`](keiro-dsl-reference.md#id), [`enum`](keiro-dsl-reference.md#enum),
+[`rule`](keiro-dsl-reference.md#rule) and
+[`mapped`](keiro-dsl-reference.md#mapped); this page explains how to use them.
 
 ## Shared declarations
 

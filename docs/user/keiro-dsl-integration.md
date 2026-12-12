@@ -12,8 +12,11 @@ generated:
 # Keiro DSL Integration Contracts
 
 This page covers the integration nodes: public contracts and topics, Kafka
-intakes into the inbox, emits from private state, and outbox publishers. It is part of the [Keiro DSL Reference](keiro-dsl-reference.md), which
-introduces the language, its versions, and source file structure.
+intakes into the inbox, emits from private state, and outbox publishers. The
+reference lists the clauses of [`contract`](keiro-dsl-reference.md#contract),
+[`intake`](keiro-dsl-reference.md#intake), [`emit`](keiro-dsl-reference.md#emit)
+and [`publisher`](keiro-dsl-reference.md#publisher) in order; this page explains
+how to use them.
 
 ## Integration contracts
 

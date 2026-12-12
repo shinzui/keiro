@@ -11,8 +11,11 @@ generated:
 
 # Keiro DSL Workflows and Operations
 
-This page covers durable workflows and the named operation entry points. It is part of the [Keiro DSL Reference](keiro-dsl-reference.md), which
-introduces the language, its versions, and source file structure.
+This page covers durable workflows and the named operation entry points. The
+reference lists the clauses of [`workflow`](keiro-dsl-reference.md#workflow),
+[`fragment`](keiro-dsl-reference.md#fragment) and
+[`operation`](keiro-dsl-reference.md#operation) in order; this page explains how
+to use them.
 
 ## Workflows
 

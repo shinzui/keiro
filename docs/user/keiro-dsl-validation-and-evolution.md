@@ -7,15 +7,16 @@ tags: [keiro, dsl, validation, evolution, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5-5
   at: 2026-11-18T21:30:13Z
-timestamp: 2026-12-12T03:10:00Z
+timestamp: 2026-12-12T05:00:00Z
 ---
 
 # Keiro DSL Validation and Evolution
 
 This page describes what the checker validates, how language versions gate
 syntax, the workflow for evolving a deployed specification, and the authoring
-checklist. It is part of the [Keiro DSL Reference](keiro-dsl-reference.md), which
-introduces the language, its versions, and source file structure.
+checklist. The [Keiro DSL Reference](keiro-dsl-reference.md) lists the clauses
+of every top-level declaration; this page covers the rules `check` and `diff`
+apply to them.
 
 ## Validation model
 

@@ -12,9 +12,10 @@ generated:
 # Keiro DSL Aggregates
 
 This page covers the aggregate node: its typed guard and write expressions,
-registers, states, commands, events, transitions, typed domain outcomes,
-event evolution, projections, and snapshots. It is part of the [Keiro DSL Reference](keiro-dsl-reference.md), which
-introduces the language, its versions, and source file structure.
+registers, states, commands, events, transitions, typed domain outcomes, event
+evolution, projections, and snapshots. The reference lists the clauses of
+[`aggregate`](keiro-dsl-reference.md#aggregate) in order; this page explains how
+to use them.
 
 ## Mapped register construction
 

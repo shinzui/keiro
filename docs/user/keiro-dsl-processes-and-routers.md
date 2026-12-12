@@ -12,8 +12,10 @@ generated:
 # Keiro DSL Processes and Routers
 
 This page covers the coordination nodes: process managers with timers and
-reactions, and stateless routers with custom or declarative selection. It is part of the [Keiro DSL Reference](keiro-dsl-reference.md), which
-introduces the language, its versions, and source file structure.
+reactions, and stateless routers with custom or declarative selection. The
+reference lists the clauses of [`process`](keiro-dsl-reference.md#process) and
+[`router`](keiro-dsl-reference.md#router) in order; this page explains how to
+use them.
 
 ## Processes and timers
 

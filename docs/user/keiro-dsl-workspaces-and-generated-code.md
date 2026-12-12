@@ -7,7 +7,7 @@ tags: [keiro, dsl, workspaces, scaffold, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5
   at: 2026-10-13T23:30:33Z
-timestamp: 2026-12-06T23:59:55Z
+timestamp: 2026-12-12T05:00:00Z
 ---
 
 # Keiro DSL Workspaces and Generated Code
@@ -17,8 +17,9 @@ the project compiler, PostgreSQL, and Z3 used by the tests.
 
 This page covers multi-file service workspaces, the conformance package
 generated for each service, and which scaffolded files Keiro owns versus the
-application. It is part of the [Keiro DSL Reference](keiro-dsl-reference.md), which
-introduces the language, its versions, and source file structure.
+application. The [Keiro DSL Reference](keiro-dsl-reference.md) lists the clauses
+of every top-level declaration in a single `.keiro` source; this page covers
+what lies around those sources.
 
 ## Service workspaces
 

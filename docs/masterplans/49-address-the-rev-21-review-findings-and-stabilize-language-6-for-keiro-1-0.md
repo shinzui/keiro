@@ -466,7 +466,9 @@ its cross-plan results are below. Cross-plan gates not represented by a single c
   tests), and no gate discovers it yet; `release-static` runs only `test_release*.py` and
   `test_bench_guard.py`. At the end of M2 the invocation, with `--max-clause 27`, ran 84
   blocks with 0 failed, in 1.4 s and 57 processes. EP-7 M4 adds reference examples, so
-  take the final counts and the `--max-clause` value from plan 363 when M4 is done.
+  take the final counts and the `--max-clause` value from plan 363 when M4 is done. Done: after M4 the invocation is
+  `--max-clause 27 --require-top-level docs/user/keiro-dsl-reference.md`. It prints 107
+  blocks with 0 failed, in 1.9 s and 81 processes.
 
 - EP-6 (2026-12-12): changing the unreleased `0034` in place gives it a new checksum. Any
   database migrated from an earlier master commit, including Kenshou cells or

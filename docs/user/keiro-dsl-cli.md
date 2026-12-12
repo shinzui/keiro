@@ -7,7 +7,7 @@ tags: [keiro, dsl, cli, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5
   at: 2026-09-28T00:00:00Z
-timestamp: 2026-12-12T03:10:00Z
+timestamp: 2026-12-12T05:00:00Z
 ---
 
 # Keiro DSL Command Reference
@@ -15,8 +15,9 @@ timestamp: 2026-12-12T03:10:00Z
 For commands run from this repository, enter `nix develop` first. It supplies
 the project compiler, PostgreSQL, and Z3 used by the tests.
 
-This page describes every `keiro-dsl` command and its options. It is part of the [Keiro DSL Reference](keiro-dsl-reference.md), which
-introduces the language, its versions, and source file structure.
+This page describes every `keiro-dsl` command and its options. The [Keiro DSL
+Reference](keiro-dsl-reference.md) lists the clauses of every top-level
+declaration that these commands read.
 
 ## Composition files
 

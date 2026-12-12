@@ -76,9 +76,16 @@ language with a checked example, instead of indexing what Language 6 added to La
   The grep prints nothing. The 71 names that `check-changelog-exports.py` reports removed
   were each grepped across the documentation; the only hits are the common words `rebuild`
   and `promote` in other senses.
-- [ ] M4 Reference: `docs/user/keiro-dsl-reference.md` describes Language 6 directly, with a
+- [x] M4 Reference: `docs/user/keiro-dsl-reference.md` describes Language 6 directly, with a
   passing example for every top-level keyword the parser accepts; `NOTATION.md` covers the
   four missing constructs.
+  Completed 2026-12-12. The reference has 22 declaration subsections, each with a checked
+  example (13 complete, 9 fragment), and `grep -c 'Language 6 addition'` prints 0.
+  `NOTATION.md` adds `discriminator from envelope`, extension points and fragments, the
+  `.keiro-composition` manifest, and `topology` / `behavior-obligations` in the CLI list.
+  The whole-documentation run with
+  `--require-top-level docs/user/keiro-dsl-reference.md` prints `107 blocks: 44 complete,
+  36 fragment, 27 clause, 0 rejected, 0 failed` and `elapsed: 1.9 s (81 processes)`.
 - [x] M5 Tracking: BUG-14 to BUG-19, IR-34, IR-40, IR-5, plans 267, 296, 299, 303, 345, 348,
   MasterPlan 45 and `docs/backlog.md` agree with the code; `bug-reports-validate` passes.
   Completed 2026-12-12:
@@ -98,6 +105,17 @@ language with a checked example, instead of indexing what Language 6 added to La
 
 
 ## Surprises & Discoveries
+
+- M4 (2026-12-12):
+  - The old "Parser scaling" section quoted millisecond timings from one machine, for a
+    parser and a `parseSource` compatibility route that no longer exist. The rewrite keeps
+    the design description and the benchmark command and drops the numbers. The M6 rule
+    forbids a timing without retained evidence, and those timings were not re-measured.
+  - The queues page has no heading for external reads, so the reference's `external-read`
+    subsection links `#projection-catalogs`.
+  - Final example-check numbers, for plan 364's gate: 107 blocks, 27 of them clause; use
+    `--max-clause 27` with `--require-top-level docs/user/keiro-dsl-reference.md`. The run
+    takes 1.9 s and starts 81 processes.
 
 - M2 and M3 (2026-12-12):
   - `keiro-dsl` comments start with `#` (`Parser/Core.hs`, `skipLineComment "#"`), not
