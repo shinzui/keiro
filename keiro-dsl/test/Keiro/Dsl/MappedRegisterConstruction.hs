@@ -38,7 +38,7 @@ import Test.Hspec
 mappedRegisterConstructionSpec :: Spec
 mappedRegisterConstructionSpec = describe "mapped register construction" $ do
   it "extends only candidate syntax while preserving runtime capabilities" $ do
-    languageVersionsSupportingFeature MappedRegisterConstructionSyntax `shouldBe` [currentAuthoringLanguageVersion]
+    languageVersionsSupportingFeature MappedRegisterConstructionSyntax `shouldBe` [currentStableLanguageVersion]
     syntaxProfileIdentifier ((NE.last languageRegistry).syntaxProfile) `shouldBe` "keiro-dsl/syntax-profile/5"
     runtimeProfileIdentifier ((NE.last languageRegistry).runtimeSemanticsProfile) `shouldBe` "keiro-dsl/runtime-semantics/5"
   it "checks and round-trips write-only target initial and a Time lift" $ do

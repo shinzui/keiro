@@ -33,7 +33,7 @@ import Keiro.Dsl.ExplainBindings (bindingObligationsForService, renderBindingObl
 import Keiro.Dsl.FoldFingerprint (renderFoldSurfaceError)
 import Keiro.Dsl.Goldens (emitGoldenPayloads, loadGoldenPayloads)
 import Keiro.Dsl.Grammar (Loc (..), Placement (..), Spec (..))
-import Keiro.Dsl.LanguageVersion (LanguageVersion, ParseFailure (..), ParsedSource (..), SourceLanguage (..), declaredLanguageVersionMaybe, effectiveLanguageVersion, languageVersion, languageVersionText, sourceFormText, supportedLanguageVersions)
+import Keiro.Dsl.LanguageVersion (LanguageVersion, ParseFailure (..), ParsedSource (..), SourceLanguage (..), declaredSourceForm, effectiveLanguageVersion, languageVersion, languageVersionText, supportedLanguageVersions)
 import Keiro.Dsl.Parser (parseSourceDocument, renderParseFailure)
 import Keiro.Dsl.PrettyPrint (renderSource, renderSpec)
 import Keiro.Dsl.ReplayImpact (renderReplayImpact, replayImpactServices)
@@ -762,8 +762,8 @@ sourceInspection path sourceLanguage service =
     [ "schema" .= ("keiro-dsl/source-inspection/1" :: T.Text),
       "kind" .= ("source" :: T.Text),
       "path" .= path,
-      "sourceForm" .= sourceFormText sourceLanguage,
-      "declaredLanguageVersion" .= declaredLanguageVersionMaybe sourceLanguage,
+      "sourceForm" .= declaredSourceForm,
+      "declaredLanguageVersion" .= Just (effectiveLanguageVersion sourceLanguage),
       "effectiveLanguageVersion" .= effectiveLanguageVersion sourceLanguage,
       "effectiveSemanticContract" .= checkedLanguageContract service
     ]
@@ -792,8 +792,8 @@ runWorkspaceInspect fp InspectionJson = do
     memberInspection member =
       Aeson.object
         [ "path" .= (.path) member,
-          "sourceForm" .= sourceFormText sourceLanguage,
-          "declaredLanguageVersion" .= declaredLanguageVersionMaybe sourceLanguage,
+          "sourceForm" .= declaredSourceForm,
+          "declaredLanguageVersion" .= Just (effectiveLanguageVersion sourceLanguage),
           "effectiveLanguageVersion" .= effectiveLanguageVersion sourceLanguage
         ]
       where

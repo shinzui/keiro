@@ -35,7 +35,7 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Keiro.Dsl.Grammar (Loc (..), Node (..), ProcessBody (..), ProcessNode (..), Spec (..))
-import Keiro.Dsl.LanguageVersion (LanguageSupport (..), LanguageVersion, SourceLanguage, SourceLanguageDiagnostic (..), declaredLanguageVersionMaybe, languageSupportText, sourceFormText, sourceLanguageDiagnosticMessage, sourceLanguageErrorCodeText)
+import Keiro.Dsl.LanguageVersion (LanguageSupport (..), LanguageVersion, SourceLanguage, SourceLanguageDiagnostic (..), declaredSourceForm, effectiveLanguageVersion, languageSupportText, sourceLanguageDiagnosticMessage, sourceLanguageErrorCodeText)
 import Keiro.Dsl.ProcessReaction (CheckedProcessReaction (..), checkProcessReaction)
 import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract, checkedLanguageContract, checkedSpec, checkedTypeGraph, contractLanguageVersion, effectiveLanguageSupport, effectiveRuntimeSemantics)
 import Keiro.Dsl.Validate (Diagnostic (..), DiagnosticCode, Severity (..), diagnosticCodeText)
@@ -251,8 +251,8 @@ reactionRows service =
 sourceLanguageValue :: SourceLanguage -> EffectiveLanguageContract -> CheckReportLanguage
 sourceLanguageValue sourceLanguage contract =
   languageValue
-    (sourceFormText sourceLanguage)
-    (declaredLanguageVersionMaybe sourceLanguage)
+    (declaredSourceForm)
+    (Just (effectiveLanguageVersion sourceLanguage))
     contract
 
 workspaceLanguageValue :: EffectiveLanguageContract -> CheckReportLanguage
@@ -275,8 +275,8 @@ memberValue :: WorkspaceMember -> CheckReportMember
 memberValue member =
   CheckReportMember
     { path = (.path) member,
-      sourceForm = sourceFormText ((.sourceLanguage) member),
-      declaredLanguageVersion = declaredLanguageVersionMaybe ((.sourceLanguage) member)
+      sourceForm = declaredSourceForm,
+      declaredLanguageVersion = Just (effectiveLanguageVersion ((.sourceLanguage) member))
     }
 
 sourceEntry :: FilePath -> Set DiagnosticCode -> Diagnostic -> CheckReportEntry

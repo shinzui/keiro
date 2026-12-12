@@ -105,7 +105,7 @@ import Keiro.Dsl.HaskellName (currentGeneratedHaskellNamingEdition)
 import Keiro.Dsl.HaskellName qualified as HaskellName
 import Keiro.Dsl.HaskellSourceMove
 import Keiro.Dsl.IdDomain (idDomainIdentitiesForService)
-import Keiro.Dsl.LanguageVersion (SourceLanguage (..), effectiveLanguageVersion, languageVersionText, sourceFormText)
+import Keiro.Dsl.LanguageVersion (SourceLanguage (..), declaredSourceForm, effectiveLanguageVersion, languageVersionText)
 import Keiro.Dsl.Manifest (moduleNameOf, renderManifestForServiceWithFacade)
 import Keiro.Dsl.MappedConsumer (ConsumerPlan (..), MappingIdentity (..), consumerPlanForService)
 import Keiro.Dsl.NominalType (nominalEqualityIdentitiesForService)
@@ -2181,7 +2181,7 @@ renderScaffoldReport report =
 
 sourceLanguageLabel :: SourceLanguage -> Text
 sourceLanguageLabel sourceLanguage =
-  sourceFormText sourceLanguage
+  declaredSourceForm
     <> "/effective-v"
     <> languageVersionText (effectiveLanguageVersion sourceLanguage)
 

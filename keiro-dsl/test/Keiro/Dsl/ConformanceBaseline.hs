@@ -14,12 +14,10 @@ import Data.Text.IO qualified as TIO
 import Keiro.Dsl.Grammar (Spec (..))
 import Keiro.Dsl.LanguageVersion
   ( LanguageDefinition (..),
-    LanguageMaturity (..),
     LanguageSupport (..),
     ParseFailure (..),
     ParsedSource (sourceLanguage),
     SourceLanguageDiagnostic (declaredVersion),
-    currentAuthoringLanguageVersion,
     currentStableLanguageVersion,
     effectiveLanguageVersion,
     languageVersion,
@@ -153,20 +151,21 @@ instance FromJSON ConformanceBaseline where
 
 conformanceBaselineSpec :: SpecWith ()
 conformanceBaselineSpec = describe "conformance baseline" $ do
-  it "uses the registered stable and authoring languages plus explicit compatibility rows" $ do
+  it "uses the registered stable language plus explicit compatibility rows" $ do
     baseline <- readBaseline
     (.baselineSchema) baseline `shouldBe` "keiro-dsl/conformance-baseline/2"
     (.baselineStableLanguageVersion) baseline
       `shouldBe` languageVersionNumber currentStableLanguageVersion
+    -- The baseline file keeps its authoring field; with one language it names
+    -- the stable version.
     (.baselineAuthoringLanguageVersion) baseline
-      `shouldBe` languageVersionNumber currentAuthoringLanguageVersion
+      `shouldBe` languageVersionNumber currentStableLanguageVersion
     paths <- fixturePaths
     observations <- forM paths $ \path -> (path,) <$> observeSource path
     -- A language the registry no longer executes must not stay listed as primary.
     sort ((.baselinePrimaryLanguageVersions) baseline)
       `shouldBe` sort (map languageVersionNumber (NE.toList supportedLanguageVersions))
     (.baselinePrimaryLanguageVersions) baseline `shouldContain` [languageVersionNumber currentStableLanguageVersion]
-    (.baselinePrimaryLanguageVersions) baseline `shouldContain` [languageVersionNumber currentAuthoringLanguageVersion]
     let primaryVersions = (.baselinePrimaryLanguageVersions) baseline
         nonStablePaths =
           sort
@@ -252,17 +251,6 @@ validateSuiteLanguageOwnership baseline suite = case ((.suiteRole) suite, (.suit
     rawVersion `shouldBe` (.baselineStableLanguageVersion) baseline
     definition <- requireRegisteredDefinition suite rawVersion
     (.support) definition `shouldBe` Stable
-    (.maturity) definition `shouldBe` PublishedLanguage
-  ("candidate-primary", Just rawVersion) -> do
-    rawVersion `shouldBe` (.baselineAuthoringLanguageVersion) baseline
-    definition <- requireRegisteredDefinition suite rawVersion
-    (.support) definition `shouldBe` Candidate
-    (.maturity) definition `shouldBe` CandidateLanguage
-  ("published-compatibility", Just rawVersion) -> do
-    rawVersion `shouldNotBe` (.baselineStableLanguageVersion) baseline
-    definition <- requireRegisteredDefinition suite rawVersion
-    (.support) definition `shouldBe` CompatibilityOnly
-    (.maturity) definition `shouldBe` PublishedLanguage
   ("compatibility-proof", Nothing) -> pure ()
   ("version-independent", Nothing) -> pure ()
   (role, version) ->

@@ -73,7 +73,7 @@ import Data.Text qualified as T
 import Data.Version (showVersion)
 import Keiro.Dsl.AggregateGenerationPlan (TransitionLayoutEntry (..), transitionLayout)
 import Keiro.Dsl.Grammar
-import Keiro.Dsl.LanguageVersion (declaredLanguageVersionMaybe, effectiveLanguageVersion, languageVersionNumber)
+import Keiro.Dsl.LanguageVersion (effectiveLanguageVersion, languageVersionNumber)
 import Keiro.Dsl.Scaffold (aggregateStreamCategory)
 import Keiro.Dsl.SemanticContract (EffectiveLanguageContract)
 import Keiro.Dsl.Validate (nodeIdentity)
@@ -427,7 +427,7 @@ buildServiceTopology sourceKind sourcePath workspace digests = do
           TopologyMember
             { path = member.path,
               sha256 = digest,
-              declaredLanguageVersion = fmap languageVersionNumber (declaredLanguageVersionMaybe member.sourceLanguage),
+              declaredLanguageVersion = Just (languageVersionNumber (effectiveLanguageVersion member.sourceLanguage)),
               effectiveLanguageVersion = languageVersionNumber (effectiveLanguageVersion member.sourceLanguage)
             }
     -- Sort keys use the spelled kind and relation, so the order a reader sees

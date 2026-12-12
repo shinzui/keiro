@@ -27,7 +27,7 @@ mappedStructuralEnumEqualitySpec :: Spec
 mappedStructuralEnumEqualitySpec = describe "mapped structural enum equality" $ do
   it "admits only Language 6 and adds no global fold segment" $ do
     let definitions = NE.toList languageRegistry
-    [definition.version | definition <- definitions, runtimeProfileHasCapability definition.runtimeSemanticsProfile StructuralEnumEqualityGuards] `shouldBe` [currentAuthoringLanguageVersion]
+    [definition.version | definition <- definitions, runtimeProfileHasCapability definition.runtimeSemanticsProfile StructuralEnumEqualityGuards] `shouldBe` [currentStableLanguageVersion]
     capabilityFoldSegment StructuralEnumEqualityGuards `shouldBe` Nothing
   it "checks both operators with roots, qualified constructors on either side, and self comparisons" $ do
     source <- fixture

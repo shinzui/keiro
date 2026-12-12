@@ -77,7 +77,7 @@ import Keiro.Dsl.FoldFingerprint (FoldSurfaceError, aggregateFoldSurfaceForServi
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.HaskellName qualified as HaskellName
 import Keiro.Dsl.IdDomain (IdDomainContract (..), contractIdDomainContractFor, contractIdDomainContractForAdmission, idDomainContractForDeclaration)
-import Keiro.Dsl.LanguageVersion (ParsedSource (..), SourceLanguage (..), declaredLanguageVersionMaybe, languageVersionText, renderParseFailure, sourceFormText)
+import Keiro.Dsl.LanguageVersion (ParsedSource (..), SourceLanguage (..), declaredSourceForm, effectiveLanguageVersion, languageVersionText, renderParseFailure)
 import Keiro.Dsl.MappedDiff (MappedFinding (..), diffMapped, renderMappedSubject)
 import Keiro.Dsl.Parser (parseSource)
 import Keiro.Dsl.PrettyPrint
@@ -998,8 +998,9 @@ sourceLanguageChange root subject old new
     oldRuntime = effectiveRuntimeSemantics (effectiveLanguageContract old)
     newRuntime = effectiveRuntimeSemantics (effectiveLanguageContract new)
     renderSourceLanguage sourceLanguage =
-      sourceFormText sourceLanguage
-        <> maybe "" ((" v" <>) . languageVersionText) (declaredLanguageVersionMaybe sourceLanguage)
+      declaredSourceForm
+        <> " v"
+        <> languageVersionText (effectiveLanguageVersion sourceLanguage)
 
 runFamily :: DiffEnv -> FamilyDiff -> [Change]
 runFamily env (DiffFamily f) = f env

@@ -1,11 +1,14 @@
 module Keiro.Dsl.FrontendProfiles (frontendProfilesSpec) where
 
 import Control.Monad (forM_)
+import Data.Aeson (encode)
+import Data.ByteString.Lazy.Char8 qualified as LBS8
 import Data.List.NonEmpty qualified as NE
 import Data.Text (Text)
 import Data.Text qualified as T
 import Keiro.Dsl.ConformanceBaseline (readRepoText)
 import Keiro.Dsl.Frontend
+import Keiro.Dsl.Grammar (Loc (..))
 import Keiro.Dsl.LanguageVersion
 import Keiro.Dsl.Parser (parseSource)
 import Keiro.Dsl.SemanticContract
@@ -17,22 +20,31 @@ import Prelude hiding (span)
 frontendProfilesSpec :: SpecWith ()
 frontendProfilesSpec = do
   describe "FrontendProfiles: released language profiles" $ do
-    it "pins the current syntax, predecessor number, and runtime contract" $ do
+    it "pins the current syntax and runtime contract" $ do
       let [definition] = NE.toList languageRegistry
-      definitionRow definition `shouldBe` (6, Just 5, "keiro-dsl/syntax-profile/5", "keiro-dsl/runtime-semantics/5")
+      definitionRow definition `shouldBe` (6, "keiro-dsl/syntax-profile/5", "keiro-dsl/runtime-semantics/5")
       definitionCapabilities definition `shouldBe` allRuntimeCapabilities
+      length (definitionCapabilities definition) `shouldBe` 15
       runtimeProfileFoldSegments definition.runtimeSemanticsProfile
         `shouldBe` ["semantic-contract:keiro-dsl/projection-catalog/1", "semantic-contract:keiro-dsl/runtime-semantics/2"]
       definition.support `shouldBe` Stable
-      definition.maturity `shouldBe` PublishedLanguage
-      definition.lifecycle `shouldBe` CurrentLanguage
       currentStableLanguageVersion `shouldBe` version 6
-      currentAuthoringLanguageVersion `shouldBe` version 6
-      forM_ allFeatures $ \feature -> do
-        languageFeatureMinimumVersion feature `shouldBe` version 6
+      forM_ allFeatures $ \feature ->
         languageVersionsSupportingFeature feature `shouldBe` [version 6]
       forM_ [1, 2, 3, 4, 5] $ \number ->
         lookupLanguageDefinition (version number) `shouldBe` Nothing
+
+    it "every registered runtime profile contains the Language 6 capability floor" $
+      forM_ (NE.toList languageRegistry) $ \definition ->
+        forM_ language6RuntimeCapabilities $ \capability ->
+          runtimeProfileHasCapability definition.runtimeSemanticsProfile capability `shouldBe` True
+
+    it "serialized language labels keep their bytes" $ do
+      let sourceLanguage = DeclaredLanguage (Loc 1)
+      LBS8.unpack (encode (effectiveLanguageContract sourceLanguage))
+        `shouldBe` "{\"languageSupport\":\"stable\",\"languageVersion\":6,\"runtimeSemantics\":\"keiro-dsl/runtime-semantics/5\"}"
+      LBS8.unpack (encode sourceLanguage)
+        `shouldBe` "{\"declaredLanguageVersion\":6,\"effectiveLanguageVersion\":6,\"sourceForm\":\"declared\"}"
 
     it "requires reactions and a projection group in current sources" $ do
       let cases =
@@ -524,10 +536,9 @@ preamble versionNumber = "language keiro-dsl " <> T.pack (show versionNumber) <>
 version :: Int -> LanguageVersion
 version number = maybe (error "invalid test language version") id (languageVersion (fromIntegral number))
 
-definitionRow :: LanguageDefinition -> (Integer, Maybe Integer, Text, Text)
+definitionRow :: LanguageDefinition -> (Integer, Text, Text)
 definitionRow definition =
   ( fromIntegral (languageVersionNumber definition.version),
-    fromIntegral . languageVersionNumber <$> (.predecessor) definition,
     syntaxProfileIdentifier ((.syntaxProfile) definition),
     definitionRuntimeSemantics definition
   )

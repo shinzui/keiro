@@ -1,19 +1,19 @@
 {-# OPTIONS_GHC -Werror=incomplete-patterns #-}
 
--- | The released-language contract selected by a @.keiro@ source.
+-- | The language contract selected by a @.keiro@ source.
 --
--- Source-language provenance deliberately wraps the semantic 'Spec' rather than
--- becoming part of it.  A workspace can therefore merge semantically equivalent
--- legacy and explicitly versioned members without inventing one declaration for
--- the merged graph.
+-- Keiro DSL executes one language, Language 6. Every source declares it with
+-- @language keiro-dsl 6@, and the registry holds its one definition: a syntax
+-- profile and a runtime profile. Source-language provenance wraps the semantic
+-- 'Spec' rather than becoming part of it, so a workspace merges its members'
+-- graphs without inventing one declaration for the merged graph.
 module Keiro.Dsl.LanguageVersion
   ( LanguageVersion,
     languageVersion,
     languageVersionNumber,
     languageVersionText,
     SourceLanguage (..),
-    sourceFormText,
-    declaredLanguageVersionMaybe,
+    declaredSourceForm,
     effectiveLanguageVersion,
     SyntaxProfile,
     syntaxProfileIdentifier,
@@ -24,20 +24,17 @@ module Keiro.Dsl.LanguageVersion
     runtimeProfileFoldSegments,
     RuntimeCapability (..),
     capabilityFoldSegment,
+    language6RuntimeCapabilities,
     LanguageSupport (..),
-    LanguageMaturity (..),
-    LanguageLifecycle (..),
     languageSupportText,
     LanguageDefinition (..),
     definitionRuntimeSemantics,
     languageRegistry,
     supportedLanguageVersions,
     currentStableLanguageVersion,
-    currentAuthoringLanguageVersion,
     languageSupportForVersion,
     lookupLanguageDefinition,
     LanguageFeature (..),
-    languageFeatureMinimumVersion,
     languageVersionsSupportingFeature,
     languageSupportsFeature,
     SourceLanguageErrorCode (..),
@@ -94,11 +91,10 @@ languageVersionText = T.pack . show . languageVersionNumber
 newtype SourceLanguage = DeclaredLanguage {languageVersionLoc :: Loc}
   deriving stock (Eq, Show)
 
-sourceFormText :: SourceLanguage -> Text
-sourceFormText _ = "declared"
-
-declaredLanguageVersionMaybe :: SourceLanguage -> Maybe LanguageVersion
-declaredLanguageVersionMaybe = Just . effectiveLanguageVersion
+-- | The serialized form of every accepted source: it declares its language.
+-- Ledgers, check reports and topology members record it as @sourceForm@.
+declaredSourceForm :: Text
+declaredSourceForm = "declared"
 
 -- | An immutable, explicitly named set of source-language capabilities.
 -- Constructors stay private so a released profile can only be selected from
@@ -192,45 +188,22 @@ runtimeProfileFoldSegments RuntimeSemanticsProfile {capabilities} =
         ]
     )
 
--- | Whether a released language is recommended for new authoring or retained
--- only so historical sources keep their released meaning.
+-- | The support level a ledger and a check report record for a language.
+-- Language 6 is the only registered language, and it is stable; the type is
+-- kept so the serialized @languageSupport@ field keeps its bytes.
 data LanguageSupport
-  = CompatibilityOnly
-  | Stable
-  | Candidate
+  = Stable
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 languageSupportText :: LanguageSupport -> Text
-languageSupportText CompatibilityOnly = "compatibility-only"
 languageSupportText Stable = "stable"
-languageSupportText Candidate = "candidate"
 
--- | Whether a recognized contract has crossed the external compatibility
--- boundary. The active candidate is accepted for development and authoring,
--- but may still be corrected in place until it is published.
-data LanguageMaturity
-  = PublishedLanguage
-  | CandidateLanguage
-  deriving stock (Eq, Ord, Show)
-
--- | Whether a recognized contract is current, still executable during its
--- migration period, or recognized only so the tool can explain its removal.
-data LanguageLifecycle
-  = CurrentLanguage
-  | DeprecatedLanguage
-  | RetiredLanguage
-  deriving stock (Eq, Ord, Show)
-
--- | One language-registry entry. Published entries are immutable; an active
--- pre-release candidate is not a published compatibility contract yet.
+-- | The registry entry for one language.
 data LanguageDefinition = LanguageDefinition
   { version :: !LanguageVersion,
-    predecessor :: !(Maybe LanguageVersion),
     syntaxProfile :: !SyntaxProfile,
     runtimeSemanticsProfile :: !RuntimeSemanticsProfile,
-    support :: !LanguageSupport,
-    maturity :: !LanguageMaturity,
-    lifecycle :: !LanguageLifecycle
+    support :: !LanguageSupport
   }
   deriving stock (Eq, Show, Generic)
 
@@ -239,18 +212,56 @@ data LanguageDefinition = LanguageDefinition
 definitionRuntimeSemantics :: LanguageDefinition -> Text
 definitionRuntimeSemantics = runtimeProfileIdentifier . (.runtimeSemanticsProfile)
 
-version5 :: LanguageVersion
-version5 = LanguageVersion 5
-
 version6 :: LanguageVersion
 version6 = LanguageVersion 6
 
--- | Only the supported language has executable syntax and runtime profiles.
--- The predecessor number records the published lineage.
+-- | The one executable language.
 languageRegistry :: NonEmpty LanguageDefinition
 languageRegistry =
-  LanguageDefinition version6 (Just version5) currentSyntaxProfile currentRuntimeProfile Stable PublishedLanguage CurrentLanguage :| []
+  registeredLanguage version6 currentSyntaxProfile currentRuntimeProfile :| []
 
+-- | Build a registry entry, refusing a runtime profile that lacks any
+-- capability of the Language 6 floor. Generators, validators and fold
+-- evidence assume every capability in 'language6RuntimeCapabilities' is
+-- present, so a profile below the floor would silently change generated
+-- behaviour.
+registeredLanguage :: LanguageVersion -> SyntaxProfile -> RuntimeSemanticsProfile -> LanguageDefinition
+registeredLanguage version syntax runtime@RuntimeSemanticsProfile {identifier, capabilities}
+  | language6RuntimeCapabilities `Set.isSubsetOf` capabilities = LanguageDefinition version syntax runtime Stable
+  | otherwise =
+      error
+        ( "keiro-dsl internal invariant: runtime profile "
+            <> T.unpack identifier
+            <> " lacks Language 6 capabilities "
+            <> show (Set.toAscList (language6RuntimeCapabilities `Set.difference` capabilities))
+        )
+
+-- | The Language 6 capability floor: the capabilities every registered
+-- runtime profile contains. It is listed separately from
+-- 'currentRuntimeProfile' so removing a capability from the profile fails
+-- registration instead of lowering the floor with it.
+language6RuntimeCapabilities :: Set RuntimeCapability
+language6RuntimeCapabilities =
+  Set.fromList
+    [ GeneratedIdDomainTypeIdV7,
+      NominalEqualityV2,
+      ContractIdDomainTypeIdV7,
+      StrictSpecSurfaceValidation,
+      ProjectionCatalogRuntime,
+      TypedDomainCommandOutcomes,
+      SeparatedProjectionQueryPolicy,
+      DelegatedInboxRuntime,
+      StructuralNominalLeaves,
+      BareStructuralMappings,
+      CalendarDayMappings,
+      TextSetMappings,
+      RefinedBase16Mappings,
+      ExplicitIdAdmissionDomains,
+      StructuralEnumEqualityGuards
+    ]
+
+-- The identifier ends in @/5@ because it names the fifth syntax profile, not
+-- a language number; it is recorded in ledgers and must keep its bytes.
 currentSyntaxProfile :: SyntaxProfile
 currentSyntaxProfile =
   SyntaxProfile
@@ -287,6 +298,9 @@ currentSyntaxProfile =
         ]
     )
 
+-- The identifier ends in @/5@ because it names the fifth runtime-semantics
+-- profile, not a language number; ledgers, check reports and the
+-- @semantic-contract@ row record it, so it must keep its bytes.
 currentRuntimeProfile :: RuntimeSemanticsProfile
 currentRuntimeProfile =
   RuntimeSemanticsProfile
@@ -314,22 +328,9 @@ currentRuntimeProfile =
 supportedLanguageVersions :: NonEmpty LanguageVersion
 supportedLanguageVersions = (.version) <$> languageRegistry
 
--- | The one published registry entry recommended for stable sources.
+-- | The one registered language.
 currentStableLanguageVersion :: LanguageVersion
-currentStableLanguageVersion =
-  case [(.version) definition | definition <- NE.toList languageRegistry, (.support) definition == Stable] of
-    [version] -> version
-    _ -> error "keiro-dsl internal invariant: language registry must contain exactly one stable version"
-
--- | The language selected for newly-authored sources on this development
--- branch. One active candidate takes precedence without pretending it has been
--- published; otherwise authoring falls back to the published stable contract.
-currentAuthoringLanguageVersion :: LanguageVersion
-currentAuthoringLanguageVersion =
-  case [(.version) definition | definition <- NE.toList languageRegistry, (.maturity) definition == CandidateLanguage] of
-    [] -> currentStableLanguageVersion
-    [version] -> version
-    _ -> error "keiro-dsl internal invariant: language registry must contain at most one candidate version"
+currentStableLanguageVersion = (.version) (NE.head languageRegistry)
 
 languageSupportForVersion :: LanguageVersion -> Maybe LanguageSupport
 languageSupportForVersion version = (.support) <$> lookupLanguageDefinition version
@@ -372,13 +373,6 @@ data LanguageFeature
   | GroupedReadModelSyntax
   deriving stock (Eq, Ord, Show)
 
--- | The first released contract that owns each grammar feature.
-languageFeatureMinimumVersion :: LanguageFeature -> LanguageVersion
-languageFeatureMinimumVersion feature =
-  case find (\definition -> syntaxProfileSupportsFeature ((.syntaxProfile) definition) feature) (NE.toList languageRegistry) of
-    Just definition -> (.version) definition
-    Nothing -> error "keiro-dsl internal invariant: a released language feature has no owning profile"
-
 languageVersionsSupportingFeature :: LanguageFeature -> [LanguageVersion]
 languageVersionsSupportingFeature feature =
   [ (.version) definition
@@ -396,8 +390,8 @@ effectiveLanguageVersion _ = currentStableLanguageVersion
 instance ToJSON SourceLanguage where
   toJSON sourceLanguage =
     object
-      [ "sourceForm" .= sourceFormText sourceLanguage,
-        "declaredLanguageVersion" .= declaredLanguageVersionMaybe sourceLanguage,
+      [ "sourceForm" .= declaredSourceForm,
+        "declaredLanguageVersion" .= Just (effectiveLanguageVersion sourceLanguage),
         "effectiveLanguageVersion" .= effectiveLanguageVersion sourceLanguage
       ]
 

@@ -66,9 +66,18 @@ keeps exiting 0 and prints one notice saying the code is retired.
 
 ## Progress
 
-- [ ] M1. The language registry has its frozen shape: lifecycle bookkeeping is deleted,
+- [x] M1. The language registry has its frozen shape: lifecycle bookkeeping is deleted,
   the serialized labels keep their bytes, and a registry guard refuses a profile below the
   Language 6 capability floor.
+  Done 2026-12-12:
+  - The baseline is `52ab13cd` (the 0.28.0.0 release record), binary sha256 `a7694df2…`.
+    Its capture covers 3,075 files, 259 successful scaffolds, and two runs were identical.
+    The parser-bench binary is saved for M5.
+  - After M1 the capture is IDENTICAL, `keiro-dsl-test` passes 1,011 examples, and the
+    retirement, API-boundary and topology policies pass.
+  - The floor, `language6RuntimeCapabilities`, is an explicit fifteen-element list rather
+    than `[minBound .. maxBound]`. Removing a capability from `currentRuntimeProfile`
+    therefore fails registration instead of lowering the floor with it.
 - [ ] M2. No generator, validator or fold-evidence code has a "capability absent" arm;
   the corpus regenerates byte-identically.
 - [ ] M3. The parser has no predecessor-grammar branch and `Keiro.Dsl.Grammar` exports no

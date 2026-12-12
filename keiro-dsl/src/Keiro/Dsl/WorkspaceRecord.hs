@@ -66,7 +66,7 @@ import Keiro.Dsl.BehaviorCoverage (BehaviorRecordRow (..))
 import Keiro.Dsl.CoordinationImpact (RouterSelectionSnapshot (..))
 import Keiro.Dsl.ExplainBindings (BindingHole (..))
 import Keiro.Dsl.HaskellName (GeneratedHaskellNamingEdition, parseGeneratedHaskellNamingEdition, renderGeneratedHaskellNamingEdition)
-import Keiro.Dsl.LanguageVersion (SourceLanguage, declaredLanguageVersionMaybe, effectiveLanguageVersion, sourceFormText)
+import Keiro.Dsl.LanguageVersion (SourceLanguage, declaredSourceForm, effectiveLanguageVersion)
 import Keiro.Dsl.MappedConsumer (MappingIdentity (..))
 import Keiro.Dsl.ReadModelQueryContract (QueryContractIdentity, queryContractIdentityKey)
 import Keiro.Dsl.Scaffold (ModuleKind (..), ModuleRole (..))
@@ -132,8 +132,8 @@ instance ToJSON WorkspaceSourceLanguageRow where
   toJSON row =
     object
       [ "path" .= T.pack ((.path) row),
-        "sourceForm" .= sourceFormText sourceLanguage,
-        "declaredLanguageVersion" .= declaredLanguageVersionMaybe sourceLanguage,
+        "sourceForm" .= declaredSourceForm,
+        "declaredLanguageVersion" .= Just (effectiveLanguageVersion sourceLanguage),
         "effectiveLanguageVersion" .= effectiveLanguageVersion sourceLanguage
       ]
     where

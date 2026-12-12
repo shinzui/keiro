@@ -52,7 +52,7 @@ import Keiro.Dsl.FieldIdentity
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.HaskellName qualified as HaskellName
 import Keiro.Dsl.IdDomain (contractIdDomainContractFor, idDomainContractForDeclaration)
-import Keiro.Dsl.LanguageVersion (LanguageVersion, RuntimeCapability (..), SourceLanguage (..), effectiveLanguageVersion, languageVersionText, runtimeProfileHasCapability, sourceFormText)
+import Keiro.Dsl.LanguageVersion (LanguageVersion, RuntimeCapability (..), SourceLanguage (..), declaredSourceForm, effectiveLanguageVersion, languageVersionText, runtimeProfileHasCapability)
 import Keiro.Dsl.NominalType qualified as Nominal
 import Keiro.Dsl.ProcessReaction qualified as ProcessReaction
 import Keiro.Dsl.ProjectionSupply
@@ -859,7 +859,7 @@ minimumLanguageDiagnostics floorVersion sourceLanguage
               "effective language version "
                 <> languageVersionText effectiveVersion
                 <> " ("
-                <> sourceFormText sourceLanguage
+                <> declaredSourceForm
                 <> ") is below the required minimum "
                 <> languageVersionText floorVersion
                 <> "; declare `language keiro-dsl "
