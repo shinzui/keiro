@@ -61,8 +61,8 @@ runtime wiring, not the workflow's business body.
 
 ## Workflow fragments
 
-Candidate Language 6 lets a host workflow declare named extension points and
-lets separate packages declare the labels their code journals there.
+A host workflow can declare named extension points, and separate packages can
+declare the labels their code journals there.
 
 ```text
 workflow AgentRun

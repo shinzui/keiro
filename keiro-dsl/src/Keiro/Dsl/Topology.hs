@@ -188,10 +188,9 @@ relationText = \case
   Feeds -> "feeds"
   Extends -> "extends"
 
--- | Whether keiro generates the aggregate's keiki transducer from the
--- specification ('MachineGenerated', including per-transition Hole bodies,
--- whose edges are still generated) or the frozen Language 1 form leaves the
--- with any explicit transition Holes.
+-- | Who owns the aggregate's keiki transducer. keiro always generates it from
+-- the specification ('MachineGenerated'), including for transitions with a
+-- Hole body, whose edges are still generated.
 data MachineOwnership = MachineGenerated
   deriving stock (Eq, Show)
 

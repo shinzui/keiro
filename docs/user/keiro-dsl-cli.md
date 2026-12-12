@@ -7,7 +7,7 @@ tags: [keiro, dsl, cli, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5
   at: 2026-09-28T00:00:00Z
-timestamp: 2026-12-07T00:16:30Z
+timestamp: 2026-12-12T03:10:00Z
 ---
 
 # Keiro DSL Command Reference
@@ -68,7 +68,7 @@ cabal run -v0 keiro-dsl -- new KIND
 Valid kinds are `aggregate`, `process`, `router`, `contract`, `intake`, `emit`,
 `publisher`, `workqueue`, `dispatch`, `workflow`, `operation`, `readmodel`,
 `target`, `rebuild-group`, `projection-owner`, and `fragment`. Every starter
-is a complete Language 6 service in the deprecation release. Each coupled
+is a complete Language 6 service. Each coupled
 starter includes the nodes it needs. The publisher starter includes a contract
 and emit, and the workqueue starter includes catalog-managed read models.
 `readmodel`, `target`, `rebuild-group` and `projection-owner` print the same
@@ -160,8 +160,7 @@ cabal run -v0 keiro-dsl -- inspect service.keiro --format=json
 ```
 
 The report records the declared language, its effective semantic contract,
-and `languageSupport`: `"stable"` for Language 5 or `"candidate"` for
-Language 6. Workspace output lists every member
+and `languageSupport`, which is always `"stable"`. Workspace output lists every member
 in canonical path order.
 
 ### `topology`

@@ -7,7 +7,7 @@ tags: [keiro, dsl, types, mappings, reference]
 generated:
   by: openai-codex/gpt-6.1-sol
   at: 2026-10-26T23:15:24Z
-timestamp: 2026-10-27T21:15:00Z
+timestamp: 2026-12-12T03:10:00Z
 ---
 
 # Keiro DSL Types and Mappings
@@ -55,9 +55,9 @@ The literal must be canonical, have the declared prefix, and carry a UUID-v7
 suffix. Application code should use the safe constructors exposed by the
 generated/current ID API rather than constructing raw text wrappers.
 
-#### Admission domains (candidate Language 6)
+#### Admission domains
 
-Candidate Language 6 lets an ID declaration name the frozen set of canonical
+An ID declaration may name the frozen set of canonical
 TypeIDs its readers and public constructors admit:
 
 ```keiro
@@ -183,7 +183,7 @@ The first scaffold creates a binding skeleton. Fill it and its fixture cases;
 do not duplicate wire spellings or defaults in the binding. Those remain owned
 by the `.keiro` declaration.
 
-Candidate Language 6 also permits an `id`, `enum`, or `mapped nominal` declaration as a
+An `id`, `enum`, or `mapped nominal` declaration may also be a
 leaf inside a structural mapping, typed workqueue field, or read-model query
 input/result. The generated private shape contains the nominal domain type, not
 its `KindID` or primitive representation. One context-owned
@@ -210,14 +210,14 @@ Aggregate registers and explicit command/event fields accept:
 | `Natural` | `Natural` | Non-negative integral initial; equality, ordering, and total arithmetic. |
 | declared `id` or `enum` | nominal generated or consumer type | Equality and whole-value writes. |
 | `mapped` type | consumer-owned type | Whole-value fields/registers/writes; scalar projection depends on shape. |
-| `mapped structural enum` (candidate Language 6) | consumer-owned enum | Same-declaration exact equality/inequality and qualified constructors; existing total binding and wire strings. |
+| `mapped structural enum` | consumer-owned enum | Same-declaration exact equality/inequality and qualified constructors; existing total binding and wire strings. |
 | `<Aggregate>Vertex` | aggregate lifecycle vertex | Register use is opaque; `goto` normally owns lifecycle state. |
 
 `UTCTime` is accepted as an input alias and canonicalizes to `Time`.
 
 `Json`, `Optional`, `List`, and `Map` are not legal as direct aggregate fields
 or registers. Put those shapes behind a named `mapped structural` or
-`mapped opaque` declaration. The candidate Language 6 `Day` and `Set Text`
+`mapped opaque` declaration. The `Day` and `Set Text`
 types follow the same rule: declare a named
 [bare value](#structural-bare-values) such as `wire Day` and use that mapping as
 the field or register type. A `mapped refined` declaration may be used directly.
@@ -292,7 +292,7 @@ MappedNominalScalar
 ```
 
 `Map T` means a JSON object with text keys and values of type `T`.
-Candidate Language 6 adds `Map[DeclaredId] T`, whose JSON object keys are
+`Map[DeclaredId] T` is a JSON object whose keys are
 admitted through the declared ID codec and whose generated shape is
 `Map DeclaredId T`. The bracketed key must name an `id`; enums, nominal
 scalars, and mapped declarations are rejected. For a consumer-bound ID,
@@ -300,12 +300,12 @@ scalars, and mapped declarations are rejected. For a consumer-bound ID,
 TypeID text. Generated conformance checks that law over every pair of declared
 fixtures.
 `DeclaredId`, `DeclaredEnum`, and `MappedNominalScalar` stand for the names of existing `id`,
-`enum`, and `mapped nominal` declarations and require candidate Language 6. They may
+`enum`, and `mapped nominal` declarations. They may
 occur beneath `Optional`, `List`, and `Map` and at typed workqueue and read-model
 query roots. Generated and consumer-bound IDs, enums, and nominal scalars are supported.
 
 `Day`, `Set Text`, and the names of `mapped refined` declarations
-(`RefinedMappedType` above) also require candidate Language 6. `Day` and
+(`RefinedMappedType` above) are also accepted. `Day` and
 `Set Text` lower to `Data.Time.Calendar.Day` and `Set Text` through the frozen
 policies in [Checked value wire policies](#checked-value-wire-policies). They
 may occur beneath `Optional`, `List`, and text-keyed `Map`, and a refined value
@@ -400,7 +400,7 @@ unique, and the tag and contents keys must not collide.
 
 ### Structural bare values
 
-Candidate Language 6 adds `mapped structural value`, which gives a named
+`mapped structural value` gives a named
 consumer type a bare structural wire shape instead of an object, string enum,
 or tagged union:
 
@@ -455,7 +455,7 @@ a `Set Text`, or an optional or collection shape.
 
 ### Refined values
 
-Candidate Language 6 adds `mapped refined`, a consumer type whose wire form is
+`mapped refined` declares a consumer type whose wire form is
 one of Keiro's frozen refined policies. The only policy is `base16-bytes`:
 
 ```keiro
@@ -498,7 +498,7 @@ what it reads or writes needs a successor policy and a retained reader.
 
 Every reader accepts the full historical language and normalizes it, so
 retained non-canonical bytes decode to the same value that the writer would
-emit. Each family is a separate capability of the candidate runtime profile
+emit. Each family is a separate capability of the runtime profile
 `keiro-dsl/runtime-semantics/5` and changes generated codecs only, not
 transition or fold semantics.
 
@@ -555,13 +555,13 @@ inventories. Do not hand-move assertions between generated files.
 
 ### Migrating from an opaque ID workaround
 
-Before candidate Language 6, an application could preserve its Haskell ID type
+Previously, an application could preserve its Haskell ID type
 only by declaring a `mapped opaque` twin of the consumer-bound ID and, for an
 optional field, another opaque wrapper around `Maybe ClaimId`. That workaround
 made the consumer Aeson instance authoritative and caused persisted roots to
 remain visible as opaque coverage. The same workaround was needed when retained
 IDs carried UUIDv5 suffixes; a declaration with
-[`domain=typeid-v5-or-v7`](#admission-domains-candidate-language-6) now admits
+[`domain=typeid-v5-or-v7`](#admission-domains) now admits
 those values through the checked nominal path.
 
 Replace the opaque twin with the nominal declaration name directly:
@@ -630,18 +630,18 @@ impact` names checked consumers and service conformance, while
 historic semantic snapshot, so its first report says `baseline: unavailable
 (legacy ledger)` rather than guessing an empty old consumer set.
 
-## Candidate mapped write lifts
+## Mapped write lifts
 
-Candidate Language 6 opaque and structural declarations may include one nested
+Opaque and structural declarations may include one nested
 `write-lift from <scalar> { function = "Module.value" version = "token" fixtures = "Module.cases" }`.
 It declares a pure, total unary constructor for generated register writes; its
 cases have type `NonEmpty (Text, source, target)`. This does not change the
 mapping's codec or binding laws. Refined mappings admit target `initial` writes
-but do not declare lifts. The [aggregate construction reference](keiro-dsl-aggregates.md#mapped-register-construction-in-candidate-language-6)
+but do not declare lifts. The [aggregate construction reference](keiro-dsl-aggregates.md#mapped-register-construction)
 explains source restrictions, create-once stubs, manual versioning, and replay.
 
 
-## Exact equality for structural enums (candidate Language 6)
+## Exact equality for structural enums
 
 One consumer-owned structural enum can be used inside a required record and in
 aggregate command, event, and register fields. Direct enum roots of the same DSL
@@ -714,6 +714,5 @@ an aggregate uses it. Binding, canonical identity, domain, and guard changes may
 invalidate snapshots and require replay review. Fixture-label edits and constructor
 reordering do not change that identity. Event strings retain their declared
 spellings; event-codec parity alone does not establish register-layout, fold, or
-snapshot compatibility. This support ships in the 0.22.0.0 toolchain while
-Language 6 remains a candidate. Package publication neither stabilizes the
-language contract nor approves a downstream migration.
+snapshot compatibility. Package publication does not approve a downstream
+migration.

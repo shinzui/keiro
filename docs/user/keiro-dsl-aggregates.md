@@ -16,7 +16,7 @@ registers, states, commands, events, transitions, typed domain outcomes,
 event evolution, projections, and snapshots. It is part of the [Keiro DSL Reference](keiro-dsl-reference.md), which
 introduces the language, its versions, and source file structure.
 
-## Mapped register construction in candidate Language 6
+## Mapped register construction
 
 A generated transition can select its mapped target's declared initial value or
 apply one declaration-owned unary constructor:
@@ -47,8 +47,7 @@ receive `AggregateExpressionWriteInitialUnsupported`. Structural and refined
 mapped targets can also select their initial. If a register or the active
 command has a field named `initial`, use `reg.initial` or `cmd.initial` for that
 ordinary root; the bare construction spelling reports
-`AggregateExpressionWriteInitialShadowed` under Language 6. Language 5 keeps its
-ordinary-root meaning.
+`AggregateExpressionWriteInitialShadowed`.
 
 An opaque or structural declaration can own one `write-lift`. Its source must
 be exactly `Text`, `Int`, `Integer`, `Bool`, `Natural`, or `Time` (`UTCTime` is an
@@ -96,9 +95,7 @@ snapshot rebuild does not authorize a changed historical interpretation.
 
 See the compiled [mapped construction fixture](../../keiro-dsl/test/fixtures/mapped-register-construction.keiro)
 and run `nix develop -c just mapped-register-construction-proof` for the restoring
-negative mutation proof. Language 6 remains candidate; publication and the
-staged support cutoff in [ADR-49](../adr/0049-language-6-is-the-sole-pre-1-0-coverage-and-data-support-baseline.md)
-are separate release work.
+negative mutation proof.
 
 ## Aggregate expressions
 

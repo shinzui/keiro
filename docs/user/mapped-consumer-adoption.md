@@ -1,13 +1,13 @@
 ---
 type: Guide
 title: Adopting Mapped Consumer Surfaces
-description: Adopt Language 5 mapped declaration surfaces through the stable rollout gate.
+description: Adopt mapped declaration surfaces through the stable rollout gate.
 docId: DOC-12
 tags: [keiro, dsl, mappings, adoption]
 generated:
   by: openai-codex/gpt-6.1-sol
   at: 2026-10-26T23:15:24Z
-timestamp: 2026-12-07T00:15:32Z
+timestamp: 2026-12-12T03:10:00Z
 ---
 
 # Adopting Mapped Consumer Surfaces
@@ -15,7 +15,7 @@ timestamp: 2026-12-07T00:15:32Z
 For commands run from this repository, enter `nix develop` first. It supplies
 the project compiler, PostgreSQL, and Z3 used by the tests.
 
-Published stable `keiro-dsl` Language 5 can carry one mapped declaration through every
+Published stable `keiro-dsl` can carry one mapped declaration through every
 supported private consumer surface: aggregate commands, private events and
 registers; persisted workqueue payloads; read-model query input/result types;
 and inline or catalog projections derived from an aggregate event source.
@@ -54,13 +54,15 @@ claiming structural proof.
 Adopt one service at a time:
 
 1. Pin a Keiro revision where both prerequisite master plans are complete.
-2. Change the service or every workspace member to `language keiro-dsl 6`, then
+2. Declare `language keiro-dsl 6` in the service or every workspace member, then
    declare the complete queue/query/catalog authority the service actually
-   owns. A preamble-only edit is not an adoption.
+   owns. A source on an earlier version is refused with `RetiredLanguageVersion`
+   and is migrated with keiro-dsl 0.27.0.0; a preamble-only edit is not an
+   adoption.
 3. Run `check` with binding and coverage evidence. Resolve every opaque or
    unsupported boundary deliberately.
 4. Scaffold once. Reconcile the generated Cabal fragment, fill new create-once
-   bindings and holes, and review the Language 6 generated tree. Do not edit
+   bindings and holes, and review the generated tree. Do not edit
    generated files to make the corpus check pass.
 5. Compile and run the generated service conformance target. Persist the new
    semantic-impact ledger as the baseline; a legacy ledger correctly reports
@@ -88,7 +90,7 @@ bytes. `just verify` runs all three.
 
 Treat semantic-impact consequences independently:
 
-- A candidate-Language-6 nominal leaf keeps its declared domain type and
+- A nominal leaf keeps its declared domain type and
   Keiro-owned admission inside every structural path. Prefix, domain,
   representation, binding, and canonical-type changes inherit the event,
   snapshot, workqueue, or build-only query consequence of each named root;
@@ -127,10 +129,10 @@ coordination. See [Evolution And Replayability](../guides/evolution-and-replayab
 [Read Models And Projections](read-models-and-projections.md) for the operational
 procedures.
 
-## Candidate construction rollout
+## Construction rollout
 
-Language 6 adds declaration-owned mapped register construction through `initial`
-and `mapped(expression)`. Follow the [aggregate construction contract](keiro-dsl-aggregates.md#mapped-register-construction-in-candidate-language-6).
+Mapped registers support declaration-owned construction through `initial`
+and `mapped(expression)`. Follow the [aggregate construction contract](keiro-dsl-aggregates.md#mapped-register-construction).
 Keep the transition generated-owned and run declared lift cases, default runtime
 validation, complementary-guard checks, and complete encoded/full replay. Review
 the pure/total consumer function and bump its lift version whenever behavior changes.
@@ -148,17 +150,17 @@ repository, deployment, or stored data is changed by this feature.
 
 ## Qualifying structural enum equality
 
-Candidate Language 6 supports exact `==` and `!=` guards for one mapped structural
+A guard may use exact `==` and `!=` on one mapped structural
 enum declaration, including qualified constructor literals. The
-[scope example](keiro-dsl-types-and-mappings.md#exact-equality-for-structural-enums-candidate-language-6)
+[scope example](keiro-dsl-types-and-mappings.md#exact-equality-for-structural-enums)
 shows the same owner type inside a required record and as a direct command and
 register. Generated structural conformance validates the total binding and finite
 projection laws; application tests must also pin each owner's expected wire string.
 
-Wait for a package release that includes this capability before replacing a
-consumer's native-enum bridge. Re-scaffold and compile using that release, run its
-binding/concrete/symbolic tests, and compare retained supported event bytes through
-the old and new codecs. Separately compare register layout, fold identity, and the
+Before replacing a consumer's native-enum bridge, re-scaffold and compile using
+the current release, run its binding/concrete/symbolic tests, and compare
+retained supported event bytes through the old and new codecs. Separately
+compare register layout, fold identity, and the
 three snapshot admission discriminators. Replay supported history, rebuild stale
 snapshots, and compare full replay with hydration from an admitted compatible
 snapshot. If byte parity cannot be established, use an explicit migration or a

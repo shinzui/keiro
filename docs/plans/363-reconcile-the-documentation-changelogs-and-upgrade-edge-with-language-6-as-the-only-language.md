@@ -57,10 +57,14 @@ language with a checked example, instead of indexing what Language 6 added to La
 
 ## Progress
 
-- [ ] M1 Wording and versions: no page outside changelogs, ADRs, plans, reviews, logs and
+- [x] M1 Wording and versions: no page outside changelogs, ADRs, plans, reviews, logs and
   older upgrade edges calls Language 6 a candidate, names Language 5 as current, says
   predecessor source still executes, says positional managers retire, or quotes 0.22.0.0 as
   the current release; the M1 greps print nothing and the documentation gate passes.
+  Completed 2026-12-12. The `keiro-dsl` grep and the version grep print nothing. The
+  prose grep prints one line: `docs/guides/evolution-and-replayability.md:949` links
+  plan 216, whose file name contains `candidate-language-5`, and a plan file name is
+  historical. All three documentation gates pass, and `keiro-dsl-test` passes.
 - [ ] M2 Examples: `scripts/check-doc-keiro-examples.py` exists with its unit test, every
   fenced `keiro` block is complete or marked, and the script reports `0 failed`, with its block
   count and elapsed time recorded in Surprises.
@@ -79,6 +83,29 @@ language with a checked example, instead of indexing what Language 6 added to La
 
 
 ## Surprises & Discoveries
+
+- M1 (2026-12-12). Five parallel editors rewrote the pages, each on a disjoint file
+  group from one brief; the coordinator then rechecked the greps and gates. Findings:
+  - The prose grep cannot see a bare "Language 6" qualifier in a heading. For example,
+    `docs/guides/process-managers-and-timers.md` "## Generated Language 6 Reactions" and
+    `docs/guides/routers-and-effectful-fan-out.md` "## Declarative selection in Language
+    6" stay, because renaming them would move inbound anchors. The link from
+    `docs/user/keiro-dsl-processes-and-routers.md` to the second heading still pointed at
+    a `-language-5` anchor that no longer existed; it now uses `-language-6`.
+  - Some code paths may no longer be reachable now that the DSL has no positional process
+    body. They belong to plan 359:
+    - `ProcessDispatchIdentityModelChanged`, which the evolution guide and
+      `deploy-ordering.md` still describe;
+    - the `LanguageFeatureRequiresVersion` rendering in `LanguageVersion.hs`;
+    - `minimumLanguageDiagnostics`, whose comment still speaks of a "legacy source with
+      no preamble".
+  - `docs/user/keiro-dsl-service-topology.md` describes `legacy-hole` machines in the
+    present tense; `Topology.hs` now emits only `generated`. Its `ownership` row was
+    corrected, and the later paragraph is left for M4.
+  - `docs/user/process-managers-and-timers.md` already matched the decision and needed
+    no edit.
+  - `checked-mapping-adoption.md` said checked mappings first shipped in 0.22.0.0. They
+    shipped in 0.18.0.0, so the sentence now gives no date.
 
 - From plan 364 M5 (2026-12-11): `just changelog-exports` (`scripts/check-changelog-exports.py`)
   now exists and is this plan's acceptance for M3. Run against `keiro-0.27.0.0` it reports

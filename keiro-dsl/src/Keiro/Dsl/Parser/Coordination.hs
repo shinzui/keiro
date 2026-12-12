@@ -420,7 +420,7 @@ pRouterInputDecl context = do
         pure (InputDecl {name = name, fields = fields, valueType = Nothing, source = source, loc = loc}, Nothing)
     ]
 
--- | Candidate Language 6 @from intake <Intake> event <Event>+@ between an
+-- | @from intake <Intake> event <Event>+@ between an
 -- input's name and its body. @from@, @intake@ and @event@ are contextual: an
 -- input name followed directly by @{@ or @:@ parses exactly as before, and a
 -- predecessor language reports the version requirement at @from@.

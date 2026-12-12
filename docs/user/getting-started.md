@@ -7,7 +7,7 @@ tags: [keiro, getting-started, tutorial]
 generated:
   by: human:nadeem
   at: 2026-09-18T04:06:27Z
-timestamp: 2026-12-05T04:48:00Z
+timestamp: 2026-12-12T03:10:00Z
 ---
 
 # Getting Started
@@ -30,22 +30,22 @@ You need:
   `Error StoreError` where command execution can fail.
 
 Keiro and its Keiki and Kiroku dependencies are published on Hackage. Depend
-on the Keiro packages from one coordinated release (currently 0.22.0.0).
+on the Keiro packages from one coordinated release, as in the bounds below.
 Keiki and Kiroku have their own version series:
 
 ```cabal
 build-depends:
-  keiro-core ^>=0.22.0.0,
-  keiro ^>=0.22.0.0,
-  keiro-migrations ^>=0.22.0.0
+  keiro-core ^>=0.28.0.0,
+  keiro ^>=0.28.0.0,
+  keiro-migrations ^>=0.28.0.0
 ```
 
-Add `keiro-pgmq ^>=0.22.0.0` for work queues and `keiro-dsl ^>=0.22.0.0` for
+Add `keiro-pgmq ^>=0.28.0.0` for work queues and `keiro-dsl ^>=0.28.0.0` for
 the typed-spec toolchain. `keiro-ops`, `keiro-ops-http`, and
 `keiro-test-support` are published at the same Keiro version; add the ones your
-application uses. In the 0.22 release shown here, Language 5 is the stable
-contract and Language 6 is a candidate. The pre-1.0 deprecation release promotes
-Language 6. See the [migration guide](../guides/migrating-keiro-pre-1.0-compatibility.md).
+application uses. `keiro-dsl` executes Language 6 only; source that declares
+an earlier language, or none, is refused and is migrated with keiro-dsl
+0.27.0.0. See the [migration guide](../guides/migrating-keiro-pre-1.0-compatibility.md).
 
 ## Add Keiro To An Application
 

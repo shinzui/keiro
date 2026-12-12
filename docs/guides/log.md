@@ -1,5 +1,9 @@
 # Keiro Guides Log
 
+## 2026-12-12
+
+* **Update**: DOC-1, DOC-4, DOC-10, DOC-12, DOC-13, DOC-15, DOC-23, DOC-24, DOC-26, DOC-27, DOC-28, DOC-29, DOC-30 and DOC-32 describe Language 6 as the only language and drop frozen 0.22.0.0 statements; DOC-28 has a new description, and DOC-13 renames "Keep domain IDs inside structural shapes".
+
 ## 2026-12-07
 
 * **Update**: Update workflow operators and Jitsurei examples for checked identities and catalog registration.

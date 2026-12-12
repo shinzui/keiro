@@ -7,7 +7,7 @@ tags: [keiro, dsl, validation, evolution, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5-5
   at: 2026-11-18T21:30:13Z
-timestamp: 2026-12-06T23:59:55Z
+timestamp: 2026-12-12T03:10:00Z
 ---
 
 # Keiro DSL Validation and Evolution
@@ -191,8 +191,7 @@ changing the host path, gives an advisory `CompositionMembershipChanged`.
 
 Before committing a new or changed service specification:
 
-- The first non-comment line is exactly `language keiro-dsl 6` for each source and workspace member,
-  or `language keiro-dsl 6` only when the service intentionally adopts candidate features.
+- The first non-comment line is exactly `language keiro-dsl 6` for each source and workspace member.
 - `check` exits zero for the whole source or workspace.
 - Every public/persisted field has an intentional type and wire spelling.
 - Aggregate time comes from command/input data, never a sampled clock.

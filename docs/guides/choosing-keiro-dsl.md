@@ -7,7 +7,7 @@ tags: [keiro, dsl, adoption, decision-guide]
 generated:
   by: process:codex
   at: 2026-10-13T23:30:33Z
-timestamp: 2026-10-27T21:15:00Z
+timestamp: 2026-12-12T03:10:00Z
 ---
 
 # Choosing `keiro-dsl`: Benefits, Costs, and Fit
@@ -81,9 +81,8 @@ the DSL.
 | A refined value or consumer-authoritative JSON codec | `mapped opaque` | A named and versioned boundary, boundary round trips, coverage inventory, and diff visibility | `ToJSON`/`FromJSON` behavior and compatibility below the boundary |
 | An event-version conversion | An upcaster Hole | The contiguous version chain, codec dispatch, compatibility classification, and golden/replay checks | The conversion body and representative historical fixtures |
 | Read-model queries or event application | `ReadModelHoles` | Stable read-model identity, table/schema facts, freshness and catalog configuration, and generated runtime wiring | Query and projection SQL/effects |
-| Dynamic router behavior outside the declarative subset, or callbacks | A typed resolver in `RouterHoles` | Router identity, target command contract, deterministic dispatch identity, worker policy, and an honest `custom-unverified` boundary | Arbitrary target resolution and declared callbacks; Language 5 instead generates checked bounded selection when its `resolve declarative` subset fits |
-| Process-manager reactions and timer behavior (Language 5) | `ProcessHoles` | Process/timer identity, categories, retry policy, and generated wiring | Reaction, deadline, and fire-command bodies |
-| Decoding a source event into typed reaction input (candidate Language 6) | The create-once `RecordedEvent -> Maybe <Input>` decoder Hole | The input ADT, pure reactions, guards, follow-ups, timers, `ReactiveProcessManager`, worker wrapper, reaction version and fingerprint | Source-envelope decoding only |
+| Dynamic router behavior outside the declarative subset, or callbacks | A typed resolver in `RouterHoles` | Router identity, target command contract, deterministic dispatch identity, worker policy, and an honest `custom-unverified` boundary | Arbitrary target resolution and declared callbacks; the DSL instead generates checked bounded selection when the `resolve declarative` subset fits |
+| Decoding a source event into typed reaction input | The create-once `RecordedEvent -> Maybe <Input>` decoder Hole | The input ADT, pure reactions, guards, follow-ups, timers, `ReactiveProcessManager`, worker wrapper, reaction version and fingerprint | Source-envelope decoding only |
 
 At the broadest boundary, DSL-generated and hand-written `EventStream` values
 can live in the same application and use the same Keiro runtime. A brownfield
@@ -186,7 +185,7 @@ conservatively `UnverifiedOpaque`; the enforcing successor ID contract below is
 what makes that domain exact. Keiro never treats an unrestricted `Text`
 projection as exact merely because its Haskell wrapper is nominal.
 
-Candidate Language 6 carries the same nominal types through structural
+The DSL also carries the same nominal types through structural
 surfaces. An `id`, `enum`, or `mapped nominal` declaration can be a leaf inside
 a structural record, union, or container, a typed workqueue field, or a
 read-model query input/result; `Map[DeclaredId] Value` gives an ID-keyed map;
@@ -246,24 +245,22 @@ Cabal module/dependency updates, and generated test targets. CI should run
 cost more than it saves.
 
 Language contracts are deliberately frozen. Adopting a successor contract is
-an explicit migration rather than a silent upgrade, and older sources retain
-their released semantics. That protects history but adds fleet coordination
-when many specifications move together.
+an explicit migration rather than a silent upgrade. That protects history but
+adds fleet coordination when many specifications move together.
 
-Language 6 is a **candidate**, not a published contract. Language 5 is the
-published stable contract, and `keiro-dsl new` writes it. Languages 1 through 4
-are deprecated today. Languages 1–5 and legacy positional managers are scheduled
-to retire before 1.0 under
+Language 6 is the only language `keiro-dsl` executes, and `keiro-dsl new` writes
+it. A source that declares Languages 1 to 5 is refused with
+`RetiredLanguageVersion`, and a source without a language declaration is refused
+with `MissingLanguageDeclaration`; migrate such a source with keiro-dsl
+0.27.0.0, the last release that reads it, under
 [ADR 49](../adr/0049-language-6-is-the-sole-pre-1-0-coverage-and-data-support-baseline.md).
-Declaring `language keiro-dsl 6` opts a specification into delegated inboxes,
-first-class process reactions, structural nominal leaves, declared contract IDs,
-contract lists, keyed maps, checked values, mapped-register construction, exact
-structural enum equality, and
-`ordering fifo-heads` (which requires Language 6; a Language 5 queue must keep
-a stable FIFO ordering with batch size one). These features ship in the
-0.22.0.0 toolchain, but the candidate language can still change in place.
-Services requiring a stable language contract should stay on Language 5 until
-the successor contract is published.
+The DSL generates only reaction processes. Hand-written positional managers run
+by `runProcessManagerOnce` and `runProcessManagerWorker` remain supported, and
+moving a manager between the two identity families needs a drained cutover.
+The language provides delegated inboxes, first-class process reactions,
+structural nominal leaves, declared contract IDs, contract lists, keyed maps,
+checked values, mapped-register construction, exact structural enum equality,
+and `ordering fifo-heads`.
 
 Canonical pretty printing is not a lossless formatter. The frontend retains exact ownership spans
 but intentionally drops comments and whitespace before lowering; tools that need trivia-preserving

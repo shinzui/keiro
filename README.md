@@ -106,7 +106,7 @@ effect handling, and **Streamly** for streaming reads and worker loops.
 
 ## Packages
 
-The eight published packages below share the **0.22.0.0** release. `jitsurei`
+The eight published packages below share the **0.28.0.0** release. `jitsurei`
 is the repository's worked-example package. See [Getting Started](docs/user/getting-started.md)
 for application dependencies and [Deploy Ordering](docs/user/deploy-ordering.md)
 before upgrading an existing database.
@@ -166,7 +166,7 @@ individual demos and embedded operations commands.
 ## Documentation
 
 - User-facing documentation starts at [`docs/user/README.md`](docs/user/README.md).
-- The DSL reference covers stable Language 6 and the pre-1.0 deprecation at
+- The DSL reference covers Language 6 at
   [`docs/user/keiro-dsl-reference.md`](docs/user/keiro-dsl-reference.md).
 - Migration setup and operations start at
   [`docs/user/migrations.md`](docs/user/migrations.md).
@@ -192,10 +192,10 @@ dead-letter tooling, named-step durable execution, typed-spec scaffolding, and
 native migrations are implemented — production-shaped for controlled early
 use, not yet a 1.0. keiro is Haskell-only and single-region Postgres by design;
 async delivery remains at-least-once, with transactional projection deduplication
-while receipts are retained. Language 6 ships as a candidate in the released
-toolchain; it has not acquired a stable language compatibility contract.
-Languages 1–4 are deprecated, and Languages 1–5 plus legacy positional managers
-are scheduled to retire before 1.0. See
+while receipts are retained. Language 6 is the only typed-specification
+language the toolchain executes; older source is refused and is migrated with
+keiro-dsl 0.27.0.0. Hand-written positional process managers remain supported,
+and the DSL generates only reaction processes. See
 [`docs/user/production-status.md`](docs/user/production-status.md).
 
 ## License

@@ -1,23 +1,22 @@
 ---
 type: Guide
 title: Checked Mapping Adoption
-description: Adopt candidate checked values through total bindings, generated persistence codecs, replay evidence, and reader-first rollout.
+description: Adopt checked values through total bindings, generated persistence codecs, replay evidence, and reader-first rollout.
 docId: DOC-28
 tags: [keiro, dsl, mappings, adoption]
 generated:
   by: process:codex-cli
   at: 2026-10-26T23:15:24Z
-timestamp: 2026-12-06T21:23:25Z
+timestamp: 2026-12-12T03:10:00Z
 ---
 
 # Checked Mapping Adoption
 
 Checked mappings let an application keep its domain types while the Keiro DSL
 owns a declared, inspectable persistence shape. The capabilities in this guide
-first shipped with candidate Language 6 in the 0.22.0.0 toolchain. The
-pre-1.0 deprecation release makes Language 6 stable. Apply the
+are part of Language 6, the only language `keiro-dsl` executes. Apply the
 [pre-1.0 migration guide](migrating-keiro-pre-1.0-compatibility.md) when
-adopting the later removal release in an environment with retained data.
+upgrading an environment with retained data from an earlier release.
 
 The compiled example is the
 [`checked-mapping-replay` workspace](../../keiro-dsl/test/fixtures/checked-mapping-replay-workspace/service.keiro-workspace).
@@ -187,10 +186,10 @@ the supported contract. [Pre-1.0 migration guide](migrating-keiro-pre-1.0-compat
 
 ## Reusing a structural enum in guards
 
-A Language 6 `mapped structural enum` can remain the sole wire authority
+A `mapped structural enum` can remain the sole wire authority
 when the consumer compares direct command/register fields with `==` or `!=`.
 Qualified literals such as `RequiredScope.PipelineScope` use the same declaration.
-See the [complete scope example](../user/keiro-dsl-types-and-mappings.md#exact-equality-for-structural-enums-candidate-language-6).
+See the [complete scope example](../user/keiro-dsl-types-and-mappings.md#exact-equality-for-structural-enums).
 Records, unions, opaque mappings, ordering, arithmetic, and new container traversal
 are excluded. Keep constructors declaration-qualified and compare only values of
 that declaration.

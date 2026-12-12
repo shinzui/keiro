@@ -1122,7 +1122,7 @@ aggregateTypeDiagnostic spec aggregateError =
               <> lowerInitial name
               <> "\" : Optional "
               <> name
-              <> " optional on-missing=null }` and use it as the field type (candidate Language 6)"
+              <> " optional on-missing=null }` and use it as the field type"
       _ -> "; use a mapped structural declaration for Json or container shapes"
     nominalNames =
       Set.fromList
@@ -1415,7 +1415,7 @@ nominalLeafLanguageRules languageContract spec graph
       [languageError (rootRefLoc spec ((.root) site)) (renderRootOwner ((.root) site)) ((.nominal) site)]
     languageError loc owner nominal =
       mkErr (locLine loc) MappedNominalLeafRequiresLanguage $
-        owner <> " uses nominal '" <> nominal <> "'; nominal leaves require candidate language 6"
+        owner <> " uses nominal '" <> nominal <> "'; nominal leaves require language 6"
     renderRootOwner = \case
       RootCommandField aggregate command field -> "aggregate '" <> aggregate <> "' command '" <> command <> "' field '" <> field <> "'"
       RootEventField aggregate event field -> "aggregate '" <> aggregate <> "' event '" <> event <> "' field '" <> field <> "'"
@@ -4145,7 +4145,7 @@ processBodyInputs :: ProcessBody -> [InputDecl]
 processBodyInputs = \case
   ReactionProcessBody reaction -> NE.toList ((.inputs) reaction)
 
--- | A declared input source (candidate Language 6) must name an intake of the
+-- | A declared input source must name an intake of the
 -- service, and that intake must accept every named event. Repeated event names
 -- are reported once. The source is documentation that is checked; nothing here
 -- feeds generated code or identity.

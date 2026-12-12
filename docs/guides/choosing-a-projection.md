@@ -7,7 +7,7 @@ tags: [keiro, projections, read-models, decision-guide]
 generated:
   by: process:codex-cli
   at: 2026-10-11T21:11:39Z
-timestamp: 2026-10-27T21:15:00Z
+timestamp: 2026-12-12T03:10:00Z
 ---
 
 # Choosing A Projection
@@ -152,7 +152,7 @@ generated:
   `InlineProjection`, and `AsyncProjection` values directly. The runnable
   Jitsurei example uses this path in
   [`Jitsurei.ReadModels`](../../jitsurei/src/Jitsurei/ReadModels.hs).
-- Stable `keiro-dsl` Language 5 can generate a
+- `keiro-dsl` can generate a
   `Generated.<Context>.ProjectionCatalog` facade from `target`,
   `rebuild-group`, `projection-owner`, and catalog-bound `readmodel`
   declarations.

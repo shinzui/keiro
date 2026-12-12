@@ -7,7 +7,7 @@ tags: [keiro, migration, validation, event-streams]
 generated:
   by: human:nadeem
   at: 2026-07-24T13:06:07Z
-timestamp: 2026-10-27T21:15:00Z
+timestamp: 2026-12-12T03:10:00Z
 ---
 
 # Migrating to `ValidatedEventStream`
@@ -21,7 +21,7 @@ introduced by keiro ExecPlan
 [`docs/plans/84-enforce-replay-safety-with-a-validatedeventstream-at-the-keiro-command-boundary.md`](../plans/84-enforce-replay-safety-with-a-validatedeventstream-at-the-keiro-command-boundary.md).
 
 It is written to be followed with no prior context beyond your own repository.
-This boundary is already part of the current 0.22.0.0 API. To inventory a fleet
+This boundary is already part of the current API. To inventory a fleet
 that still needs this source migration, query the live registry instead of
 using a historical downstream list:
 

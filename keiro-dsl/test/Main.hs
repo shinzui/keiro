@@ -5208,7 +5208,7 @@ main = hspec $ do
       [((.code) diagnostic, (.line) diagnostic) | diagnostic <- errors]
         `shouldBe` [(AggregateTypeUnsupportedAtUse, 9)]
       map (.message) errors
-        `shouldBe` ["direct aggregate type 'Optional(TemplateId)' is unsupported at command field; declare `mapped structural record TemplateIdRef { templateId as \"templateId\" : Optional TemplateId optional on-missing=null }` and use it as the field type (candidate Language 6)"]
+        `shouldBe` ["direct aggregate type 'Optional(TemplateId)' is unsupported at command field; declare `mapped structural record TemplateIdRef { templateId as \"templateId\" : Optional TemplateId optional on-missing=null }` and use it as the field type"]
     it "reports unsupported shapes, invalid initials, and mismatched guards at stable lines" $ do
       diagnostics <- diagnosticsOf "test/fixtures/aggregate-scalars-unsupported.keiro"
       [((.code) diagnostic, (.line) diagnostic) | diagnostic <- diagnostics, (.severity) diagnostic == Error]

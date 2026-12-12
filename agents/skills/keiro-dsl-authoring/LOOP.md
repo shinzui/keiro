@@ -9,12 +9,9 @@ Author `service.keiro` in the notation (`NOTATION.md`). The first line is always
 Prefer the smallest spec that captures the decisions; the deterministic boilerplate is derived,
 so don't hand-write it.
 
-When the task touches an existing source on Language 5, check whether it already uses
-reaction bodies and grouped read models. Update the declaration and review `diff` before
-treating the change as `ADDITIVE` and `replay-neutral`. A source on
-Languages 1 through 4, or with no preamble, is deprecated: migrate it to Language 6 as a separate,
-reviewed change before adding features, and let `check` and `diff` surface what the older contract
-allowed that Language 6 rejects.
+A source that declares an older language version is refused with `RetiredLanguageVersion`, and
+one with no preamble with `MissingLanguageDeclaration`. Migrate it to Language 6 with keiro-dsl
+0.27.0.0 as a separate, reviewed change before adding features.
 
 ### 2. Parse (sanity)
 
@@ -33,14 +30,8 @@ workspace:
 cabal run keiro-dsl -- inspect service.keiro --format=json
 ```
 
-A Language 6 source reports `"declaredLanguageVersion": 6` and `"languageSupport": "candidate"`
-until Language 6 is published, then `"stable"`. Inspection and parse/pretty never rewrite the
-preamble. An unsupported future version is rejected before its body is parsed.
-
-`check`, `scaffold`, and the working-tree side of `diff` print a one-line stderr
-`language contract:` notice for a deprecated source (Languages 1 through 4 or no preamble). It is
-a notice, not a diagnostic: it has no code and does not affect the exit status. Treat it as the
-prompt to migrate that source to `language keiro-dsl 6`.
+A Language 6 source reports `"declaredLanguageVersion": 6` and `"languageSupport": "stable"`.
+Inspection and parse/pretty never rewrite the preamble. An unsupported future version is rejected before its body is parsed.
 
 ### 3. Check (the gate — before any Haskell)
 

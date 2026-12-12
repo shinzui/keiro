@@ -55,14 +55,13 @@ orderSummaryReadModel :: ReadModel OrderSummaryQuery (Maybe OrderSummary)
 stored metadata disagree. `ReadModel.schema` names the PostgreSQL schema the
 read-model *data* table lives in — see
 [Choosing Your Projection Schema](../user/read-models-and-projections.md#choosing-your-projection-schema).
-The hand-written Jitsurei value still exercises the 0.12 source-compatibility
-record. New code expresses the same truthful contract with
+The hand-written Jitsurei value expresses this contract with
 `immediateReadModel (ReadModelBlueprint { cursorAuthority = NoQueryCursor, ... })`:
 its inline projection commits with the command, and the query executes without
-polling because there is no asynchronous subscription cursor. The deprecated
-`defaultConsistency = Eventual` and `strongScope = EntireLog` fields remain
-exported while keiro-dsl's frozen Language 4 read-model generator still emits
-them; they are removed together with that generator in a later major release.
+polling because there is no asynchronous subscription cursor. `keiro-dsl`
+generates the same `ReadModelBlueprint`, built with `immediateReadModel` or
+`headWaitingReadModel` according to the declared freshness. The
+`defaultConsistency` and `strongScope` fields are no longer part of `ReadModel`.
 
 The live handler is an `InlineProjection OrderEvent`, but it is not assembled
 through an independent startup list:
@@ -107,7 +106,7 @@ brownfield root with no event history, reconstructs the derived tables, blocks
 promotion on an unsafe retained row, proves writes remain fenced during repair,
 resumes the same run, and verifies the live-only side effect was not replayed.
 
-Language 5 supplies the generated counterpart in
+The DSL supplies the generated counterpart in
 `keiro-dsl/test/conformance-projection-catalog`: its program imports one
 `Generated.CatalogDemo.ProjectionCatalog` facade and checks the same inventory
 dimensions instead of reconstructing lists from generated leaf modules. Its

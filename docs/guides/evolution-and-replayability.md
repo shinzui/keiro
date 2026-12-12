@@ -7,7 +7,7 @@ tags: [keiro, evolution, replay, guide]
 generated:
   by: human:nadeem
   at: 2026-09-18T04:08:09Z
-timestamp: 2026-12-07T00:15:32Z
+timestamp: 2026-12-12T03:10:00Z
 ---
 
 # Evolution And Replayability
@@ -101,7 +101,7 @@ one actually checks, because none of them checks everything:
    only with that report. The differ also advises on spec-visible aggregate fold,
    process/router decide, and timer-payload changes. For guard evolution it
    compares complete live guard unions per replay body and prints a replay-only
-   twin only after the candidate language can render, parse, and validate it.
+   twin only after the candidate revision's language can render, parse, and validate it.
    Explicit Hole-owned bodies remain opaque and are reported as such.
 
 For a `.keiro-workspace` input, both commands operate on one composed service graph.
@@ -161,7 +161,7 @@ evolution. Context/module/layout/service authority changes are likewise reported
 ### Verify current replay and recovery
 
 Run the current PostgreSQL event, process and workflow tests alongside the
-Language 6 checked-mapping proof.
+checked-mapping proof.
 
 ```bash
 nix develop -c just current-replay-proof
@@ -196,10 +196,9 @@ keeping the expanded reader. After a new-format write, an old binary may no
 longer be a valid rollback target. Recover forward with the compatible reader,
 an explicit upcaster, or retained replay-only behavior; do not rewrite events,
 workflow results, IDs, timers, or journal keys to make the old binary work.
-Every Keiro-owned wire-policy identity freezes when it first ships in a package,
-even while its language profile is still candidate. A correction therefore
-needs a new policy identity and the old reader, not an in-place interpretation
-change.
+Every Keiro-owned wire-policy identity freezes when it first ships in a package.
+A correction therefore needs a new policy identity and the old reader, not an
+in-place interpretation change.
 
 The summary table at the end of this guide maps every change class onto these
 gates.
@@ -560,13 +559,13 @@ re-runs the *current* handler against the stored source event.
 > PM/router redelivery and replay any dead letters **before** deploying a decide
 > change (see [Deploy ordering](#deploy-ordering-rules)).
 
-**Candidate Language 6 reactions** change the id seed itself: reaction
+**Reaction processes** change the id seed itself: reaction
 dispatch is keyed by physical target stream plus same-target occurrence, not
-the legacy positional emit index. `diff` therefore classifies these on the
-persisted-identity axis:
+the positional emit index of a hand-written positional manager. `diff`
+therefore classifies these on the persisted-identity axis:
 
 - `ProcessDispatchIdentityModelChanged` (BREAKING): a process body moved
-  between the legacy form and reactions. Old target ids are not translated;
+  between the positional form and reactions. Old target ids are not translated;
   drain source redelivery, partial fan-out, pending timers, and permitted
   replay first — see
   [Cut Over As An Identity Migration](process-managers-and-timers.md#cut-over-as-an-identity-migration).
@@ -580,16 +579,16 @@ persisted-identity axis:
   fan-out, and removal changes are advisories carrying `drain-required`.
 
 Two neighbouring 0.17 surfaces follow the same logic. Switching an intake
-between `idempotence table` and candidate `idempotence delegated` is
+between `idempotence table` and `idempotence delegated` is
 `IntakeIdempotenceModeChanged` (BREAKING): persisted dedupe history does not
 transfer between the inbox table and the downstream state machine. Changing a
-workqueue `ordering` — including to or from candidate `fifo-heads` — is
+workqueue `ordering` — including to or from `fifo-heads` — is
 `WqOrderingChanged` (BREAKING), because consumers were written against the old
 delivery-order contract.
 
 ## Changing typed domain outcomes
 
-Language 6 treats outcome annotations as forward command behavior,
+The DSL treats outcome annotations as forward command behavior,
 not persisted fold behavior. Changing a declared rejection/no-op type or a
 transition's accepted/rejected/no-op kind or reason produces
 `DomainOutcomeTypesChanged` or `DomainTransitionOutcomeChanged` in semantic
@@ -622,7 +621,7 @@ requires an explicit guarded silent transition, not a fallback classifier arm.
 
 ## Changing a projection catalog
 
-Language 5 makes read-side ownership an evolution surface instead of
+The DSL makes read-side ownership an evolution surface instead of
 an application-maintained list. Run `keiro-dsl diff` before changing any
 target, group, owner, source, feed identity, replay policy, or query binding.
 The differ reports target addition/removal/location/reset/dependency changes,
@@ -776,7 +775,7 @@ same rule.
 `keiroJobCodec` (a versioned `{v,t,data}` envelope with the full upcaster-chain
 story and a `JobPayloadFromFuture` rolling-deploy retry). Generated workqueues
 now expose a schema-version-1 `QueueCodec` backed by `keiroJobCodec`; payload
-rows in Language 5 may resolve structural or opaque mapped type
+rows may resolve structural or opaque mapped type
 expressions, but a mapped declaration edit does not synthesize a queue upcaster
 or silently bump that envelope. `diff` names the exact queue consumer and
 queued-job history consequence. Hand-written queues choose either codec
@@ -897,7 +896,7 @@ The operator-facing reference, with definitions and failure signatures, is
   subscription redelivery quiesce and replay or explicitly discard dead
   letters before shipping a change to what a reaction dispatches; otherwise
   redelivered source events silently mix old and new fan-out under the same
-  deterministic ids. Moving a manager to candidate Language 6 reactions,
+  deterministic ids. Moving a manager between positional dispatch and reactions,
   removing a reaction timer, or switching an intake's idempotence mode is
   stricter: drain first, because the old identities are not honoured at all.
 - **Workqueue ordering changes (including `fifo-heads`):** drain the queue
@@ -938,10 +937,10 @@ DSL-only gates do not exist for hand-authored services.
 | Fold change, snapshots enabled | DSL-visible: `AggFoldSurfaceChanged` + new fingerprint; Hole changes require a per-transition `FoldVersion` bump | three-component discriminator and ownership/predicate-verification report | full replay on mismatch | **manual-bump residual** for hand-written folds; an unbumped Hole is still a contract violation | Landed: [138](../plans/138-gate-snapshot-staleness-on-fold-changes.md); [142](../plans/142-add-a-pre-deploy-replay-audit-and-decide-surface-change-advisories.md) (audit backstop) |
 | Register slot change | n/a | register shape hash changes | full replay (benign) | mixed-deploy snapshot thrash | Landed: [138](../plans/138-gate-snapshot-staleness-on-fold-changes.md) |
 | State type `s` structural change | n/a | state shape hash changes | full replay (benign) | same-shape semantic change needs manual bump | Landed: [138](../plans/138-gate-snapshot-staleness-on-fold-changes.md) |
-| Legacy process ↔ candidate Language 6 reactions | `ProcessDispatchIdentityModelChanged` BREAKING | — | positional and target-keyed ids never match: duplicate target appends | none if drained first | Drain rule; [Cut Over As An Identity Migration](process-managers-and-timers.md#cut-over-as-an-identity-migration) |
-| Reaction timer removal / identity; reaction semantics without `reactions version` bump | `ProcessTimerRemoved`, `ProcessTimerIdentityChanged`, `ProcessReactionFingerprintChangedWithoutVersionBump`, `ProcessReactionVersionDecreased` BREAKING | — | scheduled rows fire against a missing timer | hole-owned input decoding | Candidate Language 6 |
-| Intake `idempotence table` ↔ `delegated` | `IntakeIdempotenceModeChanged` BREAKING | — | redelivered messages bypass the other side's dedupe history | none if drained first | Candidate Language 6 |
-| Workqueue `ordering` (incl. `fifo-heads`) | `WqOrderingChanged` BREAKING | — | mixed delivery-order assumptions | none if drained first | Candidate Language 6 for `fifo-heads` |
+| Positional process ↔ reaction process | `ProcessDispatchIdentityModelChanged` BREAKING | — | positional and target-keyed ids never match: duplicate target appends | none if drained first | Drain rule; [Cut Over As An Identity Migration](process-managers-and-timers.md#cut-over-as-an-identity-migration) |
+| Reaction timer removal / identity; reaction semantics without `reactions version` bump | `ProcessTimerRemoved`, `ProcessTimerIdentityChanged`, `ProcessReactionFingerprintChangedWithoutVersionBump`, `ProcessReactionVersionDecreased` BREAKING | — | scheduled rows fire against a missing timer | hole-owned input decoding | Landed |
+| Intake `idempotence table` ↔ `delegated` | `IntakeIdempotenceModeChanged` BREAKING | — | redelivered messages bypass the other side's dedupe history | none if drained first | Landed |
+| Workqueue `ordering` (incl. `fifo-heads`) | `WqOrderingChanged` BREAKING | — | mixed delivery-order assumptions | none if drained first | Landed: `fifo-heads` |
 | Producer `name` / `source` / `messageIdPrefix` | n/a (hand-owned producer) | — | re-keyed message IDs on replay (name/source); `ProducerIdentityConflict` (prefix only) | consumer dedupe misses replayed emissions | Manual rule; ADR-42 |
 | Timer payload shape | `ProcessTimerPayloadChanged` Advisory | — | timer dead-letter (loud/delayed) | hand-written: none | Landed: [142](../plans/142-add-a-pre-deploy-replay-audit-and-decide-surface-change-advisories.md) |
 | Workflow step result type | BREAKING (body) | — | `WorkflowStepDecodeError` → terminal fail; `resurrectFailedWorkflow` after a code fix | operator must notice the failed instance | Landed: [115](../plans/115-record-patch-sets-at-rotation-and-add-workflow-failure-recovery-and-lease-renewal.md) |

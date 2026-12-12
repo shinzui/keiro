@@ -7,7 +7,7 @@ tags: [keiro, concepts, event-sourcing]
 generated:
   by: human:nadeem
   at: 2026-09-18T04:06:27Z
-timestamp: 2026-10-27T21:15:00Z
+timestamp: 2026-12-12T03:10:00Z
 ---
 
 # Core Concepts
@@ -147,12 +147,13 @@ commands to target streams, and manages durable timers. Its state/timer update
 is atomic; each target append commits separately. Stable dispatch IDs let
 redelivery complete missing target work.
 
-Legacy managers derive target IDs from manager/correlation/source identity and
+Positional managers derive target IDs from manager/correlation/source identity and
 emitted-command index. `Keiro.ProcessManager.Reaction` instead uses physical
 target stream and occurrence within that target, and provides explicit
 no-advance and accepted-only follow-ups. Switching identity families requires a
-drained migration. Legacy positional managers retire with Languages 1–5 before
-1.0. See [Process Managers And Timers](process-managers-and-timers.md).
+drained migration. Hand-written positional managers run by `runProcessManagerOnce`
+and `runProcessManagerWorker` remain supported with the UTF-8 positional identity;
+the DSL generates only reaction processes. See [Process Managers And Timers](process-managers-and-timers.md).
 
 ## Timers
 

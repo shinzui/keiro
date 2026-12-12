@@ -17,10 +17,15 @@ introduces the language, its versions, and source file structure.
 
 ## Processes and timers
 
-Language 5 supports the single-input, single-timer process form. The
-unpublished Language 6 candidate adds a reaction form with multiple typed
-inputs, ordered guarded arms, optional advancement, timer-free processes, and
-multiple independently named timers. The following process is entirely
+The DSL's process form is the reaction form, opened by `reactions version N`:
+multiple typed inputs, ordered guarded arms, optional advancement, timer-free processes,
+and multiple independently named timers. The one-input positional process form
+is refused with `ProcessReactionsRequired`. Hand-written positional managers run
+by `runProcessManagerOnce` and `runProcessManagerWorker` remain supported with
+the UTF-8 positional identity; moving a manager between the positional and
+reaction identity families needs a drained cutover (see
+[Process Managers And Timers](process-managers-and-timers.md#reactions)).
+The following process is entirely
 generated except for decoding a `RecordedEvent` into `IncidentReactionInput`:
 
 ```keiro
@@ -253,8 +258,8 @@ sorts commands by physical target stream, collapses exact duplicates, rejects
 unequal commands for one stream, and applies the cap after deduplication before
 performing any write.
 
-Candidate Language 6 also permits declared nominal leaves in those required
-structural paths. A selection such as `recipient = row.templateId` retains the
+Those required structural paths may also contain declared nominal leaves. A
+selection such as `recipient = row.templateId` retains the
 ID's domain type and records `SelectionNominal` in the checked selection
 identity. Predicate equality is allowed only between values of the same
 nominal declaration. Optional and collection paths remain non-traversable.
@@ -263,7 +268,7 @@ nominal declaration. Optional and collection paths remain non-traversable.
 `retry`, `deadLetter`, or `halt`; failures include query/evaluation errors,
 target conflicts, and cap overflow. Dispatch itself remains one transaction per
 target and retains earlier successes. See
-[Routers And Effectful Fan-Out](../guides/routers-and-effectful-fan-out.md#declarative-selection-in-language-5)
+[Routers And Effectful Fan-Out](../guides/routers-and-effectful-fan-out.md#declarative-selection-in-language-6)
 for the complete contract and evolution workflow.
 
 Dispatch binding values may be quoted literals, `input.*`, or `resolved.*`.
@@ -274,8 +279,8 @@ shown.
 
 ## Declared input sources
 
-Candidate Language 6 lets a process or router input name the intake that feeds
-it and the contract events the input is built from:
+A process or router input may name the intake that feeds it and the contract
+events the input is built from:
 
 ```text
 language keiro-dsl 6
@@ -287,7 +292,7 @@ router CapacityChangeRouter
 
 The clause `from intake <Intake> event <Event>…` sits between the input's name
 and its `{ fields }` body (or its `: Type` annotation on a router). It names at
-least one event. It is allowed on a router input, a legacy process input and
+least one event. It is allowed on a router input and on
 every input of a reaction process. `from`, `intake` and `event` are recognized
 only in this position and are not reserved words.
 
@@ -310,5 +315,3 @@ intake to the process or router, with attributes `input` and `events`. A
 document with at least one `feeds` edge uses schema id
 `keiro-dsl/service-topology/2`; see
 [Keiro DSL Service Topology](keiro-dsl-service-topology.md).
-
-Languages 1 to 5 refuse the clause with `LanguageFeatureRequiresVersion`.

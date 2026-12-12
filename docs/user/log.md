@@ -1,5 +1,9 @@
 # Keiro User Documentation Log
 
+## 2026-12-12
+
+* **Update**: DOC-1, DOC-2, DOC-3, DOC-5, DOC-7, DOC-9, DOC-12, DOC-18, DOC-21, DOC-23, DOC-25, DOC-26, DOC-27, DOC-28, DOC-29, DOC-30, DOC-31, DOC-33, DOC-34 and DOC-35 describe Language 6 as the only language: candidate and Language 5 qualifiers are gone, older sources are refused and migrated with keiro-dsl 0.27.0.0, hand-written positional managers remain supported, and frozen 0.22.0.0 statements name the current release. Three headings lose their candidate suffix, so their anchors are now `#mapped-register-construction`, `#admission-domains` and `#exact-equality-for-structural-enums`. DOC-12 and DOC-21 have new descriptions.
+
 ## 2026-12-11
 
 * **Update**: DOC-34 states when `ClockSampled` fires and names the duplicate node and state diagnostics; DOC-31 describes the `AwaitSignalMismatch` report for a signal that names a fragment await.

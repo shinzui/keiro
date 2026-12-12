@@ -7,7 +7,7 @@ tags: [keiro, dsl, topology, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5-5
   at: 2026-11-18T18:28:55Z
-timestamp: 2026-12-07T00:14:01Z
+timestamp: 2026-12-12T03:10:00Z
 ---
 
 # Keiro DSL Service Topology
@@ -145,7 +145,7 @@ machine is on the aggregate its `saga` edge points at. An aggregate node's
 
 | Field | Meaning |
 | --- | --- |
-| `ownership` | `generated` when keiro generates the transducer from the specification (including transitions with a hand-written `implementation hole` body, whose edges are still generated), `legacy-hole` for the frozen Language 1 form whose whole transducer is hand-written. |
+| `ownership` | `generated`: keiro generates the transducer from the specification (including transitions with a hand-written `implementation hole` body, whose edges are still generated). `keiro-dsl` emits only this value; the schema also admits `legacy-hole`, for the retired form whose whole transducer was hand-written. |
 | `initial` | The first declared state. |
 | `states` | Every state in declaration order (the generated vertex type's constructor order), with `terminal` for a state declared with `!`. |
 | `edges` | Ordered by the source state's position in `states`, then by `edgeIndex`. |
@@ -217,7 +217,7 @@ names no target aggregate or command.
 ## Schema id /2
 
 A process or router input may declare the intake that feeds it
-(`input X from intake <Intake> event <Event>… { … }`, candidate Language 6; see
+(`input X from intake <Intake> event <Event>… { … }`; see
 [Declared input sources](keiro-dsl-processes-and-routers.md#declared-input-sources)).
 Each declared source is exported as an edge:
 

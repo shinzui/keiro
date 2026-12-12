@@ -29,8 +29,7 @@ cabal run -v0 keiro-dsl -- inspect "$workspace" --format=json
 `check` prints one expected `ReplayOnlyCommandStillLive` warning for the retired
 `ImportLegacy` command and exits 0. `--explain-bindings` lists every binding, fixture, and
 initial symbol the application owns. `inspect` reports both members as
-`"declaredLanguageVersion": 6` with `"languageSupport": "candidate"` until Language 6 is
-published.
+`"declaredLanguageVersion": 6` with `"languageSupport": "stable"`.
 
 ## 2. Scaffold the checked service
 

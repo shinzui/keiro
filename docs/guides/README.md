@@ -7,7 +7,7 @@ tags: [keiro, guides, navigation]
 generated:
   by: process:codex-cli
   at: 2026-10-12T03:53:45Z
-timestamp: 2026-12-05T04:48:00Z
+timestamp: 2026-12-12T03:10:00Z
 ---
 
 # Keiro Guides
@@ -16,7 +16,7 @@ For commands run from this repository, enter `nix develop` first. It supplies
 the project compiler, PostgreSQL, and Z3 used by the tests.
 
 These guides teach Keiro through `jitsurei`, a sibling Cabal package in this
-repository. These guides target the 0.22.0.0 package set; historical migration
+repository. These guides target the current package set; historical migration
 guides identify their original source and target versions. The example package
 builds as part of this workspace,
 and `cabal test jitsurei-test` exercises the behavior described here.
@@ -57,7 +57,7 @@ are adopting:
 - [Choosing `keiro-dsl`](choosing-keiro-dsl.md) compares the benefits, costs,
   escape hatches, and best-fit service shapes after the language, nominal,
   workspace, behavioral-conformance, and ID-domain repairs in MasterPlan 27,
-  and the role of Language 6.
+  and Language 6 as the only language it executes.
 - [The Guarantee Ledger](dsl-guarantees-and-hand-written-services.md) explains
   which guarantees every validated service gets below the DSL, which exist only
   with a spec, and what a hand-written service must supply for itself.
@@ -73,8 +73,8 @@ are adopting:
   migrates a tan-event-source service to Keiro in controlled compatibility stages.
 - [Adopting keiro-dsl idiomatic-v2](adopting-keiro-dsl-idiomatic-v2.md) adopts
   the idiomatic-v2 generated Haskell surface and its compatibility gates.
-- [Checked Mapping Adoption](checked-mapping-adoption.md) runs the candidate
-  Language 6 checked-value example from a clean scaffold, fills total bindings,
+- [Checked Mapping Adoption](checked-mapping-adoption.md) runs the
+  checked-value example from a clean scaffold, fills total bindings,
   preserves create-once code, and stages replay-safe reader-first rollout.
 - [Migrate to Keiro Language 6 before 1.0](migrating-keiro-pre-1.0-compatibility.md) covers deprecation, current APIs, and stored-data adoption.
 - [Migrating to the keiro-dsl 0.15 record API](migrating-keiro-dsl-record-api-0.15.md)
@@ -89,8 +89,8 @@ are adopting:
   one validated catalog, including managed inline/async application, a
   brownfield-safe mixed-policy rebuild, fencing, repair, and resume.
 - [Process Managers And Timers](process-managers-and-timers.md) shows
-  replay-safe fulfillment coordination, a due timer worker, and the candidate
-  Language 6 reaction form with its identity-migration cutover.
+  replay-safe fulfillment coordination, a due timer worker, and the
+  DSL reaction form with its identity-migration cutover.
 - [Durable Workflows](durable-workflows.md) walks a named-step durable workflow
   end to end — steps, a durable sleep, an awakeable, a child workflow, the resume
   worker, and the kill-and-restart durability proof.

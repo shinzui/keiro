@@ -23,13 +23,13 @@ edit a `-- @generated` module.
 ## The load-bearing rules (read these first)
 
 1. **Author Language 6, and only Language 6.** Every source this skill writes begins with
-   `language keiro-dsl 6`. Language 6 extends Language 5 with process reactions, delegated
-   inboxes, `ordering fifo-heads`, nominal structural leaves, `Map[DeclaredId]` keys, declared
-   contract IDs, bare structural values, `Day`, `Set Text`, `mapped refined` base16 values, and
+   `language keiro-dsl 6`. Language 6 has process reactions, delegated inboxes,
+   `ordering fifo-heads`, nominal structural leaves, `Map[DeclaredId]` keys, declared contract
+   IDs, bare structural values, `Day`, `Set Text`, `mapped refined` base16 values, and
    `domain=typeid-v5-or-v7` ID admission. Processes require `reactions` and read models
-   require `group =`. Use Keiro 0.27.0.0 to check and diff Languages 1–5 and unversioned
-   sources before migration. Review the diff before treating a Language 5 edit as
-   declaration-only. [Pre-1.0 migration guide](../../../docs/guides/migrating-keiro-pre-1.0-compatibility.md)
+   require `group =`. A source that declares an older version is refused with
+   `RetiredLanguageVersion`, and one without a preamble with `MissingLanguageDeclaration`;
+   migrate it with keiro-dsl 0.27.0.0 as separate, reviewed work. [Pre-1.0 migration guide](../../../docs/guides/migrating-keiro-pre-1.0-compatibility.md)
    Never allocate language 7 on your own. Explicit profiles own syntax and runtime behavior.
 2. **Never edit a `-- @generated` line.** Those modules are overwritten on every `scaffold`.
    The scaffolder generates every transition whose guards, writes, emits, and target are

@@ -2,7 +2,7 @@
 type: Runbook
 title: Serve Keiro Ops Over HTTP
 description: Mount bounded HTTP inspection and explicitly confirmed operator actions using the supported Keiro command tree.
-timestamp: 2026-11-17T21:10:00Z
+timestamp: 2026-12-12T03:10:00Z
 docId: DOC-30
 tags: [keiro, operations, http, inspection]
 generated:
@@ -14,8 +14,8 @@ generated:
 
 `keiro-ops-http` serves the supported operator command tree as JSON. It assumes
 a trusted network or an authenticating reverse proxy: it adds no authentication,
-authorization, or TLS. It binds loopback by default. The package is published with the
-0.22.0.0 cohort; use `nix develop` for the commands in this checkout.
+authorization, or TLS. It binds loopback by default. The package has been published with
+the Keiro package set since 0.22.0.0; use `nix develop` for the commands in this checkout.
 
 ```bash
 nix develop -c cabal run keiro-ops-http:exe:keiro-ops-http -- --database-url "$DATABASE_URL" --port 9092

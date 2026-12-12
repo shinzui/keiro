@@ -19,8 +19,6 @@ introduces the language, its versions, and source file structure.
 
 ### Work queues
 
-The grouped-head example below uses candidate Language 6 syntax.
-
 ```keiro
 workqueue reservation_work {
   queue logical = "hospital_capacity.reservation_work"
@@ -82,10 +80,8 @@ declared transitional codec rather than an automatic upcaster.
 Ordering is `unordered` (the default), `fifo-throughput`, `fifo-roundrobin`, or
 `fifo-heads`. FIFO requires a group key; unordered queues reject one.
 `fifo-heads` is the strict failure barrier and safely batches independent group
-heads. It is Language 6 candidate syntax and is refused below Language 6 with
-`LanguageFeatureRequiresVersion`; `unordered`, `fifo-throughput`, and
-`fifo-roundrobin` are available in Languages 5 and 6. The two legacy
-FIFO fill modes require a runtime batch size of one.
+heads. The two FIFO fill modes, `fifo-throughput` and `fifo-roundrobin`,
+require a runtime batch size of one.
 `via raw` requires a `text` field. An opaque derivation uses:
 
 ```keiro

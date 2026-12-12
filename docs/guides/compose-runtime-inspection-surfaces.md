@@ -2,7 +2,7 @@
 type: Runbook
 title: Compose Runtime Inspection Surfaces
 description: Mount supported inspection applications under stable prefixes on one listener.
-timestamp: 2026-10-27T21:15:00Z
+timestamp: 2026-12-12T03:10:00Z
 docId: DOC-32
 tags: [keiro, operations, http, inspection, composition]
 generated:
@@ -52,8 +52,8 @@ the handle and store.
 For `kiroku`, allocate `newKirokuMetrics inspectionStore`, obtain
 `storeServerProviders metricsConfig metrics inspectionStore`, then mount
 `combinedAppWithProviders metricsConfig metrics [] providers` from released
-`mori://shinzui/kiroku/packages/kiroku-metrics` (`^>=0.4.0.0` in the
-0.22.0.0 composition example). These providers allocate
+`mori://shinzui/kiroku/packages/kiroku-metrics` (`^>=0.4.0.1` in the
+composition example). These providers allocate
 no independent server thread; active sockets own their child work. Mount other
 owners only through their public `Application` constructors. Released
 `mori://shinzui/shibuya/packages/shibuya-metrics` 0.12.0.0 exposes

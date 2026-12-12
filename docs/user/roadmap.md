@@ -1,18 +1,18 @@
 ---
 type: Reference
 title: Keiro Roadmap
-description: Track the 0.22 capability baseline, remaining runtime work, adoption boundaries, and pre-1.0 language stability.
+description: Track the current capability baseline, remaining runtime work, adoption boundaries, and pre-1.0 language stability.
 docId: DOC-21
 tags: [keiro, roadmap, planning, reference]
 generated:
   by: human:nadeem
   at: 2026-09-18T04:06:27Z
-timestamp: 2026-12-05T04:48:00Z
+timestamp: 2026-12-12T03:10:00Z
 ---
 
 # Keiro Roadmap
 
-This page separates the shipped **0.22.0.0** baseline from remaining work.
+This page separates the current release's shipped baseline from remaining work.
 It describes adoption constraints, not delivery dates. The
 [root changelog](../../CHANGELOG.md) records release changes;
 [Production Status](production-status.md) describes the current adoption posture.
@@ -32,7 +32,7 @@ The workspace uses GHC 9.12.4 and PostgreSQL 18 through `nix develop`.
 | Projection catalogs | Validated ownership, inline/async delivery, query-supplier resolution, freshness choices, group fencing | Applications own DDL, SQL, reset truthfulness, and replay adapters. |
 | Rebuilds and repair | Fixed-head coordinated offline rebuilds, schema-versioned online catch-up/cutover, resume, and stream-scoped repair | Clear/preserve policy and verification remain explicit application choices. |
 | Guarded catalog commands | Transaction-local relational preconditions with typed refusal and rollback | Keep invariant state small; inline SQL extends the global append-lock interval. |
-| Coordination | Legacy process managers, typed reactions, routers, durable timers, rejected-dispatch records | Reaction identity differs from positional dispatch; switching requires a drained cutover. |
+| Coordination | Hand-written positional process managers, typed reactions, routers, durable timers, rejected-dispatch records | Reaction identity differs from positional dispatch; switching requires a drained cutover. |
 | Durable workflows | Named steps, durable sleep, awakeables, children, resume, snapshots, `patch`, and `continueAsNew` | Keep replayed step names/result codecs compatible and external effects idempotent. |
 | Messaging | Transactional outbox, deterministic producer identities, inbox deduplication, delegated intake, Kafka adapters | Delivery remains at-least-once; identity and retention policies are part of the contract. |
 | Work queues | Typed PGMQ jobs, versioned payloads, retries, DLQ operations, `FifoHeads`, partitioned provisioning | PGMQ migration 0007 precedes traffic; partitioned queues retain polling. |
@@ -40,7 +40,7 @@ The workspace uses GHC 9.12.4 and PostgreSQL 18 through `nix develop`.
 | Migrations | Dependency-ordered native plan, ledger verification, live schema checks, legacy history import | Upgrade ordering can require stopped workers or writers. |
 | Operations | Schema-checked CLI, mounted aggregate/manager discovery and state, bounded workflow/timer/projection pages, shard observations | Application-specific capabilities are mounted through `emptyAppHooks` updates. |
 | HTTP and feeds | Optional HTTP operations, shared first-page WebSocket feeds, stable-prefix application composition | Use a dedicated inspection store, explicit budgets, and paired poll recovery. |
-| Typed specifications | Stable Language 6 in the pre-1.0 deprecation release | Languages 1–5 and unversioned source warn during deprecation. |
+| Typed specifications | Stable Language 6, the only language `keiro-dsl` executes | Source that declares an earlier language, or none, is refused; migrate it with keiro-dsl 0.27.0.0. |
 
 ## Read-side And Subscription Maturity
 
@@ -90,7 +90,7 @@ invariant. See [Choosing A Projection](../guides/choosing-a-projection.md).
 
 ## Language And API Stability
 
-The deprecation release makes Language 6 stable and `keiro-dsl new` selects it.
+Language 6 is stable and `keiro-dsl new` prints a Language 6 starter.
 Language 6 includes process reactions, delegated
 intake, `fifo-heads`, nominal structural leaves, checked value mappings, contract
 lists, mapped-register construction, and exact structural enum equality.
@@ -98,9 +98,10 @@ The [DSL reference](keiro-dsl-reference.md) lists the gates and topic references
 
 The pre-1.0 policy in
 [ADR 49](../adr/0049-language-6-is-the-sole-pre-1-0-coverage-and-data-support-baseline.md)
-selects Language 6 as the sole coverage and data-support baseline for the later
-removal release. Languages 1–5 and unversioned source still execute during
-deprecation. Follow the [migration guide](../guides/migrating-keiro-pre-1.0-compatibility.md)
+selects Language 6 as the sole coverage and data-support baseline. Source that
+declares an earlier language is refused with `RetiredLanguageVersion`, and source
+with no language declaration with `MissingLanguageDeclaration`; migrate it with
+keiro-dsl 0.27.0.0. Follow the [migration guide](../guides/migrating-keiro-pre-1.0-compatibility.md)
 for runtime and stored-data adoption.
 
 The Haskell API is still pre-1.0 and can break between coordinated releases.

@@ -10,12 +10,12 @@ context hospital-capacity
 
 The preamble is recognized only after leading comments and whitespace and immediately before
 `context`. Nested fields, declarations, wire keys, and strings named `language` remain domain
-data. Language 6 extends Language 5 with process reactions, delegated inboxes,
+data. Language 6 has process reactions, delegated inboxes,
 `ordering fifo-heads`, nominal structural leaves, `Map[DeclaredId]` keys, declared contract IDs,
 bare structural values, `Day`, `Set Text`, `mapped refined` base16 values, and
-`domain=typeid-v5-or-v7` ID admission; each is refused below Language 6 with
-`LanguageFeatureRequiresVersion`. Use reaction bodies for processes and group clauses for read models.
-Languages 1–5 and unversioned sources are deprecated. Use
+`domain=typeid-v5-or-v7` ID admission. Use reaction bodies for processes and group clauses for read models.
+A source that declares an older version is refused with `RetiredLanguageVersion`, and one
+without a preamble with `MissingLanguageDeclaration`; migrate it with keiro-dsl 0.27.0.0. Use
 `keiro-dsl inspect <file.keiro> --format=json` to see declared and effective versions.
 
 Language versions select immutable named syntax profiles explicitly; a larger version number does
@@ -430,12 +430,13 @@ The target-keyed dispatch identity counts same-target occurrences in declared
 order. `reactions version` and the generated SHA-256 fingerprint are
 coordination metadata, not identity seed fields. Increase the version for every
 semantic fingerprint change and still follow the diff's drain instructions.
-Moving a legacy process body to reactions is a breaking identity migration.
+Moving a hand-written positional manager to a reaction process is a breaking identity
+migration that needs a drained cutover.
 
-Author new processes as reactions. The older one-input/one-timer process form, with its
-positional `emitIndex` identity, is still accepted so existing processes keep their identity; do
-not mechanically rewrite one into the other.
-An `on-duplicate AckOk` hand-written legacy path must still use
+The DSL generates only reaction processes; a process without `reactions` is refused with
+`ProcessReactionsRequired`. Hand-written positional managers run by `runProcessManagerOnce` and
+`runProcessManagerWorker` stay supported outside the DSL with the UTF-8 positional identity.
+An `on-duplicate AckOk` path in a hand-written positional manager must still use
 `confirmBenignDuplicate` against the target stream. See `TAXONOMY.md` for the
 full `CommandAmbiguous` distinction.
 
@@ -471,8 +472,7 @@ The target aggregate and command must resolve. Router name, key derivation, and 
 identity-bearing and therefore Breaking in `diff`. The generated `WorkerOptions` must be
 passed to `runRouterWorkerWith`; dispatch-level `CommandAmbiguous` follows `rejected =>`.
 
-Candidate Language 6 input sources. A router input, a legacy process input or any reaction
-process input may name the intake that feeds it, between the input name and its body:
+Input sources. A router input or any reaction process input may name the intake that feeds it, between the input name and its body:
 
 ```text
 input IncidentRaised from intake pagingInbox event IncidentRaisedV1 { incidentId service }

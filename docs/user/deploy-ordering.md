@@ -7,7 +7,7 @@ tags: [keiro, deployment, compatibility, operations]
 generated:
   by: human:nadeem
   at: 2026-09-18T04:06:27Z
-timestamp: 2026-11-18T21:30:13Z
+timestamp: 2026-12-12T03:10:00Z
 ---
 
 # Deploy Ordering
@@ -36,10 +36,10 @@ deployment order.
 
 ## Framework Cohort Upgrades
 
-Keep all used Keiro packages on the same release; the current cohort is
-0.22.0.0. Framework migrations can impose a stopped-worker or stopped-writer
+Keep all used Keiro packages on the same release. Framework migrations can
+impose a stopped-worker or stopped-writer
 boundary independently of application codec changes. Follow
-[Database Migrations](migrations.md#upgrading-to-02200) and the
+[Database Migrations](migrations.md) and the
 [versioned upgrade edges](../../blueprints/keiro-upgrade/README.md).
 
 The 0.22 cohort requires stopped affected subscription workers for Kiroku 0016,
@@ -140,7 +140,7 @@ emits `RouterDecideSurfaceChanged` and `ProcessDecideSurfaceChanged` advisories
 for spec-visible edits. Hole-only decide changes remain invisible to the
 differ, so the drain rule still applies whenever hand-owned logic changes.
 
-Language 5 declarative routers add checked `coordinationImpact`.
+Declarative routers carry a checked `coordinationImpact`.
 Increase the selection version for a semantic fingerprint change, then follow
 the same drain procedure. The bump records review intent but deliberately does
 not alter deterministic target-command ids: redelivery still forms a stable
@@ -168,7 +168,7 @@ version or fingerprint may record review intent, but neither enters the runtime
 id seed. There is no version-number escape hatch and no automatic fallback to
 legacy positional or router identities.
 
-Language 6 makes that review explicit. Increase `reactions version` whenever
+The DSL makes that review explicit. Increase `reactions version` whenever
 the checked semantic fingerprint changes. An unchanged version produces the
 breaking `ProcessReactionFingerprintChangedWithoutVersionBump`; a decreased
 version produces `ProcessReactionVersionDecreased`. A bumped semantic change
@@ -226,7 +226,7 @@ make skew self-describing. DSL changes to the timer `payload` block emit the
 `ProcessTimerPayloadChanged` advisory; hand-written payloads retain the same
 manual obligation.
 
-Removing a declared Language 6 timer is stronger than changing its payload:
+Removing a declared DSL process timer is stronger than changing its payload:
 `ProcessTimerRemoved` is breaking because already-scheduled rows still carry
 the old deterministic timer id and may still be claimed. Keep the old firing
 decoder and route deployed until those rows have fired, been cancelled, or

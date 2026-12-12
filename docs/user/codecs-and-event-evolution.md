@@ -62,9 +62,9 @@ defaults, and unknown-field policy; generated code executes that declaration.
 A total `StructuralBinding` only converts between the consumer value and the
 generated private shape.
 
-Candidate Language 6 permits generated or consumer-bound `id` and `enum`
-declarations and consumer-bound `mapped nominal` scalars as leaves of structural
-mappings. The private shape retains the nominal domain type. A generated
+Generated or consumer-bound `id` and `enum` declarations and consumer-bound
+`mapped nominal` scalars may be leaves of structural mappings. The private
+shape retains the nominal domain type. A generated
 `Structural.NominalLeaves` parser applies canonical TypeID-v7 prefix admission
 or the declared scalar/enum representation before the total nominal binding
 runs. Enum encoders and parsers use the declaration's exact wire spellings, and

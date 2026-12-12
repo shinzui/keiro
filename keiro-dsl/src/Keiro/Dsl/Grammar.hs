@@ -755,7 +755,7 @@ data InputDecl = InputDecl
   { name :: !Name,
     fields :: ![Field],
     valueType :: !(Maybe TypeExpr),
-    -- | Candidate Language 6: the intake that feeds this input
+    -- | The intake that feeds this input
     -- (@from intake <Intake> event <Event>+@). Checked documentation only: it
     -- takes no part in generated code, fingerprints, ledgers or diff.
     source :: !(Maybe InputSource),
@@ -980,7 +980,7 @@ data SelectionDispositionSyntax
   | SelectionHalt
   deriving stock (Eq, Ord, Show, Generic)
 
--- | Candidate language-5 syntax for a bounded, generated router selection.
+-- | Syntax for a bounded, generated router selection.
 -- Policy spellings that are not yet admitted remain raw names so validation,
 -- rather than parsing, owns stable diagnostics for future-looking values.
 data RouterSelectionDecl = RouterSelectionDecl
@@ -1267,7 +1267,7 @@ queueScalarName QueueBool = "bool"
 queueScalarName (QueueOther name) = name
 
 -- | A workqueue field either retains its released scalar spelling or owns a
--- complete candidate-language mapped type expression.
+-- complete mapped type expression.
 data QueuePayloadType
   = LegacyQueueScalar !QueueScalar
   | TypedQueueExpression !TypeExpr
@@ -1467,7 +1467,7 @@ data ProjectionRevisionNode = ProjectionRevisionNode
   }
   deriving stock (Eq, Show, Generic)
 
--- | Candidate language-5 declaration for one bounded all-row external SQL
+-- | Declaration for one bounded all-row external SQL
 -- contract. The result shape is deliberately absent: lowering obtains it from
 -- the checked read-model binding so source and runtime identity cannot drift.
 data ExternalReadNode = ExternalReadNode

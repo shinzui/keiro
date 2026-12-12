@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: API Reference
-timestamp: 2026-12-07T00:15:32Z
+timestamp: 2026-12-12T03:10:00Z
 description: Map Keiro's public modules and their user-facing interfaces.
 docId: DOC-2
 tags: [keiro, api, modules, reference]
@@ -143,7 +143,7 @@ aggregate:
 - `Generated.<Context>.<Aggregate>.Transducer` exports the assembled transducer,
   the aggregate fold fingerprint, `BehaviorOwnership (GeneratedOwned,
   HoleOwned)`, and an aggregate-specific `...PredicateVerifications` action.
-- For a Language-5 aggregate declaring typed outcomes,
+- For an aggregate declaring typed outcomes,
   `Generated.<Context>.<Aggregate>.EventStream` additionally exports
   `<aggregate>DomainCommandHandler`. It pairs the validated stream with a pure
   classifier over the exact selected `EdgeRef` and uses only public
@@ -687,7 +687,7 @@ This is a new deterministic-id family. Existing managers do not switch to it
 automatically, and it has no positional-id or router-id fallback. Follow the
 reaction cutover procedure in [Deploy Ordering](deploy-ordering.md#4-drain-process-manager-and-router-decide-changes).
 
-Language 6 reaction processes generate this wiring. The generated
+`keiro-dsl` reaction processes generate this wiring. The generated
 `<Process>/Input` module owns the sum type for all declared inputs, and the
 generated `<Process>/Process` module exports the pure reaction, reaction version
 and fingerprint, `ReactiveProcessManager`, and a worker wrapper around
@@ -764,7 +764,7 @@ failed, empty, and dispatched selection outcomes. Before dispatch it sorts by
 physical target stream, collapses exact duplicate commands, rejects conflicting
 commands for one stream, and enforces a positive post-deduplication
 `RecipientLimit`. The worker maps empty and selection-failure outcomes through
-their independent closed policies. Generated Language 5 routers use
+their independent closed policies. Generated DSL routers use
 this surface; the existing `Router` remains the arbitrary effectful fallback.
 
 See [Routers And Effectful Fan-Out](../guides/routers-and-effectful-fan-out.md)
@@ -1181,7 +1181,7 @@ occurrence, deterministic import requirements, and transitive mapped
 dependencies. Queue and read-model generators compose their own JSON or SQL
 policy around this plan rather than reconstructing type rendering.
 
-Language 5 adds projection-target, rebuild-group, projection-owner,
+The grammar has projection-target, rebuild-group, projection-owner,
 query-binding nodes, typed workqueue fields, and atomic read-model query
 input/result clauses. Queue payload modules and read-model query-contract
 modules lower those mapped expressions through `ConsumerTypePlan` and the
@@ -1203,7 +1203,7 @@ functions. `Keiro.Dsl.Diff`, `Keiro.Dsl.ReplayImpact`, and the standalone and
 workspace scaffold ledgers expose the same stable catalog identities; consumers should
 not reconstruct a second inventory from generated module names.
 
-Language 5 projection owners declare `delivery = inline | subscription`.
+Projection owners declare `delivery = inline | subscription`.
 Catalog-bound read models declare `freshness = immediate`,
 `freshness = wait-for-head entire-log`, or
 `freshness = wait-for-head category "name"`; they do not declare `feed`,
@@ -1212,19 +1212,18 @@ the optional durable cursor and rejects an unreachable or ambiguous head wait.
 `ProjectionDeliveryChanged` and `QueryFreshnessChanged` report the two evolution
 axes independently.
 
-Candidate Language 6 grows the public AST: `ProcessNode` carries
-`body :: ProcessBody` (`LegacyProcessBody` or `ReactionProcessBody`),
-`IntakeNode` gains `idempotence :: IdempotenceMode`, `WqOrdering` gains
-`WqFifoHeads`, and `TypeExpr` gains `TKeyedMap`. `ContractType` is
+In the public AST, `ProcessNode` carries `body :: ProcessBody`
+(`ReactionProcessBody`), `IntakeNode` has `idempotence :: IdempotenceMode`,
+`WqOrdering` has `WqFifoHeads`, and `TypeExpr` has `TKeyedMap`. `ContractType` is
 `CScalar ContractScalarType | CList ContractScalarType`; `CDeclaredId` and
 the other scalar constructors belong to `ContractScalarType`. Mapped construction
-adds optional write-lift fields and checked expression nodes; 0.22 adds
-`AggregateStructuralEnum`, `StructuralEnumEqualityGuards`,
+has optional write-lift fields and checked expression nodes; since 0.22.0.0 the
+AST also has `AggregateStructuralEnum`, `StructuralEnumEqualityGuards`,
 `StructuralProjection.rootEnum`, and scaffold/workspace
 `structuralEnumEqualities`. Exhaustive matches and direct construction must
 handle these fields and cases. The [DSL changelog](../../keiro-dsl/CHANGELOG.md)
-and [0.22 upgrade edge](../../blueprints/keiro-upgrade/migrations/0.21.0.0-to-0.22.0.0.md)
-list source API adaptations; the stable Language 5 contract is unchanged.
+and the [upgrade blueprint](../../blueprints/keiro-upgrade/README.md)
+list source API adaptations.
 `checkReport` and `workspaceCheckReport` take a `CheckedService`.
 
 Most applications use the executable instead: `parse`, `check`, `scaffold`,

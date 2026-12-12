@@ -7,7 +7,7 @@ tags: [keiro, dsl, language-6, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5-5
   at: 2026-11-18T18:28:55Z
-timestamp: 2026-12-06T23:59:55Z
+timestamp: 2026-12-12T03:10:00Z
 ---
 
 # Keiro DSL Reference
@@ -43,8 +43,8 @@ language keiro-dsl 6
 | `Day` calendar days and `Set Text` text sets | [Checked value wire policies](keiro-dsl-types-and-mappings.md#checked-value-wire-policies) |
 | `mapped refined` base16 byte values | [Refined values](keiro-dsl-types-and-mappings.md#refined-values) |
 | `domain=typeid-v5-or-v7` ID admission | [IDs](keiro-dsl-types-and-mappings.md#ids) |
-| Complete mapped-register `initial` and `mapped(expression)` writes through versioned `write-lift` | [Mapped register construction](keiro-dsl-aggregates.md#mapped-register-construction-in-candidate-language-6) |
-| Same-declaration structural enum equality and qualified constructor literals | [Structural enum equality](keiro-dsl-types-and-mappings.md#exact-equality-for-structural-enums-candidate-language-6) |
+| Complete mapped-register `initial` and `mapped(expression)` writes through versioned `write-lift` | [Mapped register construction](keiro-dsl-aggregates.md#mapped-register-construction) |
+| Same-declaration structural enum equality and qualified constructor literals | [Structural enum equality](keiro-dsl-types-and-mappings.md#exact-equality-for-structural-enums) |
 | `from intake … event …` sources on process and router inputs | [Declared input sources](keiro-dsl-processes-and-routers.md#declared-input-sources) |
 
 Language 6 requires `reactions` for processes and `group =` for read models.

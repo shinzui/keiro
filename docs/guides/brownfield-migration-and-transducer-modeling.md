@@ -7,7 +7,7 @@ tags: [keiro, brownfield, migration, transducers]
 generated:
   by: human:nadeem
   at: 2026-09-18T04:08:09Z
-timestamp: 2026-12-06T21:47:25Z
+timestamp: 2026-12-12T03:10:00Z
 ---
 
 # Brownfield Migration And Transducer Modeling
@@ -262,12 +262,11 @@ change but never parses, rewrites, or decides whether an existing Haskell body
 is complete. GHC and the generated harness remain the enforcement boundaries.
 
 
-### Keep domain IDs inside structural shapes (candidate Language 6)
+### Keep domain IDs inside structural shapes
 
-Under Language 5 a brownfield type that nests a domain ID or enum inside a
-record had to either flatten it to `Text`/`typeid` or declare a `mapped opaque`
-twin. Candidate Language 6 (`language keiro-dsl 6`; shipped in the toolchain, without a stable language contract) lets an
-existing `id`, `enum`, or `mapped nominal` declaration appear as a leaf in
+A brownfield type that nests a domain ID or enum inside a record does not need
+to flatten it to `Text`/`typeid` or declare a `mapped opaque` twin. The DSL lets
+an existing `id`, `enum`, or `mapped nominal` declaration appear as a leaf in
 structural records, unions, containers, typed workqueue fields, and read-model
 query inputs/results, keyed maps as `Map[DeclaredId] Value`, and contract event
 fields as a declared `id` instead of repeated `typeid "prefix"`. Guards and
@@ -423,12 +422,12 @@ run; switch startup registration and managed live selection; compare the
 catalog report with the recorded fleet; then move rebuild operations to
 `Keiro.Projection.Catalog.Operations`. Keep network calls and other live-only
 actions out of replay adapters, and require application verification before
-promotion. Language 5 can generate the facade after the inventory is
-understood; changing only the DSL preamble cannot infer any of these facts.
+promotion. The DSL can generate the facade after the inventory is
+understood; the DSL cannot infer any of these facts.
 
 The proof is closed-world. Validation cannot discover undeclared tables or
 inspect arbitrary SQL. Persist the old inventory and use
-`compareCatalogBaseline` (or Language-5 diff) before removing a whole
+`compareCatalogBaseline` (or `keiro-dsl diff`) before removing a whole
 target/owner declaration, because the new catalog alone cannot report a fact
 that has vanished completely. Application migrations continue to own all target
 DDL throughout the cutover.

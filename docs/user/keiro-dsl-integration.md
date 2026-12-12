@@ -48,11 +48,11 @@ Contract field types are:
 | Syntax | Generated type |
 | --- | --- |
 | `typeid "prefix"` | `KindID "prefix"` with current TypeID-v7 decoding |
-| `DeclaredId` (Language 6 candidate) | the declared ID's generated or consumer-bound Haskell type, with that declaration's admission domain (`typeid-v7` unless the declaration says `typeid-v5-or-v7`) |
+| `DeclaredId` | the declared ID's generated or consumer-bound Haskell type, with that declaration's admission domain (`typeid-v7` unless the declaration says `typeid-v5-or-v7`) |
 | `text` | `Text` |
 | `int` | `Int` |
-| `List <scalar>` (Language 6 candidate) | a Haskell list of the element type; JSON array in list order |
-| `Optional <scalar>` (Language 6 candidate) | `Maybe` of the scalar's type; the key is omitted when absent and read as absent when omitted or `null` |
+| `List <scalar>` | a Haskell list of the element type; JSON array in list order |
+| `Optional <scalar>` | `Maybe` of the scalar's type; the key is omitted when absent and read as absent when omitted or `null` |
 
 Field names are unique within an event and cannot equal the contract's body
 discriminator. TypeID prefixes follow the same validity rules as shared IDs.
@@ -60,7 +60,7 @@ The generated decoder rejects malformed, non-canonical, wrong-prefix, and
 unadmitted values at the field path; `typeid "prefix"` and default declared IDs
 admit only UUIDv7 suffixes.
 
-A candidate Language 6 contract may name a top-level `id` declaration directly:
+A contract may name a top-level `id` declaration directly:
 
 ```keiro
 language keiro-dsl 6
@@ -87,7 +87,7 @@ domain are unchanged: JSON bytes stay the same, while consumers rebuild for the
 changed Haskell type. Admission widening or narrowing and prefix changes are breaking
 public-contract changes.
 
-Candidate Language 6 also admits lists of any of these four scalar types:
+A contract also admits lists of any of these four scalar types:
 
 ```keiro
 event TemplatesReassigned on templateEvents {
@@ -127,7 +127,7 @@ declared ID is build-only only when list shape, prefix, and admission are all un
 
 ### Optional fields
 
-Candidate Language 6 admits `Optional` of any of the four scalar types, for a field a
+A contract admits `Optional` of any of the four scalar types, for a field a
 producer leaves out when it has no value:
 
 ```keiro
@@ -174,7 +174,7 @@ finding's compatibility vector, which `keiro-dsl diff` prints on its `vector:` l
 A contract normally names the JSON key that carries the event name, as in
 `discriminator messageType`. An event published by a service that does not follow that
 convention may carry its name only in the envelope, which arrives over Kafka as the
-`keiro-event-type` header. Candidate Language 6 declares such a contract with
+`keiro-event-type` header. Such a contract is declared with
 `discriminator from envelope`:
 
 ```keiro
@@ -299,7 +299,7 @@ causationId correlationId traceContext attributes idempotencyKey
 Dedupe policies are `PreferIntegrationMessageId`,
 `PreferSourceEventIdentity`, and `KafkaDeliveryIdentity`.
 
-Candidate Language 6 can delegate receipt ownership to the downstream state
+An intake can delegate receipt ownership to the downstream state
 machine:
 
 ```keiro
@@ -307,8 +307,8 @@ dedupe key messageId policy PreferIntegrationMessageId
 idempotence delegated
 ```
 
-The `idempotence` clause is optional, and omission means `table` in every
-language. `delegated` requires Language 6 and generates the typed
+The `idempotence` clause is optional, and omission means `table`.
+`delegated` generates the typed
 `runInboxIntake` wrapper over `runInboxDelegated`. It must not be combined with
 `persist = dedupe-only`, because the intake declaration owns no inbox storage in
 delegated mode; the validator reports `DelegatedInboxDedupeOnlyPersistence`. The

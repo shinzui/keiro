@@ -7,7 +7,7 @@ tags: [keiro, pgmq, work-queues, reference]
 generated:
   by: human:nadeem
   at: 2026-09-18T00:12:21Z
-timestamp: 2026-10-27T21:15:00Z
+timestamp: 2026-12-12T03:10:00Z
 ---
 
 # Work Queues
@@ -30,21 +30,21 @@ import `Keiro.PGMQ` for the whole surface, or the individual modules
 
 ## Runtime and migration cohort
 
-Keiro 0.22.0.0 uses the [PGMQ family](mori://shinzui/pgmq-hs)
+The current Keiro release uses the [PGMQ family](mori://shinzui/pgmq-hs)
 `>=0.7.0.0 && <0.8`, the
 [PGMQ adapter](mori://shinzui/shibuya-pgmq-adapter/packages/shibuya-pgmq-adapter)
-`^>=0.18.0.0`, and
-[Shibuya Core](mori://shinzui/shibuya/packages/shibuya-core) `^>=0.12.0.0`.
+`^>=0.19.0.0`, and
+[Shibuya Core](mori://shinzui/shibuya/packages/shibuya-core) `^>=0.13.0.1`.
 Apply the PGMQ component's migration 0007 through your application's migration
 plan before queue traffic. `keiro-migrate` alone does not include PGMQ.
 Partitioned queues no longer emit insert notifications; retain durable polling.
 
-Custom low-level interpreters must handle the new peek/lookup/metrics
+Custom low-level interpreters must, since 0.22.0.0, handle the peek/lookup/metrics
 operations, and exhaustive reconciliation matches must handle queue-name
-collisions and partitioned-notification refusal. Adapter DLQ envelopes now add
+collisions and partitioned-notification refusal. Adapter DLQ envelopes add
 `original_queue`; Keiro's existing browsing, header preservation, and redrive
 contract remains compatible. See the
-[0.22 upgrade edge](../../blueprints/keiro-upgrade/migrations/0.21.0.0-to-0.22.0.0.md).
+[versioned upgrade edges](../../blueprints/keiro-upgrade/README.md).
 
 ## Work queue or outbox?
 
@@ -559,7 +559,7 @@ schema-version-1 `QueueCodec` backed by `keiroJobCodec`), and `QueuePolicy`
 still owns visibility timeout, batch size, and polling — `jobTuningFor` layers
 only the spec's ordering onto a tuning you supply.
 
-Language 5 also accepts mapped payload rows such as
+A queue also accepts mapped payload rows such as
 `payload -> "payload" : QualificationPayload` and nested expressions such as
 `Optional QueueMetadata`. Structural declarations generate the exact object
 codec from their wire authority; opaque declarations use the application
@@ -576,9 +576,7 @@ that accepts both forms. See
 
 The DSL ordering vocabulary is `unordered`, `fifo-throughput`,
 `fifo-roundrobin`, and `fifo-heads`; scaffolding lowers the last form to
-`FifoHeads` and creates the FIFO index. `fifo-heads` is Language 6 candidate
-syntax and is refused below Language 6 with `LanguageFeatureRequiresVersion`;
-the other three orderings remain available in every published language.
+`FifoHeads` and creates the FIFO index.
 
 `keiro-dsl check` enforces the contracts that are dangerous to reconstruct by
 hand: FIFO queues require a group key and unordered queues reject one, and the

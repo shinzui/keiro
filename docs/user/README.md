@@ -7,7 +7,7 @@ tags: [keiro, navigation, user-guide]
 generated:
   by: human:nadeem
   at: 2026-09-18T04:06:27Z
-timestamp: 2026-12-05T04:48:00Z
+timestamp: 2026-12-12T03:10:00Z
 ---
 
 # Keiro User Guide
@@ -17,7 +17,7 @@ the project compiler, PostgreSQL, and Z3 used by the tests.
 
 Keiro is a Haskell library for building Postgres-backed event-sourced
 applications and durable workflows. The eight published Keiro packages share
-the 0.22.0.0 release; `jitsurei` is the repository's executable example.
+one release; `jitsurei` is the repository's executable example.
 Keiro gives application code a typed event-stream contract, command
 execution with optimistic concurrency, optional snapshots, read-model helpers,
 process managers, routers, durable timers, a transactional outbox and idempotent
@@ -36,7 +36,7 @@ pieces those modules import.
 - [Replayability Safety](replay-safety.md): the `ValidatedEventStream` boundary,
   hidden-input rejection, and what replay safety does and does not guarantee.
 - [Keiro DSL Reference](keiro-dsl-reference.md): the language overview, the
-  stable Language 6 contract, predecessor deprecation, quick start, and source
+  stable Language 6 contract, quick start, and source
   file structure, with one page per topic:
   - [Types and Mappings](keiro-dsl-types-and-mappings.md): IDs, enums, rules,
     direct types, and consumer-owned nominal, structural, refined, and opaque mappings.
@@ -55,7 +55,7 @@ pieces those modules import.
   - [Validation and Evolution](keiro-dsl-validation-and-evolution.md):
     validation layers, language gates, evolution workflow, and checklist.
 - [Adopting Mapped Consumer Surfaces](mapped-consumer-adoption.md): the stable
-  Language-5 queue, query, projection, event, and snapshot gate; prerequisites;
+  queue, query, projection, event, and snapshot gate; prerequisites;
   one-service baseline; and rollout ownership.
 - [Choosing `keiro-dsl`](../guides/choosing-keiro-dsl.md): benefits, costs,
   granular escape hatches, and the service shapes that favor a typed
@@ -106,7 +106,7 @@ pieces those modules import.
   [HTTP serving](../guides/serve-keiro-ops-over-http.md),
   [WebSocket feeds](../guides/stream-keiro-inspection-views.md), and
   [one-listener composition](../guides/compose-runtime-inspection-surfaces.md).
-- [Roadmap](roadmap.md): the 0.22 capability matrix, remaining runtime and
+- [Roadmap](roadmap.md): the current capability matrix, remaining runtime and
   adoption work, and the pre-1.0 language retirement policy.
 - [API Reference](api-reference.md): module-by-module public surface.
 - [Production Status](production-status.md): what is production-shaped today and

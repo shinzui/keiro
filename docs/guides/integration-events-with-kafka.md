@@ -7,7 +7,7 @@ tags: [keiro, integration-events, kafka, guide]
 generated:
   by: human:nadeem
   at: 2026-07-24T13:06:07Z
-timestamp: 2026-11-18T22:00:00Z
+timestamp: 2026-12-12T03:10:00Z
 ---
 
 # Integration Events With Kafka
@@ -158,7 +158,7 @@ The next section shows the consumer wiring in detail.
 
 ### Delegating the receipt to a downstream command
 
-Candidate Keiro DSL Language 6 accepts `idempotence delegated` on an intake.
+The Keiro DSL accepts `idempotence delegated` on an intake.
 Its generated `runInboxIntake` partially applies `runInboxDelegated` and has no
 `Store` constraint of its own. The application callback still supplies the
 effects required by its downstream command:

@@ -7,19 +7,19 @@ tags: [keiro, production, maturity, reference]
 generated:
   by: human:nadeem
   at: 2026-09-18T04:06:27Z
-timestamp: 2026-12-05T04:48:00Z
+timestamp: 2026-12-12T03:10:00Z
 ---
 
 # Production Status
 
-Keiro 0.22.0.0 is production-shaped for controlled early use. It is not yet a
+Keiro 0.28.0.0 is production-shaped for controlled early use. It is not yet a
 turnkey, externally polished framework.
 
 ## Availability
 
 The eight published packages — `keiro-core`, `keiro`, `keiro-pgmq`,
 `keiro-migrations`, `keiro-dsl`, `keiro-ops`, `keiro-ops-http`, and
-`keiro-test-support` — are on Hackage at 0.22.0.0. They are released together,
+`keiro-test-support` — are on Hackage at 0.28.0.0. They are released together,
 each with its own git tag. `jitsurei` is the internal worked-example package.
 See [Getting Started](getting-started.md) for dependencies and
 [Deploy Ordering](deploy-ordering.md) before upgrading.
@@ -165,9 +165,9 @@ Grouped by functionality. Unless noted, everything below lives in `keiro` and
   structural/opaque consumer mappings, total bindings, generated private-event
   codecs, safe scaffolding, conformance harnesses, compatibility-vector diffs,
   finite historical codec comparison, and supported-root coverage reports.
-  The deprecation release marks Language 6 stable. Languages 1–5 and
-  unversioned source still execute during deprecation. The later removal
-  release targets obsolete source, APIs, and data formats under
+  Language 6 is stable and is the only language the toolchain executes;
+  source that declares an earlier language, or none, is refused and is
+  migrated with keiro-dsl 0.27.0.0. The current support baseline is set by
   [ADR 49](../adr/0049-language-6-is-the-sole-pre-1-0-coverage-and-data-support-baseline.md).
 
 The repository test suite exercises these paths against an ephemeral PostgreSQL
