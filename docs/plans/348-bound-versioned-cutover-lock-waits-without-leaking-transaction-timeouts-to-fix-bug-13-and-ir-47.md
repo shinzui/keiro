@@ -51,10 +51,17 @@ within 650 ms.
 
 ## Progress
 
+2026-12-12 (plan 363, M5): the migration numbers this plan reserved are taken. `0033` is
+the timer trace context, `0034` the outbox enqueue sequence and `0035` the workflow
+stream-sharing guard. Wherever this plan says `0034` for its own migration, use the next
+unused migration number at implementation time (`ls keiro-migrations/migrations`), and
+adjust the counts and lists it names to match.
+
+
 - [ ] Milestone 1: new examples in `keiro-migrations/test/Main.hs` fail against the
   current helpers, showing the clobbered settings, the cancelled later statement and the
   overshoot of the relation helper on its own. BUG-13 moves to `in-progress`.
-- [ ] Milestone 2: migration `0034` replaces the three helpers. The Milestone 1 examples
+- [ ] Milestone 2: a new migration (the next unused number) replaces the three helpers. The Milestone 1 examples
   pass, the migration inventory accepts 34 Keiro migrations, and the versioned rebuild
   examples pass, including the two-relation budget example.
 - [ ] Milestone 3: ADR-34, the user guide, the rebuild guide and the changelogs describe
@@ -284,7 +291,7 @@ Run the suite and confirm all three fail for the stated reasons. Then set BUG-13
 `status` to `in-progress`, update `docs/bug-reports/index.md` and add a line to
 `docs/bug-reports/log.md`.
 
-### Milestone 2: migration 0034
+### Milestone 2: the next unused migration
 
 Create the migration with `keiro-migrate new` (see Concrete Steps). It must begin with a
 one-line SQL comment describing it, as `0033.sql` does, and contain three

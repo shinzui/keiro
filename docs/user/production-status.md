@@ -7,7 +7,7 @@ tags: [keiro, production, maturity, reference]
 generated:
   by: human:nadeem
   at: 2026-09-18T04:06:27Z
-timestamp: 2026-12-12T03:10:00Z
+timestamp: 2026-12-12T05:10:00Z
 ---
 
 # Production Status
@@ -268,6 +268,19 @@ read-model tables, codec evolution, historical-corpus selection, and deployment
 sequencing remain application responsibilities. The DSL can classify changes
 and compare an explicit historical codec over a finite corpus, but it does not
 turn that evidence into an automatic production migration.
+
+## Known Issues
+
+These bug reports are open. Each line states the consequence; the report has the reproduction and status.
+
+- [BUG-3](../bug-reports/3-job-worker-exits-after-polling-backend-termination.md): a continuous job worker exits after one PostgreSQL polling backend termination, leaving later jobs queued until it is restarted.
+- [BUG-4](../bug-reports/4-long-poll-job-worker-consumes-read-attempt-without-handler.md): a long-poll worker can skip a handler attempt, or inflate the dead-letter read count, after a handler process is killed.
+- [BUG-6](../bug-reports/6-long-poll-processors-starve-the-job-runtime-pool.md): six long-poll processors on the three-connection runtime pool left an enqueued job unhandled for the thirty seconds the reproduction waited.
+- [BUG-7](../bug-reports/7-pre-handler-dead-letter-has-no-process-span.md): a job that exhausts its retry ceiling on the first read reaches the dead-letter queue without a handler call or a per-message process span.
+- [BUG-8](../bug-reports/8-child-completion-crash-strands-the-waiting-parent.md): a child workflow killed after its completion marker commits, and before the parent wake commits, leaves the parent suspended.
+- [BUG-9](../bug-reports/9-pgmq-dlq-read-json-renders-message-id-with-show.md): `keiro-ops --json pgmq dlq read` renders `dlq_message_id` as a Haskell `Show` string instead of a number.
+- [BUG-13](../bug-reports/13-versioned-cutover-deadline-surfaces-as-statement-timeout.md): under load, a versioned-rebuild cutover deadline can surface as an untyped statement timeout (`57014`) instead of `VersionedCutoverDeadlineExceeded`.
+- [BUG-24](../bug-reports/24-an-enum-constructor-named-like-a-prelude-or-runtime-constructor-generates-code-that-does-not-compile.md): an enum constructor named like a Prelude or runtime constructor, such as `Nothing`, passes `check` but generates code that does not compile.
 
 ## Recommendation
 

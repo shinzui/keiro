@@ -455,6 +455,11 @@ its cross-plan results are below. Cross-plan gates not represented by a single c
 
 ## Surprises & Discoveries
 
+- EP-7 M5 (2026-12-12), for the release steps: BUG-5, BUG-20 to BUG-23 and BUG-25 carry
+  `fixedVersion: "unreleased"` and must become `"0.28.0.0"` in the commit that tags
+  0.28.0.0. Their `docs/bug-reports/index.md` rows say the same. The release skill has no
+  step for this.
+
 - EP-7 M2 (2026-12-12), for EP-8's gate wiring: `scripts/check-doc-keiro-examples.py` needs a
   built `keiro-dsl` executable, so it belongs in a post-build recipe, not in
   `release-static`. Its unit test is `scripts/tests/test_doc_keiro_examples.py` (16

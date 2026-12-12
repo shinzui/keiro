@@ -7,7 +7,7 @@ generated:
   at: "2026-12-02T20:42:08Z"
 bugId: BUG-15
 status: fixed
-fixedVersion: "unreleased"
+fixedVersion: "0.27.0.0"
 resolution: "Plan 351 makes the guard-tightening comparator explicit about a replay body with no live member: its live guard union is false, so a partial replay-only transition is not coverage and diff reports AggGuardTightened with the computed twin and writes the report."
 severity: degraded
 origin: mori://shinzui/keiei

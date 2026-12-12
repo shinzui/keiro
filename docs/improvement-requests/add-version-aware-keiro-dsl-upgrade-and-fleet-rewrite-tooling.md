@@ -4,12 +4,15 @@ title: Add version-aware keiro-dsl upgrade and fleet rewrite tooling
 description: >-
   Upgrade declared Keiro DSL source versions through checked sequential rewrites with dry-run,
   workspace atomicity, and fleet-wide reporting instead of blind syntax replacement.
-timestamp: 2026-10-14T13:54:48Z
+timestamp: 2026-12-12T05:20:00Z
 generated:
   by: human:nadeem
   at: 2026-07-31T15:03:53Z
 requestId: IR-5
-status: accepted
+status: superseded
+resolution: >-
+  Superseded by ADR-49: Language 6 is the only language keiro-dsl executes, so there is no
+  next-language edge to upgrade along. Plan 296 was not implemented.
 origin: mori://shinzui/keiro
 plan: docs/plans/296-add-checked-dsl-source-upgrades-and-mori-fleet-planning.md
 relatedPlans:
@@ -54,22 +57,13 @@ reviews:
 
 ## Status
 
-Accepted for the narrowed scope of
-[Plan 296](../plans/296-add-checked-dsl-source-upgrades-and-mori-fleet-planning.md),
-revised on 2026-09-22; implementation has not started. The prerequisite
-[Plan 160](../plans/160-add-an-explicit-keiro-dsl-language-version-contract.md) is complete.
-Plan 296 replaces the proposed upgrade engine with a documented, regression-tested
-Language 5 → 6 preamble/check/diff recipe and a read-only Mori dependent inventory.
-Its documentation, recipe test, changelog, and request closeout remain unchecked.
-
-The original command, rewrite transaction engine, and fleet writer were declined for
-this edge. Reconsider an upgrade command when a future language edge requires a
-semantic source change beyond the preamble. The original acceptance list below is
-historical requested scope; Plan 296's Milestone 2 records how each item is met or
-retired under the narrower decision. Language retirement is separately planned in
-[Plan 304](../plans/304-retire-legacy-language-and-runtime-compatibility-before-keiro-1-0.md).
-Existing `scaffold --apply-name-migrations` and `scaffold --apply-generated-haskell-edition`
-operate on generated Haskell and sidecars, not specification sources.
+Superseded. [ADR-49](../adr/0049-language-6-is-the-sole-pre-1-0-coverage-and-data-support-baseline.md)
+makes Language 6 the only language `keiro-dsl` executes. Older sources are migrated once
+with keiro-dsl 0.27.0.0. With one language there is no next-language edge for an upgrade
+command or recipe to follow, so
+[Plan 296](../plans/296-add-checked-dsl-source-upgrades-and-mori-fleet-planning.md) is
+superseded without implementation. Reopen this request if a future Language 7 needs
+upgrade tooling.
 
 ## Context
 

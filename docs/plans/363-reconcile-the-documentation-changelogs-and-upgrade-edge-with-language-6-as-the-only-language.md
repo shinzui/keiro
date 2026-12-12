@@ -62,9 +62,10 @@ language with a checked example, instead of indexing what Language 6 added to La
   predecessor source still executes, says positional managers retire, or quotes 0.22.0.0 as
   the current release; the M1 greps print nothing and the documentation gate passes.
   Completed 2026-12-12. The `keiro-dsl` grep and the version grep print nothing. The
-  prose grep prints one line: `docs/guides/evolution-and-replayability.md:949` links
-  plan 216, whose file name contains `candidate-language-5`, and a plan file name is
-  historical. All three documentation gates pass, and `keiro-dsl-test` passes.
+  prose grep prints two lines. `docs/guides/evolution-and-replayability.md:949` links
+  plan 216, whose file name contains `candidate-language-5`; a plan file name is
+  historical. `docs/guides/index.md:24` repeats the migration guide's description
+  ("during deprecation"), which changes with the guide in M6. All three documentation gates pass, and `keiro-dsl-test` passes.
 - [x] M2 Examples: `scripts/check-doc-keiro-examples.py` exists with its unit test, every
   fenced `keiro` block is complete or marked, and the script reports `0 failed`, with its block
   count and elapsed time recorded in Surprises. Completed 2026-12-12: 84 blocks (30
@@ -78,8 +79,17 @@ language with a checked example, instead of indexing what Language 6 added to La
 - [ ] M4 Reference: `docs/user/keiro-dsl-reference.md` describes Language 6 directly, with a
   passing example for every top-level keyword the parser accepts; `NOTATION.md` covers the
   four missing constructs.
-- [ ] M5 Tracking: BUG-14 to BUG-19, IR-34, IR-40, IR-5, plans 267, 296, 299, 303, 345, 348,
+- [x] M5 Tracking: BUG-14 to BUG-19, IR-34, IR-40, IR-5, plans 267, 296, 299, 303, 345, 348,
   MasterPlan 45 and `docs/backlog.md` agree with the code; `bug-reports-validate` passes.
+  Completed 2026-12-12:
+  - BUG-14 to BUG-19 are `fixedVersion: "0.27.0.0"` after an ancestry check.
+  - IR-40 and IR-34 are `completed`. IR-5 and plan 296 are superseded by ADR-49.
+  - Plan 303 and MasterPlan 45's EP-7 are closed on the plan 326 consumer evidence.
+  - Plan 345's Release item is checked.
+  - Plans 299 and 348 say to use the next unused migration number.
+  - `docs/backlog.md` carries a snapshot header.
+  - `production-status.md` lists the eight open bugs under Known Issues.
+  - The bug-report and improvement-request validations pass.
 - [ ] M6 Final reconciliation (blocked until plans 357, 358, 361 and 362 are Complete): each
   Unreleased changelog section names every removed, changed and added export under the four
   headings, the edge and migration guide carry the preflight and operator actions with
@@ -223,6 +233,22 @@ spot-checked against the tree and matched except as follows.
 
 
 ## Decision Log
+
+- Decision: In M5, set `fixedVersion` to 0.27.0.0 only for BUG-14 to BUG-19. Keep
+  `"unreleased"` for BUG-5, BUG-20 to BUG-23 and BUG-25 until the 0.28.0.0 tag, so the
+  acceptance grep for `fixedVersion: "unreleased"` still prints those six.
+  Rationale: the acceptance was written when only BUG-14 to BUG-19 carried the value.
+  The other six were fixed during this initiative and are not released yet, so
+  "unreleased" is the true value. The release step that tags 0.28.0.0 must set them to
+  0.28.0.0. The release skill does not do this today; MasterPlan 49 notes the step.
+  Date: 2026-12-12
+- Decision: Close plan 303 and MasterPlan 45's EP-7 on existing evidence rather than leave
+  them open.
+  Rationale: plan 326 records the exact-version published-consumer proof, IR-26 to IR-31
+  are `completed`, and `keiro-ops-http` has been tagged from 0.22.0.0 to 0.27.0.0. No
+  further ADR distillation was done, because ADR-53, ADR-57 and ADR-58 already carry the
+  initiative's durable context.
+  Date: 2026-12-12
 
 - Decision: Rewrite `docs/user/keiro-dsl-reference.md` in place (same `docId: DOC-23`) as the
   direct description of Language 6, and keep the nine topic pages as guides it links to.

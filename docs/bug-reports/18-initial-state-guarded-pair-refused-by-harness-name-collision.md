@@ -7,7 +7,7 @@ generated:
   at: "2026-12-03T02:57:21Z"
 bugId: BUG-18
 status: fixed
-fixedVersion: "unreleased"
+fixedVersion: "0.27.0.0"
 resolution: "Plan 355 generates one acceptance probe and one forward/replay probe per command for generated initial transitions, so guarded pairs out of the initial state pass check and scaffold. A hole-owned transition that shares its command with another initial transition is still refused."
 severity: degraded
 origin: mori://shinzui/keiro

@@ -2,6 +2,8 @@
 
 ## 2026-12-12
 
+* **Update**: DOC-18 lists the open bug reports under Known Issues, one line of consequence each, and no longer lists BUG-5, which is fixed.
+
 * **Update**: DOC-23, DOC-26, DOC-27, DOC-28, DOC-29, DOC-30 and DOC-31 make every `keiro` example executable: each block is a complete source that passes `keiro-dsl check`, or carries a `keiro-example` marker (fragment, clause or rejected) that `scripts/check-doc-keiro-examples.py` runs or counts. DOC-30 replaces the standalone read model, which `ReadModelGroupRequired` refuses, with the catalog form.
 
 * **Update**: DOC-2 and DOC-19 no longer present APIs removed in 0.28.0.0: the `Keiro.Workflow.Awakeable.Compatibility` module, `unmanagedReadModel`, and the single-read-model rebuild lifecycle, which is replaced by a pointer to the group lifecycle and the migration guide.

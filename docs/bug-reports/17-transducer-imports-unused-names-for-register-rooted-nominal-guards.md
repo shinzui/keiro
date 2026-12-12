@@ -7,7 +7,7 @@ generated:
   at: "2026-12-03T02:57:21Z"
 bugId: BUG-17
 status: fixed
-fixedVersion: "unreleased"
+fixedVersion: "0.27.0.0"
 resolution: "Plan 354 imports RegFieldsOf only when an alias is command-rooted and parse<Id> only for a literal rendered through the parser."
 severity: degraded
 origin: mori://shinzui/keiro

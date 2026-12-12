@@ -68,6 +68,12 @@ plan adds no ongoing maintenance.
 
 ## Progress
 
+2026-12-12 (plan 363, M5): superseded by
+[ADR-49](../adr/0049-language-6-is-the-sole-pre-1-0-coverage-and-data-support-baseline.md).
+Language 6 is the only language, so "moving a source to the next language" has no edge to
+document. IR-5 is `superseded`. The unchecked items below will not be done.
+
+
 - [ ] Milestone 1: add the "Moving a source to the next language" section to
   `docs/user/typed-spec-toolchain.md`, including the fleet inventory recipe.
 - [ ] Milestone 1: add `keiro-dsl/test/language-upgrade-recipe-test.sh` and confirm it exits 0.

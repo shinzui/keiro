@@ -7,7 +7,7 @@ generated:
   at: "2026-12-02T05:30:55Z"
 bugId: BUG-14
 status: fixed
-fixedVersion: "unreleased"
+fixedVersion: "0.27.0.0"
 resolution: "Plan 349 makes the scheduleTimerTx re-arm keep the stored traceparent/tracestate pair when the request supplies no context and replace both columns together when it supplies one."
 severity: degraded
 origin: mori://shinzui/keiro-runtime-patterns

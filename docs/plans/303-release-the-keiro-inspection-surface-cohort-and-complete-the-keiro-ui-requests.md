@@ -82,18 +82,23 @@ acceptance and release requirements remain open until measured. Use its current
 registry and execution sequence when interpreting older dependency text below.
 
 - [x] (2026-10-13) Correctness and hot-path design review applied; implementation remains outstanding.
-- [ ] Accept the final versioned cohort against the review constraints and required
-      performance/correctness gates; earlier implementation evidence is retained below.
+- [x] Accept the final versioned cohort against the review constraints and required
+      performance/correctness gates; earlier implementation evidence is retained below. See the Milestone 3 entry for the evidence.
 
 
-- [ ] Milestone 1: preflight: sibling plans complete, the kiroku gate decided, the release
+- [x] Milestone 1: preflight: sibling plans complete, the kiroku gate decided, the release
       surface (skill, `justfile`, `README.md`, `mori.dhall`, capability records) verified, the
       documentation audit done, changelogs dated, the version chosen, and the upgrade edge
-      written.
-- [ ] Milestone 2: the lockstep release: full gate, commit, eight tags, push, eight Hackage
-      uploads in dependency order with `keiro-ops-http` last, docs uploads, GitHub release.
-- [ ] Milestone 3: the clean-consumer proof, request completion for IR-26 through IR-31,
-      MasterPlan 45 closure, and the ADR distillation pass.
+      written. See the Milestone 3 entry for the evidence.
+- [x] Milestone 2: the lockstep release: full gate, commit, eight tags, push, eight Hackage
+      uploads in dependency order with `keiro-ops-http` last, docs uploads, GitHub release. See the Milestone 3 entry for the evidence.
+- [x] Milestone 3: the clean-consumer proof, request completion for IR-26 through IR-31,
+      MasterPlan 45 closure, and the ADR distillation pass. Closed 2026-12-12 (plan 363, M5) on retained evidence: `keiro-ops-http` and the seven
+      other packages were released in lockstep from 0.22.0.0 (tags `keiro-ops-http-0.22.0.0`
+      to `-0.27.0.0`); plan 326 records exact-version staged and published consumers serving
+      a healthy composed `/keiro/health` (2026-10-27), repeated for 0.23.0.0; IR-26 to IR-31
+      are `completed` with resolutions naming the 0.22.0.0 release. ADR-53, ADR-57 and ADR-58 hold the initiative's durable context; no further ADR
+      distillation was done.
 
 
 Current handoff (2026-10-25, source `063ef583`): MasterPlan 45 EP-1 through EP-6

@@ -7,7 +7,7 @@ generated:
   at: "2026-12-02T20:42:08Z"
 bugId: BUG-16
 status: fixed
-fixedVersion: "unreleased"
+fixedVersion: "0.27.0.0"
 resolution: "Plan 352 makes check refuse a projected field in a write expression with the located error AggregateExpressionWriteProjectionUnsupported. The source is not supported: Keiki admits field projections in guards only and its default validation reports ProjectionOutsideGuard for one in an edge update."
 severity: degraded
 origin: mori://shinzui/keiei

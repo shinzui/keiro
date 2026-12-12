@@ -76,7 +76,7 @@ construction remains outside the language. It also does not relax
 
 - [x] (2026-10-14) Complete restoring mutation recipe: all nine mutations fail their expected named gate, original digests match after restoration, the compiled baseline passes, and all 26 focused examples pass.
 - [x] (2026-10-14) Complete all package and repository verification recipes in Nix. The full `just verify` run passed through the re-export gate, then required regenerated record migration inventories; those inventories and every remaining recipe passed in a sequential follow-up. Full DSL unit coverage passes 884 examples; the PGMQ suite retains two existing pending examples.
-- [ ] Reconcile 73 pre-existing native Mori request-metadata errors in other requests, then close IR-34 and repeat native and pinned-profile request validation. The feature and repository checks are complete; this acceptance bookkeeping gate remains open.
+- [x] Reconcile 73 pre-existing native Mori request-metadata errors in other requests, then close IR-34 and repeat native and pinned-profile request validation. The feature and repository checks are complete; this acceptance bookkeeping gate remains open. Done 2026-12-12 (plan 363, M5): `okf validate docs/improvement-requests --strict --profile mori/improvement-requests-profile.dhall --profile-enforce --log-enforce` reports `OK: 71 concepts`, and IR-34 is `completed`.
 
 - [x] (2026-10-14) Full corpus regeneration: 57 entries, source/suite and record/disk consistency pass, with no generated changes. `cabal build all --enable-tests --enable-benchmarks` passes. Focused construction regressions now pass 26 examples, including parenthesized initial shadowing and ID literal preservation.
 

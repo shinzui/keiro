@@ -1,5 +1,9 @@
 # Bundle Update Log
 
+## 2026-12-12
+
+* **Completion**: Complete IR-40 and IR-34; both shipped with stable Language 6 in keiro-dsl 0.27.0.0, and the request-metadata validation that held IR-34 open now passes. IR-5 is superseded by ADR-49, because one language leaves no upgrade edge; plan 296 is superseded with it.
+
 ## 2026-12-09
 
 * **Metadata**: Backfilled generated provenance on 63 requests using the timestamp from each first committed document. Eighteen requests identify their author in a self-review, including six that identify only Codex. The other 45 use the creation commit’s Git author.

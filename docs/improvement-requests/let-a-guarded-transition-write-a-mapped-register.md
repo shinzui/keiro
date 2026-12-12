@@ -5,9 +5,14 @@ description: >-
   Give a declared transition target-typed initial and mapped-lift register expressions without
   taking the whole edge into an implementation hole, so that a mapped-value construction can be
   one side of a guarded pair without weakening guard, replay, or ownership guarantees.
-timestamp: 2026-11-04T05:28:05Z
+timestamp: 2026-12-12T05:20:00Z
 requestId: IR-34
-status: in-progress
+status: completed
+resolution: >-
+  Plan 267 implemented target initial and versioned write-lift construction of mapped
+  registers. The feature shipped as part of stable Language 6 in keiro-dsl 0.27.0.0, and the
+  bundle-level request validation that held the closeout passes.
+completedAt: 2026-12-06T08:22:56Z
 generated:
   by: codex-cli/gpt-6.1-sol
   at: 2026-10-14T17:57:46Z
@@ -54,44 +59,13 @@ reviews:
 
 ## Status
 
-**Implemented by
-[Plan 267](../plans/267-add-safe-mapped-register-construction-to-declared-transitions.md);
-acceptance status remains pending the bundle-level native request-metadata gate.**
-Candidate Language 6 now supports target `initial` and one declaration-owned,
-versioned scalar `write-lift` under generated guard and slot ownership. The compiled
-lifecycle fixture proves complementary guards, complete forward/encoded/full replay,
-finite lift cases, and snapshot identity. Focused tests cover construction safety,
-backward ledger decoding, workspace locations, and valid lift removal/source evolution.
-All 26 focused examples, all nine restoring negative mutations, the compiled
-lifecycle proof, 884 DSL unit examples, full package builds, and every repository
-verification recipe pass in Nix. The restoring mutation driver runs through
-`mapped-register-construction-proof` in `just verify`. Published source contracts and existing generated corpus bytes remain
-unchanged. The implementation is included in Keiro 0.22.0.0; consumer adoption is
-not recorded, and the native metadata acceptance gate below remains open.
-
-The request originated from
-`mori://shinzui/rei/plans/206-author-the-rei-service-workspace-at-keiro-dsl-language-5`,
-after reproduction against the published 0.13.0.0 DSL, and was independently
-reconfirmed against 0.14.0.0 and 0.16.0.0. It is a DSL construction capability,
-not a Keiki runtime defect or an operator error in Rei. The removed Rei register
-remains correctly absent; the new repository fixture supplies the observable proof.
-
-Plan 267 records 73 native request-metadata errors at its 2026-10-14 checkpoint.
-The current native validator still rejects missing revision attribution and historical
-completion timestamps across the bundle beyond its pinned OKF profile. This request
-is `in-progress` until that required acceptance gate is reconciled. Historical authorship
-and completion times for unrelated requests remain as recorded.
-
-The original wording was too broad. Keiro already lets a generated transition copy a whole mapped
-value from a same-typed command field into a mapped register. The unsupported operation is
-*constructing* such a value -- specifically, selecting the target declaration's initial value or
-applying a declared lift such as `UTCTime -> Maybe UTCTime`. The accepted scope below is that
-narrower capability.
-
-Rei worked around it, so this is not blocking: the register the workaround dropped turned out to
-be write-only, and dropping it changed no event, guard, output, or stored byte. The request is
-filed because the next aggregate to hit this may have a register something actually reads, and
-then there is no workaround at all.
+Completed. [Plan 267](../plans/267-add-safe-mapped-register-construction-to-declared-transitions.md)
+implemented target `initial` and one declaration-owned, versioned scalar `write-lift` under
+generated guard and slot ownership. Its last open item waited on request-metadata errors
+elsewhere in this bundle. On 2026-12-12, `okf validate docs/improvement-requests --strict
+--profile mori/improvement-requests-profile.dhall --profile-enforce --log-enforce` reported
+`OK: 71 concepts`, so the request is closed. The feature shipped with stable Language 6 in
+keiro-dsl 0.27.0.0.
 
 ## Context
 

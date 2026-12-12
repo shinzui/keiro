@@ -1,5 +1,11 @@
 # Keiro backlog and next release
 
+> **Historical snapshot (2026-09-15).** This index was audited for the release after
+> 0.16.0.0 and has not been re-audited since. Many entries have since shipped, been
+> superseded, or been replaced by later plans and MasterPlans. Read each plan's own Progress
+> and status, and the MasterPlans under `docs/masterplans/`, as authoritative; do not plan
+> from this page.
+
 Audited and reconciled 2026-09-15. This index covers the 47 plans surfaced by the original unfinished-plan audit, including four redirect documents. It removes 16 stale entries from actionable work and narrows plans 9 and 25 to their remaining follow-ups. The other 31 retain real work, evidence gaps, or dependency decisions. This is a snapshot; each plan's current Progress and Mina tracking remain authoritative as implementation proceeds.
 
 ## Next release collection

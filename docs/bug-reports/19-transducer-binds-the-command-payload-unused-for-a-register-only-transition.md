@@ -7,7 +7,7 @@ generated:
   at: "2026-12-03T04:08:54Z"
 bugId: BUG-19
 status: fixed
-fixedVersion: "unreleased"
+fixedVersion: "0.27.0.0"
 resolution: "Plan 354 names the binder d only when a guard or write renders a direct read of the payload, or an emitted event uses it; otherwise it is _d."
 severity: degraded
 origin: mori://shinzui/keiro

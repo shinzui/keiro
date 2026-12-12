@@ -63,10 +63,17 @@ and BUG-5 moves to `fixed` with `fixedVersion: unreleased` until the next lockst
 
 ## Progress
 
+2026-12-12 (plan 363, M5): superseded. BUG-5 is fixed by
+[plan 362](362-close-the-remaining-http-and-operator-surface-hazards-and-document-the-outbox-migration-lock.md),
+which fences finalization on the claim's existing `attempt_count`, with no new column. The
+migration number reserved here, `0033`, now holds the timer trace context. If this design
+is ever revived, use the next unused migration number.
+
+
 - [ ] Milestone 0: link this plan from the BUG-5 report body, set the report to `confirmed`, and log the change.
 - [ ] Milestone 0: add the two red examples (unit-level late mark, end-to-end `publishClaimedOutbox` arms) against the current ID-only API and record their failing output in Surprises & Discoveries.
 - [ ] Milestone 0: commit the red examples with the report update.
-- [ ] Milestone 1: create migration `keiro-migrations/migrations/0033.sql` through `keiro-migrate new`, write the `ALTER TABLE` body, and confirm the manifest append.
+- [ ] Milestone 1: create the next unused migration under `keiro-migrations/migrations/` through `keiro-migrate new`, write the `ALTER TABLE` body, and confirm the manifest append.
 - [ ] Milestone 1: append the checksum line to `keiro-migrations/migrations.native.lock`.
 - [ ] Milestone 1: regenerate `keiro-migrations/expected-schema/native/keiro-v18.txt` and review the two added lines.
 - [ ] Milestone 1: bump every native-count (32 → 33) and composed-plan-count (44 → 45) assertion in `keiro-migrations/test/Main.hs`, add the `0033` upgrade example, and update the README count.
@@ -433,7 +440,7 @@ which reproduces the schedule in `keiro-test` and fences finalization with a per
 generation." Log the change and validate the bundle. Commit the examples and the report
 together; the commit message says the examples are expected to fail.
 
-### Milestone 1: migration 0033 adds the claim generation column
+### Milestone 1: a new migration adds the claim generation column
 
 At the end of this milestone the migration plan has thirty-three Keiro migrations, a fresh
 database has a `claim_generation` column on `keiro.keiro_outbox` with default 0, the schema

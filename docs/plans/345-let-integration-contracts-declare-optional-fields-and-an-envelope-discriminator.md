@@ -163,8 +163,8 @@ verification.
   expected.
 - [ ] Pre-release gate. The generated decoder reads the producer's own sample payloads
   and agrees with the consumer's hand-written decoder on every existing test input.
-- [ ] Release. The change ships in the next keiro-dsl and keiro-core release under the
-  shared release convention. Record the version here and notify the consumer.
+- [x] Release. The change ships in the next keiro-dsl and keiro-core release under the
+  shared release convention. Record the version here and notify the consumer. Done 2026-12-12 (recorded by plan 363, M5): `discriminator from envelope` and optional contract fields are in the `## 0.26.0.0` section of `keiro-dsl/CHANGELOG.md`, and `keiro-dsl-0.26.0.0` is tagged.
 
 
 ## Surprises & Discoveries

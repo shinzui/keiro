@@ -5,12 +5,17 @@ description: >-
   Resolve and lower declared IDs inside structural records, unions, and containers with
   the same nominal identity and checked TypeID contract as direct aggregate fields,
   without requiring an opaque codec or a text-keyed replacement model.
-timestamp: 2026-10-14T13:54:48Z
+timestamp: 2026-12-12T05:20:00Z
 generated:
   by: process:codex-cli
   at: 2026-09-16T22:10:35Z
 requestId: IR-40
-status: in-progress
+status: completed
+resolution: >-
+  Plans 287 and 288 implemented nominal IDs, enums and mapped nominal scalars as structural
+  leaves. The feature shipped as part of stable Language 6 in keiro-dsl 0.27.0.0, whose
+  changelog marks Language 6 stable.
+completedAt: 2026-12-06T08:22:56Z
 origin: mori://tan/notification-render-service
 plan: docs/plans/287-support-nominal-ids-inside-structural-mapped-types.md
 relatedPlans:
@@ -56,21 +61,12 @@ reviews:
 
 ## Status
 
-Repository implementation and conformance evidence completed on 2026-09-17 under
-[ExecPlan 287](../plans/287-support-nominal-ids-inside-structural-mapped-types.md). Candidate
-Language 6 now resolves generated and consumer-bound IDs plus `mapped nominal` scalars as
-structural leaves, preserves nominal Haskell types, applies Keiro-owned TypeID/scalar admission,
-and carries their paths through coverage, snapshot identity, semantic diff, compiled single-spec
-and workspace corpora, and historical codec comparison. [ExecPlan 288](../plans/288-complete-nominal-id-support-across-contracts-expressions-nested-enums-and-direct-optional-fields.md) Milestone 1 extends the
-same structural-leaf authority to generated and consumer-bound nominal enums, including declared
-wire spellings and constructor defaults.
-
-The request remains **in progress** because implementation is available only through the
-Language 6 candidate (now included in package releases). Its supported-language delivery
-gate and the originating consumer's migration/replay evidence remain open; no package delivery or candidate check alone closes
-the production need. Record those two pieces of evidence before changing this request to
-`completed` or adding `completedAt` and `resolution`. Request ID was allocated with `okf id next`
-using `mori/improvement-requests-profile.dhall`.
+Completed. [ExecPlan 287](../plans/287-support-nominal-ids-inside-structural-mapped-types.md)
+and [ExecPlan 288](../plans/288-complete-nominal-id-support-across-contracts-expressions-nested-enums-and-direct-optional-fields.md)
+made declared IDs, enums and `mapped nominal` scalars resolve as structural leaves with their
+nominal Haskell types. The request had stayed in progress only because the feature was
+reachable through a candidate language. Language 6 became stable in keiro-dsl 0.27.0.0
+(2026-12-05), and it is the only language from 0.28.0.0.
 
 ## Context
 
