@@ -23,6 +23,11 @@ provenance:
       at: 2026-12-10T01:25:51Z
       mode: "update"
       note: "Applied review corrections; release proof moves to /ready; query-plan and paired evidence"
+    - model: "claude-opus-5-5"
+      harness: "claude-code"
+      at: 2026-12-12T03:06:36Z
+      mode: "implement"
+      note: "M1-M5 and performance evidence implemented; plan complete"
 ---
 
 # Close the remaining HTTP and operator-surface hazards and document the outbox migration lock
@@ -420,7 +425,51 @@ Compare the result against the original purpose. Before marking the plan complet
 distill durable project context from the Decision Log, Surprises & Discoveries, and
 this section into docs/adr/. Keep task-local execution details here.
 
-(To be filled during and after implementation.)
+2026-12-12, complete. The plan closed every finding it set out to close, in five
+commits plus one evidence commit:
+
+- F28 (`96747b7d`). A Host that is not allow-listed gets 421 before routing, CORS or
+  verification. `--allow-host` extends the list.
+- F36, F33 and F35 (`3614351f`):
+  - `/health` is liveness outside admission, and `/ready` carries the old body.
+  - The mutation confirmation is read and checked before a permit is taken.
+  - Store errors reach clients only as `store_error`. The detail goes to the host's
+    standard error, truncated and escaped.
+- F23 (`ac4b1b5f`). `outbox list` and `inbox list` page in SQL with `--after`.
+- F27 and BUG-5 (`aea3e506`). Every outbox finalization is fenced on the claim's
+  attempt count, and BUG-5 is fixed. Plan 299's `claim_generation` column is not
+  needed.
+- F26 (`664ec6b7`). The 0.27 to 0.28 cutover text names the enqueueing transactions.
+  `0034` waits at most five seconds for its lock, and the schema fingerprint records
+  column identity.
+- Evidence (`54ff9be1`). Every performance row is met. The ratios are recorded in
+  Surprises & Discoveries.
+
+Gaps and accepted costs:
+
+- An outbox listing filtered to a terminal status, or not filtered, still scans the
+  source's rows to find the first 100. It does so without the on-disk sort and the
+  200,000-row decode it had before. An index for that case is left as a proposal.
+- Mutation bodies are read outside the permit count. Each is bounded by 1 KiB and the
+  read deadline.
+- Changing the unreleased `0034` invalidates any database built from earlier master
+  commits (`MigrationChecksumMismatch`). The keiro-migrations changelog says so.
+
+Lessons:
+
+- The planner's index choice for a pending page (`claim_order_idx`) differed from the
+  plan's guess. Tests that pin an index name make plans brittle; the listing test
+  asserts a rows-read bound and accepts either sequence-ordered index.
+- A guard run while documentation edits are uncommitted records
+  `candidate_clean: false`. Commit or stash before recording evidence.
+
+`nix develop -c just verify` passed (exit 0) at `54ff9be1` with the plan's final edits.
+It printed the expected red output of the intentional mutation scripts, and each
+reported PASS.
+
+Durable context went to ADR-53 (host policy, liveness and readiness), ADR-57
+(the allow-list composes with origins) and ADR-68 (the finalize fence, `0034`'s lock
+and its bounded wait).
 
 
 ## Context and Orientation

@@ -37,6 +37,11 @@ provenance:
       at: 2026-12-11T00:04:20Z
       mode: "implement"
       note: "EP-1 Complete, EP-2 In Progress; cross-plan findings from EP-1 and EP-2 M0 recorded"
+    - model: "claude-opus-5-5"
+      harness: "claude-code"
+      at: 2026-12-12T03:06:36Z
+      mode: "implement"
+      note: "EP-6 marked Complete; 0034 checksum change noted for EP-8"
 ---
 
 # Address the REV-21 review findings and stabilize Language 6 for Keiro 1.0
@@ -190,7 +195,7 @@ report; never retry for ever and never drop).
 | 3 | Remove unreachable predecessor-language machinery from the keiro-dsl front end | docs/plans/359-remove-unreachable-predecessor-language-machinery-from-the-keiro-dsl-front-end.md | EP-1, EP-2 | None | Not Started |
 | 4 | Retire predecessor ledger and edition migration paths and set the keiro-dsl 1.0 library boundary | docs/plans/360-retire-predecessor-ledger-and-edition-migration-paths-and-set-the-keiro-dsl-1-0-library-boundary.md | None | EP-3 | Not Started |
 | 5 | Make retired workflow identities and data formats visible and recoverable across the 0.28 upgrade | docs/plans/361-make-retired-workflow-identities-and-data-formats-visible-and-recoverable-across-the-0-28-upgrade.md | None | None | Complete |
-| 6 | Close the remaining HTTP and operator-surface hazards and document the outbox migration lock | docs/plans/362-close-the-remaining-http-and-operator-surface-hazards-and-document-the-outbox-migration-lock.md | None | None | In Progress |
+| 6 | Close the remaining HTTP and operator-surface hazards and document the outbox migration lock | docs/plans/362-close-the-remaining-http-and-operator-surface-hazards-and-document-the-outbox-migration-lock.md | None | None | Complete |
 | 7 | Reconcile the documentation, changelogs and upgrade edge with Language 6 as the only language | docs/plans/363-reconcile-the-documentation-changelogs-and-upgrade-edge-with-language-6-as-the-only-language.md | Final milestone: EP-1, EP-2, EP-5, EP-6, EP-9 Complete | EP-3, EP-4, EP-8 | Not Started |
 | 8 | Restore the evidence behind the release gates before the 0.28.0.0 tag | docs/plans/364-restore-the-evidence-behind-the-release-gates-before-the-0-28-0-0-tag.md | Final milestone (gate run at the tag commit): EP-1, EP-2, EP-5, EP-6, EP-7, EP-9 Complete | M7 before EP-6 M4 | In Progress |
 | 9 | Prevent two workflow identities from sharing one journal stream | docs/plans/365-prevent-two-workflow-identities-from-sharing-one-journal-stream.md | M3: EP-5 M1; M4: EP-5 M3 | EP-5 M5 (ADR), EP-6 (schema regeneration) | Complete |
@@ -410,8 +415,20 @@ final code commit. EP-9 is Complete: BUG-25 fixed by migration `0035` and the
 `WorkflowStreamShared` start refusal, ADR-70 extended, `just verify` green; paired workflow
 medians 1.016 (fresh), 1.003 (suspend), 1.018 (patch) against the 1.05 ceiling, and
 `GUARD(workflow)=0`. One measured cost was accepted by the owner (backlog collection loses
-its parallel plan; see Surprises). Next in the suggested order: EP-8's early milestones
-(M7 before EP-6 M4), then EP-6.
+its parallel plan; see Surprises). EP-8's early milestones are done through M7, so the
+`outbox` guard existed before EP-6 M4 and measured it.
+
+2026-12-12: EP-6 is Complete.
+
+- F23, F26 to F28, F33, F35 and F36 are fixed, and BUG-5 is fixed by fencing every
+  finalization on the claim's attempt count.
+- ADR-53, ADR-57 and ADR-68 are updated, and `just verify` is green.
+- `GUARD(outbox)=0` before and after the fence, with ratios within 1.05 of each other.
+- Paired `GET /wf/list` medians: ratio 1.008 against the 1.05 ceiling.
+- On 200,000 rows, no finalize or listing plan reads more buffers than before.
+- EP-6 landed after EP-9, so it regenerated the expected schema and lock manifest.
+
+Next in the suggested order: EP-7, then release-skill steps 1 to 3, then EP-8 M8.
 
 REV-21 is recorded and all eight child plans are drafted. A
 pre-implementation review round on 2026-12-09 read every child plan against the tree at
@@ -437,6 +454,12 @@ its cross-plan results are below. Cross-plan gates not represented by a single c
 
 
 ## Surprises & Discoveries
+
+- EP-6 (2026-12-12): changing the unreleased `0034` in place gives it a new checksum. Any
+  database migrated from an earlier master commit, including Kenshou cells or
+  release-gate fixtures built before `664ec6b7`, fails plan verification with
+  `MigrationChecksumMismatch` and must be rebuilt. Before EP-8's gate run at the tag
+  commit, check that no database or fixture it reuses predates that commit.
 
 Document cross-plan insights, dependency changes, scope adjustments, or unexpected
 interactions between child plans. Provide concise evidence.
