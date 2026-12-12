@@ -452,7 +452,15 @@ its parallel plan; see Surprises). EP-8's early milestones are done through M7, 
 - The paired comparison against `7d410f36` found no regression. The owner accepted one
   inconclusive projection case.
 
-Next: publishing (release-skill steps 5 to 7), then EP-3 and EP-4 (Phase 2).
+2026-12-12: Keiro 0.28.0.0 is published.
+- The eight tags are on `491adbf1`.
+- All sixteen Hackage uploads succeeded.
+- The published consumer passed on its third attempt; the first two hit index lag and a
+  Hackage mirror's 403.
+- GitHub release: https://github.com/shinzui/keiro/releases/tag/keiro-0.28.0.0.
+- Evidence: `keiro/bench/results/release-gates/0.28.0.0-release-status.md`.
+
+Next: EP-3 and EP-4 (Phase 2).
 
 REV-21 is recorded and all eight child plans are drafted. A
 pre-implementation review round on 2026-12-09 read every child plan against the tree at

@@ -1,0 +1,16 @@
+{
+  "archives": {},
+  "finished": 1797113790.308726,
+  "health": {
+    "mutations_enabled": false,
+    "schema_drift": [],
+    "status": "ok"
+  },
+  "log_sha256": "47d87bfb948805e4b89e3c2237a52a379150e4095caa5422d4da8dc068b00b52",
+  "migrator": "/Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-migrations-0.28.0.0/x/keiro-migrate/build/keiro-migrate/keiro-migrate",
+  "mode": "published",
+  "plan_sha256": "94b2f9226abb4a4f4a3e2830230ee89cec9bb76d136be87c3e1bb4d51489b8dd",
+  "source": "76e55a00f1d51366e785c8fc3165ff0e0c203851dee40c93cb0ebc68527eab54",
+  "status": "passed",
+  "version": "0.28.0.0"
+}

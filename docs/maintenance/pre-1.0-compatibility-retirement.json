@@ -16,7 +16,10 @@
       "plannedVersion": "0.28.0.0",
       "registryChecked": "2026-12-12",
       "availabilityEvidence": "Hackage package indexes for all eight packages list 0.27.0.0 as their newest version. Upstream keiro release tags end at 0.27.0.0.",
-      "gateEvidence": "keiro/bench/results/release-gates/0.28.0.0-candidate/accepted-gate.json"
+      "gateEvidence": "keiro/bench/results/release-gates/0.28.0.0-candidate/accepted-gate.json",
+      "publishedVersion": "0.28.0.0",
+      "tag": "keiro-0.28.0.0",
+      "publishedConsumerEvidence": "keiro/bench/results/release-gates/0.28.0.0-candidate/published-result.json"
     }
   },
   "metrics": {
