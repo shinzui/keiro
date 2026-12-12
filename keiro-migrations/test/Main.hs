@@ -292,6 +292,17 @@ main = hspec $ do
           `shouldSatisfy` any
             (Text.isInfixOf "keiro_read.projection_group_status_v1")
 
+    it "reports drift when the outbox enqueue sequence loses its identity" $ do
+      plan <- requirePlan
+      withKeiroPg $ \database -> do
+        let settings = Pg.connectionSettings database
+        _ <- runMigrationPlan defaultRunOptions settings plan >>= requireRight
+        verifyExpectedSchema settings >>= requireRight >>= (`shouldBe` [])
+        withConnection settings $ \connection ->
+          useSession connection (Session.script "ALTER TABLE keiro.keiro_outbox ALTER COLUMN enqueue_seq DROP IDENTITY")
+        drifts <- verifyExpectedSchema settings >>= requireRight
+        map renderSchemaDrift drifts `shouldSatisfy` any (Text.isInfixOf "keiro_outbox.enqueue_seq")
+
     it "treats a managed live object as expected and still reports its unregistered neighbours" $ do
       let expected = Text.unlines ["table\twidgets\tkind=r"]
           actual =
@@ -699,6 +710,34 @@ main = hspec $ do
           useSession connection (Session.statement () ids) `shouldReturn` ["d", "b", "a", "c", "new"]
           explicit <- Connection.use connection (Session.script ("INSERT INTO keiro.keiro_outbox (" <> columns <> ",enqueue_seq) VALUES (gen_random_uuid(),'explicit','test','dest','event',1,'text/plain','',now(),99)"))
           explicit `shouldSatisfy` isLeft
+
+    it "0034 gives up after its lock timeout, adds nothing, and succeeds once the lock is released" $ do
+      fullPlan <- requirePlan
+      kiroku <- requireRight Kiroku.kirokuMigrations
+      priorKeiro <- requireRight (migrationComponentFromEmbeddedSql "keiro" (Set.singleton "kiroku") (NonEmpty.fromList (take 33 (toList embeddedMigrationEntries))))
+      priorPlan <- requireRight (frameworkMigrationPlan kiroku priorKeiro)
+      withKeiroPg $ \database -> do
+        let settings = Pg.connectionSettings database
+            enqueueSeqColumns =
+              Statement.preparable
+                "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'keiro' AND table_name = 'keiro_outbox' AND column_name = 'enqueue_seq'"
+                Encoders.noParams
+                (Decoders.singleRow (Decoders.column (Decoders.nonNullable Decoders.int8)))
+        _ <- runMigrationPlan defaultRunOptions settings priorPlan >>= requireRight
+        withConnection settings $ \holder -> do
+          -- The lock any enqueueing transaction holds until it commits.
+          useSession holder (Session.script "BEGIN; LOCK TABLE keiro.keiro_outbox IN ROW EXCLUSIVE MODE")
+          started <- getMonotonicTime
+          attempt <- runMigrationPlan defaultRunOptions settings fullPlan
+          elapsed <- subtract started <$> getMonotonicTime
+          show attempt `shouldSatisfy` Text.isInfixOf "55P03" . Text.pack
+          elapsed `shouldSatisfy` (< 10)
+          useSession holder (Session.script "ROLLBACK")
+        withConnection settings $ \connection ->
+          useSession connection (Session.statement () enqueueSeqColumns) `shouldReturn` 0
+        _ <- runMigrationPlan defaultRunOptions settings fullPlan >>= requireRight
+        withConnection settings $ \connection ->
+          useSession connection (Session.statement () enqueueSeqColumns) `shouldReturn` 1
 
     it "0035 marks and parks the members of a shared journal stream" $ do
       fullPlan <- requirePlan

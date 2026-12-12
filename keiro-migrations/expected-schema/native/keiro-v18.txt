@@ -89,7 +89,7 @@ column	keiro_outbox.content_type	text not null
 column	keiro_outbox.correlation_id	uuid
 column	keiro_outbox.created_at	timestamp with time zone not null default now()
 column	keiro_outbox.destination	text not null
-column	keiro_outbox.enqueue_seq	bigint not null
+column	keiro_outbox.enqueue_seq	bigint not null generated always as identity
 column	keiro_outbox.event_type	text not null
 column	keiro_outbox.last_error	text
 column	keiro_outbox.message_id	text not null

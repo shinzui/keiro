@@ -86,12 +86,16 @@ when the `enqueue_seq` column has lost its identity sequence.
   two rows.
   Completed 2026-12-12: the keiro `Page` cases pass (2 examples), and keiro-ops passes
   84 examples (0 failures), including the 5,000-row bound and the `--after` walk.
-- [ ] Milestone 4 (F27, BUG-5): finalization presents the claim's attempt count; the
+- [x] Milestone 4 (F27, BUG-5): finalization presents the claim's attempt count; the
   stale-publisher schedule leaves the second publisher's row `sent`; the bug report says
-  `fixed`.
-- [ ] Milestone 5 (F26): the four cutover texts name enqueueing transactions, migration
+  `fixed`. Completed 2026-12-12 in `aea3e506`: 3 "stale publisher" cases, and 78 outbox
+  examples in all. With the fence removed from `markFailedStmt`, the three cases fail
+  with `but got: Right (Just OutboxFailed)`. `bug-reports-validate` and `adr-validate`
+  pass. Performance rows: see the entry below.
+- [x] Milestone 5 (F26): the four cutover texts name enqueueing transactions, migration
   `0034` sets a transaction-local `lock_timeout`, and the schema fingerprint includes
-  column identity.
+  column identity. Completed 2026-12-12: keiro-migrations passes 47 examples, and the
+  snapshot diff is the single `enqueue_seq ... generated always as identity` line.
 - [ ] Performance evidence (Validation, "Performance"): the finalize and listing plan
   shapes on the seeded 200,000-row table, the before and after `outbox` guard ratios, and
   the paired HTTP medians are recorded in Surprises & Discoveries and retained under
@@ -102,6 +106,14 @@ when the `enqueue_seq` column has lost its identity sequence.
 
 
 ## Surprises & Discoveries
+
+- M5 (2026-12-12): changing the unreleased `0034` changes its checksum. A database that
+  applied the earlier bytes, such as a developer database or a Kenshou cell built from
+  master, now fails `keiro-migrate up` with `PlanVerificationFailed
+  (MigrationChecksumMismatch keiro/0034)` and must be recreated. No released database is
+  affected, because 0.28.0.0 is unreleased; the keiro-migrations changelog says so.
+  pg-migrate's spec (`docs/initial-spec.md`, "Transactional SQL") runs each transactional
+  migration and its ledger row in one transaction, so no `lock_timeout` reset is needed.
 
 - M3 (2026-12-12): with 4,900 `sent` rows followed by 100 `pending` and the table
   analyzed, PostgreSQL 18.6 serves `--status pending --limit 2` from

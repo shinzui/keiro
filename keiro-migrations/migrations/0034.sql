@@ -1,5 +1,11 @@
 -- order outbox publication by an enqueue sequence instead of created_at
 
+-- Wait at most five seconds for the exclusive lock the next statement takes,
+-- then fail with 55P03 having changed nothing. The setting is transaction-local
+-- and pg-migrate runs each transactional migration in its own transaction. It
+-- bounds only the wait: the lock is still held for the whole rewrite.
+SELECT set_config('lock_timeout', '5s', true);
+
 ALTER TABLE keiro.keiro_outbox ADD COLUMN enqueue_seq bigint;
 
 -- Preserve the previous publication order wherever created_at differs, and

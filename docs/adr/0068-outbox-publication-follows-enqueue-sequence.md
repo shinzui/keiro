@@ -40,6 +40,16 @@ within a transaction. A transaction with a higher number can commit first,
 so callers requiring strict order across transactions must serialize enqueues.
 The batch callback must preserve order when sending to the broker.
 
+Migration `0034` takes an exclusive lock on `keiro.keiro_outbox` with its first
+statement and holds it while it rewrites every retained row and rebuilds three
+indexes. Every transaction that enqueues, publishes or inspects the outbox waits for
+that whole time, so the cutover stops publishers and either stops or accepts
+stalled enqueuers, and shrinks the table first with `outbox gc-sent`. It waits at
+most five seconds for the lock (a transaction-local `lock_timeout`) and then fails
+with `55P03` having changed nothing. The timeout bounds the wait, not the hold. The
+schema fingerprint records the column's identity, so a sequence that stopped
+numbering rows is drift (plan 362, F26).
+
 A source position exists only for some producers. A wall-clock timestamp can
 tie or move backward. Splitting a batch into one transaction per event would
 add commit overhead and prevent the caller from atomically checkpointing the

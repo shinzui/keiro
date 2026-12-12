@@ -9,11 +9,21 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
 ### Breaking Changes
 
 - **keiro** fixes same-transaction outbox claim order (IR-71). Code constructing `OutboxRow` must supply the new `enqueueSeq :: EnqueueSeq` field after `outboxId`.
-  Stop all outbox publishers and finish in-flight sends before applying migration
-  `0034`. It rewrites every retained outbox row under an exclusive table lock.
-  Run the normal sent-row retention GC beforehand for a large outbox. Start the
-  0.28.0.0 readers and publishers after migration. Mixing publisher versions gives
-  workers different definitions of the head of an ordered group.
+  Migration `0034` takes an exclusive lock on `keiro.keiro_outbox` with its first
+  statement. It holds the lock while it rewrites every retained row and rebuilds three
+  indexes. Meanwhile every transaction that enqueues an outbox row waits: command handlers,
+  and process managers and routers that publish. Publishers, the maintenance pass and
+  `outbox` inspection reads wait too. Before applying it:
+
+  - stop publishers and let in-flight sends finish;
+  - either stop the services that enqueue, or accept that their commands stall and may
+    time out;
+  - run `keiro-ops outbox gc-sent --force` to shrink the table.
+
+  The migration waits at most five seconds for the lock. If it cannot get the lock it
+  fails with PostgreSQL error `55P03` and changes nothing; find the open transaction and
+  run it again. Start 0.28.0.0 publishers afterwards, never a mix of versions: mixed
+  publishers disagree on the head of an ordered group.
 
 - **keiro-dsl** executes Language 6 only. Every source and workspace member
   requires `language keiro-dsl 6`. Use Keiro 0.27.0.0 to check and diff
@@ -112,6 +122,9 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
   source (F23).
 - **keiro** a reclaimed outbox publisher's late finalization no longer changes
   the row's newer claim (BUG-5).
+- **keiro-migrations** schema verification reports a dropped identity on
+  `keiro_outbox.enqueue_seq` as drift, and migration `0034` fails with `55P03`
+  after five seconds instead of waiting indefinitely for its lock (F26).
 - **keiro** a stored workflow identity 0.28 refuses no longer stops the resume
   pass, collection, or the signal, child and cancel paths that wake it (F17). A
   throwing timer fire action no longer stops the drain (F18). A sleep timer
