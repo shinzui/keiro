@@ -1,0 +1,3 @@
+Name,Mean (ps),2*Stdev (ps)
+All.read-model-lifecycle.serving-binding.versioned-three,66179467,3663854
+All.read-model-reads.guarded.keyed-10000,79388854,16194296

@@ -1,0 +1,18 @@
+{
+  "command": [
+    "just",
+    "_release-verify"
+  ],
+  "finished": 1797091645.308791,
+  "identity": "102296d1b685ce2ba0747b2e6ed7269c80ef188059b9e4a40d7a6f853dcb688c",
+  "load_average": [
+    2.32177734375,
+    1.96923828125,
+    2.06396484375
+  ],
+  "log": "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-correctness.log",
+  "log_sha256": "0c4e64efe902b3b1d6c0db3c6be98463f8bb878eb5a480b7e38f156f38a4827b",
+  "schema": 1,
+  "started": 1797088668.918432,
+  "status": 0
+}

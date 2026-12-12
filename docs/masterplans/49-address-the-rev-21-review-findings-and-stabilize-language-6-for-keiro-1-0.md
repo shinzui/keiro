@@ -202,7 +202,7 @@ report; never retry for ever and never drop).
 | 5 | Make retired workflow identities and data formats visible and recoverable across the 0.28 upgrade | docs/plans/361-make-retired-workflow-identities-and-data-formats-visible-and-recoverable-across-the-0-28-upgrade.md | None | None | Complete |
 | 6 | Close the remaining HTTP and operator-surface hazards and document the outbox migration lock | docs/plans/362-close-the-remaining-http-and-operator-surface-hazards-and-document-the-outbox-migration-lock.md | None | None | Complete |
 | 7 | Reconcile the documentation, changelogs and upgrade edge with Language 6 as the only language | docs/plans/363-reconcile-the-documentation-changelogs-and-upgrade-edge-with-language-6-as-the-only-language.md | Final milestone: EP-1, EP-2, EP-5, EP-6, EP-9 Complete | EP-3, EP-4, EP-8 | Complete |
-| 8 | Restore the evidence behind the release gates before the 0.28.0.0 tag | docs/plans/364-restore-the-evidence-behind-the-release-gates-before-the-0-28-0-0-tag.md | Final milestone (gate run at the tag commit): EP-1, EP-2, EP-5, EP-6, EP-7, EP-9 Complete | M7 before EP-6 M4 | In Progress |
+| 8 | Restore the evidence behind the release gates before the 0.28.0.0 tag | docs/plans/364-restore-the-evidence-behind-the-release-gates-before-the-0-28-0-0-tag.md | Final milestone (gate run at the tag commit): EP-1, EP-2, EP-5, EP-6, EP-7, EP-9 Complete | M7 before EP-6 M4 | Complete |
 | 9 | Prevent two workflow identities from sharing one journal stream | docs/plans/365-prevent-two-workflow-identities-from-sharing-one-journal-stream.md | M3: EP-5 M1; M4: EP-5 M3 | EP-5 M5 (ADR), EP-6 (schema regeneration) | Complete |
 
 Status values: Not Started, In Progress, Complete, Cancelled.
@@ -446,7 +446,13 @@ its parallel plan; see Surprises). EP-8's early milestones are done through M7, 
   operator-facing changes.
 - `just verify` exits 0.
 
-Next in the suggested order: release-skill steps 1 to 3, then EP-8 M8.
+2026-12-12: EP-8 is Complete, and the Phase 1 gate passes.
+- Release-skill steps 1 to 3 are done: the owner confirmed 0.28.0.0.
+- The candidate is `a22e5ce6`. Manifest `20261212T163446Z-dd64a1f0` is accepted.
+- The paired comparison against `7d410f36` found no regression. The owner accepted one
+  inconclusive projection case.
+
+Next: publishing (release-skill steps 5 to 7), then EP-3 and EP-4 (Phase 2).
 
 REV-21 is recorded and all eight child plans are drafted. A
 pre-implementation review round on 2026-12-09 read every child plan against the tree at
@@ -461,12 +467,18 @@ its cross-plan results are below. Cross-plan gates not represented by a single c
   default for every one, with the instruction to be careful with performance regressions.
   They are in the Decision Log; the lists under Surprises & Discoveries are kept as the
   record of what was asked.
-- [ ] Phase 1 gate: `nix develop -c just verify` and `nix develop -c just release-gate`
+- [x] Phase 1 gate: `nix develop -c just verify` and `nix develop -c just release-gate`
   pass at the commit to be tagged, which contains EP-1, EP-2, EP-5, EP-6, EP-7, EP-8 and
   EP-9 and
   release-skill steps 1 to 3; the manifest is committed; and EP-8's paired comparison and
   coverage table show no regression and no changed runtime path without named evidence
-  (owned by EP-8's final milestone).
+  (owned by EP-8's final milestone). Done 2026-12-12 at candidate `a22e5ce6`:
+  - Manifest `keiro/bench/results/release-gates/20261212T163446Z-dd64a1f0-manifest.json`
+    is accepted. It supersedes `20261212T151748Z-3ce336a0`, whose read-model stage was
+    attributed `environmental`.
+  - The paired comparison is in
+    `keiro/bench/results/release-gates/0.28.0.0-candidate/initiative-pair/README.md`:
+    105 cases, 0 regressions, and one inconclusive case the owner accepted.
 - [ ] Phase 2 gate: after EP-3 and EP-4, the Language 6 corpus scaffolds to byte-identical
   output and ledgers, and the frozen-surface ADRs are accepted.
 

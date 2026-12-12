@@ -1,0 +1,14 @@
+All
+  projection
+    inline
+      legacy
+        one-target: read-model-latency-run=1 samples=500 legacy_p95_ns=403000 versioned_p95_ns=418000 p95_ratio=1.0372208436724566 throughput_ratio=0.9795828333450979
+read-model-latency-run=2 samples=500 legacy_p95_ns=393000 versioned_p95_ns=416000 p95_ratio=1.0585241730279897 throughput_ratio=0.9964410508606185
+read-model-latency-run=3 samples=500 legacy_p95_ns=393000 versioned_p95_ns=402000 p95_ratio=1.0229007633587786 throughput_ratio=0.9828572795273942
+read-model-latency-run=4 samples=500 legacy_p95_ns=390000 versioned_p95_ns=397000 p95_ratio=1.0179487179487179 throughput_ratio=0.9775630812887401
+read-model-latency-run=5 samples=500 legacy_p95_ns=384000 versioned_p95_ns=395000 p95_ratio=1.0286458333333333 throughput_ratio=0.9815573156181236
+read-model-latency-median runs=5 samples_per_run=500 p95_ratio=1.0286458333333333 p95_budget=1.25 throughput_ratio=0.9815573156181236 throughput_budget=0.90
+OK
+          246  μs ± 9.3 μs
+
+All 1 tests passed (8.55s)

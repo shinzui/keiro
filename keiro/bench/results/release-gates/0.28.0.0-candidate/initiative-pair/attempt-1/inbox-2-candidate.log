@@ -1,0 +1,132 @@
+All
+  inbox
+    single-full:       OK
+      133  ms ± 5.8 ms
+    single-nometrics:  OK
+      126  ms ± 8.3 ms
+    batch-100:         OK
+      57.9 ms ± 3.4 ms
+    single-slim:       OK
+      124  ms ± 4.3 ms
+    downstream
+      table-downstream-single
+        fresh
+          metrics-off: OK
+            443  ms ±  35 ms
+          metrics-on:  OK
+            471  ms ±  35 ms
+        repeated-key
+          metrics-off: OK
+            170  ms ±  16 ms
+          metrics-on:  OK
+            173  ms ±  14 ms
+        all-duplicate
+          metrics-off: OK
+            171  ms ± 6.8 ms
+          metrics-on:  OK
+            173  ms ±  16 ms
+      delegated-single
+        fresh
+          metrics-off: OK
+            402  ms ±  28 ms
+          metrics-on:  OK
+            420  ms ±  36 ms
+        repeated-key
+          metrics-off: OK
+            27.7 ms ± 1.9 ms
+          metrics-on:  OK
+            29.5 ms ± 2.7 ms
+        all-duplicate
+          metrics-off: OK
+            27.1 ms ± 2.4 ms
+          metrics-on:  OK
+            28.2 ms ± 2.1 ms
+      delegated-direct-single
+        fresh
+          metrics-off: OK
+            432  ms ±  47 ms
+          metrics-on:  OK
+            399  ms ±  25 ms
+        repeated-key
+          metrics-off: OK
+            25.9 ms ± 1.5 ms
+          metrics-on:  OK
+            25.6 ms ± 900 μs
+        all-duplicate
+          metrics-off: OK
+            24.9 ms ± 1.0 ms
+          metrics-on:  OK
+            24.5 ms ± 1.7 ms
+      table-downstream-batch-100
+        fresh
+          metrics-off: OK
+            304  ms ±  20 ms
+          metrics-on:  OK
+            309  ms ±  29 ms
+        repeated-key
+          metrics-off: OK
+            2.01 ms ± 141 μs
+          metrics-on:  OK
+            3.10 ms ± 236 μs
+        all-duplicate
+          metrics-off: OK
+            1.88 ms ± 106 μs
+          metrics-on:  OK
+            2.89 ms ± 285 μs
+      delegated-batch-100
+        fresh
+          metrics-off: OK
+            417  ms ±  40 ms
+          metrics-on:  OK
+            401  ms ±  30 ms
+        repeated-key
+          metrics-off: OK
+            537  μs ±  28 μs
+          metrics-on:  OK
+            1.55 ms ± 139 μs
+        all-duplicate
+          metrics-off: OK
+            311  μs ±  28 μs
+          metrics-on:  OK
+            1.35 ms ± 130 μs
+      table-downstream-batch-1000
+        fresh
+          metrics-off: OK
+            429  ms ±  36 ms
+          metrics-on:  OK
+            431  ms ±  11 ms
+        repeated-key
+          metrics-off: OK
+            620  μs ±  19 μs
+          metrics-on:  OK
+            1.63 ms ±  60 μs
+        all-duplicate
+          metrics-off: OK
+            331  μs ±  19 μs
+          metrics-on:  OK
+            1.30 ms ± 115 μs
+      delegated-batch-1000
+        fresh
+          metrics-off: OK
+            412  ms ±  40 ms
+          metrics-on:  OK
+            414  ms ±  18 ms
+        repeated-key
+          metrics-off: OK
+            287  μs ±  23 μs
+          metrics-on:  OK
+            1.35 ms ± 107 μs
+        all-duplicate
+          metrics-off: OK
+            88.0 μs ± 7.0 μs
+          metrics-on:  OK
+            1.10 ms ±  55 μs
+      delegated-history-duplicate
+        events-10:     OK
+          25.4 ms ± 1.7 ms
+        events-1000:   OK
+          25.4 ms ± 2.2 ms
+        events-100000: OK
+          25.1 ms ± 2.4 ms
+
+All 49 tests passed (167.13s)

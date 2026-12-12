@@ -1,0 +1,261 @@
+{"identity": "b5a6923bb4716f1721b43fff38388eedbaaf7cec2fda51f5349127d96d9bf6bb", "command": ["scripts/bench-regression.sh", "producer-identity"]}
+##### guard producer-identity 2026-12-12T16:07:25Z
+Build profile: -w ghc-9.12.4 -O1
+In order, the following will be built (use -v for more details):
+ - keiro-0.28.0.0 (bench:keiro-bench) (file /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-test-support-0.28.0.0/cache/build changed)
+Preprocessing benchmark 'keiro-bench' for keiro-0.28.0.0...
+Building benchmark 'keiro-bench' for keiro-0.28.0.0...
+[ 3 of 12] Compiling DurableTraceBench ( bench/DurableTraceBench.hs, /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.28.0.0/b/keiro-bench/build/keiro-bench/keiro-bench-tmp/DurableTraceBench.o ) [Keiro.Test.Postgres changed]
+bench/DurableTraceBench.hs:24:23: warning: [GHC-38856] [-Wunused-imports]
+    The import of ‘liftIO’ from module ‘Keiro.Prelude’ is redundant
+   |
+24 | import Keiro.Prelude (liftIO, (&), (.~), (^.))
+   |                       ^^^^^^
+
+bench/DurableTraceBench.hs:54:86: warning: [GHC-18042] [-Wtype-defaults]
+    • Defaulting the type variable ‘a0’ to type ‘Integer’ in the following constraints
+        (Integral a0)
+          arising from a use of ‘request’
+          at bench/DurableTraceBench.hs:54:86-92
+        (Enum a0)
+          arising from the arithmetic sequence ‘1 .. 100’
+          at bench/DurableTraceBench.hs:54:95-104
+        (Num a0)
+          arising from the literal ‘1’ at bench/DurableTraceBench.hs:54:96
+    • In the second argument of ‘(.)’, namely ‘request’
+      In the first argument of ‘traverse’, namely
+        ‘(Timer.captureTimerTraceContext (handle traced) . request)’
+      In a stmt of a 'do' block:
+        requests <- traverse
+                      (Timer.captureTimerTraceContext (handle traced) . request)
+                      [1 .. 100]
+   |
+54 |               requests <- traverse (Timer.captureTimerTraceContext (handle traced) . request) [1 .. 100]
+   |                                                                                      ^^^^^^^
+
+bench/DurableTraceBench.hs:71:39: warning: [GHC-18042] [-Wtype-defaults]
+    • Defaulting the type variable ‘a0’ to type ‘Integer’ in the following constraints
+        (Show a0)
+          arising from a use of ‘key’ at bench/DurableTraceBench.hs:71:39-41
+        (Num a0)
+          arising from the literal ‘1’ at bench/DurableTraceBench.hs:71:43
+    • In the first argument of ‘Workflow.step’, namely ‘(key 1)’
+      In a stmt of a 'do' block:
+        value <- Workflow.step (key 1) (pure (1 :: Int))
+      In the second argument of ‘($)’, namely
+        ‘do value <- Workflow.step (key 1) (pure (1 :: Int))
+            _ <- awaitValue "wake"
+            _ <- awaitValue "hold"
+            pure value’
+   |
+71 |               value <- Workflow.step (key 1) (pure (1 :: Int))
+   |                                       ^^^
+
+[ 4 of 12] Compiling GuardedCatalogFixture ( test/GuardedCatalogFixture.hs, /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.28.0.0/b/keiro-bench/build/keiro-bench/keiro-bench-tmp/GuardedCatalogFixture.o ) [Keiro.Test.Postgres changed]
+test/GuardedCatalogFixture.hs:26:28: warning: [GHC-38856] [-Wunused-imports]
+    The import of ‘EventType’
+    from module ‘Kiroku.Store.Types’ is redundant
+   |
+26 | import Kiroku.Store.Types (EventType (..), RecordedEvent)
+   |                            ^^^^^^^^^^^^^^
+
+test/GuardedCatalogFixture.hs:189:8: warning: [GHC-63397] [-Wname-shadowing]
+    This binding for ‘applyEvent’ shadows the existing binding
+      imported from ‘Keiki.Core’ at test/GuardedCatalogFixture.hs:14:1-17
+    |
+189 | replay applyEvent = Replayable (replayAdapterFromCodec noteCodec applyEvent)
+    |        ^^^^^^^^^^
+
+[ 5 of 12] Compiling GuardedCatalogExample ( test/GuardedCatalogExample.hs, /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.28.0.0/b/keiro-bench/build/keiro-bench/keiro-bench-tmp/GuardedCatalogExample.o ) [Keiro.Test.Postgres changed]
+[ 6 of 12] Compiling GuardedCatalogWorkload ( bench/GuardedCatalogWorkload.hs, /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.28.0.0/b/keiro-bench/build/keiro-bench/keiro-bench-tmp/GuardedCatalogWorkload.o ) [Keiro.Test.Postgres changed]
+bench/GuardedCatalogWorkload.hs:155:36: warning: [GHC-63397] [-Wname-shadowing]
+    This binding for ‘head’ shadows the existing binding
+      imported from ‘Prelude’ at bench/GuardedCatalogWorkload.hs:33:1-14
+      (and originally defined in ‘ghc-internal-9.1204.0:GHC.Internal.List’)
+    |
+155 |   (identityRows, events, richRows, head, cursor) <- facts runner
+    |                                    ^^^^
+
+bench/GuardedCatalogWorkload.hs:164:14: warning: [GHC-63397] [-Wname-shadowing]
+    This binding for ‘request’ shadows the existing binding
+      bound at bench/GuardedCatalogWorkload.hs:161:7
+    |
+164 |         Just request -> do
+    |              ^^^^^^^
+
+bench/GuardedCatalogWorkload.hs:197:7: warning: [GHC-81995] [-Wunused-do-bind]
+    A do-notation statement discarded a result of type
+      ‘Store.SubscriptionCheckpointResetReport’
+    Suggested fix:
+      Suppress this warning by saying
+        ‘_ <- checked
+                runner
+                (Store.runTransaction
+                   (Store.resetSubscriptionCheckpointsTx
+                      (Store.SubscriptionName "note-rich-worker" :| []) next))’
+    |
+197 |       checked runner (Store.runTransaction (Store.resetSubscriptionCheckpointsTx (Store.SubscriptionName "note-rich-worker" :| []) next))
+    |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+bench/GuardedCatalogWorkload.hs:208:5: warning: [GHC-81995] [-Wunused-do-bind]
+    A do-notation statement discarded a result of type
+      ‘Store.SubscriptionCheckpointResetReport’
+    Suggested fix:
+      Suppress this warning by saying
+        ‘_ <- checked
+                runner
+                (Store.runTransaction
+                   (Store.resetSubscriptionCheckpointsTx
+                      (Store.SubscriptionName "note-rich-worker" :| []) next))’
+    |
+208 |     checked runner (Store.runTransaction (Store.resetSubscriptionCheckpointsTx (Store.SubscriptionName "note-rich-worker" :| []) next))
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+bench/GuardedCatalogWorkload.hs:211:1: warning: [GHC-38417] [-Wmissing-signatures]
+    Top-level binding with no type signature:
+      facts :: StoreRunner -> IO (Int64, Int64, Int64, Int64, Int64)
+    |
+211 | facts runner =
+    | ^^^^^
+
+[ 7 of 12] Compiling GuardedCatalogBench ( bench/GuardedCatalogBench.hs, /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.28.0.0/b/keiro-bench/build/keiro-bench/keiro-bench-tmp/GuardedCatalogBench.o ) [Keiro.Test.Postgres changed]
+bench/GuardedCatalogBench.hs:104:146: warning: [GHC-63397] [-Wname-shadowing]
+    This binding for ‘chosen’ shadows the existing binding
+      imported from ‘Keiro.Prelude’ at bench/GuardedCatalogBench.hs:20:1-20
+      (and originally defined in ‘lens-5.3.6:Control.Lens.Lens’)
+    |
+104 |             sustainedResults <- forM [("control", Ordinary, sustained {duplicatePercent = 0}), ("duplicates", IndexedGuard, sustained)] \(label, chosen, config) -> do
+    |                                                                                                                                                  ^^^^^^
+
+bench/GuardedCatalogBench.hs:220:1: warning: [GHC-38417] [-Wmissing-signatures]
+    Top-level binding with no type signature:
+      originalSample :: (ToJSON a, FromJSON b) =>
+                        FilePath -> FilePath -> FilePath -> a -> IO b
+    |
+220 | originalSample output executable prefix config = do
+    | ^^^^^^^^^^^^^^
+
+bench/GuardedCatalogBench.hs:249:47: warning: [GHC-63397] [-Wname-shadowing]
+    This binding for ‘sample’ shadows the existing binding
+      defined at bench/GuardedCatalogBench.hs:151:1
+    |
+249 |     latencies value = [latencyMicros sample | sample <- samples value, if label == "mixed" || label == "fixed-arrival" then cohort sample == "ordinary" else True]
+    |                                               ^^^^^^
+
+bench/GuardedCatalogBench.hs:256:1: warning: [GHC-38417] [-Wmissing-signatures]
+    Top-level binding with no type signature:
+      sampleWithStorage :: FilePath
+                           -> FilePath -> Workload -> Mode -> IO Measurements
+    |
+256 | sampleWithStorage output name config mode = withMigratedBenchmarkSuite \fixture -> withFreshResourceStore fixture \(_, runner) -> do
+    | ^^^^^^^^^^^^^^^^^
+
+bench/GuardedCatalogBench.hs:260:9: warning: [GHC-63397] [-Wname-shadowing]
+    This binding for ‘snapshot’ shadows the existing binding
+      bound at bench/GuardedCatalogBench.hs:259:7
+    |
+260 |         snapshot <-
+    |         ^^^^^^^^
+
+bench/GuardedCatalogBench.hs:291:68: warning: [GHC-63397] [-Wname-shadowing]
+    This binding for ‘sample’ shadows the existing binding
+      defined at bench/GuardedCatalogBench.hs:151:1
+    |
+291 | minute n result = result {elapsedSeconds = 60, samples = [sample | sample <- samples result, completedSeconds sample >= fromIntegral (n * 60), completedSeconds sample < fromIntegral ((n + 1) * 60)]}
+    |                                                                    ^^^^^^
+
+[ 8 of 12] Compiling InboxDelegatedBench ( bench/InboxDelegatedBench.hs, /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.28.0.0/b/keiro-bench/build/keiro-bench/keiro-bench-tmp/InboxDelegatedBench.o ) [Keiro.Test.Postgres changed]
+[ 9 of 12] Compiling ProducerIdentityBench ( bench/ProducerIdentityBench.hs, /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.28.0.0/b/keiro-bench/build/keiro-bench/keiro-bench-tmp/ProducerIdentityBench.o ) [Keiro.Test.Postgres changed]
+[10 of 12] Compiling ReadModelBench   ( bench/ReadModelBench.hs, /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.28.0.0/b/keiro-bench/build/keiro-bench/keiro-bench-tmp/ReadModelBench.o ) [Keiro.Test.Postgres changed]
+[11 of 12] Compiling WorkflowBench    ( bench/WorkflowBench.hs, /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.28.0.0/b/keiro-bench/build/keiro-bench/keiro-bench-tmp/WorkflowBench.o ) [Keiro.Test.Postgres changed]
+[12 of 12] Compiling Main             ( bench/Main.hs, /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.28.0.0/b/keiro-bench/build/keiro-bench/keiro-bench-tmp/Main.o ) [Keiro.Test.Postgres changed]
+bench/Main.hs:217:7: warning: [GHC-63394] [-Wx-partial]
+    In the use of ‘head’
+    (imported from Prelude, but defined in GHC.Internal.List):
+    "This is a partial function, it throws an error on empty lists. Use pattern matching, 'Data.List.uncons' or 'Data.Maybe.listToMaybe' instead. Consider refactoring to use "Data.List.NonEmpty"."
+    |
+217 |       head (tracingBenchmarks store dispatch runner outbox tracer)
+    |       ^^^^
+
+bench/Main.hs:220:13: warning: [GHC-63397] [-Wname-shadowing]
+    This binding for ‘use’ shadows the existing binding
+      imported from ‘Keiro.Prelude’ at bench/Main.hs:70:1-20
+      (and originally defined in ‘lens-5.3.6:Control.Lens.Getter’)
+    |
+220 |     acquire use = withRecordingTracer $ \tracer ->
+    |             ^^^
+
+bench/Main.hs:230:53: warning: [GHC-63394] [-Wx-partial]
+    In the use of ‘head’
+    (imported from Prelude, but defined in GHC.Internal.List):
+    "This is a partial function, it throws an error on empty lists. Use pattern matching, 'Data.List.uncons' or 'Data.Maybe.listToMaybe' instead. Consider refactoring to use "Data.List.NonEmpty"."
+    |
+230 |   [ selectedBracket acquire $ \ ~(store, tracer) -> head (durableTraceBenchmarks store tracer)
+    |                                                     ^^^^
+
+bench/Main.hs:233:13: warning: [GHC-63397] [-Wname-shadowing]
+    This binding for ‘use’ shadows the existing binding
+      imported from ‘Keiro.Prelude’ at bench/Main.hs:70:1-20
+      (and originally defined in ‘lens-5.3.6:Control.Lens.Getter’)
+    |
+233 |     acquire use = withRecordingTracer $ \tracer ->
+    |             ^^^
+
+bench/Main.hs:1401:39: warning: [GHC-63397] [-Wname-shadowing]
+    This binding for ‘index’ shadows the existing binding
+      imported from ‘Keiro.Prelude’ at bench/Main.hs:70:1-20
+      (and originally defined in ‘lens-5.3.6:Control.Lens.Indexed’)
+     |
+1401 |             for_ [1 .. 100 :: Int] $ \index -> runStoreChecked store do
+     |                                       ^^^^^
+
+bench/Main.hs:1424:40: warning: [GHC-63397] [-Wname-shadowing]
+    This binding for ‘index’ shadows the existing binding
+      imported from ‘Keiro.Prelude’ at bench/Main.hs:70:1-20
+      (and originally defined in ‘lens-5.3.6:Control.Lens.Indexed’)
+     |
+1424 |                 contextual = zipWith (\index (oid, event) -> (oid, event & #traceContext ?~ TraceContext ("00-0af7651916cd43dd8448eb211c80319c-" <> Text.justifyRight 16 '0' (Text.pack (showHex index "")) <> "-01") Nothing)) [1 :: Int ..] messages
+     |                                        ^^^^^
+
+bench/Main.hs:1439:41: warning: [GHC-63397] [-Wname-shadowing]
+    This binding for ‘index’ shadows the existing binding
+      imported from ‘Keiro.Prelude’ at bench/Main.hs:70:1-20
+      (and originally defined in ‘lens-5.3.6:Control.Lens.Indexed’)
+     |
+1439 |               for_ [1 .. 100 :: Int] $ \index -> do
+     |                                         ^^^^^
+
+[13 of 13] Linking /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.28.0.0/b/keiro-bench/build/keiro-bench/keiro-bench [Objects changed]
+Running 1 benchmarks...
+Benchmark keiro-bench: RUNNING...
+All
+  producer-identity
+    derive-v1:                              OK
+      633  ns ± 8.1 ns
+    legacy-fresh-1000:                      OK
+      46.5 ms ± 227 μs
+    deterministic-fresh-1000:               {"batch":true,"ceiling":1.1,"median_ratio":1.0528733081872643,"pairs_ns_legacy_deterministic":[[45015000,46747000],[46261000,48048000],[45041000,46653000],[46096000,48338000],[47439000,46382000],[44226000,47124000],[43637000,47063000],[45767000,48273000],[45070000,47453000],[44630000,47100000],[45221000,47260000],[45117000,48030000],[44937000,46807000],[44492000,47283000],[44457000,47532000]],"phase":"producer-fresh-ratio"}
+OK
+      52.0 ms ± 2.8 ms
+    deterministic-fresh-and-replay-1000:    OK
+      279  ms ± 3.2 ms
+    trace-policy-legacy-1000:               OK
+      48.6 ms ± 640 μs
+    trace-policy-derived-1000:              OK
+      50.2 ms ± 5.6 ms
+    trace-policy-pre-cutover-1000:          OK
+      48.2 ms ± 572 μs
+    trace-policy-explicit-1000:             OK
+      49.5 ms ± 3.0 ms
+    legacy-single-tx-per-event-1000:        OK
+      84.0 ms ± 2.0 ms
+    deterministic-single-tx-per-event-1000: {"batch":false,"ceiling":1.1,"median_ratio":0.959661806151207,"pairs_ns_legacy_deterministic":[[144153000,79094000],[83252000,79436000],[81452000,79223000],[81610000,78318000],[81450000,78346000],[82813000,79726000],[82931000,79346000],[82594000,81872000],[82524000,80023000],[89145000,78922000],[85891000,81141000],[81491000,81518000],[84630000,81387000],[83537000,78655000],[83134000,78581000]],"phase":"producer-fresh-ratio"}
+OK
+      114  ms ±  68 ms
+
+All 10 tests passed (631.18s)
+Benchmark keiro-bench: FINISH
+##### guard summary 2026-12-12T16:18:11Z
+GUARD(producer-identity)=0
+BENCH_REGRESSION=PASSED
+STAGE_EXIT=0

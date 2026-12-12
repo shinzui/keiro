@@ -1,0 +1,32 @@
+{
+  "artifacts": {
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-command/build.log": "215517150aee2d4e7c37e9a89aed453be29626db56807e943248b5085841cc31",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-command/candidate-command.json": "f554c4afd0d8bc261b0dcda9cfcd52cc7d4bd28756e421e90e27806280dde046",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-command/candidate.csv": "7eb430b3654741f2b1815b00d4e15c1f10a92129e75bedbe23e6c68708aa42b1",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-command/candidate.log": "359a2cf71efa526f9b651ec361bc0e7b29a27ea85a62383a26b4204373ed284b",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-command/reference-build.log": "abec0ba6389b7156b7d888dea973b4bc2257b7d3acc988beceafed23fc31c337",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-command/reference-command.json": "44b5c54dc18c7534c7bd28a8a5cf7bc3f5b13b63b31963f54172e78e91a29bef",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-command/reference-plan.json": "c41d871f97a8194fda05499552a259346ba8bc69a7c44fd25536104498e85671",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-command/reference.csv": "e2d4bfedacd512b3f3c443f2b75804f5f026bb71f4fbfdfed014666d8b9603fe",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-command/reference.json": "b6dbb88c023352e2c4e4417827d7b3ad77c1f55447d385c4146947481946dfaa",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-command/reference.log": "e6e454f569ef57d1291074f01c0d48d35a982fb11c34f1be478c4b2a92711584",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-command/result.json": "49a2b23f4cf5ffbb9aca4584482fdc237093dfe56bc77fc9096d28815f3bfc51",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-command/sample.json": "efbd79cb94253a98e6a59449193d2bb3a2b46d79662746d292efddac8862b309"
+  },
+  "command": [
+    "scripts/bench-regression.sh",
+    "command"
+  ],
+  "finished": 1797092786.789852,
+  "identity": "883c46b2b4f3ecdf144b84bd839739032b8c6cf433b62835db7a0533b083a310",
+  "load_average": [
+    1.55517578125,
+    1.66796875,
+    1.75927734375
+  ],
+  "log": "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-command.log",
+  "log_sha256": "27f71bd9e3a3e293b869fc455ea509121743122b15e666038c7df9801842b931",
+  "schema": 1,
+  "started": 1797092679.34823,
+  "status": 0
+}

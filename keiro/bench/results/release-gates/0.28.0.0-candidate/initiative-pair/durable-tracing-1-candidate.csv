@@ -1,0 +1,7 @@
+Name,Mean (ps),2*Stdev (ps)
+All.durable-tracing.timer-100,16287618750,1499437316
+All.durable-tracing.timer-100/tracer,16130612499,876846108
+All.durable-tracing.resume-snapshot-1,3605121874,281087718
+All.durable-tracing.resume-snapshot-1/tracer,4910160937,189429894
+All.durable-tracing.resume-snapshot-1000,7213065625,424126196
+All.durable-tracing.resume-snapshot-1000/tracer,8286401562,594437710

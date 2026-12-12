@@ -1,0 +1,48 @@
+All
+  projection
+    inline
+      legacy
+        one-target:     read-model-latency-run=1 samples=500 legacy_p95_ns=372000 versioned_p95_ns=388000 p95_ratio=1.043010752688172 throughput_ratio=0.9717908855357416
+read-model-latency-run=2 samples=500 legacy_p95_ns=426000 versioned_p95_ns=440000 p95_ratio=1.0328638497652582 throughput_ratio=0.9708906920569406
+read-model-latency-run=3 samples=500 legacy_p95_ns=393000 versioned_p95_ns=402000 p95_ratio=1.0229007633587786 throughput_ratio=0.9791749167229612
+read-model-latency-run=4 samples=500 legacy_p95_ns=399000 versioned_p95_ns=413000 p95_ratio=1.0350877192982457 throughput_ratio=0.971382208055636
+read-model-latency-run=5 samples=500 legacy_p95_ns=400000 versioned_p95_ns=402000 p95_ratio=1.005 throughput_ratio=0.9838484825506448
+read-model-latency-median runs=5 samples_per_run=500 p95_ratio=1.0328638497652582 p95_budget=1.25 throughput_ratio=0.9717908855357416 throughput_budget=0.90
+OK
+          321  μs ±  36 μs, 38% more than baseline
+      versioned
+        one-target:     OK
+          237  μs ±  15 μs, 0.74x,       same as baseline
+      legacy
+        three-target:   OK
+          268  μs ±  25 μs,       same as baseline
+      versioned
+        three-target:   OK
+          273  μs ±  18 μs, 1.02x,       same as baseline
+      legacy
+        three-groups:   OK
+          344  μs ±  21 μs, 10% more than baseline
+      versioned
+        three-groups:   OK
+          332  μs ±  18 μs, 0.96x,       same as baseline
+      legacy
+        many-revisions: OK
+          240  μs ±  15 μs,       same as baseline
+      versioned
+        many-revisions: OK
+          248  μs ±  16 μs, 1.04x,       same as baseline
+      legacy
+        mixed-delivery: OK
+          258  μs ±  14 μs,       same as baseline
+      versioned
+        mixed-delivery: OK
+          261  μs ±  18 μs, 1.01x,       same as baseline
+    async
+      legacy
+        mixed-delivery: OK
+          103  μs ± 7.6 μs, 12% more than baseline
+      versioned
+        mixed-delivery: OK
+          102  μs ± 4.8 μs, 0.99x,       same as baseline
+
+All 12 tests passed (46.03s)

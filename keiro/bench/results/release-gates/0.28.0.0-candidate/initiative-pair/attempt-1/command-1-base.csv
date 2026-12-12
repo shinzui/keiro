@@ -1,0 +1,22 @@
+Name,Mean (ps),2*Stdev (ps)
+All.tracing.command.append-distinct-streams,16474000004,1050253178
+All.tracing.command.append-distinct-streams/tracer,15512146875,931797478
+All.tracing.command.append-one-stream,55670400000,3643449162
+All.tracing.command.append-one-stream/tracer,59282174995,3469371276
+All.tracing.command.append-batch,1541803906,149984256
+All.tracing.command.append-batch/tracer,1663759765,124486096
+All.command.legacy.accepted-1,150889550,13908604
+All.command.control.accepted-1,151109667,13410292
+All.command.domain-warmup.accepted-1,161456542,9438870
+All.command.domain.accepted-1,158722558,13375790
+All.command.legacy.accepted-large,1541846874,116247582
+All.command.domain.accepted-large,1538418749,133825174
+All.command.legacy.no-op,16947103,769590
+All.command.domain.rejected,16570947,827252
+All.command.domain.no-op,17144842,1350238
+All.command.domain.router-fanout.10,2183062500,142269824
+All.command.domain.router-fanout.100,21413687497,1758667448
+All.command.domain.router-fanout.1000,202497699993,15834044618
+All.command.domain.process-manager-fanout.10,2218323437,182351344
+All.command.domain.process-manager-fanout.100,20960575001,1918993522
+All.command.domain.process-manager-fanout.1000,208367000012,18297744288

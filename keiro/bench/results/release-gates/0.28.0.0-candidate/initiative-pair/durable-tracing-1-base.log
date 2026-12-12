@@ -1,0 +1,16 @@
+All
+  durable-tracing
+    timer-100:                   OK
+      16.4 ms ± 1.6 ms
+    timer-100/tracer:            OK
+      16.2 ms ± 875 μs
+    resume-snapshot-1:           OK
+      3.68 ms ± 144 μs
+    resume-snapshot-1/tracer:    OK
+      4.73 ms ± 453 μs
+    resume-snapshot-1000:        OK
+      7.20 ms ± 320 μs
+    resume-snapshot-1000/tracer: OK
+      8.46 ms ± 583 μs
+
+All 6 tests passed (20.11s)

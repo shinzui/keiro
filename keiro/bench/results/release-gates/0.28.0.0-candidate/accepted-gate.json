@@ -1,0 +1,6 @@
+{
+  "manifest": "keiro/bench/results/release-gates/20261212T163446Z-dd64a1f0-manifest.json",
+  "manifest_sha256": "39c0cdcf9854af3b9083008a96e8ccf928ff046c78cf8007d8e11c46cf4f49a8",
+  "commit": "a22e5ce699e48b590b49efc938447abd74482d94",
+  "initiativePair": "keiro/bench/results/release-gates/0.28.0.0-candidate/initiative-pair/README.md"
+}

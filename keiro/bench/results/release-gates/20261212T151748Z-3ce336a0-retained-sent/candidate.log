@@ -1,0 +1,8 @@
+All
+  retained-sent
+    hot-key:   OK
+      63.4 ms ± 7.9 ms,       same as baseline
+    multi-key: OK
+      58.2 ms ± 4.7 ms,       same as baseline
+
+All 2 tests passed (17.81s)

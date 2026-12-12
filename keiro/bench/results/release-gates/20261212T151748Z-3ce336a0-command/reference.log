@@ -1,0 +1,44 @@
+All
+  command
+    legacy
+      accepted-1:     OK
+        150  μs ±  31 μs
+    control
+      accepted-1:     OK
+        157  μs ± 6.4 μs
+    domain-warmup
+      accepted-1:     OK
+        153  μs ± 8.6 μs
+    domain
+      accepted-1:     OK
+        157  μs ±  13 μs, 1.00x
+    legacy
+      accepted-large: OK
+        1.58 ms ± 138 μs
+    domain
+      accepted-large: OK
+        1.65 ms ± 107 μs, 1.04x
+    legacy
+      no-op:          OK
+        18.2 μs ± 1.7 μs
+    domain
+      rejected:       OK
+        18.0 μs ± 1.1 μs, 0.99x
+      no-op:          OK
+        18.0 μs ± 1.2 μs, 0.99x
+      router-fanout
+        10:           OK
+          2.20 ms ± 108 μs
+        100:          OK
+          23.5 ms ± 942 μs
+        1000:         OK
+          224  ms ±  19 ms
+      process-manager-fanout
+        10:           OK
+          2.17 ms ± 115 μs
+        100:          OK
+          21.0 ms ± 1.1 ms
+        1000:         OK
+          214  ms ±  16 ms
+
+All 15 tests passed (46.25s)

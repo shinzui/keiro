@@ -1,0 +1,10 @@
+All
+  outbox
+    hot-key:           OK
+      370  ms ±  33 ms
+    hot-key-nolatency: OK
+      186  ms ±  14 ms
+    multi-key:         OK
+      354  ms ±  34 ms
+
+All 3 tests passed (7.19s)

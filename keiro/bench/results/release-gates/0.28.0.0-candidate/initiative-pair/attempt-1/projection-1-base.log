@@ -1,0 +1,48 @@
+All
+  projection
+    inline
+      legacy
+        one-target:     read-model-latency-run=1 samples=500 legacy_p95_ns=384000 versioned_p95_ns=401000 p95_ratio=1.0442708333333333 throughput_ratio=0.972340580501839
+read-model-latency-run=2 samples=500 legacy_p95_ns=426000 versioned_p95_ns=440000 p95_ratio=1.0328638497652582 throughput_ratio=0.9742198417756676
+read-model-latency-run=3 samples=500 legacy_p95_ns=408000 versioned_p95_ns=415000 p95_ratio=1.017156862745098 throughput_ratio=0.9777500869363626
+read-model-latency-run=4 samples=500 legacy_p95_ns=404000 versioned_p95_ns=415000 p95_ratio=1.0272277227722773 throughput_ratio=1.0825529487768963
+read-model-latency-run=5 samples=500 legacy_p95_ns=389000 versioned_p95_ns=400000 p95_ratio=1.0282776349614395 throughput_ratio=0.9664540598479361
+read-model-latency-median runs=5 samples_per_run=500 p95_ratio=1.0282776349614395 p95_budget=1.25 throughput_ratio=0.9742198417756676 throughput_budget=0.90
+OK
+          237  μs ± 3.3 μs
+      versioned
+        one-target:     OK
+          245  μs ±  12 μs, 1.03x
+      legacy
+        three-target:   OK
+          273  μs ±  45 μs
+      versioned
+        three-target:   OK
+          289  μs ±  18 μs, 1.06x
+      legacy
+        three-groups:   OK
+          321  μs ±  14 μs
+      versioned
+        three-groups:   OK
+          340  μs ±  16 μs, 1.06x
+      legacy
+        many-revisions: OK
+          257  μs ±  19 μs
+      versioned
+        many-revisions: OK
+          245  μs ±  13 μs, 0.95x
+      legacy
+        mixed-delivery: OK
+          259  μs ±  21 μs
+      versioned
+        mixed-delivery: OK
+          272  μs ±  25 μs, 1.05x
+    async
+      legacy
+        mixed-delivery: OK
+          94.2 μs ± 7.0 μs
+      versioned
+        mixed-delivery: OK
+          100  μs ± 6.8 μs, 1.06x
+
+All 12 tests passed (41.46s)

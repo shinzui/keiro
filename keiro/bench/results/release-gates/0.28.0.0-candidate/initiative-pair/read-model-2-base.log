@@ -1,0 +1,30 @@
+All
+  read-model-lifecycle
+    serving-binding
+      legacy-three:                       OK
+        62.4 μs ± 2.9 μs
+      versioned-three:                    OK
+        66.5 μs ± 3.3 μs
+    promotion
+      three-target-end-to-end:            OK
+        13.8 ms ± 4.0 ms
+    repair
+      10:                                 OK
+        405  μs ±  33 μs
+      100:                                OK
+        2.28 ms ± 124 μs
+      1000:                               OK
+        27.9 ms ± 2.0 ms
+  read-model-reads
+    status
+      list-1000-synthetic-groups:         OK
+        7.70 ms ± 495 μs
+      lookup-among-1000-synthetic-groups: OK
+        62.2 μs ± 2.8 μs
+    guarded
+      all-rows-100:                       OK
+        168  μs ±  15 μs
+      keyed-10000:                        OK
+        78.0 μs ± 108 μs
+
+All 10 tests passed (38.66s)

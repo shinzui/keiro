@@ -1,0 +1,1262 @@
+{
+  "All.command.control.accepted-1": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8596878786819668,
+      0.8060748140547631
+    ],
+    "ratios": [
+      0.9889344946604213,
+      0.9725065315281134
+    ],
+    "status": "passed"
+  },
+  "All.command.domain-warmup.accepted-1": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8793605815385922,
+      0.8154549794504153
+    ],
+    "ratios": [
+      1.0162126379526863,
+      0.9631918407562648
+    ],
+    "status": "passed"
+  },
+  "All.command.domain.accepted-1": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8453152284422913,
+      0.8670428317548332
+    ],
+    "ratios": [
+      0.9891965688590999,
+      0.9751668976151542
+    ],
+    "status": "passed"
+  },
+  "All.command.domain.accepted-large": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.9089995137488732,
+      0.7699567732502031
+    ],
+    "ratios": [
+      1.0167945878575921,
+      0.8999334749058149
+    ],
+    "status": "passed"
+  },
+  "All.command.domain.no-op": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8809157803216411,
+      0.7841631662714846
+    ],
+    "ratios": [
+      1.010901345793737,
+      0.9143913336416108
+    ],
+    "status": "passed"
+  },
+  "All.command.domain.process-manager-fanout.10": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8990161982956436,
+      0.9002728578395695
+    ],
+    "ratios": [
+      1.0118494593059641,
+      1.0350428959521927
+    ],
+    "status": "passed"
+  },
+  "All.command.domain.process-manager-fanout.100": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8676461170266551,
+      0.8308786476818635
+    ],
+    "ratios": [
+      1.0104182073606145,
+      0.9844639363906892
+    ],
+    "status": "passed"
+  },
+  "All.command.domain.process-manager-fanout.1000": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8670688861021784,
+      0.8091735972489876
+    ],
+    "ratios": [
+      0.9970629029783384,
+      0.9795001199462195
+    ],
+    "status": "passed"
+  },
+  "All.command.domain.rejected": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8546879947388977,
+      0.7960922915895072
+    ],
+    "ratios": [
+      1.0048192561947926,
+      0.9013715906110262
+    ],
+    "status": "passed"
+  },
+  "All.command.domain.router-fanout.10": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8792934790285593,
+      0.737742537730259
+    ],
+    "ratios": [
+      1.0018007820412804,
+      0.9745826026090699
+    ],
+    "status": "passed"
+  },
+  "All.command.domain.router-fanout.100": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8849486278900422,
+      0.9397775769013008
+    ],
+    "ratios": [
+      1.0761398056475768,
+      1.0349402126058163
+    ],
+    "status": "passed"
+  },
+  "All.command.domain.router-fanout.1000": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.9536941505668427,
+      0.8441973224815256
+    ],
+    "ratios": [
+      1.0219201943023368,
+      0.9941197279570413
+    ],
+    "status": "passed"
+  },
+  "All.command.legacy.accepted-1": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.7851430217345211,
+      0.7762922122210042
+    ],
+    "ratios": [
+      1.0298952311835257,
+      0.9275980654605888
+    ],
+    "status": "passed"
+  },
+  "All.command.legacy.accepted-large": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8484435589007421,
+      0.8176769461208111
+    ],
+    "ratios": [
+      1.0033041309848034,
+      0.9188504402913372
+    ],
+    "status": "passed"
+  },
+  "All.command.legacy.no-op": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8317613466952111,
+      0.7685015981518689
+    ],
+    "ratios": [
+      0.9733809138890314,
+      0.8955236107314328
+    ],
+    "status": "passed"
+  },
+  "All.durable-tracing.resume-snapshot-1": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8682109937273236,
+      0.8698085046284042
+    ],
+    "ratios": [
+      0.9783890899204093,
+      1.0357422876062927
+    ],
+    "status": "passed"
+  },
+  "All.durable-tracing.resume-snapshot-1/tracer": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.9114686137545588,
+      0.8560383496776945
+    ],
+    "ratios": [
+      1.0389415073497554,
+      0.9933445554222097
+    ],
+    "status": "passed"
+  },
+  "All.durable-tracing.resume-snapshot-1000": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.9027140019755587,
+      0.9023058449631377
+    ],
+    "ratios": [
+      1.0017546693473054,
+      1.02899232348715
+    ],
+    "status": "passed"
+  },
+  "All.durable-tracing.resume-snapshot-1000/tracer": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8503438531876304,
+      0.8627228868368064
+    ],
+    "ratios": [
+      0.9791339645941217,
+      0.9862038472789565
+    ],
+    "status": "passed"
+  },
+  "All.durable-tracing.timer-100": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8211060291509973,
+      0.5418405544264495
+    ],
+    "ratios": [
+      0.990534497031839,
+      1.0865585772477535
+    ],
+    "status": "passed"
+  },
+  "All.durable-tracing.timer-100/tracer": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8943268067921654,
+      0.8504791430159695
+    ],
+    "ratios": [
+      0.9968617504288305,
+      0.9766944736661967
+    ],
+    "status": "passed"
+  },
+  "All.inbox.batch-100": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8410915500020222,
+      0.8565055697472395
+    ],
+    "ratios": [
+      1.011365573006773,
+      0.9856827170530008
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-batch-100.all-duplicate.metrics-off": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8611334006574562,
+      0.9004692674338731
+    ],
+    "ratios": [
+      0.9920525222063172,
+      0.9873959110832313
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-batch-100.all-duplicate.metrics-on": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.824110933007858,
+      0.8667626519059608
+    ],
+    "ratios": [
+      0.9735531523037919,
+      1.005608484680466
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-batch-100.fresh.metrics-off": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.860842152343669,
+      0.6925329271959195
+    ],
+    "ratios": [
+      1.0190032197271903,
+      0.8658468138054046
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-batch-100.fresh.metrics-on": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8822878898046932,
+      0.9035701365693638
+    ],
+    "ratios": [
+      1.0220784985548843,
+      1.0104651616412368
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-batch-100.repeated-key.metrics-off": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8718782240666125,
+      0.8654677902060585
+    ],
+    "ratios": [
+      0.9734957524712611,
+      1.0212018108660825
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-batch-100.repeated-key.metrics-on": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8530041821343698,
+      0.8797513021001647
+    ],
+    "ratios": [
+      1.0020880267221568,
+      1.0039165517631485
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-batch-1000.all-duplicate.metrics-off": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8426678787882996,
+      0.8512786805822383
+    ],
+    "ratios": [
+      0.9884380697314278,
+      1.0052695504171643
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-batch-1000.all-duplicate.metrics-on": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8180871040895722,
+      0.8522875313113156
+    ],
+    "ratios": [
+      0.9948652275532099,
+      0.9983573235355717
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-batch-1000.fresh.metrics-off": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8292123096325774,
+      0.8182012736085105
+    ],
+    "ratios": [
+      0.977528914867431,
+      0.9780793090795276
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-batch-1000.fresh.metrics-on": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8500393248200789,
+      0.8785581585513697
+    ],
+    "ratios": [
+      1.0061543720874069,
+      1.0315376376641971
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-batch-1000.repeated-key.metrics-off": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8233524687163729,
+      0.8703137721127839
+    ],
+    "ratios": [
+      0.960552088434178,
+      0.9732809004575925
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-batch-1000.repeated-key.metrics-on": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.83776496910567,
+      0.883929213603634
+    ],
+    "ratios": [
+      0.9971763843600668,
+      1.0055058424890686
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-direct-single.all-duplicate.metrics-off": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.7821135940016493,
+      0.8563790406608732
+    ],
+    "ratios": [
+      0.9164185292002505,
+      1.0129639855293913
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-direct-single.all-duplicate.metrics-on": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8172151762981585,
+      0.8454151131633543
+    ],
+    "ratios": [
+      0.9506132902961208,
+      1.0152918623588176
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-direct-single.fresh.metrics-off": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8386585387911636,
+      0.9095966567551609
+    ],
+    "ratios": [
+      0.9659717396149311,
+      1.008485081281334
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-direct-single.fresh.metrics-on": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.9174734569723727,
+      0.8736302205278131
+    ],
+    "ratios": [
+      1.0299349328026781,
+      0.9891949940564813
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-direct-single.repeated-key.metrics-off": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.7897773497516004,
+      0.8722965175687932
+    ],
+    "ratios": [
+      0.9331980721168376,
+      1.044689098022362
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-direct-single.repeated-key.metrics-on": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8434810879797794,
+      0.8941574614851471
+    ],
+    "ratios": [
+      0.9462512606144131,
+      1.0192355673380677
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-history-duplicate.events-10": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.810285818441409,
+      0.8253932979937398
+    ],
+    "ratios": [
+      0.926888944923233,
+      0.9831328170641859
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-history-duplicate.events-1000": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8019970649756468,
+      0.9130210919599973
+    ],
+    "ratios": [
+      0.9203150692241201,
+      1.0419475457208538
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-history-duplicate.events-100000": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.7430101585324977,
+      0.8406802352070181
+    ],
+    "ratios": [
+      0.8706963315348268,
+      0.9979467683558084
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-single.all-duplicate.metrics-off": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.7593884218383965,
+      0.8761399597931009
+    ],
+    "ratios": [
+      0.8665983978822978,
+      1.030100826774293
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-single.all-duplicate.metrics-on": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.7573427249642128,
+      0.8421462534240692
+    ],
+    "ratios": [
+      0.8837416100231901,
+      0.9829436640860221
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-single.fresh.metrics-off": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8115109605003995,
+      0.9102843403934658
+    ],
+    "ratios": [
+      0.9359720122024832,
+      1.0381123674145727
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-single.fresh.metrics-on": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8467114646380133,
+      0.9133816954525041
+    ],
+    "ratios": [
+      0.9583013770046135,
+      1.057479945226066
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-single.repeated-key.metrics-off": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.814231119784724,
+      0.9035904515146562
+    ],
+    "ratios": [
+      0.8743068808082928,
+      1.0422513399385969
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.delegated-single.repeated-key.metrics-on": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.7957589514827741,
+      0.8774188130840268
+    ],
+    "ratios": [
+      0.8703600181126212,
+      0.9814891256572974
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.table-downstream-batch-100.all-duplicate.metrics-off": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8799723851709632,
+      0.8635783093027364
+    ],
+    "ratios": [
+      0.9962869092852898,
+      0.9758475760492691
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.table-downstream-batch-100.all-duplicate.metrics-on": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8409277134477743,
+      0.7462804609586782
+    ],
+    "ratios": [
+      0.9991225230670597,
+      0.9214784583840692
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.table-downstream-batch-100.fresh.metrics-off": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.9001762904405636,
+      0.8626604133966067
+    ],
+    "ratios": [
+      0.9994223103021975,
+      0.9727925513252466
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.table-downstream-batch-100.fresh.metrics-on": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8580264980345957,
+      0.8777240107374543
+    ],
+    "ratios": [
+      1.0137034969813947,
+      0.9751762414022113
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.table-downstream-batch-100.repeated-key.metrics-off": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8801541260803503,
+      0.7703119562768473
+    ],
+    "ratios": [
+      0.9778860555749288,
+      0.8982484597718319
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.table-downstream-batch-100.repeated-key.metrics-on": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8333756872239341,
+      0.835558525287225
+    ],
+    "ratios": [
+      1.0406412701748968,
+      0.9930533358884127
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.table-downstream-batch-1000.all-duplicate.metrics-off": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8742815930316827,
+      0.8851013150585847
+    ],
+    "ratios": [
+      0.9957739796075918,
+      0.9941673704776919
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.table-downstream-batch-1000.all-duplicate.metrics-on": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.856547696306223,
+      0.8717823141122669
+    ],
+    "ratios": [
+      0.9952104720674997,
+      0.9920009590371529
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.table-downstream-batch-1000.fresh.metrics-off": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8782338967628566,
+      0.883046653532633
+    ],
+    "ratios": [
+      0.9846327674281391,
+      1.0112987571604806
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.table-downstream-batch-1000.fresh.metrics-on": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8885660539509611,
+      0.8767203738623734
+    ],
+    "ratios": [
+      0.9969657147794952,
+      0.9742822304669077
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.table-downstream-batch-1000.repeated-key.metrics-off": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8858457902647155,
+      0.89633552010211
+    ],
+    "ratios": [
+      0.9938692481215624,
+      1.0060477930411955
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.table-downstream-batch-1000.repeated-key.metrics-on": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8667893850533681,
+      0.8393258378566504
+    ],
+    "ratios": [
+      1.0132742465042937,
+      0.9901738533411508
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.table-downstream-single.all-duplicate.metrics-off": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8518315201372092,
+      0.8087600343089797
+    ],
+    "ratios": [
+      1.008703648662806,
+      0.9707044837536213
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.table-downstream-single.all-duplicate.metrics-on": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.7821416325957493,
+      0.8668058316400358
+    ],
+    "ratios": [
+      0.9254184096884005,
+      0.996528893372135
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.table-downstream-single.fresh.metrics-off": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.881106190656875,
+      0.8924651444125742
+    ],
+    "ratios": [
+      0.9971045590613027,
+      1.0056896346596453
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.table-downstream-single.fresh.metrics-on": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8468312203487671,
+      0.8822899576029106
+    ],
+    "ratios": [
+      0.9690944244061104,
+      1.0285313609487625
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.table-downstream-single.repeated-key.metrics-off": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8648495796999104,
+      0.8374124801604469
+    ],
+    "ratios": [
+      1.0031873767283326,
+      0.9906502893107494
+    ],
+    "status": "passed"
+  },
+  "All.inbox.downstream.table-downstream-single.repeated-key.metrics-on": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8369027805075824,
+      0.8714739680403182
+    ],
+    "ratios": [
+      0.9916126704326044,
+      1.0141474707448699
+    ],
+    "status": "passed"
+  },
+  "All.inbox.single-full": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8582308031487881,
+      0.9292168050684082
+    ],
+    "ratios": [
+      1.0127733950164,
+      0.992517772118157
+    ],
+    "status": "passed"
+  },
+  "All.inbox.single-nometrics": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.853803302688655,
+      0.8792885292569788
+    ],
+    "ratios": [
+      0.9785141565204449,
+      1.0407696960806172
+    ],
+    "status": "passed"
+  },
+  "All.inbox.single-slim": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.9195305244564056,
+      0.888352440260707
+    ],
+    "ratios": [
+      0.9844044997811661,
+      1.0234682881223442
+    ],
+    "status": "passed"
+  },
+  "All.outbox.hot-key": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8687174901812179,
+      0.8511232395139982
+    ],
+    "ratios": [
+      0.9930374836233515,
+      0.9967217720756891
+    ],
+    "status": "passed"
+  },
+  "All.outbox.hot-key-nolatency": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.812865837727567,
+      0.8472939073285971
+    ],
+    "ratios": [
+      0.9628647527750157,
+      0.9589261907067675
+    ],
+    "status": "passed"
+  },
+  "All.outbox.multi-key": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.845349766415934,
+      0.8829912063515856
+    ],
+    "ratios": [
+      1.0125323673464701,
+      1.032754998223286
+    ],
+    "status": "passed"
+  },
+  "All.projection.async.legacy.mixed-delivery": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8401703045424324,
+      0.8462129759737987
+    ],
+    "ratios": [
+      0.9913046045490186,
+      0.9993830363480726
+    ],
+    "status": "passed"
+  },
+  "All.projection.async.versioned.mixed-delivery": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8520371954381347,
+      0.9216639510992085
+    ],
+    "ratios": [
+      0.9832749464833774,
+      1.023594181760029
+    ],
+    "status": "passed"
+  },
+  "All.projection.inline.legacy.many-revisions": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.863292202597379,
+      0.9352396062014409
+    ],
+    "ratios": [
+      1.0122213646372855,
+      1.0242345131246346
+    ],
+    "status": "passed"
+  },
+  "All.projection.inline.legacy.mixed-delivery": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8806783290994615,
+      0.8565772869974959
+    ],
+    "ratios": [
+      1.0084832464366122,
+      0.9921015087460334
+    ],
+    "status": "passed"
+  },
+  "All.projection.inline.legacy.one-target": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.9015685149049202,
+      0.9492432608291069
+    ],
+    "ratios": [
+      0.9783616489610971,
+      1.0288696521517504
+    ],
+    "status": "passed"
+  },
+  "All.projection.inline.legacy.three-groups": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8353977280693585,
+      0.9741232160798261
+    ],
+    "ratios": [
+      0.9883268290777574,
+      1.1073626607032074
+    ],
+    "status": "inconclusive"
+  },
+  "All.projection.inline.legacy.three-target": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8815421797166004,
+      0.8411390995211803
+    ],
+    "ratios": [
+      0.990387819134633,
+      0.9883349457025805
+    ],
+    "status": "passed"
+  },
+  "All.projection.inline.versioned.many-revisions": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8776495129368481,
+      0.5005720721409056
+    ],
+    "ratios": [
+      0.9591616489971797,
+      1.0155346244355548
+    ],
+    "status": "passed"
+  },
+  "All.projection.inline.versioned.mixed-delivery": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.9177097314454759,
+      0.8623305894942789
+    ],
+    "ratios": [
+      1.0369218082420402,
+      1.0100395226515348
+    ],
+    "status": "passed"
+  },
+  "All.projection.inline.versioned.one-target": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8536364247335815,
+      0.8517677275244828
+    ],
+    "ratios": [
+      0.9994215144345396,
+      0.9702162564466446
+    ],
+    "status": "passed"
+  },
+  "All.projection.inline.versioned.three-groups": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8696462773876561,
+      0.8822452229224412
+    ],
+    "ratios": [
+      0.9857129336360512,
+      0.9935735971224466
+    ],
+    "status": "passed"
+  },
+  "All.projection.inline.versioned.three-target": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8844156005390412,
+      0.8993344942308714
+    ],
+    "ratios": [
+      1.0185138456525287,
+      1.0054997285333995
+    ],
+    "status": "passed"
+  },
+  "All.read-model-lifecycle.promotion.three-target-end-to-end": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.400762674252728,
+      0.5128901254788225
+    ],
+    "ratios": [
+      0.9846171808763405,
+      0.9885407301673376
+    ],
+    "status": "passed"
+  },
+  "All.read-model-lifecycle.repair.10": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8222753983298684,
+      0.8964670357897336
+    ],
+    "ratios": [
+      0.9480754171821938,
+      1.0177796571438873
+    ],
+    "status": "passed"
+  },
+  "All.read-model-lifecycle.repair.100": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8343325956398865,
+      0.8962340320905456
+    ],
+    "ratios": [
+      0.9880734420194274,
+      1.0010244336185843
+    ],
+    "status": "passed"
+  },
+  "All.read-model-lifecycle.repair.1000": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8540430084152055,
+      0.8653337117069562
+    ],
+    "ratios": [
+      0.986863573059961,
+      1.0260443488321316
+    ],
+    "status": "passed"
+  },
+  "All.read-model-lifecycle.serving-binding.legacy-three": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8480932658699663,
+      0.8839091545767124
+    ],
+    "ratios": [
+      1.0085321847377566,
+      0.9913684502756207
+    ],
+    "status": "passed"
+  },
+  "All.read-model-lifecycle.serving-binding.versioned-three": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8541125368978023,
+      0.8837914129313623
+    ],
+    "ratios": [
+      0.9963559084567651,
+      1.0087310767304751
+    ],
+    "status": "passed"
+  },
+  "All.read-model-reads.guarded.all-rows-100": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.852583185706742,
+      0.8537732558192656
+    ],
+    "ratios": [
+      1.005479720059547,
+      1.0258914958056355
+    ],
+    "status": "passed"
+  },
+  "All.read-model-reads.guarded.keyed-10000": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.90287649038839,
+      0.32812910359135883
+    ],
+    "ratios": [
+      1.015216734309274,
+      0.8326131664308936
+    ],
+    "status": "passed"
+  },
+  "All.read-model-reads.status.list-1000-synthetic-groups": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8664139951173122,
+      0.8845407768091058
+    ],
+    "ratios": [
+      1.0003361734833793,
+      1.001056603535901
+    ],
+    "status": "passed"
+  },
+  "All.read-model-reads.status.lookup-among-1000-synthetic-groups": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8681453259086876,
+      0.9072865394081506
+    ],
+    "ratios": [
+      0.9977108336623456,
+      1.004731785350826
+    ],
+    "status": "passed"
+  },
+  "All.tracing.command.append-batch": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8608291351381926,
+      0.7679174806086115
+    ],
+    "ratios": [
+      1.003651616113935,
+      0.9076690826049834
+    ],
+    "status": "passed"
+  },
+  "All.tracing.command.append-batch/tracer": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8217697666105851,
+      0.7906367705683207
+    ],
+    "ratios": [
+      0.9755781956812003,
+      0.9403059248111597
+    ],
+    "status": "passed"
+  },
+  "All.tracing.command.append-distinct-streams": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.9484866081140052,
+      0.8311170873291216
+    ],
+    "ratios": [
+      1.0582350873158606,
+      1.0064980923001852
+    ],
+    "status": "passed"
+  },
+  "All.tracing.command.append-distinct-streams/tracer": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.9382768371664937,
+      0.8966074606351254
+    ],
+    "ratios": [
+      1.0659657562961184,
+      1.0157540835745182
+    ],
+    "status": "passed"
+  },
+  "All.tracing.command.append-one-stream": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8436867844767144,
+      0.9295310067073111
+    ],
+    "ratios": [
+      0.9786711629136053,
+      1.0105562038009555
+    ],
+    "status": "passed"
+  },
+  "All.tracing.command.append-one-stream/tracer": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.8535596119460513,
+      0.9151198817781178
+    ],
+    "ratios": [
+      0.9943926984285455,
+      1.013860285123475
+    ],
+    "status": "passed"
+  },
+  "All.workflow.fresh.steps-16": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.49698952768620025,
+      0.5617767589904159
+    ],
+    "ratios": [
+      1.0297617597064777,
+      0.9862871904892152
+    ],
+    "status": "passed"
+  },
+  "All.workflow.patch.steps-4": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.4061241167793087,
+      0.4403841963767708
+    ],
+    "ratios": [
+      1.0002986451913891,
+      1.0383143887622208
+    ],
+    "status": "passed"
+  },
+  "All.workflow.replay.steps-16": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.859829362170127,
+      0.8447274572778257
+    ],
+    "ratios": [
+      1.0113411155338887,
+      1.0036053306970192
+    ],
+    "status": "passed"
+  },
+  "All.workflow.suspend.await-1": {
+    "above_1.05_in_both": false,
+    "lower_bounds": [
+      0.3096258567652117,
+      0.3321517612940853
+    ],
+    "ratios": [
+      1.0266267380430896,
+      1.0018946130460287
+    ],
+    "status": "passed"
+  }
+}

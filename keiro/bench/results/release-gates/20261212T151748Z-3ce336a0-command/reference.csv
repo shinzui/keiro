@@ -1,0 +1,16 @@
+Name,Mean (ps),2*Stdev (ps)
+All.command.legacy.accepted-1,150426123,31044876
+All.command.control.accepted-1,156929565,6442342
+All.command.domain-warmup.accepted-1,152914892,8596196
+All.command.domain.accepted-1,157326416,13355264
+All.command.legacy.accepted-large,1584339843,137675404
+All.command.domain.accepted-large,1649646874,107029044
+All.command.legacy.no-op,18155798,1740322
+All.command.domain.rejected,18019641,1099908
+All.command.domain.no-op,18025091,1172706
+All.command.domain.router-fanout.10,2201165624,108190750
+All.command.domain.router-fanout.100,23453006247,941859774
+All.command.domain.router-fanout.1000,223570900018,18868836134
+All.command.domain.process-manager-fanout.10,2171449999,114783658
+All.command.domain.process-manager-fanout.100,21027306251,1116999808
+All.command.domain.process-manager-fanout.1000,214476950002,15893300406

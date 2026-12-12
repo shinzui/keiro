@@ -1,0 +1,6 @@
+All
+  inbox
+    single-nometrics: OK
+      128  ms ± 7.0 ms
+
+All 1 tests passed (4.78s)

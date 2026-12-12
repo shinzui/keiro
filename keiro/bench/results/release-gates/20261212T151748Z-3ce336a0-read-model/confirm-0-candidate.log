@@ -1,0 +1,11 @@
+All
+  read-model-lifecycle
+    serving-binding
+      versioned-three: OK
+        70.2 μs ± 4.2 μs
+  read-model-reads
+    guarded
+      keyed-10000:     OK
+        80.3 μs ± 121 μs
+
+All 2 tests passed (10.88s)

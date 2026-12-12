@@ -1,0 +1,9 @@
+{"identity": "65b187509b562d35db90a3ed0172c2072f2a8e8a73972e8c53446970c9bd4cd1", "command": ["scripts/bench-regression.sh", "read-model"]}
+##### guard read-model 2026-12-12T16:34:46Z
++ cabal build keiro:bench:keiro-bench
++ /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.28.0.0/b/keiro-bench/build/keiro-bench/keiro-bench -p read-model -j1 --time-mode wall --hide-progress --stdev 5 --timeout 10s --csv /Users/shinzui/Keikaku/bokuno/keiro/keiro/bench/results/release-gates/20261212T163446Z-dd64a1f0-read-model/candidate.csv --baseline /Users/shinzui/Keikaku/bokuno/keiro/keiro/bench/baseline-read-model.csv +RTS -N2 -RTS
+PERFORMANCE(read-model)=PASSED cases=10 evidence=/Users/shinzui/Keikaku/bokuno/keiro/keiro/bench/results/release-gates/20261212T163446Z-dd64a1f0-read-model
+##### guard summary 2026-12-12T16:35:19Z
+GUARD(read-model)=0
+BENCH_REGRESSION=PASSED
+STAGE_EXIT=0

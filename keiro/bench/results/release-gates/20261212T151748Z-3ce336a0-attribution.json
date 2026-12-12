@@ -1,0 +1,19 @@
+{
+  "manifest": "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-manifest.json",
+  "manifest_sha256": "eb29cc9f6ddc95034b9028dba1e3b2727a38077ce7cae55efe8519e17031d374",
+  "stages": {
+    "read-model": {
+      "classification": "environmental",
+      "statement": "The one inconclusive case, read-model-reads.guarded.keyed-10000, moved with the machine rather than the code: the unchanged reference binary itself drifted from 64.55 to 79.39 microseconds within this run, and in both opposite-order confirmations the candidate matched or beat the reference (80.32 against 79.39, then 64.76 against 72.25, ratios 1.012 and 0.896), as in the six earlier gates where this case passed at 0.737 to 1.052.",
+      "evidence": [
+        "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/result.json",
+        "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/reference.csv",
+        "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/candidate.csv",
+        "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/confirm-0-candidate.csv",
+        "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/confirm-0-reference.csv",
+        "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/confirm-1-reference.csv",
+        "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/confirm-1-candidate.csv"
+      ]
+    }
+  }
+}

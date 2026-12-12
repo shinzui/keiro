@@ -1,0 +1,58 @@
+All
+  tracing
+    command
+      append-distinct-streams:        OK
+        16.5 ms ± 1.1 ms
+      append-distinct-streams/tracer: OK
+        15.5 ms ± 932 μs
+      append-one-stream:              OK
+        55.7 ms ± 3.6 ms
+      append-one-stream/tracer:       OK
+        59.3 ms ± 3.5 ms
+      append-batch:                   OK
+        1.54 ms ± 150 μs
+      append-batch/tracer:            OK
+        1.66 ms ± 124 μs
+  command
+    legacy
+      accepted-1:                     OK
+        151  μs ±  14 μs
+    control
+      accepted-1:                     OK
+        151  μs ±  13 μs
+    domain-warmup
+      accepted-1:                     OK
+        161  μs ± 9.4 μs
+    domain
+      accepted-1:                     OK
+        159  μs ±  13 μs, 1.05x
+    legacy
+      accepted-large:                 OK
+        1.54 ms ± 116 μs
+    domain
+      accepted-large:                 OK
+        1.54 ms ± 134 μs, 1.00x
+    legacy
+      no-op:                          OK
+        16.9 μs ± 770 ns
+    domain
+      rejected:                       OK
+        16.6 μs ± 827 ns, 0.98x
+      no-op:                          OK
+        17.1 μs ± 1.4 μs, 1.01x
+      router-fanout
+        10:                           OK
+          2.18 ms ± 142 μs
+        100:                          OK
+          21.4 ms ± 1.8 ms
+        1000:                         OK
+          202  ms ±  16 ms
+      process-manager-fanout
+        10:                           OK
+          2.22 ms ± 182 μs
+        100:                          OK
+          21.0 ms ± 1.9 ms
+        1000:                         OK
+          208  ms ±  18 ms
+
+All 21 tests passed (51.43s)

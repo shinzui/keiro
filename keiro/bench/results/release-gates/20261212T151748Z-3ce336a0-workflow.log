@@ -1,0 +1,10 @@
+{"identity": "ca56487459433afcf230c274c25cd09354ba903bfe93eb70bef045c237596e51", "command": ["scripts/bench-regression.sh", "workflow"]}
+##### guard workflow 2026-12-12T16:30:52Z
++ cabal build keiro:bench:keiro-bench
++ /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/benchmark-reference/304d83e75e212abec199ff41ee7ce4052e0bf44c1f005da8d8c7cd11143f1027/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.26.0.0/b/keiro-bench/build/keiro-bench/keiro-bench -p workflow -j1 --time-mode wall --hide-progress --stdev 5 --timeout 10s --csv /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/benchmark-reference/304d83e75e212abec199ff41ee7ce4052e0bf44c1f005da8d8c7cd11143f1027/samples-a67bd0d286fe813aff934d7f36ea9a24d42c5ff6836699fba23a3a4bb21f7a07/reference.csv +RTS -N2 -RTS
++ /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.28.0.0/b/keiro-bench/build/keiro-bench/keiro-bench -p workflow -j1 --time-mode wall --hide-progress --stdev 5 --timeout 10s --csv /Users/shinzui/Keikaku/bokuno/keiro/keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-workflow/candidate.csv --baseline /Users/shinzui/Keikaku/bokuno/keiro/keiro/bench/baseline-workflow.csv +RTS -N2 -RTS
+PERFORMANCE(workflow)=PASSED cases=4 evidence=/Users/shinzui/Keikaku/bokuno/keiro/keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-workflow
+##### guard summary 2026-12-12T16:31:47Z
+GUARD(workflow)=0
+BENCH_REGRESSION=PASSED
+STAGE_EXIT=0

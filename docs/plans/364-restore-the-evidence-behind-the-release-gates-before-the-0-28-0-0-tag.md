@@ -28,6 +28,11 @@ provenance:
       at: 2026-12-10T03:15:36Z
       mode: "update"
       note: "Added dependency on new child plan 365 (EP-9)"
+    - model: "claude-opus-5-5"
+      harness: "claude-code"
+      at: 2026-12-12T21:51:16Z
+      mode: "implement"
+      note: "M8: gate at the 0.28.0.0 candidate, paired comparison, coverage table; plan complete"
 ---
 
 # Restore the evidence behind the release gates before the 0.28.0.0 tag
@@ -93,11 +98,14 @@ nothing.
   registration `1e7fcfba`. The guard prints 0 at the recording revision and 1 with the
   `pg_sleep(0.002)` slowdown. Against `keiro-0.27.0.0`, 0.28 runs at 0.779 (hot-key) and
   0.992 (multi-key). Each invocation runs VACUUM (Decision Log).
-- [ ] M8. After plans 357, 358, 361, 362 and 363 are Complete: `changelog-exports` is wired
+- [x] M8. After plans 357, 358, 361, 362 and 363 are Complete: `changelog-exports` is wired
   into `release-static`, and one `just verify` and one `just release-gate` pass at the
   commit to be tagged with the manifest committed.
-- [ ] M8. The paired comparison of `7d410f36` with the candidate reports no case over 1.10
+- [x] M8. The paired comparison of `7d410f36` with the candidate reports no case over 1.10
   in both pairs, and the path-coverage table is filled in and committed.
+  Done 2026-12-12: manifest `20261212T163446Z-dd64a1f0` is accepted at `a22e5ce6`. The
+  pair has 0 regressions; one case is inconclusive and was accepted by the owner (see
+  Outcomes).
 
 
 ## Surprises & Discoveries
@@ -443,6 +451,40 @@ Found in the second review round on 2026-12-09, by reading the tree at `7d410f36
 
 
 ## Outcomes & Retrospective
+
+M8 (2026-12-12): complete.
+
+- Candidate `a22e5ce6`, after release-skill steps 1 to 3 (`c443a7b9`) and an empty
+  `release-prepare`. `changelog-exports` is in `release-static`, and the new
+  `doc-keiro-examples` recipe runs in `_verify` after `haskell-verify`.
+- `just verify` passed. The first `just release-gate --fresh`
+  (`20261212T151748Z-3ce336a0`) passed correctness and seven guards. Its read-model guard
+  was inconclusive on one case: the unchanged reference drifted from 64.55 to 79.39 µs
+  within the run. The case was attributed `environmental` in
+  `20261212T151748Z-3ce336a0-attribution.json`, the first attribution record. The rerun
+  (`20261212T163446Z-dd64a1f0`, accepted) measured read-model afresh, with the case at
+  0.996, and reused the other eight stages. Its `supersedes` names the rejected run.
+- Paired comparison against `7d410f36`: 105 cases, 0 regressions. Eight were
+  inconclusive in attempt 1 and passed in attempt 2. One stayed inconclusive and was
+  accepted by the owner, as recorded in
+  `keiro/bench/results/release-gates/0.28.0.0-candidate/initiative-pair/README.md`.
+- `accepted-gate.json` names the manifest, its SHA-256 and its commit.
+
+Coverage table, also copied into the README:
+
+| Path changed | Owning plan | Harness that times it | Result |
+|---|---|---|---|
+| Outbox claim, publish, sent finalize (`markOutboxSentBatchTx`) | 362 M4 | `outbox` guard (3 cases, empty table); `retained-sent` guard (2 cases, 200,000 sent rows); paired comparison `outbox` | `GUARD(outbox)=0` and `GUARD(retained-sent)=0` in manifest `20261212T163446Z-dd64a1f0`; paired `outbox` ratios 0.959 to 1.033, all passed. |
+| Outbox rejected, failed and skipped finalize statements | 362 M4 | none: the bench publisher always succeeds | not measured by any harness; substitute: plan 362's `EXPLAIN (ANALYZE, BUFFERS)` plans on 200,000 rows (`keiro/bench/results/outbox-finalize-fence-v1/plans.txt`, `plans-many-publishing.txt`). The single-row statements have the same plan and buffers before and after the fence. |
+| `outbox list` and `inbox list` paging SQL | 362 M3 | none | not measured by any harness; substitute: plan 362's plans on 200,000 rows (`outbox-finalize-fence-v1/README.md`). The pending page uses `claim_order_idx` and reads 71 buffers. The sent and no-status pages read 11,489 buffers, the same as the old full load, with no disk sort. Inbox pages read 8 to 101 buffers. |
+| HTTP `Host` check on every request; `/health` and `/ready` | 362 M1, M2 | none in a gate; `inspection-interference` is manual and unrun | not measured by any harness; substitute: plan 362's paired `GET /wf/list` medians, base, candidate, candidate, base: 2210.1, 2229.4, 2231.7 and 2213.7 µs, ratio of means 1.008 (`outbox-finalize-fence-v1/http-medians.txt`). |
+| Workflow step, await, patch, replay | 361 (states it changes none) | `workflow` guard (4 cases); paired comparison `workflow` | `GUARD(workflow)=0`. Paired `workflow` ratios 0.986 to 1.038, all passed in attempt 2. In attempt 1, `workflow.patch.steps-4` was inconclusive (0.987, 1.116). |
+| Workflow start: refusing a stream another identity holds | 365 | `workflow` guard; paired comparison `workflow` | As the row above. Plan 365's own paired medians: 1.016 (fresh), 1.003 (suspend), 1.018 (patch), against 1.05. |
+| Timer worker claim and fire | 361 M2 | paired comparison `durable-tracing` (`timer-100`); no guard | Paired `timer-100` and `timer-100/tracer` ratios 0.977 to 1.087, all passed. |
+| Workflow resume from snapshot | 361 M1 | paired comparison `durable-tracing` (`resume-snapshot-1`, `-1000`); no guard | Paired ratios 0.978 to 1.039, all passed in attempt 2. In attempt 1, `resume-snapshot-1000` was inconclusive (1.151, 1.026). |
+| Resume worker candidate scan, collection, identity classifier | 361 M1; 365 | none | not measured by any harness; substitute: plan 361's added-statement inventory. Statements are added only on the park, fire-error and operator-cancel paths, and the classifier is a pure function over rows already read. Plan 365 measured collection eligibility on a backlog where most rows are eligible: 292 against 102 ms, with equal buffers, because the parallel plan is lost. The owner accepted that cost. |
+| `keiro-dsl` parse, check, scaffold (build time, not run time) | 357, 358 | `keiro-dsl-parser-bench`, restored by plan 358 M0 (manual, not in a gate); `check` timed on the built binary by plan 357 | Parse: plan 358's paired medians 0.995 to 1.038 against 1.10, scaling 1.96 to 2.01 against 2.5. Check: plan 357's medians 0.989 to 1.050 against 1.25. Scaffold: not measured by any harness. Plan 357 left `Scaffold.hs` unedited; plan 358 records a small consistent `domain-outcomes` cost in `keiro-dsl/bench/results/plan-358/README.md`. EP-3 and EP-4 time the corpus. |
+| Inbox, command, projection, read-model paths | none expected | their guards; paired comparison | All four guards 0 (read-model after the attribution of `20261212T151748Z-3ce336a0`). Paired ratios: inbox 0.866 to 1.057, command 0.896 to 1.076, read-model 0.833 to 1.026 (all passed); projection 0.959 to 1.107, with one case inconclusive after two attempts, `projection.inline.legacy.three-groups`, which the owner accepted as noise on 2026-12-12. |
 
 M1 (2026-12-11). The Codd preflight (four cases), combined history import (four), poisoned-ledger
 recovery (one) and the legacy payload-byte case are back in `keiro-migrations-test`, with

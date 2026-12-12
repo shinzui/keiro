@@ -1,0 +1,44 @@
+{
+  "artifacts": {
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/build.log": "215517150aee2d4e7c37e9a89aed453be29626db56807e943248b5085841cc31",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/candidate-command.json": "43208b950928f04b144ff8ee7b76f1fc03b5fa877cb3f223c465e0d6ca258477",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/candidate.csv": "fb3bd241c51d25c6137f14bad8c8b1f75275285a883b29d7c9bf7d4df96da5e7",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/candidate.log": "bf7b1963944d2fb8039f5fde849baa87dd62f097050e8cb91af0d96ce381ad40",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/confirm-0-candidate-command.json": "093c7f445867bbe511bb80d63c2ca82a3759165537edd0fcf5096a6d3a52ab69",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/confirm-0-candidate.csv": "c679eb3b6448c158fbf0eab5fdf789efdbb592fb1fcbe30667dfd5d9b5dcdb3b",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/confirm-0-candidate.log": "7b0c668410da377d97789aea9985a6cc1cc2b04d7e7a8b86f346e4bcfffea468",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/confirm-0-reference-command.json": "424ad6d5343aa878be0ab6c1f8b734106d15aacc8dc148988cb1b5320198554c",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/confirm-0-reference.csv": "d20902e8e8a0e0475df47cc5f27f22a09e25ae30ee41fd2948fbe9ec0c490dfc",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/confirm-0-reference.log": "dc8c5dc91e725c906fb4e9b950e97bd100ceefc81b501099777b055304a008c6",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/confirm-1-candidate-command.json": "a101d4b7f457d578fea9feb685566a3b112eaedfe576df129fd1d4b02c688edb",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/confirm-1-candidate.csv": "2aa72a55c341ab4cd383e34d9c63c4b667c74344f259c5103fc443105d391592",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/confirm-1-candidate.log": "527e96474746ddec63de2c4ba3e2a78506831cacd7f61ff0bba5b6a9b3a079d3",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/confirm-1-reference-command.json": "79f6cdd7bbe7e52abf01a94ed149f2002cd843824c15519351d54b8d7a9dc962",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/confirm-1-reference.csv": "897ec7fd8dd8df80703b2873f71f0d9934bcd981021d1317c661730dffe7514d",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/confirm-1-reference.log": "3b596766748737f36641f0841e6bfbc639a1748ed2999bf31d1631a9cb0e2686",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/reference-build.log": "abec0ba6389b7156b7d888dea973b4bc2257b7d3acc988beceafed23fc31c337",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/reference-command.json": "df24da8620c120d70703a9b3b164c1f16ec2060498194a207257155200365f23",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/reference-plan.json": "c41d871f97a8194fda05499552a259346ba8bc69a7c44fd25536104498e85671",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/reference.csv": "b59d3f6237d103c46e893793f0a09e586db06e990741052ecfb2aeccd7d75482",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/reference.json": "b6dbb88c023352e2c4e4417827d7b3ad77c1f55447d385c4146947481946dfaa",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/reference.log": "17ef1844e2bcef70cf17c11dc81aef5e0cb67c3741e5162f666f16c251dc9e94",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/result.json": "24d6b3220374f67eb00e880a318a4232133391c82d0f17d89374aa2584a4a8e5",
+    "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model/sample.json": "fdefce0e61098bc6fa2cb36d04f30d9cdb8679a5d4d7ac4bb67eb2a07334cc1a"
+  },
+  "command": [
+    "scripts/bench-regression.sh",
+    "read-model"
+  ],
+  "finished": 1797093052.31602,
+  "identity": "65b187509b562d35db90a3ed0172c2072f2a8e8a73972e8c53446970c9bd4cd1",
+  "load_average": [
+    1.6494140625,
+    1.7470703125,
+    1.77880859375
+  ],
+  "log": "keiro/bench/results/release-gates/20261212T151748Z-3ce336a0-read-model.log",
+  "log_sha256": "45bff5c31ce1983d2b0e1b3a7be32f93036c036c3aee6a6683edbba45d7f11b0",
+  "schema": 1,
+  "started": 1797092930.282209,
+  "status": 2
+}

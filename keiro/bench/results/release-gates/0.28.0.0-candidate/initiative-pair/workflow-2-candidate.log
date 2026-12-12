@@ -1,0 +1,16 @@
+All
+  workflow
+    fresh
+      steps-16: OK
+        6.20 ms ± 1.5 ms
+    replay
+      steps-16: OK
+        330  μs ±  26 μs
+    suspend
+      await-1:  OK
+        1.12 ms ± 560 μs
+    patch
+      steps-4:  OK
+        3.56 ms ± 1.4 ms
+
+All 4 tests passed (22.86s)
