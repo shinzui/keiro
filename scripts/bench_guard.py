@@ -25,6 +25,8 @@ REFERENCE_SOURCES = {
     **dict.fromkeys(("outbox", "inbox", "command", "projection", "read-model"),
                     "b8695a0d050c5b0db2f251887d43182da2b47eed"),
     "workflow": "cadfa6ab11c8b2e752ca7f7c944ae8bf82d4c7b0",
+    # The commit that added the workload; see keiro/bench/results/retained-sent-v1.
+    "retained-sent": "5b17e7b8b85cea623f58b10eb8547c0bf68e7672",
 }
 CEILING = 1.25
 MAX_AGE = 86400

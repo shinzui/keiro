@@ -385,8 +385,8 @@ Correctness then runs `_release-verify`: the full `verify` suite plus
 `release-falsification-proofs`, the two slowest keiro-dsl falsification scripts
 (about 16 minutes), which `just verify` leaves out. A failed preflight or
 correctness stage stops immediately, before benchmarks. Once correctness passes,
-all seven guards run, including after one guard fails, so diagnostics remain
-complete: eight stages in all, correctness and the seven guards. Five workload families use `scripts/bench_guard.py` to compare against
+all eight guards run, including after one guard fails, so diagnostics remain
+complete: nine stages in all, correctness and the eight guards. Seven workload families use `scripts/bench_guard.py` to compare against
 the immutable recording source on the current machine, with checksum-verified
 reference caching and bounded opposite-order confirmation of over-limit results.
 Flagged cases share four confirmation processes; initial timeout-only runs require

@@ -3,10 +3,10 @@
 ## Resumable release evidence (plan 326)
 
 `just release-gate` now runs mandatory preflight followed by correctness and all
-seven guards: eight stages. Correctness failure stops before any guard. Stage receipts (`*-<stage>.json`)
+eight guards: nine stages. Correctness failure stops before any guard. Stage receipts (`*-<stage>.json`)
 record command, input identity, status, timestamps, initial load and log checksum.
 `*-manifest.json` references the original receipts and their checksums; original
-logs remain separate. `accepted: true` requires all eight stages to pass.
+logs remain separate. `accepted: true` requires all nine stages to pass.
 
 Retries reuse only successful matching evidence less than 24 hours old. The
 identity includes tracked source bytes/modes, resolved plan, compiler, relevant

@@ -1,5 +1,9 @@
 # Bundle Update Log
 
+## 2026-12-12
+
+* **Update**: Add the retained-sent family to [ADR-58](0058-benchmark-release-gates-require-isolated-fixed-workloads-and-attributed-baselines.md): outbox claims against 200,000 retained published rows, pinned to the commit that added the workload; the release gate now has eight guards.
+
 ## 2026-12-11
 
 * **Addition**: Record that Language 6 source meaning is independent of declaration order and formatting (ADR-69).

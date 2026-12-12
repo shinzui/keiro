@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Benchmark release gates require isolated fixed workloads and attributed baselines
 description: Release benchmark evidence uses isolated fixtures, fixed measured work, explicit growth bounds and reproducible baselines whose changes have attributed causes.
-timestamp: 2026-12-11T09:22:00Z
+timestamp: 2026-12-12T01:25:00Z
 docId: ADR-58
 status: Accepted
 date: 2026-10-21
@@ -22,8 +22,8 @@ interference cannot distinguish a runtime regression from a different workload.
 
 ## Decision
 
-Release candidates run the correctness gate followed by all seven benchmark guards through
-`just release-gate`: six fixed workload families compared with their immutable baseline
+Release candidates run the correctness gate followed by all eight benchmark guards through
+`just release-gate`: seven fixed workload families compared with their immutable baseline
 sources measured in the current environment, and the producer same-process ratio guard. Retain the manifest, individual stage receipts and original checksum-verified logs,
 tested source revision/tree and environment. Release preparation and verification share
 a workspace lock; failed preflight or correctness never starts benchmark work.
@@ -35,7 +35,7 @@ gates and mandatory plan completions.
 Plan 326 replaces the original uninterrupted-log restriction with explicit resumable
 stage evidence. Preflight always runs, including registry connectivity, document and
 generated-inventory policy, packaging, blueprint entailments and dependency solving.
-Correctness and each of the seven guards have separate receipts. Reuse requires identical
+Correctness and each of the eight guards have separate receipts. Reuse requires identical
 tracked source (excluding retained release evidence and Markdown ExecPlan and MasterPlan documents), resolved
 dependency plan, toolchain, relevant environment and local Cabal configuration, and the same
 PostgreSQL server/settings, within 24 hours. Any other documentation or source edit
@@ -56,7 +56,9 @@ For each CSV family, `scripts/bench_guard.py` builds its pinned recording source
 the current Nix compiler and measures those workloads on this machine. The first
 five families use `b8695a0d050c5b0db2f251887d43182da2b47eed`. Workflow uses
 `cadfa6ab11c8b2e752ca7f7c944ae8bf82d4c7b0`, which added its four workloads before the recorder
-changed the runtime library. Candidate means are compared with those
+changed the runtime library. Retained-sent uses `5b17e7b8b85cea623f58b10eb8547c0bf68e7672`, the commit
+that added its two workloads: outbox claims against 200,000 retained `sent` rows, which every
+truncating outbox case leaves unmeasured (plan 364 M7). Candidate means are compared with those
 reference means at the existing 1.25 ceiling. Historical rows, measured quantities,
 RTS settings and in-run ratio assertions remain unchanged. Every required historical
 row needs complete candidate and reference estimates in the initial comparison or
