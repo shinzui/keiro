@@ -19,13 +19,13 @@ verify:
 # so a stale inventory or an invalid document fails before the long Haskell
 # build and test run instead of after it.
 [private]
-_verify: release-static dsl-falsification-proofs mapped-structural-enum-equality-proof consumer-enum-literal-proof mapped-register-construction-proof process-compose-check jitsurei-verify haskell-verify adr-validate research-validate capabilities-validate reviews-validate bug-reports-validate user-documentation-validate terminology-validate extension-policy dsl-api-boundaries topology-schema-validate keiro-reexports record-migration-policy generated-name-policy conformance-corpus-policy compatibility-retirement-policy process-reaction-proof service-package-proof initial-hole-proof checked-mapping-adoption
+_verify: release-static dsl-falsification-proofs mapped-structural-enum-equality-proof consumer-enum-literal-proof mapped-register-construction-proof process-compose-check jitsurei-verify haskell-verify doc-keiro-examples adr-validate research-validate capabilities-validate reviews-validate bug-reports-validate user-documentation-validate terminology-validate extension-policy dsl-api-boundaries topology-schema-validate keiro-reexports record-migration-policy generated-name-policy conformance-corpus-policy compatibility-retirement-policy process-reaction-proof service-package-proof initial-hole-proof checked-mapping-adoption
     cabal test keiro-migrations-test
 
 # Run before compilation. Registry reachability and generated inventories must
 # not first be discovered after the test suites finish.
 [group('meta')]
-release-static: terminology-validate record-migration-policy adr-validate research-validate capabilities-validate reviews-validate bug-reports-validate user-documentation-validate extension-policy dsl-api-boundaries keiro-reexports corpus-document-policy
+release-static: terminology-validate record-migration-policy adr-validate research-validate capabilities-validate reviews-validate bug-reports-validate user-documentation-validate extension-policy dsl-api-boundaries keiro-reexports corpus-document-policy changelog-exports
     scripts/check-generated-name-policy.sh --paths-only
     python3 -m unittest discover -s scripts/tests -p 'test_release*.py'
     python3 -m unittest discover -s scripts/tests -p test_bench_guard.py
@@ -105,6 +105,14 @@ conformance-corpus-policy:
 # since the last release tag must be named in the open changelog section; the
 # changelogs keep their four headings and published sections stay unedited.
 # Reads files only (one git cat-file process); joins release-static in plan 364 M8.
+# Runs every fenced `keiro` example in the documentation through the built
+# keiro-dsl. It needs a compiled executable, so it follows haskell-verify in
+# _verify and cannot join release-static, which runs before compilation.
+[group('docs')]
+doc-keiro-examples:
+    python3 scripts/check-doc-keiro-examples.py --keiro-dsl "$(cabal list-bin -v0 keiro-dsl:exe:keiro-dsl)" --max-clause 27 --require-top-level docs/user/keiro-dsl-reference.md
+    python3 -m unittest discover -s scripts/tests -p test_doc_keiro_examples.py
+
 [group('meta')]
 changelog-exports *args:
     python3 scripts/check-changelog-exports.py {{args}}
