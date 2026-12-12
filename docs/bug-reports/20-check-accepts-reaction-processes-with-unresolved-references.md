@@ -7,7 +7,7 @@ generated:
   at: "2026-12-10T22:36:00Z"
 bugId: BUG-20
 status: fixed
-fixedVersion: "unreleased"
+fixedVersion: "0.28.0.0"
 resolution: "Plan 357 adds reactionProcessSurfaceRules to Validate.hs: every reference, binding list, bound and outcome arm of a reaction process is checked before the typed checker, with one diagnostic per wrong clause and scaffold writing nothing."
 severity: degraded
 origin: mori://shinzui/keiro

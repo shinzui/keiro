@@ -6,6 +6,8 @@ All notable changes to `keiro-core` are recorded here. The format follows
 
 ## [Unreleased]
 
+## 0.28.0.0 — 2026-12-12
+
 ### Other Changes
 
 - Updated the shared package cohort to 0.28.0.0. The package version is the only

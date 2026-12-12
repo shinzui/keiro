@@ -6,6 +6,8 @@ All notable changes to `keiro-test-support` are recorded here. The format follow
 
 ## [Unreleased]
 
+## 0.28.0.0 — 2026-12-12
+
 ### Breaking Changes
 
 - Removed the module `Keiro.Test.ReplayCompatibility`. Its normalization law

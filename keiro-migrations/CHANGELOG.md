@@ -6,6 +6,8 @@ All notable changes to `keiro-migrations` are recorded here. The format follows
 
 ## [Unreleased]
 
+## 0.28.0.0 — 2026-12-12
+
 ### Breaking Changes
 
 - Migration `0034` backfills the outbox enqueue sequence and rebuilds its three

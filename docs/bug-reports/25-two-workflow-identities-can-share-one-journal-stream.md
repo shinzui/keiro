@@ -7,7 +7,7 @@ generated:
   at: "2026-12-11T05:26:06Z"
 bugId: BUG-25
 status: fixed
-fixedVersion: "unreleased"
+fixedVersion: "0.28.0.0"
 resolution: "Plan 365 adds migration 0035: a unique index over workflow_name || '-' || workflow_id admits one live identity per journal stream, so a second identity's start fails with WorkflowStreamShared and writes nothing. Pre-existing groups are marked by stream_share and their active members parked; marked rows are never run, and collection deletes the stream only with the group's last member."
 severity: data-loss
 origin: mori://shinzui/keiro

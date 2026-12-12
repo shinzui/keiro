@@ -6,6 +6,8 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
 
 ## [Unreleased]
 
+## 0.28.0.0 — 2026-12-12
+
 ### Breaking Changes
 
 - **keiro** fixes same-transaction outbox claim order (IR-71). Code constructing `OutboxRow` must supply the new `enqueueSeq :: EnqueueSeq` field after `outboxId`.

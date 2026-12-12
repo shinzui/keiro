@@ -6,6 +6,8 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 
 ## [Unreleased]
 
+## 0.28.0.0 — 2026-12-12
+
 ### Breaking Changes
 
 - Construct abstract read models with checked blueprints and use catalog

@@ -7,7 +7,7 @@ generated:
   at: "2026-09-30T20:55:24Z"
 bugId: BUG-5
 status: fixed
-fixedVersion: "unreleased"
+fixedVersion: "0.28.0.0"
 resolution: "Plan 362 fences every outbox finalization on the claim: the six finalize functions take an OutboxClaim carrying the attempt_count the claim returned, and each statement matches attempt_count as well as outbox_id and publishing. A claim increments attempt_count and only a claim or the fenced skip writes it, so a reclaimed publisher's late mark changes nothing and the current claim finalizes normally."
 severity: degraded
 origin: mori://shinzui/keiro-runtime-kenshou

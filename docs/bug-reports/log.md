@@ -2,6 +2,8 @@
 
 ## 2026-12-12
 
+* **Update**: BUG-5, BUG-20 to BUG-23 and BUG-25 record `fixedVersion: 0.28.0.0`; the 0.28.0.0 release commit tags their fixes.
+
 * **Update**: BUG-14 to BUG-19 record `fixedVersion: 0.27.0.0`; each fix commit is an ancestor of the 0.27.0.0 tags, and the 0.27.0.0 changelogs describe them. BUG-5, BUG-20 to BUG-23 and BUG-25 stay `unreleased` until the 0.28.0.0 tag.
 
 * **Update**: BUG-5 fixed on master under plan 362, which supersedes plan 299: every outbox finalization takes an OutboxClaim and matches the claim's attempt_count, so a reclaimed publisher's late mark changes nothing; no migration.

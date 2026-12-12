@@ -6,6 +6,8 @@ All notable changes to `keiro-ops` are recorded here. The format follows
 
 ## [Unreleased]
 
+## 0.28.0.0 — 2026-12-12
+
 ### Breaking Changes
 
 - `outbox list` and `outbox show` print the outbox row's enqueue sequence, its

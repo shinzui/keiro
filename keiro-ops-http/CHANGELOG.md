@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## 0.28.0.0 — 2026-12-12
+
 ### Breaking Changes
 
 - Workflow endpoints do not return HTTP 400 `invalid_workflow_identity`. An
