@@ -25,6 +25,17 @@ All notable changes to `keiro-migrations` are recorded here. The format follows
   run it again. Start 0.28.0.0 publishers afterwards, never a mix of versions: mixed
   publishers disagree on the head of an ordered group.
 
+- Migration `0035` adds `keiro_workflows.stream_share` and the unique index
+  `keiro_workflows_stream_key` over `workflow_name || '-' || workflow_id`, so
+  at most one live workflow identity names a journal stream. It marks the
+  members of streams already shared (1 for the representative, 2 for the
+  others) and suspends the active ones. It takes an `ACCESS EXCLUSIVE` lock on
+  `keiro.keiro_workflows` for the column addition (no table rewrite), the
+  marking update and both index builds, and sets
+  `lock_timeout` to five seconds, so it fails with `55P03` and changes nothing
+  when it cannot get the lock. Stop every process that runs or starts
+  workflows before applying it.
+
 ### Bug Fixes
 
 - Schema verification records a column's identity (`generated always as
@@ -37,25 +48,15 @@ All notable changes to `keiro-migrations` are recorded here. The format follows
   unreleased `0034` fails plan verification with `MigrationChecksumMismatch`;
   recreate it.
 
-- Migration `0035` adds `keiro_workflows.stream_share` and the unique index
-  `keiro_workflows_stream_key` over `workflow_name || '-' || workflow_id`, so
-  at most one live workflow identity names a journal stream. It marks the
-  members of streams already shared (1 for the representative, 2 for the
-  others) and suspends the active ones. It takes an `ACCESS EXCLUSIVE` lock on
-  `keiro.keiro_workflows` for the column addition (no table rewrite), the
-  marking update and both index builds, and sets
-  `lock_timeout` to five seconds, so it fails with `55P03` and changes nothing
-  when it cannot get the lock. Stop every process that runs or starts
-  workflows before applying it.
-
-- `keiro-migrations-test` again covers the Codd cutover: the
-  fresh-ledger-over-Codd preflight, `import-codd-history` for both ledger shapes,
-  and poisoned-ledger recovery. This supersedes the fixture removal below for the
-  default suite; the opt-in legacy suite stays removed.
+### Other Changes
 
 - Removed the historical Codd ledger test fixtures and the opt-in
   `keiro-migrations-legacy-test` suite. Run `keiro-migrations-test` to verify
   the native migration plan, schema, and upgrades.
+- `keiro-migrations-test` again covers the Codd cutover: the
+  fresh-ledger-over-Codd preflight, `import-codd-history` for both ledger shapes,
+  and poisoned-ledger recovery. This supersedes the fixture removal above for the
+  default suite; the opt-in legacy suite stays removed.
 
 ## 0.27.0.0 — 2026-12-05
 

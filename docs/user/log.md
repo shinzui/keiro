@@ -2,6 +2,8 @@
 
 ## 2026-12-12
 
+* **Update**: DOC-17 names the real `--json` flag for `preflight stored-data`; `keiro-ops` has no `--output json`.
+
 * **Update**: DOC-23 is rewritten as the direct description of Language 6. It covers the file kinds with their manifest grammars, the declaration-order rule (any order), and one `## Declarations` subsection for each of the 22 top-level keywords. Each subsection gives the clauses in parser order with their defaults and an example that `keiro-dsl` checks. The "Language 6 addition" table is gone, and DOC-23 has a new description. DOC-21, DOC-26 to DOC-31 and DOC-33 to DOC-35 link the matching declaration subsections.
 
 * **Update**: DOC-18 lists the open bug reports under Known Issues, one line of consequence each, and no longer lists BUG-5, which is fixed.

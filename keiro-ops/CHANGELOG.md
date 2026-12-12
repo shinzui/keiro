@@ -6,40 +6,63 @@ All notable changes to `keiro-ops` are recorded here. The format follows
 
 ## [Unreleased]
 
-- Outbox list and show expose publication order as a decimal `seq` column and numeric `enqueue_seq` JSON field.
+### Breaking Changes
 
-- Workflow inspection and mutations validate names and IDs before accessing
-  the store. Invalid workflow coordinates return `invalid_workflow_identity`.
+- `outbox list` and `outbox show` print the outbox row's enqueue sequence, its
+  publication order, as a decimal `seq` column in second place. The header is
+  now `id, seq, source, destination, status, …`, so every later column moves
+  one place right: a script that reads columns by position must be updated.
+- The `outbox list` and `outbox show` JSON adds a numeric `enqueue_seq` field.
+- Workflow references are not refused with `invalid_workflow_identity`. An
+  earlier, unreleased change validated names and IDs before accessing the store
+  and returned that code for invalid workflow coordinates; that check is gone.
+  A reference the 0.28 constructors refuse is looked up by its stored text with
+  one primary-key query and reports "not found" when no row exists.
+- `wf show` and its `--json` output add a `parked` field.
+- `wf cancel` settles a parked workflow without writing its stream.
+- `wf resurrect` refuses a parked identity with `parked_workflow_identity`.
+- `Keiro.Ops.Render.OpsOutcome` gains the constructor `InternalFailure !Text`
+  for a failure whose text is the `show` of a store, pool or session error.
+  Every command reports such failures with it instead of `Failed`; code matching
+  `OpsOutcome` exhaustively must handle it. The CLI prints it exactly as it
+  prints `Failed`.
+- `Keiro.Ops.Command` gains the constructor `Preflight Preflight.Command`; code
+  matching `Command` exhaustively must handle it.
+- `outbox list` and `inbox list` send one page query, limited to `--limit` rows,
+  instead of loading every row of the source and filtering in memory (F23).
+- `Keiro.Ops.Outbox.ListOptions` gains the field `after :: Maybe EnqueueSeq`,
+  and `Keiro.Ops.Inbox.ListOptions` gains `after :: Maybe Text`.
+- `inbox list` orders by `dedupe_key` instead of `received_at`.
 
-- **Breaking.** Supersedes the entry above: workflow references are no longer
-  refused with `invalid_workflow_identity`. A reference the 0.28 constructors
-  refuse costs one primary-key lookup by its stored text and reports "not found"
-  when no row exists. `wf show` and `--output json` add a `parked` field,
-  `wf cancel` settles a parked workflow without writing its stream, and
-  `wf resurrect` refuses a parked identity with `parked_workflow_identity`.
+### New Features
+
 - `preflight stored-data [--limit N]` reports stored data 0.28 parks,
   dead-letters or refuses, and exits 3 when a blocking category matches.
-- `wf resume-once` summaries add a `parked` count.
 - `preflight stored-data` reports journal streams that more than one workflow
   identity names: `shared-workflow-journal-stream-active` (blocking) and
   `shared-workflow-journal-stream-terminal`.
+- New module `Keiro.Ops.Preflight` exports `Command (StoredData)`, with the
+  field `limit :: Int`, and `commandParser`, `isMutation`, `runCommand` and
+  `storedDataResult`.
+- `wf resume-once` summaries add a `parked` count.
 - `wf show` reports `parked: shares a journal stream` for a row migration
   `0035` marked, from the `stream_share` column, and the instance JSON adds
   `stream_share`. `wf resurrect` refuses such a row with
   `shared_journal_stream`, in the preview and with `--force`.
-- `Keiro.Ops.Workflow` exports `resolveWorkflowRef` and the abstract
+- `Keiro.Ops.Workflow` exports `validateWorkflowRef :: WorkflowRef -> Maybe
+  (WorkflowName, WorkflowId)`, which builds the identity with the 0.28
+  constructors and no store access, and `resolveWorkflowRef :: OpsEnv ->
+  WorkflowRef -> IO (Either OpsOutcome ResolvedRef)` with the abstract
   `ResolvedRef`.
-- **Breaking.** `OpsOutcome` gains `InternalFailure !Text` for a failure whose
-  text is the `show` of a store, pool or session error. Every command reports
-  such failures with it instead of `Failed`; code matching `OpsOutcome`
-  exhaustively must handle it. The CLI prints it exactly as it prints `Failed`.
-  `Keiro.Ops.Render` exports `commandErrorCarriesStoreDetail`.
-- **Breaking.** `outbox list` and `inbox list` send one bounded page query
-  instead of loading every row of the source and filtering in memory (F23).
-  `Outbox.ListOptions` and `Inbox.ListOptions` gain `after`, and `inbox list`
-  now orders by `dedupe_key` instead of `received_at`.
+- `Keiro.Ops.Render` exports `commandErrorCarriesStoreDetail`.
 - `outbox list --after SEQ` and `inbox list --after KEY` continue a listing from
   the previous page's last `seq` or `dedupe_key` (`?after=` over HTTP).
+
+### Other Changes
+
+- Updated the shared package cohort to 0.28.0.0: the `keiro`,
+  `keiro-migrations`, `keiro-pgmq` and `keiro-test-support` bounds move from
+  `^>=0.27.0.0` to `^>=0.28.0.0`.
 
 ## 0.27.0.0 — 2026-12-05
 

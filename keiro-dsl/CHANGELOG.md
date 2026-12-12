@@ -53,12 +53,125 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
   is reported as query-contract drift with an absent previous value.
 - `language keiro-dsl 06` is refused with `InvalidLanguageVersion`, and
   `--min-language 06` is refused: a language version has no leading zero.
+- `SourceLanguageErrorCode` (`Keiro.Dsl.LanguageVersion`) gains
+  `RetiredLanguageVersion` and `MissingLanguageDeclaration`. Exhaustive
+  matches on `SourceLanguageErrorCode` must handle them.
+- The exports below are removed, grouped by module. A function that took a
+  `Spec` is replaced by the function that takes a `CheckedService`; build the
+  service with `checkedSource` from a parsed source, or with `checkedService`
+  from a `SourceLanguage` and a `Spec`. A removal marked "no replacement"
+  served only Languages 1–5 or the unversioned form, which ADR-49 retired.
+- `Keiro.Dsl.ConformancePackage`: `parseLegacyConformancePackageRecord` — no
+  replacement; it read the record format from before the ledger rename. Convert
+  such a record with 0.27.0.0.
+- `Keiro.Dsl.Coverage`: `coverageReport` — use `coverageReportForService`.
+- `Keiro.Dsl.Diff`: `mappedSemanticImpact` — use
+  `mappedSemanticImpactForServices`.
+- `Keiro.Dsl.ExplainBindings`: `bindingHoles` — use `bindingHolesForService`;
+  `bindingObligations` — use `bindingObligationsForService`.
+- `Keiro.Dsl.Grammar`: `AdvanceNode (..)`, `HandleNode (..)` and
+  `TimerNode (..)` — no replacement; they were the Languages 1–5 process form.
+  Reaction processes use `ReactionNode`, `AdvanceReaction` and
+  `ReactionTimerNode`.
+- `Keiro.Dsl.Grammar`: the `ProcessBody` constructor `LegacyProcessBody` — no
+  replacement. `ProcessBody` is a newtype over `ReactionProcessBody`.
+- `Keiro.Dsl.Grammar`: the `TransitionImplementation` constructor
+  `LegacyHoleImplementation` — no replacement; it was the Language 1
+  hand-written transducer. A transition is `GeneratedImplementation` or
+  `HoleImplementation`.
+- `Keiro.Dsl.Grammar`: `ReadModelSupply (..)`, the `ReadModelNode` field
+  `supply`, and `legacyReadModelConsistency`, `legacyReadModelFeed`,
+  `legacyReadModelScope` and `legacyReadModelSubscription` — no replacement;
+  they described the retired singleton read model. A read model is fed by its
+  projection owner; `checkedProjectionSupplies` returns the supplies.
+- `Keiro.Dsl.Harness`: `harnessFor` — use `harnessForService`;
+  `harnessForWithGoldens` — use `harnessForServiceWithGoldens`;
+  `harnessReadModel` — use `harnessReadModelForService`.
+- `Keiro.Dsl.LanguageVersion`: the `SourceLanguage` constructor
+  `LegacyUnversioned` — no replacement; a source without a preamble is refused
+  with `MissingLanguageDeclaration`. `SourceLanguage` is a newtype
+  `DeclaredLanguage {languageVersionLoc :: Loc}`.
+- `Keiro.Dsl.LanguageVersion`: the `DeclaredLanguage` field
+  `declaredLanguageVersion` — use `effectiveLanguageVersion`, or
+  `declaredLanguageVersionMaybe`, which is always `Just`.
+- `Keiro.Dsl.Manifest`: `manifestDependencies` — use
+  `manifestDependenciesForService`; `renderManifest` — use
+  `renderManifestForService`.
+- `Keiro.Dsl.MappedConsumer`: `consumerPlan` — use `consumerPlanForService`.
+- `Keiro.Dsl.PrettyPrint`: `renderHandleSurface` — no replacement; it printed
+  a Languages 1–5 handler. `renderTimerPayloadSurface` — no replacement; a
+  reaction timer prints with `renderReactionTimerPayloadSurface`.
+- `Keiro.Dsl.ReadModelQueryContract`: `queryContractIdentities` — use
+  `queryContractIdentitiesForService`.
+- `Keiro.Dsl.ReadModelShape`: `subscriptionNameFor` — no replacement; it read
+  the retired singleton read model's `subscription` override. `registryNameFor`
+  remains.
+- `Keiro.Dsl.Scaffold`: `planNominalGeneration` — use
+  `planNominalGenerationForService`; `resolveAgg` — use `resolveAggForService`;
+  `scaffoldAggregate` — use `scaffoldAggregateForService`; `scaffoldProcess` —
+  use `scaffoldProcessForService`; `scaffoldReadModel` — use
+  `scaffoldReadModelForService`; `scaffoldStructural` — use
+  `scaffoldStructuralForService`; `scaffoldStructuralOwners` — use
+  `scaffoldStructuralOwnersForService`.
+- `Keiro.Dsl.Scaffold`: `bindingSkeletonModules` and `bindingSkeletonOwners` —
+  no separate replacement; `scaffoldStructuralForService` and
+  `scaffoldStructuralOwnersForService` include the binding skeletons.
+- `Keiro.Dsl.ScaffoldRun`: `executeScaffold` and `executeScaffoldWithLanguage` —
+  use `executeServiceScaffold`, which takes the `SourceLanguage` and a
+  `CheckedService`; `scaffoldModules` — use `scaffoldServiceModules`;
+  `scaffoldModulesWithGoldens` — use `scaffoldServiceModulesWithGoldens`.
+- `Keiro.Dsl.SemanticContract`: `legacyCheckedService` — use `checkedSource`,
+  or `checkedService` with the source's `SourceLanguage`.
+- `Keiro.Dsl.SemanticContract`: `languageContractNotice` and
+  `languageDeprecationNotice` — no replacement; every accepted source selects
+  the Language 6 contract, so there is no compatibility or deprecation notice
+  to print.
+- `Keiro.Dsl.SemanticContract`: `EffectiveLanguageContract` is abstract; its
+  constructor and record fields are no longer exported. Read it with the new
+  functions `contractLanguageVersion :: EffectiveLanguageContract ->
+  LanguageVersion` and `runtimeProfile :: EffectiveLanguageContract ->
+  RuntimeSemanticsProfile`, so `(.runtimeProfile) contract` becomes
+  `runtimeProfile contract`. Build it with `effectiveLanguageContract` or
+  `effectiveLanguageContractForVersion`.
+- `Keiro.Dsl.SidecarMigration`: the `SidecarMoveDisposition` constructor
+  `ConvertLegacyConformanceLedger` — no replacement; convert a historical
+  conformance package record with 0.27.0.0.
+- `Keiro.Dsl.Topology`: the `MachineOwnership` constructor `MachineLegacyHole`
+  — no replacement; it marked a Language 1 hand-written transducer.
+  `--topology-out` no longer writes `"ownership": "legacy-hole"`.
+- `Keiro.Dsl.Validate`: `validateSpec` — use `validateService`;
+  `deprecatedLanguageDiagnostics` — no replacement; no accepted source uses a
+  deprecated language.
+- `Keiro.Dsl.Workspace`: `oneMemberWorkspace` — use `oneMemberParsedWorkspace`,
+  which takes a `ParsedSource`, or `oneMemberParsedDocumentWorkspace`;
+  `deprecatedWorkspaceLanguageDiagnostics` — no replacement; no accepted
+  workspace member uses a deprecated language.
+- `Keiro.Dsl.Coverage.coverageDiffReport` takes checked services:
+  `FilePath -> Text -> CheckedService -> CheckedService -> Either (NonEmpty
+  TypeGraphError) CoverageReport` (was `FilePath -> Text -> Spec -> Spec ->
+  Either (NonEmpty TypeGraphError) CoverageReport`).
+- `Keiro.Dsl.Goldens.emitGoldenPayloads` takes checked services:
+  `FilePath -> CheckedService -> CheckedService -> IO [FilePath]` (was
+  `FilePath -> Spec -> Spec -> IO [FilePath]`).
+- `Keiro.Dsl.Goldens.goldensForDiff` takes checked services:
+  `CheckedService -> CheckedService -> [GoldenPayload]` (was
+  `Spec -> Spec -> [GoldenPayload]`).
+- `Keiro.Dsl.Scaffold.codecComparisonModule` takes a checked service:
+  `Context -> CheckedService -> Name -> Either Text ScaffoldModule` (was
+  `Context -> Spec -> Name -> Either Text ScaffoldModule`).
 
 ### New Features
 
 - `DiagnosticCode` gains `ProcessBindingDuplicate`,
   `ProcessCommandBindingIncomplete` and `ProcessTimerPayloadDuplicateField`.
   Exhaustive matches on `DiagnosticCode` must handle them.
+- `Keiro.Dsl.CheckReport` exports `sourceRefusalReport :: FilePath ->
+  CheckReportEnforcement -> SourceLanguageDiagnostic -> CheckReport`, the
+  report `check --report-out` writes for a source-language refusal.
+- `Keiro.Dsl.Validate` exports `transitionClockSamples :: Aggregate ->
+  Transition -> [Name]`, the clock names a transition's guard and writes
+  sample. The `ClockSampled` rule and the generated harness's clock-free row
+  both use it.
 - `keiro-dsl new` accepts `readmodel`, `target`, `rebuild-group` and
   `projection-owner`, which print one coupled read-model starter, and
   `fragment`, which prints a fragment-only unit.

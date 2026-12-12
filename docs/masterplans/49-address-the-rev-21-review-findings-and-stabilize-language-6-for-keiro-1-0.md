@@ -42,6 +42,11 @@ provenance:
       at: 2026-12-12T03:06:36Z
       mode: "implement"
       note: "EP-6 marked Complete; 0034 checksum change noted for EP-8"
+    - model: "claude-opus-5-5"
+      harness: "claude-code"
+      at: 2026-12-12T04:14:40Z
+      mode: "implement"
+      note: "EP-7 complete; registry and progress updated"
 ---
 
 # Address the REV-21 review findings and stabilize Language 6 for Keiro 1.0
@@ -196,7 +201,7 @@ report; never retry for ever and never drop).
 | 4 | Retire predecessor ledger and edition migration paths and set the keiro-dsl 1.0 library boundary | docs/plans/360-retire-predecessor-ledger-and-edition-migration-paths-and-set-the-keiro-dsl-1-0-library-boundary.md | None | EP-3 | Not Started |
 | 5 | Make retired workflow identities and data formats visible and recoverable across the 0.28 upgrade | docs/plans/361-make-retired-workflow-identities-and-data-formats-visible-and-recoverable-across-the-0-28-upgrade.md | None | None | Complete |
 | 6 | Close the remaining HTTP and operator-surface hazards and document the outbox migration lock | docs/plans/362-close-the-remaining-http-and-operator-surface-hazards-and-document-the-outbox-migration-lock.md | None | None | Complete |
-| 7 | Reconcile the documentation, changelogs and upgrade edge with Language 6 as the only language | docs/plans/363-reconcile-the-documentation-changelogs-and-upgrade-edge-with-language-6-as-the-only-language.md | Final milestone: EP-1, EP-2, EP-5, EP-6, EP-9 Complete | EP-3, EP-4, EP-8 | In Progress |
+| 7 | Reconcile the documentation, changelogs and upgrade edge with Language 6 as the only language | docs/plans/363-reconcile-the-documentation-changelogs-and-upgrade-edge-with-language-6-as-the-only-language.md | Final milestone: EP-1, EP-2, EP-5, EP-6, EP-9 Complete | EP-3, EP-4, EP-8 | Complete |
 | 8 | Restore the evidence behind the release gates before the 0.28.0.0 tag | docs/plans/364-restore-the-evidence-behind-the-release-gates-before-the-0-28-0-0-tag.md | Final milestone (gate run at the tag commit): EP-1, EP-2, EP-5, EP-6, EP-7, EP-9 Complete | M7 before EP-6 M4 | In Progress |
 | 9 | Prevent two workflow identities from sharing one journal stream | docs/plans/365-prevent-two-workflow-identities-from-sharing-one-journal-stream.md | M3: EP-5 M1; M4: EP-5 M3 | EP-5 M5 (ADR), EP-6 (schema regeneration) | Complete |
 
@@ -428,7 +433,20 @@ its parallel plan; see Surprises). EP-8's early milestones are done through M7, 
 - On 200,000 rows, no finalize or listing plan reads more buffers than before.
 - EP-6 landed after EP-9, so it regenerated the expected schema and lock manifest.
 
-Next in the suggested order: EP-7, then release-skill steps 1 to 3, then EP-8 M8.
+2026-12-12: EP-7 is Complete. F30 to F33 are closed.
+
+- The documentation describes Language 6 as the only language, and the DSL reference
+  has a checked subsection for each of the 22 declarations.
+- Every `keiro` fence passes `scripts/check-doc-keiro-examples.py`: 107 blocks, 0
+  failed.
+- Tracking records are reconciled (BUG-14 to BUG-19, IR-5, IR-34, IR-40, plans 267,
+  296, 299, 303, 345 and 348, MasterPlan 45).
+- The nine changelogs name every public API change, and the checker passes.
+- The edge and the migration guide carry the stored-data preflight and the
+  operator-facing changes.
+- `just verify` exits 0.
+
+Next in the suggested order: release-skill steps 1 to 3, then EP-8 M8.
 
 REV-21 is recorded and all eight child plans are drafted. A
 pre-implementation review round on 2026-12-09 read every child plan against the tree at
@@ -454,6 +472,12 @@ its cross-plan results are below. Cross-plan gates not represented by a single c
 
 
 ## Surprises & Discoveries
+
+- EP-7 M6 (2026-12-12), for EP-8 and EP-3: a comment edit above a record in keiro-dsl
+  shifts the line numbers in `keiro-dsl/record-field-migration-0.15.md`, and `just
+  verify` then fails at `record-migration-policy`. Regenerate the manifest with
+  `python3 scripts/generate-record-migration-manifests.py`. EP-3 edits keiro-dsl sources
+  and will hit this.
 
 - EP-7 M5 (2026-12-12), for the release steps: BUG-5, BUG-20 to BUG-23 and BUG-25 carry
   `fixedVersion: "unreleased"` and must become `"0.28.0.0"` in the commit that tags

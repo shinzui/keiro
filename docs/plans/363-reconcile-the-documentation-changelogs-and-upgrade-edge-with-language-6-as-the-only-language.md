@@ -28,6 +28,11 @@ provenance:
       at: 2026-12-10T03:15:36Z
       mode: "update"
       note: "Added dependency on new child plan 365 (EP-9)"
+    - model: "claude-opus-5-5"
+      harness: "claude-code"
+      at: 2026-12-12T04:14:40Z
+      mode: "implement"
+      note: "M1-M6 implemented; plan complete"
 ---
 
 # Reconcile the documentation, changelogs and upgrade edge with Language 6 as the only language
@@ -97,14 +102,47 @@ language with a checked example, instead of indexing what Language 6 added to La
   - `docs/backlog.md` carries a snapshot header.
   - `production-status.md` lists the eight open bugs under Known Issues.
   - The bug-report and improvement-request validations pass.
-- [ ] M6 Final reconciliation (blocked until plans 357, 358, 361 and 362 are Complete): each
+- [x] M6 Final reconciliation (blocked until plans 357, 358, 361 and 362 are Complete): each
   Unreleased changelog section names every removed, changed and added export under the four
   headings, the edge and migration guide carry the preflight and operator actions with
   their operational cost as plans 361 and 362 state it, and the performance-wording check
   has been worked through.
+  Completed 2026-12-12:
+  - `python3 scripts/check-changelog-exports.py` prints `ok: changelogs name every public
+    API change`.
+  - The heading check prints nothing for all nine changelogs.
+  - `keiro/CHANGELOG.md`'s `## 0.27.0.0` section is byte-identical to the tag again: the
+    IR-71 bullet moved to Unreleased Bug Fixes.
+  - The edge has a Preflight section quoting plan 361's and plan 365's SQL verbatim, plus
+    an operator-scripts section. The guide is in the past tense, and its
+    `--deny DeprecatedLanguageVersion` is marked as a 0.27.0.0 command.
+  - The performance-wording check prints only the edge's `0035` lines, which quote plan
+    365's measurement, as this plan's plan-365 paragraph requires. Three sentences were
+    reworded to describe the code.
+  - `just verify` exits 0 at 8a5265d6 plus these edits.
 
 
 ## Surprises & Discoveries
+
+- M6 (2026-12-12):
+  - Inventory 5 named `ResumeRetiredIdentity`, which exists neither at the tag nor at HEAD.
+    Plan 361 replaced it with `ResumeWorkflowParked` on `ResumeLogEvent`. The root and
+    keiro changelogs had called that type `ResumeEvent`; both now say `ResumeLogEvent`.
+  - Inventory 5 also named `deleteWorkflow` returning `Bool`. That is true, but
+    `Keiro.Workflow.Gc` does not export it, so no consumer is affected and no entry was
+    written.
+  - `docs/user/operations.md` and `keiro-ops/CHANGELOG.md` documented a `--output json`
+    flag that `keiro-ops` does not have. The flag is `--json` (`Keiro.Ops.Env`). Both
+    now name it.
+  - M1's comment edit in `Keiro.Dsl.Topology` shifted line numbers that
+    `keiro-dsl/record-field-migration-0.15.md` records. `just verify` failed at
+    `record-migration-policy` until the manifest was regenerated (commit 8a5265d6, line
+    numbers only). Any edit above a record in keiro-dsl needs this regeneration; M1's
+    gates were the documentation validators and the keiro-dsl tests, and neither runs
+    the manifest check.
+  - `abandonRebuild`'s replacement, `abandonGroupRebuild`, was inferred from the API: the
+    tag's deprecation pragmas name replacements only for `startRebuild` and
+    `finishRebuild`.
 
 - M4 (2026-12-12):
   - The old "Parser scaling" section quoted millisecond timings from one machine, for a
@@ -356,7 +394,39 @@ Compare the result against the original purpose. Before marking the plan complet
 distill durable project context from the Decision Log, Surprises & Discoveries, and
 this section into docs/adr/. Keep task-local execution details here.
 
-(To be filled during and after implementation.)
+2026-12-12: complete. Every REV-21 documentation finding this plan owned (F30 to F33)
+is closed.
+
+- The documentation describes Language 6 as the only language. The DSL reference has
+  one checked subsection per top-level declaration.
+- Every `keiro` fence in the documentation is executed by
+  `scripts/check-doc-keiro-examples.py`: 107 blocks, 0 failed, 1.9 s. Plan 364 makes it
+  a `just verify` stage.
+- Tracking records agree with the code: BUG-14 to BUG-19 are released in 0.27.0.0,
+  IR-34 and IR-40 are completed, and IR-5 and plans 296 and 299 are superseded.
+- The nine changelogs name every public API change under the four headings, and the
+  checker passes.
+- The 0.27 to 0.28 edge and the migration guide carry the stored-data preflight in the
+  plans' own SQL, the `0034` and `0035` lock instructions, and the operator-script
+  changes.
+
+Gaps left to later steps:
+
+- BUG-5, BUG-20 to BUG-23 and BUG-25 keep `fixedVersion: "unreleased"` until the
+  0.28.0.0 tag. MasterPlan 49 records that the tag commit must set them.
+- The example checker becomes a gate only with plan 364 (EP-8).
+- The candidate-language findings noted for plan 359 (EP-3) remain with that plan.
+
+Lessons:
+
+- A one-line comment edit in keiro-dsl can fail the record-field manifest check. Run
+  `just verify` after any source edit, even in a documentation milestone.
+- Export inventories go stale within days during an active initiative. M6 used the
+  checker's live output rather than inventory 5; two inventory items no longer existed.
+
+No new ADR. The durable decisions are already in ADR-49 (one language) and ADR-70
+(stored data in a retired format). The release-time `fixedVersion` step belongs in the
+release skill, which MasterPlan 49 tracks.
 
 
 ## Context and Orientation

@@ -7,24 +7,30 @@ tags: [keiro, dsl, language-6, migration]
 generated:
   by: openai-codex/gpt-6.2-sol
   at: 2026-12-06T14:19:05Z
-timestamp: 2026-12-06T23:59:55Z
+timestamp: 2026-12-12T06:00:00Z
 ---
 
 # Migrate to Keiro Language 6 before 1.0
 
-The published deprecation release, 0.27.0.0 (D), made Language 6 stable.
-Languages 1–5 and source without a language declaration still run in D.
-`keiro-dsl check` emits `DeprecatedLanguageVersion` for those inputs. The 0.28.0.0 removal
-candidate (R) executes Language 6 only and ends support for the retired data
-formats below.
+This guide was written for 0.27.0.0 (D), the deprecation release. D made
+Language 6 stable. Languages 1–5 and source without a language declaration still
+ran in D, and `keiro-dsl check` emitted `DeprecatedLanguageVersion` for those
+inputs. 0.28.0.0 (R) executes only Language 6 and ends support for the retired
+data formats below, so every migration step in this guide runs on D before the
+environment moves to R. Read the open bug reports under
+[Known Issues](../user/production-status.md#known-issues) before scheduling R.
 
 ## Migrate source and generated code on D
 
 Check each input or workspace with D. Update each member, including members
 that supply only types or contracts. Compile the generated modules and the
-application-owned Holes, and run the service tests after regeneration.
+application-owned Holes, and run the service tests after regeneration. These are
+0.27.0.0 commands: run them with D's `keiro-dsl`. The `--deny
+DeprecatedLanguageVersion` line in particular is a D command; R executes only
+Language 6 and no longer emits that warning.
 
 ```bash
+# keiro-dsl 0.27.0.0
 keiro-dsl check service.keiro-workspace
 keiro-dsl diff --since <before-migration> service.keiro-workspace
 keiro-dsl check service.keiro-workspace --min-language 6 --deny DeprecatedLanguageVersion
@@ -58,6 +64,14 @@ idempotent.
   Hand-written positional managers can continue using
   `runProcessManagerOnce` and `runProcessManagerWorker`. Generated DSL
   managers use reactions and target-keyed dispatch.
+- Adapt hand-written code to the signatures R changed: `parseSleepPayload`
+  returns `Either Text (Maybe (Text, Int))`, `dispatchDeduplicatedCommand` takes
+  one `EventId` instead of a probe list, `ResumeLogEvent` gains
+  `ResumeWorkflowParked`, `WorkflowGcCandidate` gains `streamShare`, and
+  `ReadModel` is read through `readModelName`, `readModelVersion`,
+  `readModelShapeHash` and `readModelBlueprint`. The
+  [upgrade edge](../../blueprints/keiro-upgrade/migrations/0.27.0.0-to-0.28.0.0.md)
+  lists each change with its old form.
 
 ## Decide how each environment will adopt R
 
@@ -91,6 +105,45 @@ will reach R.
 A sleep timer missing `gen` fails decoding before it can append a completion.
 A raw child result fails when the parent resumes. Finish those workflows on D
 or migrate their stored data before starting them under R.
+
+## Run the stored-data preflight on D
+
+Before applying R's migrations, run the read-only preflight against the D
+database:
+
+```bash
+keiro-ops --database-url "$DATABASE_URL" --json preflight stored-data
+```
+
+It reports a count and sample rows for each category of stored data R parks,
+dead-letters or refuses, and exits 3 when a blocking category matches. Each
+statement is a plain `SELECT` taking only `ACCESS SHARE` locks, so it does not
+block workers; run it before the migration, not during it. The workflow-identity
+statement is a one-off sequential scan of `keiro_workflows` that no index can
+serve, and the shared-stream statement scans and aggregates the same table. The
+upgrade edge quotes every statement, names what each one scans, and says what to
+do on D about each non-empty category; the
+[operations guide](../user/operations.md#stored-data-preflight) holds the
+command's exact SQL. No figure exists for how long the report takes; measure it
+on a copy of your data if the workflow table is large.
+
+## Prepare operators for R
+
+- Migration `0034` takes an exclusive lock on `keiro.keiro_outbox` with its
+  first statement and holds it while it rewrites every retained row and rebuilds
+  three indexes. Every transaction that enqueues, publishes or inspects the
+  outbox waits for that time. Stop publishers, stop the services that enqueue or
+  accept that their commands stall, and run `keiro-ops outbox gc-sent --force`
+  beforehand to shrink the table. The migration waits at most five seconds for
+  the lock and then fails with PostgreSQL error `55P03` having changed nothing.
+  How long it holds the lock was not measured; measure it on a copy of your data.
+- `keiro-ops outbox list` inserts a `seq` column after `id`
+  (`id, seq, source, …`), which moves every later column a script reads by
+  position; its JSON form adds `enqueue_seq`.
+- The `keiro.projection.lag` gauge is gone; dashboards and alerts read
+  `keiro.projection.global_position_distance`.
+- Migration `0035` and the workflow processes to stop before it are described in
+  the upgrade edge.
 
 Keep the published D package set and its matching `keiro-0.27.0.0` Git tag.
 From that tag, `nix develop -c cabal build all` builds the

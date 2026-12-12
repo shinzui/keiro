@@ -6,6 +6,12 @@ All notable changes to `keiro-pgmq` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Other Changes
+
+- Updated the shared package cohort to 0.28.0.0: the `keiro-core` bound (library
+  and test suite) and the test suite's `keiro-test-support` bound move from
+  `^>=0.27.0.0` to `^>=0.28.0.0`. No module or export changed.
+
 ## 0.27.0.0 — 2026-12-05
 
 ### Other Changes

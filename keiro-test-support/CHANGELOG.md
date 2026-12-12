@@ -6,6 +6,36 @@ All notable changes to `keiro-test-support` are recorded here. The format follow
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- Removed the module `Keiro.Test.ReplayCompatibility`. Its normalization law
+  moves unchanged to `Keiro.Test.Normalization`: import `NormalizationFailure (..)`
+  and `checkNormalizationLaw` from there. The cross-version replay evidence
+  format has no replacement; current replay, normalization and recovery are
+  proved by executable tests instead. The removed exports with no replacement
+  are:
+  - types `BuildIdentity (..)`, `BuildPair (..)`, `CaptureRole (..)`,
+    `CaseKind (..)`, `PersistedSurface (..)`, `RequiredCase (..)`,
+    `InventorySource (..)`, `SourceApplicability (..)`,
+    `InventoryContribution (..)`, `EvidenceInventory (..)`,
+    `HighWaterMark (..)`, `DeterminismInputs (..)`, `Observation (..)`,
+    `EvidenceVerdict (..)`, `CaseResult (..)`, `CaptureReport (..)` and
+    `CompatibilityFailure (..)`;
+  - values `inventorySourcesV1`, `inventoryVersionV1`, `reportVersionV1`,
+    `requiredCases`, `validateCompatibility`, `compareObservation`,
+    `releaseReady` and `renderCompatibilityFailure`.
+
+### New Features
+
+- New module `Keiro.Test.Normalization` exports `NormalizationFailure (..)` and
+  `checkNormalizationLaw`, with the same constructors and type as in the removed
+  `Keiro.Test.ReplayCompatibility`.
+
+### Other Changes
+
+- The library and its test suite no longer depend on `aeson` or `containers`.
+- Updated the shared package cohort to 0.28.0.0.
+
 ## 0.27.0.0 — 2026-12-05
 
 ### Other Changes

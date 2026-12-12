@@ -2,6 +2,8 @@
 
 ## 2026-12-12
 
+* **Update**: DOC-33 is written in the past tense for 0.28.0.0. It marks `--deny DeprecatedLanguageVersion` as a 0.27.0.0 command, links the open bugs, and adds the stored-data preflight and the operator changes (migration `0034` lock, the `outbox list` column shift, the removed projection-lag gauge). The guide index now repeats its current description.
+
 * **Update**: DOC-7 replaces the removed single-model offline rebuild section with a pointer to the group lifecycle; DOC-17 builds the child workflow id with `mkWorkflowId` instead of the raw constructor.
 
 * **Update**: DOC-1, DOC-4, DOC-10, DOC-12, DOC-13, DOC-15, DOC-23, DOC-24, DOC-26, DOC-27, DOC-28, DOC-29, DOC-30 and DOC-32 describe Language 6 as the only language and drop frozen 0.22.0.0 statements; DOC-28 has a new description, and DOC-13 renames "Keep domain IDs inside structural shapes".

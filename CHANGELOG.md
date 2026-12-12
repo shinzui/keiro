@@ -65,7 +65,7 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
 - **keiro** parks a stored workflow whose identity has an ambiguous derivation
   (an empty name or id, a `:` in either, or an id ending in `#<digits>`) instead
   of running it. `ResumeSummary` gains `parked`, `JournalAppendOutcome` gains
-  `JournalRefusedParked`, and `ResumeEvent` gains `ResumeWorkflowParked`. A
+  `JournalRefusedParked`, and `ResumeLogEvent` gains `ResumeWorkflowParked`. A
   timer fire action's synchronous exception no longer propagates out of the
   worker, including an `Error e` effect the caller handles outside it.
   `ReadLegacyProvenance` is renamed `ReadPositionalProvenance`.
@@ -94,6 +94,20 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
   `dedupe_key`.
 - **keiro** outbox finalize functions take an `OutboxClaim` instead of an
   `OutboxId`; build it with `outboxClaim` from the claimed row.
+- **keiro** removes `Keiro.Workflow.Awakeable.Compatibility`, the
+  single-read-model rebuild and status functions of `Keiro.ReadModel.Rebuild` and
+  `Keiro.ReadModel.Schema`, the unmanaged read-model registration, and the
+  positional dedupe-id probes of `Keiro.DeterministicId` and `Keiro.ProcessManager`.
+  `parseSleepPayload` and `dispatchDeduplicatedCommand` change type. The
+  [keiro changelog](keiro/CHANGELOG.md) names each removal and its replacement.
+- **keiro-dsl** removes the exports that served Languages 1 to 5 and the
+  unversioned form, and makes `EffectiveLanguageContract` abstract; the
+  [keiro-dsl changelog](keiro-dsl/CHANGELOG.md) lists them.
+- **keiro-test-support** removes `Keiro.Test.ReplayCompatibility`; its
+  normalization law moves to the new `Keiro.Test.Normalization`.
+- **keiro-ops** `outbox list` and `outbox show` print `seq` as the second column
+  (`id, seq, source, …`), so every later column moves one place; scripts that
+  read columns by position must be updated. Their JSON adds `enqueue_seq`.
 
 ### New Features
 
@@ -139,6 +153,16 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
   exact; every source refusal writes `--report-out`; a leading byte-order mark
   parses; and `scaffold --topology-out` can no longer replace the comparison
   module or leave a temporary file behind.
+- **keiro** ordered outbox groups enqueued in one transaction reach a serial
+  publisher in enqueue order across claim batches (IR-71). This entry was
+  recorded under 0.27.0.0 by mistake; the fix ships in 0.28.0.0.
+
+### Other Changes
+
+- **keiro-migrations** removes the opt-in `keiro-migrations-legacy-test` suite;
+  `keiro-migrations-test` covers the native plan and the Codd cutover.
+- **keiro-core** and **keiro-pgmq** change only their version and the cohort
+  dependency bounds.
 
 ## 0.27.0.0 — 2026-12-05
 

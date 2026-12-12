@@ -2,7 +2,7 @@
 type: Runbook
 title: Operations
 description: Deploy and operate Keiro applications, workers, rebuilds, retries, and production checks.
-timestamp: 2026-12-06T14:22:55Z
+timestamp: 2026-12-12T06:00:00Z
 docId: DOC-15
 tags: [keiro, operations, deployment, runbook]
 generated:
@@ -524,7 +524,7 @@ keiro-ops --database-url "$DATABASE_URL" preflight stored-data [--limit N]
 
 It prints one row per category, with its full count, whether the category
 blocks an upgrade, and its first sample. `--limit` (default 20, clamped to
-1..500) caps the samples read per category, and `--output json` lists every
+1..500) caps the samples read per category, and `--json` lists every
 sample read. It exits `3` when any
 blocking category has a match and `0` otherwise. Over HTTP the same report is
 `GET /preflight/stored-data`, with a `Keiro-Ops-Exit-Code: 3` header when it

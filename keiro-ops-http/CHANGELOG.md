@@ -2,16 +2,12 @@
 
 ## [Unreleased]
 
-- Workflow endpoints return HTTP 400 with `invalid_workflow_identity` for
-  invalid workflow coordinates.
-- **Breaking.** Supersedes the entry above: workflow endpoints no longer return
-  `invalid_workflow_identity`. A reference the 0.28 constructors refuse is
-  looked up by its stored text and returns not found when no row exists.
-- `GET /preflight/stored-data` serves the stored-data preflight report, with a
-  `Keiro-Ops-Exit-Code: 3` header when a blocking category matches.
-
 ### Breaking Changes
 
+- Workflow endpoints do not return HTTP 400 `invalid_workflow_identity`. An
+  earlier, unreleased change returned it for invalid workflow coordinates; that
+  check is gone. A reference the 0.28 constructors refuse is looked up by its
+  stored text and returns not found when no row exists.
 - Every request, including preflights and `/ws` upgrades, is refused with
   `421 host_not_allowed` and a fixed body unless its `Host` (or HTTP/2
   `:authority`) is on the new `OpsHttpConfig.allowedHosts` list, default
@@ -36,6 +32,8 @@
 
 ### New Features
 
+- `GET /preflight/stored-data` serves the stored-data preflight report, with a
+  `Keiro-Ops-Exit-Code: 3` header when a blocking category matches.
 - `GET /ready`, the readiness check (see Breaking Changes).
 - `--allow-host HOST[:PORT]` (repeatable). The standalone host also accepts its
   `--bind` address unless that is a wildcard, warns when a wildcard bind leaves
@@ -56,6 +54,15 @@
   slow or invalid confirmation body no longer holds a permit (F25).
 - The backpressured-delivery test waits until a request is admitted again
   instead of probing once, which raced the permit's release (F36).
+
+### Other Changes
+
+- The `inspection-interference` benchmark builds only with the
+  `compose-example` flag, and the test suite depends on `jitsurei` and mounts
+  its projection catalog and process-manager inspectors only with that flag.
+- Updated the shared package cohort to 0.28.0.0: the `keiro`,
+  `keiro-migrations`, `keiro-ops`, `keiro-pgmq` and `keiro-test-support` bounds
+  move from `^>=0.27.0.0` to `^>=0.28.0.0`.
 
 ## 0.27.0.0 — 2026-12-05
 
