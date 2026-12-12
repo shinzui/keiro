@@ -160,6 +160,15 @@ that call, stale-claim recovery makes the row eligible and the callback may rece
 same `messageId` again. Transport adapters must make both delivery and rejection
 decisions idempotent by message identity.
 
+Every mark is fenced on the claim. The worker finalizes with the `OutboxClaim`
+(`outboxClaim row`) of the row it was handed, which carries the `attempt_count` the
+claim returned. A mark changes the row only while it is still `publishing` under that
+attempt. Suppose a slow publisher outlives `publishingTimeout`, maintenance reclaims
+its row, and another publisher claims it. The slow publisher's late mark then changes
+nothing, and the current claim finalizes normally. Code that calls the finalize
+functions directly must pass the claim it received; never lower `attempt_count` by
+hand, or a stale publisher's mark could match again.
+
 ## Auto dead-letter
 
 A row that fails `maxAttempts` consecutive times (default 10) is

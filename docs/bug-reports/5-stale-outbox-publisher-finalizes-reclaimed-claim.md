@@ -6,7 +6,9 @@ generated:
   by: process:codex
   at: "2026-09-30T20:55:24Z"
 bugId: BUG-5
-status: reported
+status: fixed
+fixedVersion: "unreleased"
+resolution: "Plan 362 fences every outbox finalization on the claim: the six finalize functions take an OutboxClaim carrying the attempt_count the claim returned, and each statement matches attempt_count as well as outbox_id and publishing. A claim increments attempt_count and only a claim or the fenced skip writes it, so a reclaimed publisher's late mark changes nothing and the current claim finalizes normally."
 severity: degraded
 origin: mori://shinzui/keiro-runtime-kenshou
 affects: mori://shinzui/keiro
@@ -41,10 +43,25 @@ The finalization statements in `keiro/src/Keiro/Outbox/Schema.hs` guard only on 
 
 ## Status and implementation
 
-Status checked on 2026-09-30: `reported`; tracked by
-[plan 299](../plans/299-fence-outbox-finalization-by-claim-generation-to-fix-bug-5.md).
-The plan is unimplemented (0 of 22 progress items checked), including its local
-reproduction steps. The current finalization API still takes an `OutboxId`, and the
-finalization SQL still has no claim-generation fence. The planned migration and
-`OutboxClaim` API have not landed; the report stays `reported` until the owning
-repository reproduces it, then moves to `fixed` only after implementation and validation.
+Fixed on master on 2026-12-12 under
+[plan 362](../plans/362-close-the-remaining-http-and-operator-surface-hazards-and-document-the-outbox-migration-lock.md),
+Milestone 4, which superseded
+[plan 299](../plans/299-fence-outbox-finalization-by-claim-generation-to-fix-bug-5.md)
+without a migration.
+`Keiro.Outbox.Schema` adds `OutboxClaim {outboxId, attempt}` and `outboxClaim`.
+`markOutboxSent`, `markOutboxSentBatch`, `markOutboxSentBatchTx`,
+`markOutboxRejectedTx`, `markOutboxFailedTx` and `markOutboxSkippedTx` now take claims
+rather than ids, and no id-only form remains. Each statement adds
+`AND attempt_count = <the claim's attempt>`; the batch form joins against
+`unnest(ids, attempts)`. `markOutboxFailedTx` decides `dead` from the claim's attempt and no
+longer reads the row first. The fence holds because a claim increments `attempt_count`
+and only a claim or the fenced skip writes it: a reclaimed publisher holds a smaller
+count than any later claim. An operator replay must not lower the column (ADR-68).
+
+The keiro test group "stale publisher" reproduces the schedule. P1 claims, is reclaimed
+by `requeueStuckOutbox`, and P2 claims again. P1's failed, sent, rejected, skipped and
+batch marks then each change nothing, and P2's mark succeeds. The group repeats this
+for the dead arm, and for a later claim whose skip undoes its own increment. With the
+fence removed from `markFailedStmt`, the group fails with
+`but got: Right (Just OutboxFailed)`, which is the reported behaviour. The Kenshou
+scenario has not been rerun against the fixed tree.

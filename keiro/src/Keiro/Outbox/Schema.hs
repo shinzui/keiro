@@ -1,4 +1,5 @@
 {-# LANGUAGE ApplicativeDo #-}
+{-# LANGUAGE OverloadedRecordDot #-}
 
 -- | Hasql-level storage for the durable integration-event outbox.
 --
@@ -10,6 +11,8 @@ module Keiro.Outbox.Schema
     enqueueProducerOutboxTx,
     claimOutboxBatch,
     requeueStuckOutbox,
+    OutboxClaim (..),
+    outboxClaim,
     markOutboxSent,
     markOutboxSentBatch,
     markOutboxSentBatchTx,
@@ -239,96 +242,113 @@ requeueStuckOutbox maxAttempts olderThan now =
     requeued <- Tx.statement (cutoff, fromIntegral maxAttempts, now) requeueStuckStmt
     pure (fromIntegral requeued, fromIntegral dead)
 
--- | Mark a row as successfully published. Sets @published_at@ and clears
--- @last_error@. Returns 'False' if the row left @publishing@ before the mark,
--- for example because a stale-row sweeper or operator changed it while the
--- transport publish was in flight. The publish may still have happened; callers
--- must treat this as at-least-once delivery.
-markOutboxSent :: (Store :> es) => OutboxId -> UTCTime -> Eff es Bool
-markOutboxSent outboxId now =
-  runTransaction $
-    Tx.statement (unOutboxId outboxId, now) markSentStmt
-
--- | Mark many rows as successfully published in one statement.
+-- | What a publisher holds for one claimed row: its id and the
+-- @attempt_count@ the claim returned. Every finalization is fenced on both.
 --
--- Only rows still in @publishing@ transition. Returns how many rows changed;
--- callers treat a shortfall as benign because delivery is already at-least-once.
-markOutboxSentBatch :: (Store :> es) => [OutboxId] -> UTCTime -> Eff es Int
-markOutboxSentBatch outboxIds now =
-  runTransaction (markOutboxSentBatchTx outboxIds now)
+-- A claim increments @attempt_count@, and only a claim or the fenced skip
+-- writes it. So a publisher whose row was reclaimed by
+-- 'requeueStuckOutbox' and claimed again holds a smaller count than the row
+-- now has, and its late finalization changes nothing. Without the count, a
+-- stale publisher could mark another publisher's in-flight claim sent,
+-- failed, dead or rejected (BUG-5).
+data OutboxClaim = OutboxClaim
+  { outboxId :: !OutboxId,
+    attempt :: !Int
+  }
+  deriving stock (Eq, Show, Generic)
+
+-- | The claim a row returned by 'claimOutboxBatch' represents.
+outboxClaim :: OutboxRow -> OutboxClaim
+outboxClaim row = OutboxClaim {outboxId = row.outboxId, attempt = row.attemptCount}
+
+-- | Mark a claimed row as successfully published. Sets @published_at@ and
+-- clears @last_error@. Returns 'False' unless the row is still @publishing@
+-- under this claim's attempt: a stale-row sweeper, an operator or another
+-- publisher's later claim changed it while the transport publish was in
+-- flight. The publish may still have happened; callers must treat this as
+-- at-least-once delivery.
+markOutboxSent :: (Store :> es) => OutboxClaim -> UTCTime -> Eff es Bool
+markOutboxSent claim now =
+  runTransaction $
+    Tx.statement (claimParams claim, now) markSentStmt
+
+-- | Mark many claimed rows as successfully published in one statement.
+--
+-- Only rows still @publishing@ under their claim's attempt transition. Returns
+-- how many rows changed; callers treat a shortfall as benign because delivery
+-- is already at-least-once.
+markOutboxSentBatch :: (Store :> es) => [OutboxClaim] -> UTCTime -> Eff es Int
+markOutboxSentBatch claims now =
+  runTransaction (markOutboxSentBatchTx claims now)
 
 -- | Transactional form of 'markOutboxSentBatch' for atomic batch finalization.
-markOutboxSentBatchTx :: [OutboxId] -> UTCTime -> Tx.Transaction Int
+markOutboxSentBatchTx :: [OutboxClaim] -> UTCTime -> Tx.Transaction Int
 markOutboxSentBatchTx [] _ = pure 0
-markOutboxSentBatchTx outboxIds now =
+markOutboxSentBatchTx claims now =
   fromIntegral
     <$> Tx.statement
-      (fmap unOutboxId outboxIds, now)
+      (map (unOutboxId . (.outboxId)) claims, map (fromIntegral . (.attempt)) claims, now)
       markSentBatchStmt
+
+claimParams :: OutboxClaim -> (UUID, Int64)
+claimParams claim = (unOutboxId claim.outboxId, fromIntegral claim.attempt)
 
 -- | Permanently reject a claimed row and retain bounded audit data.
 --
--- The transition matches only @publishing@. Repeating it, losing a race to
--- recovery, or attempting to overwrite another terminal state returns 'False'
--- without changing the row.
+-- The transition matches only a row still @publishing@ under this claim's
+-- attempt. Repeating it, losing a race to recovery or to a later claim, or
+-- attempting to overwrite another terminal state returns 'False' without
+-- changing the row.
 markOutboxRejectedTx ::
-  OutboxId ->
+  OutboxClaim ->
   PublishRejection ->
   UTCTime ->
   Tx.Transaction Bool
-markOutboxRejectedTx outboxId rejection now =
+markOutboxRejectedTx claim rejection now =
   Tx.statement
-    ( unOutboxId outboxId,
+    ( claimParams claim,
       publishRejectionCode rejection,
       publishRejectionDetail rejection,
       now
     )
     markRejectedStmt
 
--- | Mark a row as failed and decide whether it is retryable or dead.
+-- | Mark a claimed row as failed and decide whether it is retryable or dead.
 --
--- Reads the current @attempt_count@; if it is greater than or equal to
--- @maxAttempts@, transitions to 'OutboxDead'. Otherwise transitions to
--- 'OutboxFailed' and sets @next_attempt_at = now + delay@. Returns the
--- resulting status when a row changed so the worker can update its summary
--- counters from committed work. A stale or terminal row returns 'Nothing'.
+-- If the claim's attempt is greater than or equal to @maxAttempts@, the row
+-- transitions to 'OutboxDead'. Otherwise it transitions to 'OutboxFailed' with
+-- @next_attempt_at = now + delay@. Returns the resulting status when a row
+-- changed so the worker can update its summary counters from committed work.
 --
--- Runs inside the caller's transaction to keep "read attempt count → write
--- status" atomic with respect to other workers.
---
--- Only rows still in @publishing@ are updated (matching 'markSentBatchStmt'
--- and 'markSkippedStmt'): if the row outlived 'publishingTimeout' and
--- 'outboxMaintenancePass' already requeued it — possibly handing it to
--- another worker — a late failure mark from the original worker must not
--- flip the re-claimed row mid-publish.
+-- Only a row still @publishing@ under this claim's attempt is updated: if the
+-- row outlived 'publishingTimeout', 'outboxMaintenancePass' requeued it and
+-- another worker claimed it, the original worker's late failure mark returns
+-- 'Nothing' and leaves the new claim in flight.
 markOutboxFailedTx ::
-  OutboxId ->
+  OutboxClaim ->
   Text ->
   Int ->
   NominalDiffTime ->
   UTCTime ->
   Tx.Transaction (Maybe OutboxStatus)
-markOutboxFailedTx outboxId errMsg maxAttempts delay now = do
-  currentAttempt <- Tx.statement (unOutboxId outboxId) readAttemptCountStmt
-  case currentAttempt of
-    Nothing -> pure Nothing
-    Just attempt -> do
-      let shouldDie = attempt >= maxAttempts
-          nextStatus = if shouldDie then OutboxDead else OutboxFailed
-          nextAttempt = addUTCTime delay now
-      changed <-
-        Tx.statement
-          (unOutboxId outboxId, statusText nextStatus, errMsg, nextAttempt, now)
-          markFailedStmt
-      pure (nextStatus <$ guard changed)
+markOutboxFailedTx claim errMsg maxAttempts delay now = do
+  let nextStatus = if claim.attempt >= maxAttempts then OutboxDead else OutboxFailed
+      nextAttempt = addUTCTime delay now
+  changed <-
+    Tx.statement
+      (claimParams claim, statusText nextStatus, errMsg, nextAttempt, now)
+      markFailedStmt
+  pure (nextStatus <$ guard changed)
 
--- | Return a claimed row to @failed@ without consuming an attempt.
+-- | Return a claimed row to @failed@ without consuming an attempt: the claim's
+-- increment is undone. Fenced like every finalization, so only the claim that
+-- made the increment can undo it.
 --
 -- Used for rows skipped because an earlier row in the same ordered group failed
 -- inside the same publish batch.
-markOutboxSkippedTx :: OutboxId -> Text -> UTCTime -> Tx.Transaction Bool
-markOutboxSkippedTx outboxId errMsg now =
-  Tx.statement (unOutboxId outboxId, errMsg, now) markSkippedStmt
+markOutboxSkippedTx :: OutboxClaim -> Text -> UTCTime -> Tx.Transaction Bool
+markOutboxSkippedTx claim errMsg now =
+  Tx.statement (claimParams claim, errMsg, now) markSkippedStmt
 
 -- ---------------------------------------------------------------------------
 -- Encoder support
@@ -642,13 +662,6 @@ gcSentStmt =
     (E.param (E.nonNullable E.timestamptz))
     (D.singleRow (D.column (D.nonNullable D.int8)))
 
-readAttemptCountStmt :: Statement UUID (Maybe Int)
-readAttemptCountStmt =
-  preparable
-    "SELECT attempt_count FROM keiro.keiro_outbox WHERE outbox_id = $1 AND status = 'publishing'"
-    (E.param (E.nonNullable E.uuid))
-    (D.rowMaybe (fromIntegral <$> D.column (D.nonNullable D.int8)))
-
 deadLetterStuckStmt :: Statement (UTCTime, Int64, UTCTime) Int64
 deadLetterStuckStmt =
   preparable
@@ -686,79 +699,93 @@ requeueStuckStmt =
     )
     D.rowsAffected
 
-markSentStmt :: Statement (UUID, UTCTime) Bool
+-- The finalize statements below are fenced on the claim: $1 is the row id and
+
+-- $2 the attempt_count the claim returned (see 'OutboxClaim').
+
+claimEncoder :: E.Params (UUID, Int64)
+claimEncoder = (contrazip2 (E.param (E.nonNullable E.uuid)) (E.param (E.nonNullable E.int8)))
+
+markSentStmt :: Statement ((UUID, Int64), UTCTime) Bool
 markSentStmt =
   preparable
     """
     UPDATE keiro.keiro_outbox
     SET status = 'sent',
-        published_at = $2,
+        published_at = $3,
         last_error = NULL,
-        updated_at = $2
+        updated_at = $3
     WHERE outbox_id = $1
+      AND attempt_count = $2
       AND status = 'publishing'
     """
     ( contrazip2
-        (E.param (E.nonNullable E.uuid))
+        claimEncoder
         (E.param (E.nonNullable E.timestamptz))
     )
     ((> 0) <$> D.rowsAffected)
 
-markSentBatchStmt :: Statement ([UUID], UTCTime) Int64
+-- | A join against the claims, each probing @keiro_outbox_pkey@ once.
+markSentBatchStmt :: Statement ([UUID], [Int64], UTCTime) Int64
 markSentBatchStmt =
   preparable
     """
-    UPDATE keiro.keiro_outbox
+    UPDATE keiro.keiro_outbox AS o
     SET status = 'sent',
-        published_at = $2,
+        published_at = $3,
         last_error = NULL,
-        updated_at = $2
-    WHERE outbox_id = ANY($1)
-      AND status = 'publishing'
+        updated_at = $3
+    FROM unnest($1::uuid[], $2::bigint[]) AS claim(outbox_id, attempt_count)
+    WHERE o.outbox_id = claim.outbox_id
+      AND o.attempt_count = claim.attempt_count
+      AND o.status = 'publishing'
     """
-    ( contrazip2
+    ( contrazip3
         (E.param (E.nonNullable (E.foldableArray (E.nonNullable E.uuid))))
+        (E.param (E.nonNullable (E.foldableArray (E.nonNullable E.int8))))
         (E.param (E.nonNullable E.timestamptz))
     )
     D.rowsAffected
 
-markRejectedStmt :: Statement (UUID, Text, Maybe Text, UTCTime) Bool
+markRejectedStmt :: Statement ((UUID, Int64), Text, Maybe Text, UTCTime) Bool
 markRejectedStmt =
   preparable
     """
     UPDATE keiro.keiro_outbox
     SET status = 'rejected',
-        rejected_at = $4,
-        rejection_code = $2,
-        rejection_detail = $3,
+        rejected_at = $5,
+        rejection_code = $3,
+        rejection_detail = $4,
         last_error = NULL,
         published_at = NULL,
-        updated_at = $4
+        updated_at = $5
     WHERE outbox_id = $1
+      AND attempt_count = $2
       AND status = 'publishing'
     """
     ( contrazip4
-        (E.param (E.nonNullable E.uuid))
+        claimEncoder
         (E.param (E.nonNullable E.text))
         (E.param (E.nullable E.text))
         (E.param (E.nonNullable E.timestamptz))
     )
     ((> 0) <$> D.rowsAffected)
 
-markFailedStmt :: Statement (UUID, Text, Text, UTCTime, UTCTime) Bool
+markFailedStmt :: Statement ((UUID, Int64), Text, Text, UTCTime, UTCTime) Bool
 markFailedStmt =
   preparable
     """
     UPDATE keiro.keiro_outbox
-    SET status = $2,
-        last_error = $3,
-        next_attempt_at = $4,
-        updated_at = $5
+    SET status = $3,
+        last_error = $4,
+        next_attempt_at = $5,
+        updated_at = $6
     WHERE outbox_id = $1
+      AND attempt_count = $2
       AND status = 'publishing'
     """
     ( contrazip5
-        (E.param (E.nonNullable E.uuid))
+        claimEncoder
         (E.param (E.nonNullable E.text))
         (E.param (E.nonNullable E.text))
         (E.param (E.nonNullable E.timestamptz))
@@ -766,21 +793,22 @@ markFailedStmt =
     )
     ((> 0) <$> D.rowsAffected)
 
-markSkippedStmt :: Statement (UUID, Text, UTCTime) Bool
+markSkippedStmt :: Statement ((UUID, Int64), Text, UTCTime) Bool
 markSkippedStmt =
   preparable
     """
     UPDATE keiro.keiro_outbox
     SET status = 'failed',
         attempt_count = GREATEST(attempt_count - 1, 0),
-        last_error = $2,
-        next_attempt_at = $3,
-        updated_at = $3
+        last_error = $3,
+        next_attempt_at = $4,
+        updated_at = $4
     WHERE outbox_id = $1
+      AND attempt_count = $2
       AND status = 'publishing'
     """
     ( contrazip3
-        (E.param (E.nonNullable E.uuid))
+        claimEncoder
         (E.param (E.nonNullable E.text))
         (E.param (E.nonNullable E.timestamptz))
     )

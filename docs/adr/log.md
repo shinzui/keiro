@@ -2,6 +2,7 @@
 
 ## 2026-12-12
 
+* **Update**: [ADR-68](0068-outbox-publication-follows-enqueue-sequence.md) fences every outbox finalization on the claim's `attempt_count`; only a claim and the fenced skip write that column, and an operator replay must not lower it (plan 362, BUG-5).
 * **Update**: [ADR-53](0053-the-http-operational-surface-is-a-transport-over-the-ops-command-tree.md) makes `/health` liveness outside admission with `/ready` as readiness, reads the confirmation before admission, and answers database failures with fixed bodies (plan 362, F24, F25).
 * **Update**: [ADR-53](0053-the-http-operational-surface-is-a-transport-over-the-ops-command-tree.md) and [ADR-57](0057-compose-allocated-inspection-applications-without-changing-their-routes.md) check every request's Host against an allow-list before routing, CORS or an upgrade, and the same-origin fallback holds only for an allowed Host (plan 362, F22).
 

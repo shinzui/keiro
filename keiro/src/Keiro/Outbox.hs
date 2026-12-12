@@ -37,6 +37,8 @@ module Keiro.Outbox
     enqueueOutboxTx,
     claimOutboxBatch,
     requeueStuckOutbox,
+    OutboxClaim (..),
+    outboxClaim,
     markOutboxSent,
     lookupOutbox,
     listOutbox,
@@ -424,12 +426,12 @@ publishClaimedOutbox publish options mMetrics = do
     markProcessedOutcomes policy batch outcomes halted = do
       now <- liftIO getCurrentTime
       let marks = foldMap (groupMarks outcomes) (outcomeGroups policy batch)
-          sentIds = marks ^. #sentIds
+          sentClaims = marks ^. #sentClaims
           rejectedRows = marks ^. #rejectedRows
           failedRows = marks ^. #failedRows
           skippedRows = marks ^. #skippedRows
       committed <- runTransaction $ do
-        publishedCount <- markOutboxSentBatchTx sentIds now
+        publishedCount <- markOutboxSentBatchTx sentClaims now
         rejectionMarks <- traverse (markRejected now) rejectedRows
         failureMarks <- traverse (markFailed now) failedRows
         skippedMarks <- traverse (markSkipped now) skippedRows
@@ -452,14 +454,14 @@ publishClaimedOutbox publish options mMetrics = do
             haltedOn = halted
           }
 
-    markRejected :: UTCTime -> (OutboxId, PublishRejection) -> Tx.Transaction Bool
-    markRejected now (outboxId, rejection) =
-      markOutboxRejectedTx outboxId rejection now
+    markRejected :: UTCTime -> (OutboxClaim, PublishRejection) -> Tx.Transaction Bool
+    markRejected now (claim, rejection) =
+      markOutboxRejectedTx claim rejection now
 
     markFailed :: UTCTime -> (OutboxRow, Text) -> Tx.Transaction (Maybe OutboxStatus)
     markFailed now (row, errMsg) =
       markOutboxFailedTx
-        (row ^. #outboxId)
+        (outboxClaim row)
         errMsg
         (options ^. #maxAttempts)
         (nextDelay (options ^. #backoff) (row ^. #attemptCount))
@@ -468,7 +470,7 @@ publishClaimedOutbox publish options mMetrics = do
     markSkipped :: UTCTime -> OutboxRow -> Tx.Transaction Bool
     markSkipped now row =
       markOutboxSkippedTx
-        (row ^. #outboxId)
+        (outboxClaim row)
         "skipped: earlier record for the same key failed"
         now
 
@@ -503,8 +505,8 @@ sampleOutboxBacklog (Just metrics) = do
   recordOutboxBacklog (Just metrics) (fromIntegral backlog)
 
 data OutcomeMarks = OutcomeMarks
-  { sentIds :: ![OutboxId],
-    rejectedRows :: ![(OutboxId, PublishRejection)],
+  { sentClaims :: ![OutboxClaim],
+    rejectedRows :: ![(OutboxClaim, PublishRejection)],
     failedRows :: ![(OutboxRow, Text)],
     skippedRows :: ![OutboxRow]
   }
@@ -513,27 +515,27 @@ data OutcomeMarks = OutcomeMarks
 instance Semigroup OutcomeMarks where
   left <> right =
     OutcomeMarks
-      { sentIds = (left ^. #sentIds) <> (right ^. #sentIds),
+      { sentClaims = (left ^. #sentClaims) <> (right ^. #sentClaims),
         rejectedRows = (left ^. #rejectedRows) <> (right ^. #rejectedRows),
         failedRows = (left ^. #failedRows) <> (right ^. #failedRows),
         skippedRows = (left ^. #skippedRows) <> (right ^. #skippedRows)
       }
 
 instance Monoid OutcomeMarks where
-  mempty = OutcomeMarks {sentIds = [], rejectedRows = [], failedRows = [], skippedRows = []}
+  mempty = OutcomeMarks {sentClaims = [], rejectedRows = [], failedRows = [], skippedRows = []}
 
 groupMarks :: Map.Map OutboxId PublishOutcome -> [OutboxRow] -> OutcomeMarks
 groupMarks outcomes = go [] []
   where
-    go sent rejected [] = mempty {sentIds = sent, rejectedRows = rejected}
+    go sent rejected [] = mempty {sentClaims = sent, rejectedRows = rejected}
     go sent rejected (row : rest) =
       case fromMaybe (PublishFailed "publisher returned no outcome") (Map.lookup (row ^. #outboxId) outcomes) of
-        PublishSucceeded -> go (sent <> [row ^. #outboxId]) rejected rest
+        PublishSucceeded -> go (sent <> [outboxClaim row]) rejected rest
         PublishRejected rejection ->
-          go sent (rejected <> [(row ^. #outboxId, rejection)]) rest
+          go sent (rejected <> [(outboxClaim row, rejection)]) rest
         PublishFailed errMsg ->
           OutcomeMarks
-            { sentIds = sent,
+            { sentClaims = sent,
               rejectedRows = rejected,
               failedRows = [(row, errMsg)],
               skippedRows = rest

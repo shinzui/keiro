@@ -173,7 +173,12 @@ and BUG-5 moves to `fixed` with `fixedVersion: unreleased` until the next lockst
 
 ## Outcomes & Retrospective
 
-(To be filled during and after implementation.)
+Superseded on 2026-12-12 and not implemented.
+[Plan 362](362-close-the-remaining-http-and-operator-surface-hazards-and-document-the-outbox-migration-lock.md),
+Milestone 4, fixed BUG-5 without the migration and claim-generation column this plan
+proposed. The existing `attempt_count` already serves as the fence: a claim
+increments it, and only a claim or the fenced skip writes it. Every finalize
+function now takes an `OutboxClaim` carrying that count.
 
 
 ## Context and Orientation

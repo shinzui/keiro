@@ -209,7 +209,7 @@ import Keiro.Outbox
   )
 import Keiro.Outbox qualified as ProducerOutbox
 import Keiro.Outbox.Kafka qualified as OutboxKafka
-import Keiro.Outbox.Schema (markOutboxFailedTx, markOutboxRejectedTx)
+import Keiro.Outbox.Schema (OutboxClaim (..), markOutboxFailedTx, markOutboxRejectedTx, markOutboxSentBatch, markOutboxSkippedTx, outboxClaim, requeueStuckOutbox)
 import Keiro.Prelude
 import Keiro.ProcessManager
 import Keiro.ProcessManager.Inspect qualified as PMInspection
@@ -7743,6 +7743,70 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         exported <- readIORef metricsRef
         lookup "keiro.outbox.identity.conflict" (flattenScalarPoints exported) `shouldBe` Just (IntNumber 1)
 
+  describe "Keiro.Outbox stale publisher" $ around (withFreshStore fixture) $ do
+    let oid = OutboxId outboxUuid1
+        run storeHandle = Store.runStoreIO storeHandle
+        sql storeHandle statement = do
+          Right () <- run storeHandle (Store.runTransaction (Tx.sql statement))
+          pure ()
+        claimOne storeHandle = do
+          at <- getCurrentTime
+          Right [claimed] <- run storeHandle (claimOutboxBatch PerKeyHeadOfLine 10 at)
+          pure claimed
+        -- P1 claims, outlives the publishing timeout, is reclaimed, and P2
+        -- claims the same row again.
+        reclaimFrom storeHandle = do
+          Right () <- run storeHandle (Store.runTransaction (enqueueIntegrationEventTx oid sampleIntegrationEnvelope))
+          first <- claimOne storeHandle
+          sql storeHandle "UPDATE keiro.keiro_outbox SET updated_at = now() - interval '1 hour'"
+          now <- getCurrentTime
+          Right (1, 0) <- run storeHandle (requeueStuckOutbox 5 60 now)
+          second <- claimOne storeHandle
+          pure (first, second)
+        stillInFlight storeHandle attempt = do
+          Right (Just row) <- run storeHandle (lookupOutbox oid)
+          (row ^. #status, row ^. #attemptCount) `shouldBe` (OutboxPublishing, attempt)
+        staleFinalizationsChangeNothing storeHandle stale attempt maxAttempts = do
+          now <- getCurrentTime
+          rejection <- shouldBeRight (mkPublishRejection "authorization.denied" Nothing)
+          run storeHandle (Store.runTransaction (markOutboxFailedTx (outboxClaim stale) "late failure" maxAttempts 0 now)) `shouldReturn` Right Nothing
+          stillInFlight storeHandle attempt
+          run storeHandle (markOutboxSent (outboxClaim stale) now) `shouldReturn` Right False
+          stillInFlight storeHandle attempt
+          run storeHandle (Store.runTransaction (markOutboxRejectedTx (outboxClaim stale) rejection now)) `shouldReturn` Right False
+          stillInFlight storeHandle attempt
+          run storeHandle (Store.runTransaction (markOutboxSkippedTx (outboxClaim stale) "late skip" now)) `shouldReturn` Right False
+          stillInFlight storeHandle attempt
+          run storeHandle (markOutboxSentBatch [outboxClaim stale] now) `shouldReturn` Right 0
+          stillInFlight storeHandle attempt
+
+    it "refuses every finalization from a reclaimed claim and accepts the current one" $ \storeHandle -> do
+      (p1, p2) <- reclaimFrom storeHandle
+      (p1 ^. #attemptCount, p2 ^. #attemptCount) `shouldBe` (1, 2)
+      staleFinalizationsChangeNothing storeHandle p1 2 5
+      now <- getCurrentTime
+      run storeHandle (markOutboxSent (outboxClaim p2) now) `shouldReturn` Right True
+      Right (Just row) <- run storeHandle (lookupOutbox oid)
+      row ^. #status `shouldBe` OutboxSent
+
+    it "refuses a stale dead-letter mark and dead-letters the current claim" $ \storeHandle -> do
+      (p1, p2) <- reclaimFrom storeHandle
+      staleFinalizationsChangeNothing storeHandle p1 2 1
+      now <- getCurrentTime
+      run storeHandle (Store.runTransaction (markOutboxFailedTx (outboxClaim p2) "exhausted" 1 0 now)) `shouldReturn` Right (Just OutboxDead)
+      Right (Just row) <- run storeHandle (lookupOutbox oid)
+      row ^. #status `shouldBe` OutboxDead
+
+    it "keeps the fence when a later claim's skip undoes its own increment" $ \storeHandle -> do
+      (p1, p2) <- reclaimFrom storeHandle
+      skippedAt <- getCurrentTime
+      run storeHandle (Store.runTransaction (markOutboxSkippedTx (outboxClaim p2) "skipped" skippedAt)) `shouldReturn` Right True
+      p3 <- claimOne storeHandle
+      p3 ^. #attemptCount `shouldBe` 2
+      staleFinalizationsChangeNothing storeHandle p1 2 5
+      now <- getCurrentTime
+      run storeHandle (markOutboxSent (outboxClaim p3) now) `shouldReturn` Right True
+
   describe "Keiro.Outbox" $ around (withFreshStore fixture) $ do
     it "Page: listOutboxPage pages in enqueue order and equals the Haskell filter over listOutbox" $ \storeHandle -> do
       -- Thirty rows of one source cycle through every status and two
@@ -7768,19 +7832,19 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       Right everything <- Store.runStoreIO storeHandle (ProducerOutbox.listOutbox "paging")
       length everything `shouldBe` 30
       let sequences = map (unEnqueueSeq . (^. #enqueueSeq))
-          expected after status destination limit =
+          expected cursor status destination limit =
             take limit
               . filter (\row -> maybe True (\expectedDestination -> row ^. #event . #destination == expectedDestination) destination)
               . filter (\row -> maybe True (\expectedStatus -> row ^. #status == expectedStatus) status)
-              . filter (\row -> maybe True (\cursor -> row ^. #enqueueSeq > cursor) after)
+              . filter (\row -> maybe True (\lastSeen -> row ^. #enqueueSeq > lastSeen) cursor)
               $ everything
           middle = Just ((everything !! 9) ^. #enqueueSeq)
-      forM_ [Nothing, middle] $ \after ->
+      forM_ [Nothing, middle] $ \cursor ->
         forM_ (Nothing : map Just [OutboxPending, OutboxPublishing, OutboxSent, OutboxRejected, OutboxFailed, OutboxDead]) $ \status ->
           forM_ [Nothing, Just "even", Just "odd", Just "absent"] $ \destination ->
             forM_ [1, 3, 100] $ \limit -> do
-              Right page <- Store.runStoreIO storeHandle (ProducerOutbox.listOutboxPage (ProducerOutbox.OutboxPage "paging" after status destination limit))
-              sequences page `shouldBe` sequences (expected after status destination limit)
+              Right page <- Store.runStoreIO storeHandle (ProducerOutbox.listOutboxPage (ProducerOutbox.OutboxPage "paging" cursor status destination limit))
+              sequences page `shouldBe` sequences (expected cursor status destination limit)
       Right none <- Store.runStoreIO storeHandle (ProducerOutbox.listOutboxPage (ProducerOutbox.OutboxPage "paging" Nothing Nothing Nothing 0))
       none `shouldBe` []
       -- Walking with the last row's sequence visits every row exactly once.
@@ -8085,8 +8149,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         Store.runStoreIO storeHandle $
           Store.runTransaction (enqueueIntegrationEventTx oid sampleIntegrationEnvelope)
       now <- getCurrentTime
-      Right [_] <- Store.runStoreIO storeHandle (claimOutboxBatch PerKeyHeadOfLine 10 now)
-      Right True <- Store.runStoreIO storeHandle (markOutboxSent oid now)
+      Right [claimed] <- Store.runStoreIO storeHandle (claimOutboxBatch PerKeyHeadOfLine 10 now)
+      Right True <- Store.runStoreIO storeHandle (markOutboxSent (outboxClaim claimed) now)
       Right (Just row) <- Store.runStoreIO storeHandle (lookupOutbox oid)
       row ^. #status `shouldBe` OutboxSent
       row ^. #publishedAt `shouldSatisfy` isJust
@@ -8100,19 +8164,19 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         Store.runStoreIO storeHandle $
           Store.runTransaction (enqueueIntegrationEventTx oid sampleIntegrationEnvelope)
       firstClaimAt <- getCurrentTime
-      Right [_] <- Store.runStoreIO storeHandle (claimOutboxBatch PerKeyHeadOfLine 10 firstClaimAt)
+      Right [firstClaimed] <- Store.runStoreIO storeHandle (claimOutboxBatch PerKeyHeadOfLine 10 firstClaimAt)
       Right (Just OutboxFailed) <-
         Store.runStoreIO storeHandle $
-          Store.runTransaction (markOutboxFailedTx oid "transient predecessor" 5 0 firstClaimAt)
+          Store.runTransaction (markOutboxFailedTx (outboxClaim firstClaimed) "transient predecessor" 5 0 firstClaimAt)
       secondClaimAt <- getCurrentTime
       Right [claimed] <- Store.runStoreIO storeHandle (claimOutboxBatch PerKeyHeadOfLine 10 secondClaimAt)
       rejectedAt <- getCurrentTime
       Right True <-
         Store.runStoreIO storeHandle $
-          Store.runTransaction (markOutboxRejectedTx oid rejection rejectedAt)
+          Store.runTransaction (markOutboxRejectedTx (outboxClaim claimed) rejection rejectedAt)
       Right False <-
         Store.runStoreIO storeHandle $
-          Store.runTransaction (markOutboxRejectedTx oid replacement (addUTCTime 60 rejectedAt))
+          Store.runTransaction (markOutboxRejectedTx (outboxClaim claimed) replacement (addUTCTime 60 rejectedAt))
       Right (Just row) <- Store.runStoreIO storeHandle (lookupOutbox oid)
       row ^. #status `shouldBe` OutboxRejected
       row ^. #attemptCount `shouldBe` 2
@@ -8251,7 +8315,8 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       let publish _ = pure (PublishFailed "boom")
       Right _ <- Store.runStoreIO storeHandle (publishClaimedOutbox (perRow publish) opts Nothing)
       now <- getCurrentTime
-      Right marked <- Store.runStoreIO storeHandle (markOutboxSent oid now)
+      -- The dead row's own last claim, attempt 1, cannot resurrect it.
+      Right marked <- Store.runStoreIO storeHandle (markOutboxSent (OutboxClaim oid 1) now)
       marked `shouldBe` False
       Right (Just row) <- Store.runStoreIO storeHandle (lookupOutbox oid)
       row ^. #status `shouldBe` OutboxDead
@@ -8568,11 +8633,11 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         Store.runStoreIO storeHandle $
           Store.runTransaction (enqueueIntegrationEventTx oid sampleIntegrationEnvelope)
       now <- getCurrentTime
-      Right [_] <- Store.runStoreIO storeHandle (claimOutboxBatch PerKeyHeadOfLine 10 now)
-      Right True <- Store.runStoreIO storeHandle (markOutboxSent oid now)
+      Right [claimed] <- Store.runStoreIO storeHandle (claimOutboxBatch PerKeyHeadOfLine 10 now)
+      Right True <- Store.runStoreIO storeHandle (markOutboxSent (outboxClaim claimed) now)
       Right lateResult <-
         Store.runStoreIO storeHandle $
-          Store.runTransaction (markOutboxFailedTx oid "late failure from a timed-out worker" 5 60 now)
+          Store.runTransaction (markOutboxFailedTx (outboxClaim claimed) "late failure from a timed-out worker" 5 60 now)
       lateResult `shouldBe` Nothing
       Right (Just row) <- Store.runStoreIO storeHandle (lookupOutbox oid)
       row ^. #status `shouldBe` OutboxSent
@@ -9800,16 +9865,16 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       let keys :: [InboxRow] -> [Text]
           keys = map (^. #dedupeKey)
           everything = sortOn (^. #dedupeKey) received
-          expected after status limit =
+          expected cursor status limit =
             take limit
               . filter (\row -> maybe True (\expectedStatus -> row ^. #status == expectedStatus) status)
-              . filter (\row -> maybe True (\cursor -> row ^. #dedupeKey > cursor) after)
+              . filter (\row -> maybe True (\lastSeen -> row ^. #dedupeKey > lastSeen) cursor)
               $ everything
-      forM_ [Nothing, Just "key-10", Just "key-99"] $ \after ->
+      forM_ [Nothing, Just "key-10", Just "key-99"] $ \cursor ->
         forM_ [Nothing, Just InboxProcessing, Just InboxCompleted, Just InboxFailed] $ \status ->
           forM_ [1, 4, 100] $ \limit -> do
-            Right page <- Store.runStoreIO storeHandle (listInboxPage (InboxPage "paging" after status limit))
-            keys page `shouldBe` keys (expected after status limit)
+            Right page <- Store.runStoreIO storeHandle (listInboxPage (InboxPage "paging" cursor status limit))
+            keys page `shouldBe` keys (expected cursor status limit)
       let walk cursor seen = do
             Right page <- Store.runStoreIO storeHandle (listInboxPage (InboxPage "paging" cursor Nothing 4))
             case reverse page of

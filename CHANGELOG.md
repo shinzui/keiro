@@ -82,6 +82,8 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
   `OpsOutcome` gains `InternalFailure`; `outbox list` and `inbox list` page in
   SQL, their `ListOptions` gain `after`, and `inbox list` orders by
   `dedupe_key`.
+- **keiro** outbox finalize functions take an `OutboxClaim` instead of an
+  `OutboxId`; build it with `outboxClaim` from the claimed row.
 
 ### New Features
 
@@ -108,6 +110,8 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
   liveness and a slow confirmation no longer contend for admission (F25).
   **keiro-ops** `outbox list` and `inbox list` no longer load every row of a
   source (F23).
+- **keiro** a reclaimed outbox publisher's late finalization no longer changes
+  the row's newer claim (BUG-5).
 - **keiro** a stored workflow identity 0.28 refuses no longer stops the resume
   pass, collection, or the signal, child and cancel paths that wake it (F17). A
   throwing timer fire action no longer stops the drain (F18). A sleep timer

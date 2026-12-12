@@ -1,5 +1,9 @@
 # Bundle Update Log
 
+## 2026-12-12
+
+* **Update**: BUG-5 fixed on master under plan 362, which supersedes plan 299: every outbox finalization takes an OutboxClaim and matches the claim's attempt_count, so a reclaimed publisher's late mark changes nothing; no migration.
+
 ## 2026-12-11
 
 * **Update**: BUG-25 fixed on master under plan 365: migration 0035 admits one live workflow identity per journal stream, marks and parks the members of streams already shared, and collection deletes a shared stream only with its last member.

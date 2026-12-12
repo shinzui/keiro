@@ -925,7 +925,9 @@ Use it to construct and serialize events published across bounded contexts.
 ## `Keiro.Outbox`
 
 Transactional outbox. Re-exports `Keiro.Outbox.Types` and `Keiro.Outbox.Identity`, and exports
-`enqueueOutboxTx`, `claimOutboxBatch`, `markOutboxSent`,
+`enqueueOutboxTx`, `claimOutboxBatch`, `OutboxClaim (..)` and `outboxClaim` (the id and
+`attempt_count` a claim returned; every finalization is fenced on both),
+`markOutboxSent` (takes an `OutboxClaim`),
 `lookupOutbox`, `listOutbox` (every row of a source; for tests), `OutboxPage (..)` and
 `listOutboxPage` (one bounded page in `enqueue_seq` order, continued with `after`),
 `freshOutboxId`, `enqueueIntegrationEventTx`,

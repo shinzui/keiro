@@ -15,6 +15,12 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 
 ### Breaking Changes
 
+- The six outbox finalize functions take an `OutboxClaim` (a list of them for the
+  batch forms) instead of an `OutboxId`: `markOutboxSent`, `markOutboxSentBatch`,
+  `markOutboxSentBatchTx`, `markOutboxRejectedTx`, `markOutboxFailedTx` and
+  `markOutboxSkippedTx`. Build the claim with `outboxClaim row` from the row
+  `claimOutboxBatch` returned. Code that publishes through `publishClaimedOutbox`
+  is unaffected.
 - Code constructing `OutboxRow` must supply the new `enqueueSeq :: EnqueueSeq` field after `outboxId`.
 - Dispatch uses the current UTF-8 positional manager, target-keyed router,
   and reaction IDs. First-time named awakeable allocations use random IDs in
@@ -55,6 +61,8 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 
 ### New Features
 
+- `OutboxClaim {outboxId, attempt}` and `outboxClaim`, exported from
+  `Keiro.Outbox.Schema` and `Keiro.Outbox`.
 - `Keiro.Outbox.listOutboxPage` over `OutboxPage` and `Keiro.Inbox.listInboxPage`
   over `InboxPage` read one bounded page in `enqueue_seq` or `dedupe_key` order,
   continued with `after`. The outbox status filter is a literal in the
@@ -78,6 +86,10 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 
 ### Bug Fixes
 
+- A publisher whose outbox row was reclaimed and claimed again can no longer
+  mark the new claim sent, failed, dead, rejected or skipped: every finalization
+  matches the claim's `attempt_count` (BUG-5). `markOutboxFailedTx` no longer
+  reads the row before writing it.
 - A stored identity 0.28 refuses no longer stops the resume pass behind it,
   is no longer skipped forever by collection, and no longer makes a signal,
   child completion or cancellation throw (F17).
