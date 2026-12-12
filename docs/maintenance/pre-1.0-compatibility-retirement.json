@@ -2,7 +2,7 @@
   "schema": "keiro.compatibility-retirement/v1",
   "phase": "removal",
   "baselineRevision": "4cafc8295b6cf95389dfe42acec98afd3fe57176",
-  "candidateRevision": "e7fc9635",
+  "candidateRevision": "c838e24f3c8cab85a1409490474ccced6a34a1a7",
   "releases": {
     "deprecation": {
       "plannedVersion": "0.27.0.0",
@@ -14,8 +14,9 @@
     },
     "removal": {
       "plannedVersion": "0.28.0.0",
-      "registryChecked": "2026-12-07",
-      "availabilityEvidence": "Hackage package indexes for all eight packages list 0.27.0.0 as their newest version. Upstream keiro release tags end at 0.27.0.0."
+      "registryChecked": "2026-12-12",
+      "availabilityEvidence": "Hackage package indexes for all eight packages list 0.27.0.0 as their newest version. Upstream keiro release tags end at 0.27.0.0.",
+      "gateEvidence": "keiro/bench/results/release-gates/0.28.0.0-candidate/accepted-gate.json"
     }
   },
   "metrics": {
