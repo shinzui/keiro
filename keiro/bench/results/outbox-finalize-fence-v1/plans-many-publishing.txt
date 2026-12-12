@@ -1,0 +1,84 @@
+SET
+UPDATE 10000
+ANALYZE
+=== finalize batch (10,000 publishing): old markSentBatchStmt
+PREPARE
+BEGIN
+                                                                 QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Update on keiro_outbox  (cost=0.42..84.40 rows=0 width=0) (actual time=0.275..0.275 rows=0.00 loops=1)
+   Buffers: shared hit=703 dirtied=1 written=1
+   ->  Index Scan using keiro_outbox_pkey on keiro_outbox  (cost=0.42..84.40 rows=1 width=86) (actual time=0.011..0.064 rows=32.00 loops=1)
+         Index Cond: (outbox_id = ANY ($1))
+         Filter: (status = 'publishing'::text)
+         Index Searches: 32
+         Buffers: shared hit=181
+ Planning:
+   Buffers: shared hit=5 read=2
+ Planning Time: 0.090 ms
+ Execution Time: 0.288 ms
+(11 rows)
+
+ROLLBACK
+=== finalize batch (10,000 publishing): new markSentBatchStmt
+PREPARE
+BEGIN
+                                                                    QUERY PLAN                                                                     
+---------------------------------------------------------------------------------------------------------------------------------------------------
+ Update on keiro_outbox o  (cost=0.42..84.63 rows=0 width=0) (actual time=0.261..0.261 rows=0.00 loops=1)
+   Buffers: shared hit=652 dirtied=1 written=1
+   ->  Nested Loop  (cost=0.42..84.63 rows=1 width=134) (actual time=0.056..0.093 rows=32.00 loops=1)
+         Buffers: shared hit=130
+         ->  Function Scan on claim  (cost=0.01..0.11 rows=10 width=72) (actual time=0.051..0.053 rows=32.00 loops=1)
+         ->  Index Scan using keiro_outbox_pkey on keiro_outbox o  (cost=0.42..8.44 rows=1 width=30) (actual time=0.001..0.001 rows=1.00 loops=32)
+               Index Cond: (outbox_id = claim.outbox_id)
+               Filter: ((status = 'publishing'::text) AND (claim.attempt_count = attempt_count))
+               Index Searches: 32
+               Buffers: shared hit=129
+ Planning:
+   Buffers: shared hit=46
+ Planning Time: 0.127 ms
+ Execution Time: 0.274 ms
+(14 rows)
+
+ROLLBACK
+=== finalize single row (10,000 publishing): old markSentStmt
+PREPARE
+BEGIN
+                                                                QUERY PLAN                                                                
+------------------------------------------------------------------------------------------------------------------------------------------
+ Update on keiro_outbox  (cost=0.42..8.44 rows=0 width=0) (actual time=0.036..0.036 rows=0.00 loops=1)
+   Buffers: shared hit=21
+   ->  Index Scan using keiro_outbox_pkey on keiro_outbox  (cost=0.42..8.44 rows=1 width=86) (actual time=0.005..0.005 rows=1.00 loops=1)
+         Index Cond: (outbox_id = $1)
+         Filter: (status = 'publishing'::text)
+         Index Searches: 1
+         Buffers: shared hit=5
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.034 ms
+ Execution Time: 0.043 ms
+(11 rows)
+
+ROLLBACK
+=== finalize single row (10,000 publishing): new markSentStmt
+PREPARE
+BEGIN
+                                                                QUERY PLAN                                                                
+------------------------------------------------------------------------------------------------------------------------------------------
+ Update on keiro_outbox  (cost=0.42..8.44 rows=0 width=0) (actual time=0.025..0.025 rows=0.00 loops=1)
+   Buffers: shared hit=21
+   ->  Index Scan using keiro_outbox_pkey on keiro_outbox  (cost=0.42..8.44 rows=1 width=86) (actual time=0.003..0.003 rows=1.00 loops=1)
+         Index Cond: (outbox_id = $1)
+         Filter: ((attempt_count = $2) AND (status = 'publishing'::text))
+         Index Searches: 1
+         Buffers: shared hit=5
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.030 ms
+ Execution Time: 0.029 ms
+(11 rows)
+
+ROLLBACK
+UPDATE 10000
+ANALYZE

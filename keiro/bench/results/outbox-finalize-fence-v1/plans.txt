@@ -1,0 +1,287 @@
+SET
+UPDATE 32
+=== finalize batch: old markSentBatchStmt
+PREPARE
+BEGIN
+                                                                    QUERY PLAN                                                                    
+--------------------------------------------------------------------------------------------------------------------------------------------------
+ Update on keiro_outbox  (cost=0.29..7.19 rows=0 width=0) (actual time=0.190..0.190 rows=0.00 loops=1)
+   Buffers: shared hit=553 dirtied=2 written=2
+   ->  Index Scan using keiro_outbox_pending_idx on keiro_outbox  (cost=0.29..7.19 rows=1 width=86) (actual time=0.002..0.006 rows=32.00 loops=1)
+         Index Cond: (status = 'publishing'::text)
+         Filter: (outbox_id = ANY ($1))
+         Index Searches: 1
+         Buffers: shared hit=5
+ Planning:
+   Buffers: shared hit=5 read=2
+ Planning Time: 0.053 ms
+ Execution Time: 0.195 ms
+(11 rows)
+
+ROLLBACK
+=== finalize batch: new markSentBatchStmt
+PREPARE
+BEGIN
+                                                                           QUERY PLAN                                                                           
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Update on keiro_outbox o  (cost=7.19..7.35 rows=0 width=0) (actual time=0.180..0.180 rows=0.00 loops=1)
+   Buffers: shared hit=548 dirtied=1 written=1
+   ->  Hash Join  (cost=7.19..7.35 rows=1 width=134) (actual time=0.027..0.033 rows=32.00 loops=1)
+         Hash Cond: ((claim.outbox_id = o.outbox_id) AND (claim.attempt_count = o.attempt_count))
+         Buffers: shared hit=5
+         ->  Function Scan on claim  (cost=0.01..0.11 rows=10 width=72) (actual time=0.008..0.011 rows=32.00 loops=1)
+         ->  Hash  (cost=7.17..7.17 rows=1 width=30) (actual time=0.015..0.015 rows=32.00 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 10kB
+               Buffers: shared hit=5
+               ->  Index Scan using keiro_outbox_pending_idx on keiro_outbox o  (cost=0.29..7.17 rows=1 width=30) (actual time=0.003..0.006 rows=32.00 loops=1)
+                     Index Cond: (status = 'publishing'::text)
+                     Index Searches: 1
+                     Buffers: shared hit=5
+ Planning:
+   Buffers: shared hit=4
+ Planning Time: 0.062 ms
+ Execution Time: 0.191 ms
+(17 rows)
+
+ROLLBACK
+=== finalize single row: old markSentStmt
+PREPARE
+BEGIN
+                                                                   QUERY PLAN                                                                    
+-------------------------------------------------------------------------------------------------------------------------------------------------
+ Update on keiro_outbox  (cost=0.29..7.18 rows=0 width=0) (actual time=0.022..0.022 rows=0.00 loops=1)
+   Buffers: shared hit=22
+   ->  Index Scan using keiro_outbox_pending_idx on keiro_outbox  (cost=0.29..7.18 rows=1 width=86) (actual time=0.002..0.004 rows=1.00 loops=1)
+         Index Cond: (status = 'publishing'::text)
+         Filter: (outbox_id = $1)
+         Rows Removed by Filter: 31
+         Index Searches: 1
+         Buffers: shared hit=5
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.020 ms
+ Execution Time: 0.025 ms
+(12 rows)
+
+ROLLBACK
+=== finalize single row: new markSentStmt
+PREPARE
+BEGIN
+                                                                   QUERY PLAN                                                                    
+-------------------------------------------------------------------------------------------------------------------------------------------------
+ Update on keiro_outbox  (cost=0.29..7.18 rows=0 width=0) (actual time=0.021..0.022 rows=0.00 loops=1)
+   Buffers: shared hit=22
+   ->  Index Scan using keiro_outbox_pending_idx on keiro_outbox  (cost=0.29..7.18 rows=1 width=86) (actual time=0.002..0.004 rows=1.00 loops=1)
+         Index Cond: (status = 'publishing'::text)
+         Filter: ((outbox_id = $1) AND (attempt_count = $2))
+         Rows Removed by Filter: 31
+         Index Searches: 1
+         Buffers: shared hit=5
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.019 ms
+ Execution Time: 0.023 ms
+(12 rows)
+
+ROLLBACK
+UPDATE 32
+=== outbox list: old listOutboxStmt (every row of the source)
+PREPARE
+                                                                 QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Gather Merge  (cost=80128.01..103435.63 rows=200123 width=810) (actual time=65.075..95.144 rows=200000.00 loops=1)
+   Workers Planned: 2
+   Workers Launched: 2
+   Buffers: shared hit=4058 read=7431, temp read=10724 written=10746
+   ->  Sort  (cost=79127.99..79336.45 rows=83385 width=810) (actual time=62.740..70.108 rows=66666.67 loops=3)
+         Sort Key: enqueue_seq
+         Sort Method: external merge  Disk: 29968kB
+         Buffers: shared hit=4058 read=7431, temp read=10724 written=10746
+         Worker 0:  Sort Method: external merge  Disk: 27504kB
+         Worker 1:  Sort Method: external merge  Disk: 28320kB
+         ->  Parallel Seq Scan on keiro_outbox  (cost=0.00..12455.31 rows=83385 width=810) (actual time=0.032..9.889 rows=66666.67 loops=3)
+               Filter: (source = $1)
+               Buffers: shared hit=3982 read=7431
+ Planning:
+   Buffers: shared hit=85
+ Planning Time: 0.096 ms
+ Execution Time: 99.399 ms
+(17 rows)
+
+=== outbox list page: status pending
+PREPARE
+                                                                         QUERY PLAN                                                                          
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.29..32.77 rows=338 width=810) (actual time=0.009..0.031 rows=100.00 loops=1)
+   Buffers: shared hit=71
+   ->  Index Scan using keiro_outbox_claim_order_idx on keiro_outbox  (cost=0.29..324.66 rows=3375 width=810) (actual time=0.009..0.028 rows=100.00 loops=1)
+         Index Cond: (enqueue_seq > $2)
+         Filter: ((($3 IS NULL) OR (destination = $3)) AND (source = $1) AND (status = 'pending'::text))
+         Index Searches: 1
+         Buffers: shared hit=71
+ Planning:
+   Buffers: shared hit=4
+ Planning Time: 0.106 ms
+ Execution Time: 0.042 ms
+(11 rows)
+
+=== outbox list page: status sent
+PREPARE
+                                                                    QUERY PLAN                                                                     
+---------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=25489.60..26227.18 rows=6333 width=810) (actual time=24.725..25.690 rows=100.00 loops=1)
+   Buffers: shared hit=4340 read=7149 written=232
+   ->  Gather Merge  (cost=25489.60..32865.54 rows=63331 width=810) (actual time=24.725..25.687 rows=100.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=4340 read=7149 written=232
+         ->  Sort  (cost=24489.57..24555.54 rows=26388 width=810) (actual time=22.785..22.787 rows=100.00 loops=3)
+               Sort Key: enqueue_seq
+               Sort Method: top-N heapsort  Memory: 75kB
+               Buffers: shared hit=4340 read=7149 written=232
+               Worker 0:  Sort Method: top-N heapsort  Memory: 75kB
+               Worker 1:  Sort Method: top-N heapsort  Memory: 75kB
+               ->  Parallel Seq Scan on keiro_outbox  (cost=0.00..13080.69 rows=26388 width=810) (actual time=0.061..11.176 rows=63333.33 loops=3)
+                     Filter: ((enqueue_seq > $2) AND (($3 IS NULL) OR (destination = $3)) AND (source = $1) AND (status = 'sent'::text))
+                     Rows Removed by Filter: 3333
+                     Buffers: shared hit=4264 read=7149 written=232
+ Planning:
+   Buffers: shared hit=4
+ Planning Time: 0.053 ms
+ Execution Time: 25.704 ms
+(20 rows)
+
+=== outbox list page: no status
+PREPARE
+                                                                    QUERY PLAN                                                                     
+---------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=25902.38..26679.33 rows=6671 width=810) (actual time=25.646..26.676 rows=100.00 loops=1)
+   Buffers: shared hit=4622 read=6867 written=282
+   ->  Gather Merge  (cost=25902.38..33671.62 rows=66708 width=810) (actual time=25.645..26.671 rows=100.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=4622 read=6867 written=282
+         ->  Sort  (cost=24902.35..24971.84 rows=27795 width=810) (actual time=23.967..23.969 rows=100.00 loops=3)
+               Sort Key: enqueue_seq
+               Sort Method: top-N heapsort  Memory: 75kB
+               Buffers: shared hit=4622 read=6867 written=282
+               Worker 0:  Sort Method: top-N heapsort  Memory: 75kB
+               Worker 1:  Sort Method: top-N heapsort  Memory: 75kB
+               ->  Parallel Seq Scan on keiro_outbox  (cost=0.00..12872.23 rows=27795 width=810) (actual time=0.063..11.556 rows=66666.67 loops=3)
+                     Filter: ((enqueue_seq > $2) AND (($3 IS NULL) OR (destination = $3)) AND (source = $1))
+                     Buffers: shared hit=4546 read=6867 written=282
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.079 ms
+ Execution Time: 26.691 ms
+(19 rows)
+
+=== outbox list page: no status, after the middle of the source
+                                                                    QUERY PLAN                                                                    
+--------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=25902.38..26679.33 rows=6671 width=810) (actual time=17.476..18.501 rows=100.00 loops=1)
+   Buffers: shared hit=4904 read=6585 written=270
+   ->  Gather Merge  (cost=25902.38..33671.62 rows=66708 width=810) (actual time=17.476..18.497 rows=100.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=4904 read=6585 written=270
+         ->  Sort  (cost=24902.35..24971.84 rows=27795 width=810) (actual time=15.740..15.742 rows=91.67 loops=3)
+               Sort Key: enqueue_seq
+               Sort Method: top-N heapsort  Memory: 75kB
+               Buffers: shared hit=4904 read=6585 written=270
+               Worker 0:  Sort Method: top-N heapsort  Memory: 75kB
+               Worker 1:  Sort Method: top-N heapsort  Memory: 75kB
+               ->  Parallel Seq Scan on keiro_outbox  (cost=0.00..12872.23 rows=27795 width=810) (actual time=4.300..9.656 rows=33333.00 loops=3)
+                     Filter: ((enqueue_seq > $2) AND (($3 IS NULL) OR (destination = $3)) AND (source = $1))
+                     Rows Removed by Filter: 33334
+                     Buffers: shared hit=4828 read=6585 written=270
+ Planning Time: 0.010 ms
+ Execution Time: 18.516 ms
+(18 rows)
+
+=== inbox list: old listBySourceStmt (every row of the source)
+PREPARE
+                                                                QUERY PLAN                                                                 
+-------------------------------------------------------------------------------------------------------------------------------------------
+ Gather Merge  (cost=77057.75..100350.93 rows=199999 width=798) (actual time=52.567..80.725 rows=200000.00 loops=1)
+   Workers Planned: 2
+   Workers Launched: 2
+   Buffers: shared hit=9616, temp read=8863 written=8881
+   ->  Sort  (cost=76057.72..76266.06 rows=83333 width=798) (actual time=50.729..58.014 rows=66666.67 loops=3)
+         Sort Key: received_at, dedupe_key
+         Sort Method: external merge  Disk: 24480kB
+         Buffers: shared hit=9616, temp read=8863 written=8881
+         Worker 0:  Sort Method: external merge  Disk: 22192kB
+         Worker 1:  Sort Method: external merge  Disk: 24232kB
+         ->  Parallel Seq Scan on keiro_inbox  (cost=0.00..10565.67 rows=83333 width=798) (actual time=0.005..9.780 rows=66666.67 loops=3)
+               Filter: (source = $1)
+               Buffers: shared hit=9524
+ Planning:
+   Buffers: shared hit=144
+ Planning Time: 0.225 ms
+ Execution Time: 84.860 ms
+(17 rows)
+
+=== inbox list page: no status
+PREPARE
+                                                                    QUERY PLAN                                                                     
+---------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..2112.11 rows=6667 width=798) (actual time=0.014..0.032 rows=100.00 loops=1)
+   Buffers: shared hit=8
+   ->  Index Scan using keiro_inbox_pkey on keiro_inbox  (cost=0.42..21116.38 rows=66667 width=798) (actual time=0.013..0.028 rows=100.00 loops=1)
+         Index Cond: ((source = $1) AND (dedupe_key > $2))
+         Index Searches: 1
+         Buffers: shared hit=8
+ Planning:
+   Buffers: shared hit=3
+ Planning Time: 0.071 ms
+ Execution Time: 0.041 ms
+(10 rows)
+
+=== inbox list page: status completed
+PREPARE
+                                                                    QUERY PLAN                                                                     
+---------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..2128.72 rows=6663 width=798) (actual time=0.007..0.019 rows=100.00 loops=1)
+   Buffers: shared hit=8
+   ->  Index Scan using keiro_inbox_pkey on keiro_inbox  (cost=0.42..21283.05 rows=66629 width=798) (actual time=0.007..0.016 rows=100.00 loops=1)
+         Index Cond: ((source = $1) AND (dedupe_key > $2))
+         Filter: (status = 'completed'::text)
+         Index Searches: 1
+         Buffers: shared hit=8
+ Planning Time: 0.029 ms
+ Execution Time: 0.024 ms
+(9 rows)
+
+=== inbox list page: status failed
+PREPARE
+                                                                        QUERY PLAN                                                                        
+----------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=21.56..21.57 rows=4 width=798) (actual time=0.119..0.123 rows=100.00 loops=1)
+   Buffers: shared hit=101
+   ->  Sort  (cost=21.56..21.65 rows=38 width=798) (actual time=0.119..0.120 rows=100.00 loops=1)
+         Sort Key: dedupe_key
+         Sort Method: quicksort  Memory: 75kB
+         Buffers: shared hit=101
+         ->  Index Scan using keiro_inbox_backlog_idx on keiro_inbox  (cost=0.14..20.56 rows=38 width=798) (actual time=0.004..0.105 rows=100.00 loops=1)
+               Index Cond: (status = 'failed'::text)
+               Filter: ((dedupe_key > $2) AND (source = $1))
+               Index Searches: 1
+               Buffers: shared hit=101
+ Planning Time: 0.022 ms
+ Execution Time: 0.131 ms
+(13 rows)
+
+=== inbox list page: no status, after the middle of the source
+                                                                    QUERY PLAN                                                                     
+---------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..2112.11 rows=6667 width=798) (actual time=0.009..0.028 rows=100.00 loops=1)
+   Buffers: shared hit=10
+   ->  Index Scan using keiro_inbox_pkey on keiro_inbox  (cost=0.42..21116.38 rows=66667 width=798) (actual time=0.009..0.026 rows=100.00 loops=1)
+         Index Cond: ((source = $1) AND (dedupe_key > $2))
+         Index Searches: 1
+         Buffers: shared hit=10
+ Planning Time: 0.001 ms
+ Execution Time: 0.033 ms
+(8 rows)
+

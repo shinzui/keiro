@@ -96,16 +96,40 @@ when the `enqueue_seq` column has lost its identity sequence.
   `0034` sets a transaction-local `lock_timeout`, and the schema fingerprint includes
   column identity. Completed 2026-12-12: keiro-migrations passes 47 examples, and the
   snapshot diff is the single `enqueue_seq ... generated always as identity` line.
-- [ ] Performance evidence (Validation, "Performance"): the finalize and listing plan
+- [x] Performance evidence (Validation, "Performance"): the finalize and listing plan
   shapes on the seeded 200,000-row table, the before and after `outbox` guard ratios, and
   the paired HTTP medians are recorded in Surprises & Discoveries and retained under
-  `keiro/bench/results/outbox-finalize-fence-v1/`.
-  So far: the `outbox` guard before Milestone 4, at `ab5b649c`, with ratios 0.821
-  (hot-key), 0.671 (hot-key-nolatency) and 1.000 (multi-key), all passed
-  (`guard-before/`).
+  `keiro/bench/results/outbox-finalize-fence-v1/`. Completed 2026-12-12; every
+  "Required" row is met (see the README there).
 
 
 ## Surprises & Discoveries
+
+- Performance (2026-12-12). All results and files are in
+  `keiro/bench/results/outbox-finalize-fence-v1/README.md`; every "Required" row is met.
+
+  - Outbox guard. Before Milestone 4, at `ab5b649c`: 0.821 hot-key, 0.671
+    hot-key-nolatency, 1.000 multi-key. After, at `aea3e506`: 0.822, 0.638 and 0.970.
+    Both runs gave `GUARD(outbox)=0`, and every "after" ratio is within "before" × 1.05.
+    The first "after" run was taken with uncommitted documentation edits
+    (`candidate_clean: false`; 0.821, 0.664, 0.983). It was discarded and rerun clean.
+  - Finalize plans (200,000 rows, generic plans). With the seeded statistics, which
+    have no `publishing` rows, old and new statements both start from
+    `keiro_outbox_pending_idx`. The new batch statement hash-joins the claims: 548
+    shared buffers against 553 for the old one. With 10,000 rows `publishing` and the
+    table re-analyzed, the new statement is a nested loop of `keiro_outbox_pkey` probes
+    (`loops=32`): 652 buffers against 703. The single-row statements are identical
+    (22 and 21 buffers).
+  - Listings (200,000 rows). `--status pending` uses `keiro_outbox_claim_order_idx` and
+    reads 71 buffers. The plan expected `source_order_idx`; this is the planner choice
+    already noted for Milestone 3. The outbox terminal-status and no-status pages
+    read 11,489 buffers, the same as the old statement, but with no 29 MB on-disk sort.
+    Inbox pages read 8 to 101 buffers, against 9,616 plus 8,863 temp pages for the old
+    statement.
+  - HTTP. `GET /wf/list` medians, in the order base `ab5b649c`, candidate `664ec6b7`,
+    candidate, base: 2,210.1, 2,229.4, 2,231.7 and 2,213.7 µs. The ratio of means is
+    1.008, within the 1.05 limit. The servers used port 19092, because another
+    session's container held 9092.
 
 - M5 (2026-12-12): changing the unreleased `0034` changes its checksum. A database that
   applied the earlier bytes, such as a developer database or a Kenshou cell built from

@@ -1,0 +1,8 @@
+# GET /wf/list, 2,000 timed requests after 200 warm-up, one kept-alive connection
+# (http-median.py, port 19092). Database keiro_http_362, freshly migrated, no rows.
+# Base ab5b649c; candidate 664ec6b7. Run in the order listed, each server started
+# fresh and stopped by its process id. Microseconds.
+base       2210.1   load 1.68 1.85 2.38
+candidate  2229.4   load 1.63 1.84 2.38
+candidate  2231.7   load 1.58 1.82 2.37
+base       2213.7   load 1.53 1.81 2.36
