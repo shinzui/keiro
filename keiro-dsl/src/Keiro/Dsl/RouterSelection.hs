@@ -402,8 +402,6 @@ resolveSelectionExpr graph inputType rowType expected expression = case expressi
   ELiteral loc (LiteralBool value) -> literal loc SelectionBool (CheckedBoolLiteral value)
   ELiteral loc LiteralQualified {} -> selectionFailure loc SelectionOperatorUnsupported "qualified enum literals are not admitted in declarative router selection"
   ELiteral loc (LiteralId typeName value) -> resolveIdLiteral loc typeName value
-  EAtom (ABool value) -> literal noLoc SelectionBool (CheckedBoolLiteral value)
-  EAtom (AName name) -> selectionFailure noLoc SelectionExpressionRootUnknown ("selection expression root must be input or row, found '" <> name <> "'")
   EAnd left right -> booleanNode CheckedAnd left right
   EOr left right -> booleanNode CheckedOr left right
   ECmp operator left right -> comparisonNode operator left right

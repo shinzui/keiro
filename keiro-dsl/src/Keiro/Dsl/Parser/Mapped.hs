@@ -8,7 +8,7 @@ where
 
 import Data.Maybe (mapMaybe)
 import Data.Text (Text)
-import Keiro.Dsl.Frontend.Internal (FrontendContext, frontendSupportsFeature)
+import Keiro.Dsl.Frontend.Internal (FrontendContext)
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.LanguageVersion
 import Keiro.Dsl.Parser.Core
@@ -38,12 +38,7 @@ pMappedTopItem context = do
   loc <- getLoc
   keyword "mapped"
   choice
-    [ if frontendSupportsFeature context NominalBindingSyntax
-        then SurfaceNominalScalar <$> pNominalScalarAfterMapped loc
-        else do
-          marker <- withOwnedSpan (try (keyword "nominal"))
-          requireLanguageFeatureAt context NominalBindingSyntax (spanOf marker)
-          fail "unreachable enabled nominal syntax in predecessor grammar",
+    [ SurfaceNominalScalar <$> pNominalScalarAfterMapped loc,
       SurfaceMapped <$> pMappedStructural context loc,
       SurfaceMapped <$> pMappedRefined context loc,
       SurfaceMapped <$> pMappedOpaque context loc

@@ -2978,7 +2978,7 @@ validateExternalRead spec externalRead =
     revisions = [revision | NProjectionRevision revision <- (.nodes) spec]
     matchingReadModels = [readModel | readModel <- readModels, (.name) readModel == (.queryModel) externalRead]
     matchingGroup = case matchingReadModels of
-      readModel : _ -> (.group) readModel
+      readModel : _ -> Just ((.group) readModel)
       [] -> Nothing
     invalidIdentity =
       [ mkErr diagnosticLine CatalogExternalReadIdentityInvalid $
@@ -3256,12 +3256,7 @@ validateReadModel supplyAnalysis spec readModel =
     identifiers =
       [ mkErr readModelLine ReadModelIdentifierInvalid $
           "readmodel '" <> (.name) readModel <> "' " <> kind <> " " <> T.pack (show identifier) <> " is not a PostgreSQL unquoted identifier"
-      | (kind, identifier) <-
-          [ (kind, identifier)
-          | (.group) readModel == Nothing,
-            (kind, identifier) <- [("schema", (.schema) readModel), ("table", (.table) readModel)]
-          ]
-            <> [("column", (.rmcName) columnDecl) | columnDecl <- (.columns) readModel],
+      | (kind, identifier) <- [("column", (.rmcName) columnDecl) | columnDecl <- (.columns) readModel],
         not (validPostgresIdentifier identifier)
       ]
     runtimeIdentities =
@@ -3275,24 +3270,13 @@ validateReadModel supplyAnalysis spec readModel =
           "readmodel '" <> (.name) readModel <> "' declares column '" <> (.rmcName) columnDecl <> "' more than once"
       | columnDecl <- duplicatesBy (.rmcName) ((.columns) readModel)
       ]
-    catalogBinding = missingGroup <> unknownGroup <> physicalOverride <> backingRequired <> backingUnobserved
+    catalogBinding = unknownGroup <> physicalOverride <> backingRequired <> backingUnobserved
       where
         groups = [groupNode | NRebuildGroup groupNode <- (.nodes) spec]
-        missingGroup =
-          [ mkErr readModelLine CatalogReadModelBindingMissing $
-              "readmodel '" <> (.name) readModel <> "' must bind to a projection catalog group or be referenced by one legacy aggregate projection"
-          | (.group) readModel == Nothing,
-            null
-              [ ()
-              | NAggregate aggregate <- (.nodes) spec,
-                Just projection <- [(.projection) aggregate],
-                (.table) projection == (.name) readModel
-              ]
-          ]
         unknownGroup =
           [ mkErr readModelLine CatalogGroupUnknown $
               "readmodel '" <> (.name) readModel <> "' references undeclared rebuild group '" <> groupName <> "'"
-          | Just groupName <- [(.group) readModel],
+          | let groupName = (.group) readModel,
             groupName `notElem` map (.name) groups
           ]
         physicalOverride =
@@ -3302,7 +3286,7 @@ validateReadModel supplyAnalysis spec readModel =
                 <> "' binds to group '"
                 <> groupName
                 <> "' but declares explicit table/schema; physical coordinates belong to the target declaration — remove table/schema and name the intended target in 'targets' (and 'backing' when observing several)"
-          | Just groupName <- [(.group) readModel],
+          | let groupName = (.group) readModel,
             (.table) readModel /= "" || (.schema) readModel /= ""
           ]
         backingRequired =
@@ -3312,8 +3296,7 @@ validateReadModel supplyAnalysis spec readModel =
                 <> "' observes "
                 <> T.pack (show (length ((.observedTargets) readModel)))
                 <> " targets; name the physical backing target with 'backing = <target>'"
-          | (.group) readModel /= Nothing,
-            length ((.observedTargets) readModel) > 1,
+          | length ((.observedTargets) readModel) > 1,
             (.backingTarget) readModel == Nothing
           ]
         backingUnobserved =
@@ -3410,12 +3393,12 @@ validateWorkqueue w = concat [divergence, completeness, duplicateRows, inversion
       [ mkErr wl WqPayloadTypeUnknown $
           "workqueue '" <> (.name) w <> "' payload field '" <> (.name) field <> "' has unknown type '" <> queueScalarName scalar <> "'; expected text, int, or bool"
       | field <- (.payload) w,
-        LegacyQueueScalar scalar@(QueueOther _) <- [(.valueType) field]
+        ScalarQueuePayload scalar@(QueueOther _) <- [(.valueType) field]
       ]
-    isDirectText (LegacyQueueScalar QueueText) = True
+    isDirectText (ScalarQueuePayload QueueText) = True
     isDirectText (TypedQueueExpression TText) = True
     isDirectText _ = False
-    queuePayloadTypeText (LegacyQueueScalar scalar) = queueScalarName scalar
+    queuePayloadTypeText (ScalarQueuePayload scalar) = queueScalarName scalar
     queuePayloadTypeText (TypedQueueExpression _) = "mapped expression"
     windows =
       windowRangeRule wl ("workqueue '" <> (.name) w <> "' delay") ((.delay) w)
@@ -4959,18 +4942,14 @@ validateAggregate typeGraphResult spec agg =
       Nothing -> []
       Just projection -> case [readModel | NReadModel readModel <- (.nodes) spec, (.name) readModel == (.table) projection] of
         [] ->
-          [ mkErr (locLine ((.loc) projection)) RmStrongInlineOnly $
-              "projection '" <> (.table) projection <> "' declares consistency = Strong but has no readmodel node; a standalone projection is inline-only and has no subscription cursor"
-          | (.consistency) projection == Just Strong
+          [ Diagnostic
+              { line = locLine ((.loc) projection),
+                severity = Warning,
+                code = RmProjectionWithoutNode,
+                relatedLocations = [],
+                message = "projection '" <> (.table) projection <> "' has no readmodel node; registration, schema identity, consistency, and rebuild helpers are unavailable"
+              }
           ]
-            ++ [ Diagnostic
-                   { line = locLine ((.loc) projection),
-                     severity = Warning,
-                     code = RmProjectionWithoutNode,
-                     relatedLocations = [],
-                     message = "projection '" <> (.table) projection <> "' has no readmodel node; registration, schema identity, consistency, and rebuild helpers are unavailable"
-                   }
-               ]
         (_ : _) -> []
 
     -- Rule 6 (hole-kind 3, mapping): keys are exact event names, never suffixes;
@@ -5363,8 +5342,8 @@ transitionClockSamples agg = \transition ->
     registers = Set.fromList (map (.name) ((.regs) agg))
     commandFields = Map.fromList [((.name) command, Set.fromList (map (.name) ((.fields) command))) | command <- (.commands) agg]
 
--- | The names written without a root: the head of an unqualified path and a
--- bare atom. @cmd.x@ and @reg.x@ are rooted and excluded.
+-- | The names written without a root: the head of an unqualified path.
+-- @cmd.x@ and @reg.x@ are rooted and excluded.
 unrootedNames :: Expr -> [Name]
 unrootedNames (EOr a b) = unrootedNames a ++ unrootedNames b
 unrootedNames (EAnd a b) = unrootedNames a ++ unrootedNames b
@@ -5377,10 +5356,8 @@ unrootedNames EPath {} = []
 unrootedNames (EWriteMapped _ child) = unrootedNames child
 unrootedNames EWriteInitial {} = []
 unrootedNames ELiteral {} = []
-unrootedNames (EAtom (AName n)) = [n]
-unrootedNames (EAtom (ABool _)) = []
 
--- | The 'AName' atom names occurring anywhere in an expression.
+-- | The first segment of every path occurring anywhere in an expression.
 exprNames :: Expr -> [Name]
 exprNames (EOr a b) = exprNames a ++ exprNames b
 exprNames (EAnd a b) = exprNames a ++ exprNames b
@@ -5393,8 +5370,6 @@ exprNames (EPath _ _ []) = []
 exprNames (EWriteMapped _ child) = exprNames child
 exprNames EWriteInitial {} = []
 exprNames ELiteral {} = []
-exprNames (EAtom (AName n)) = [n]
-exprNames (EAtom (ABool _)) = []
 
 dedup :: (Ord a) => [a] -> [a]
 dedup = Set.toList . Set.fromList

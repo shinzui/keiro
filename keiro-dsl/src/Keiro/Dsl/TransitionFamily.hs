@@ -24,8 +24,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Keiro.Dsl.CanonicalEncoding (canonicalExpr, canonicalTransition)
 import Keiro.Dsl.Grammar
-  ( Atom (..),
-    Expr (..),
+  ( Expr (..),
     Name,
     ScalarLiteral (..),
     Transition (..),
@@ -229,12 +228,10 @@ isTrueGuard Nothing = True
 isTrueGuard (Just expression) = isTrueExpr expression
 
 isTrueExpr :: Expr -> Bool
-isTrueExpr (EAtom (ABool True)) = True
 isTrueExpr (ELiteral _ (LiteralBool True)) = True
 isTrueExpr _ = False
 
 isFalseExpr :: Expr -> Bool
-isFalseExpr (EAtom (ABool False)) = True
 isFalseExpr (ELiteral _ (LiteralBool False)) = True
 isFalseExpr _ = False
 

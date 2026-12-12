@@ -263,7 +263,6 @@ docExpr context expression = parensIf (precedence expression < context) (body ex
     body EWriteInitial {} = "initial"
     body (EPath _ root path) = docPath root path
     body (ELiteral _ literal) = docLiteral literal
-    body (EAtom atom) = docAtom atom
 
 precedence :: Expr -> Int
 precedence EOr {} = 1
@@ -276,7 +275,6 @@ precedence EWriteMapped {} = 6
 precedence EWriteInitial {} = 6
 precedence EPath {} = 6
 precedence ELiteral {} = 6
-precedence EAtom {} = 6
 
 docPath :: ExprRoot -> [Name] -> Doc ann
 docPath UnqualifiedRoot [] = mempty
@@ -313,11 +311,6 @@ docCmp OpLt = "<"
 docCmp OpLe = "<="
 docCmp OpGt = ">"
 docCmp OpGe = ">="
-
-docAtom :: Atom -> Doc ann
-docAtom (AName name) = pretty name
-docAtom (ABool True) = "true"
-docAtom (ABool False) = "false"
 
 parensIf :: Bool -> Doc ann -> Doc ann
 parensIf True document = "(" <> document <> ")"

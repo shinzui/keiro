@@ -176,8 +176,6 @@ resolveScalarExpr environment expected expression =
       EWriteInitial loc -> failure loc ScalarWriteInitialUnsupported "initial is supported only as a complete mapped write"
       EPath loc root path -> resolvePath environment loc root path
       ELiteral loc literal -> resolveLiteral environment loc wanted literal
-      EAtom (ABool value) -> pure (literalExpr noLoc AggregateBool (ScalarBoolValue value))
-      EAtom (AName name) -> resolvePath environment noLoc UnqualifiedRoot [name]
 
     resolveBoolean constructor left right = do
       (resolvedLeft, resolvedRight) <- resolveBoth (resolve left (ExpectScalarType AggregateBool)) (resolve right (ExpectScalarType AggregateBool))

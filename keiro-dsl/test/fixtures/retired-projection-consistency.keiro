@@ -1,0 +1,22 @@
+language keiro-dsl 6
+context retired-projection-consistency
+
+id ThingId prefix=thg
+
+# An aggregate projection that still declares the retired `consistency=`
+# clause. The parser refuses it in the body grammar; freshness belongs on the
+# referenced readmodel.
+aggregate Thing
+  regs
+    thingId ThingId = placeholder
+  states Missing Present!
+
+  command CreateThing { thingId }
+
+  event ThingCreated { thingId }
+
+  Missing -- CreateThing --> emit ThingCreated ; goto Present
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
+  projection things consistency=Eventual key=thingId
+    status-map { ThingCreated=>present }

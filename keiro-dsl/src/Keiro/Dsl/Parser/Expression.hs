@@ -1,4 +1,4 @@
--- | Legacy and typed scalar expression syntax.
+-- | Typed scalar expression syntax.
 module Keiro.Dsl.Parser.Expression
   ( pExpr,
     pWriteExpr,
@@ -8,7 +8,7 @@ where
 import Control.Monad.Combinators.Expr (Operator (..), makeExprParser)
 import Data.Char (isUpper)
 import Data.Text qualified as T
-import Keiro.Dsl.Frontend.Internal (FrontendContext, frontendSupportsFeature)
+import Keiro.Dsl.Frontend.Internal (FrontendContext)
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.LanguageVersion
 import Keiro.Dsl.Parser.Core
@@ -27,55 +27,14 @@ pWriteExpr context = mappedWrite <|> initialWrite
       marker <- withOwnedSpan (try (keyword "mapped" <* lookAhead (symbol "(")))
       requireLanguageFeatureAt context MappedRegisterConstructionSyntax (spanOf marker)
       EWriteMapped loc <$> parens (pExpr context)
-    initialWrite
-      | frontendSupportsFeature context MappedRegisterConstructionSyntax = do
-          expression <- pExpr context
-          pure $ case expression of
-            EPath loc UnqualifiedRoot ["initial"] -> EWriteInitial loc
-            _ -> expression
-      | otherwise = pExpr context
+    initialWrite = do
+      expression <- pExpr context
+      pure $ case expression of
+        EPath loc UnqualifiedRoot ["initial"] -> EWriteInitial loc
+        _ -> expression
 
 pExpr :: FrontendContext -> P Expr
-pExpr context
-  | frontendSupportsFeature context TypedAggregateExpressionSyntax = makeExprParser (pScalarTerm context) scalarOperatorTable
-  | otherwise = makeExprParser (pLegacyTerm context) legacyOperatorTable
-
-pLegacyTerm :: FrontendContext -> P Expr
-pLegacyTerm context =
-  choice
-    [ parens (pExpr context),
-      pUnsupportedScalarTerm context,
-      EAtom . ABool <$> (True <$ keyword "true" <|> False <$ keyword "false"),
-      EAtom . AName <$> ident
-    ]
-
-pUnsupportedScalarTerm :: FrontendContext -> P Expr
-pUnsupportedScalarTerm context = do
-  locatedRoot <- withOwnedSpan (try ((keyword "reg" <|> keyword "cmd") *> symbol "."))
-  requireLanguageFeatureAt context TypedAggregateExpressionSyntax (spanOf locatedRoot)
-  fail "unreachable supported scalar term in predecessor grammar"
-
--- | Highest precedence first: relational comparisons bind tighter than @&&@,
--- which binds tighter than @||@.
-legacyOperatorTable :: [[Operator P Expr]]
-legacyOperatorTable =
-  [ [InfixL arithmeticUnsupported],
-    [ InfixN (ECmp OpLe <$ op "<="),
-      InfixN (ECmp OpGe <$ op ">="),
-      InfixN (ECmp OpEq <$ op "=="),
-      InfixN (ECmp OpNeq <$ op "!="),
-      InfixN (ECmp OpLt <$ op "<"),
-      InfixN (ECmp OpGt <$ op ">")
-    ],
-    [InfixL (EAnd <$ op "&&")],
-    [InfixL (EOr <$ op "||")]
-  ]
-  where
-    op s = symbol s
-    arithmeticUnsupported = do
-      offset <- getOffset
-      operator <- lexeme (oneOf ['+', '-', '*', '/'])
-      failAt offset ("aggregate arithmetic operator '" <> [operator] <> "' is unsupported; compare or copy whole values instead")
+pExpr context = makeExprParser (pScalarTerm context) scalarOperatorTable
 
 pScalarTerm :: FrontendContext -> P Expr
 pScalarTerm context =

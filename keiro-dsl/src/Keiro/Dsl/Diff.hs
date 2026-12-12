@@ -2342,10 +2342,10 @@ projectionDiff oldAggregate newAggregate
           "projection table, consistency, key, or status mapping changed; coordinate the read-model migration"
       ]
 
-projectionSurface :: Maybe ProjectionSpec -> Maybe (Name, Maybe Consistency, Name, Maybe Mapping)
+projectionSurface :: Maybe ProjectionSpec -> Maybe (Name, Name, Maybe Mapping)
 projectionSurface projection = do
   value <- projection
-  pure ((.table) value, (.consistency) value, (.key) value, (.statusMap) value)
+  pure ((.table) value, (.key) value, (.statusMap) value)
 
 idDiff :: DiffEnv -> [Change]
 idDiff env =
@@ -2976,7 +2976,7 @@ workqueuePairDiff oldQueue newQueue =
       | (.wire) oldField /= (.wire) newField = [payloadBreaking newField ("wire name changed '" <> (.wire) oldField <> "' -> '" <> (.wire) newField <> "'")]
       | (.valueType) oldField /= (.valueType) newField = [payloadBreaking newField ("type changed " <> renderQueuePayloadType ((.valueType) oldField) <> " -> " <> renderQueuePayloadType ((.valueType) newField))]
       | otherwise = []
-    renderQueuePayloadType (LegacyQueueScalar scalar) = queueScalarName scalar
+    renderQueuePayloadType (ScalarQueuePayload scalar) = queueScalarName scalar
     renderQueuePayloadType (TypedQueueExpression expression) = typeExprCanonicalName expression
     -- Every payload field is required, so adding one always breaks jobs already
     -- queued under the old shape; there is no optional variant to strengthen.

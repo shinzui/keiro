@@ -467,13 +467,11 @@ cellGuardCoverage transitions
   | any ((== Nothing) . (.guard)) transitions = GuardTotal
   | any crossesOneWayProjection guards = GuardUnknown
   | complementary = GuardTotal
-  | all isLiteralFalse guards = GuardPartial
+  | null guards = GuardPartial
   | otherwise = GuardUnknown
   where
     guards = [guard | transition <- transitions, Just guard <- [(.guard) transition]]
     complementary = or [left == complementExpr right | left <- guards, right <- guards, left /= right]
-    isLiteralFalse (EAtom (ABool False)) = True
-    isLiteralFalse _ = False
 
 crossesOneWayProjection :: Expr -> Bool
 crossesOneWayProjection expression = case expression of
@@ -488,7 +486,6 @@ crossesOneWayProjection expression = case expression of
   EWriteMapped _ child -> crossesOneWayProjection child
   EWriteInitial {} -> False
   ELiteral {} -> False
-  EAtom {} -> False
 
 replayGuardCoverage :: Transition -> GuardCoverage
 replayGuardCoverage transition

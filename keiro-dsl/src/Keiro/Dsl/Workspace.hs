@@ -1405,8 +1405,6 @@ instance HasLocs Aggregate
 
 instance HasLocs AggregateField
 
-instance HasLocs Atom
-
 instance HasLocs BackoffSpec
 
 instance HasLocs BindRow
@@ -1414,8 +1412,6 @@ instance HasLocs BindRow
 instance HasLocs CmpOp
 
 instance HasLocs Command
-
-instance HasLocs Consistency
 
 instance HasLocs ContractEvent
 
@@ -1603,8 +1599,6 @@ instance HasLocs RouterSelectionDecl
 instance HasLocs SelectionDispositionSyntax
 
 instance HasLocs RmColumn
-
-instance HasLocs RmFeed
 
 instance HasLocs RmScope
 

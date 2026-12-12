@@ -618,7 +618,7 @@ nodeSummary spec = \case
         [ ("table", nullableText readModel.table),
           ("schema", nullableText readModel.schema),
           ("version", Aeson.toJSON readModel.version),
-          ("group", maybe Null String readModel.group),
+          ("group", String readModel.group),
           ("observedTargets", names readModel.observedTargets),
           ("backingTarget", maybe Null String readModel.backingTarget)
         ]
@@ -826,7 +826,7 @@ nodeEdges spec = \case
       mkEdge DispatchKind dispatch.name Enqueues WorkqueueKind dispatch.enqueueTo []
     ]
   NReadModel readModel ->
-    [mkEdge ReadModelKind readModel.name MemberOf RebuildGroupKind groupName [] | Just groupName <- [readModel.group]]
+    [mkEdge ReadModelKind readModel.name MemberOf RebuildGroupKind readModel.group []]
       <> [mkEdge ReadModelKind readModel.name Observes ProjectionTargetKind target [] | target <- readModel.observedTargets]
       <> [mkEdge ReadModelKind readModel.name BackedBy ProjectionTargetKind target [] | Just target <- [readModel.backingTarget]]
   NOperation operation -> case operation.shape of

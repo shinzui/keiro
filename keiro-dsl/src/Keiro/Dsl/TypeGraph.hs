@@ -702,7 +702,7 @@ projectionOperationalIdentities spec =
             ((.targets) owner)
             [ (.name) readModel
             | readModel <- readModels,
-              (.group) readModel == Just ((.group) owner),
+              (.group) readModel == (.group) owner,
               not (Set.disjoint (Set.fromList ((.observedTargets) readModel)) (Set.fromList ((.targets) owner)))
             ]
             ((.replay) owner == ProjectionReplayExplicit)

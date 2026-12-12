@@ -59,8 +59,7 @@ analyzeProjectionSupplies spec =
       sortOn
         (.name)
         [ readModel
-        | NReadModel readModel <- (.nodes) spec,
-          (.group) readModel /= Nothing
+        | NReadModel readModel <- (.nodes) spec
         ]
     targetsByName =
       Map.fromList
@@ -91,7 +90,7 @@ analyzeProjectionSupplies spec =
       (resolved, sortOn issueSortKey (legacyIssues <> structuralIssues))
       where
         observedTargets = sort (nub ((.observedTargets) readModel))
-        queryGroup = maybe (error "catalog read model lost its group") id ((.group) readModel)
+        queryGroup = (.group) readModel
         legacyIssues =
           [ SupplyLegacyProjectionConflict readModel aggregate projection
           | (aggregate, projection) <- legacyProjections,

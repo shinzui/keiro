@@ -43,7 +43,6 @@ module Keiro.Dsl.Grammar
     ScalarLiteral (..),
     exprLoc,
     CmpOp (..),
-    Atom (..),
     complementExpr,
 
     -- * The aggregate node
@@ -64,7 +63,6 @@ module Keiro.Dsl.Grammar
     TransitionMode (..),
     WireSpec (..),
     ProjectionSpec (..),
-    Consistency (..),
     SnapPolicy (..),
     SnapshotSpec (..),
     Aggregate (..),
@@ -151,7 +149,6 @@ module Keiro.Dsl.Grammar
 
     -- * Read-model nodes (EP-107)
     RmColumn (..),
-    RmFeed (..),
     RmScope (..),
     ProjectionDelivery (..),
     QueryFreshnessNode (..),
@@ -430,8 +427,9 @@ data Mapping = Mapping
   deriving stock (Eq, Show, Generic)
 
 -- | The @Expr@ sublanguage used by @guard@ clauses and the right-hand side of
--- @write@ clauses. An infix expression over 'Atom's; operators in precedence
--- order are @||@ (lowest), @&&@, then the relational comparisons.
+-- @write@ clauses. An infix expression over scalar paths and literals;
+-- operators in precedence order are @||@ (lowest), @&&@, the relational
+-- comparisons, @+@ and @-@, then @*@.
 data Expr
   = EOr !Expr !Expr
   | EAnd !Expr !Expr
@@ -443,7 +441,6 @@ data Expr
   | ELiteral !Loc !ScalarLiteral
   | EWriteMapped !Loc !Expr
   | EWriteInitial !Loc
-  | EAtom !Atom
   deriving stock (Eq, Show, Generic)
 
 -- | The provenance of a version-2 scalar path. The first path segment is the
@@ -467,9 +464,9 @@ data ScalarLiteral
   | LiteralId !Name !Text
   deriving stock (Eq, Show, Generic)
 
--- | Best available source row for an expression node. Version-2 atoms and
--- arithmetic retain their exact row; legacy nodes fall back through children
--- and ultimately to 'noLoc'.
+-- | Best available source row for an expression node. Paths, literals and
+-- arithmetic retain their exact row; boolean and comparison nodes fall back
+-- through their children and ultimately to 'noLoc'.
 exprLoc :: Expr -> Loc
 exprLoc = \case
   EOr left right -> firstLocated left right
@@ -482,7 +479,6 @@ exprLoc = \case
   ELiteral loc _ -> loc
   EWriteMapped loc _ -> loc
   EWriteInitial loc -> loc
-  EAtom {} -> noLoc
   where
     firstLocated left right = case exprLoc left of
       Loc 0 -> exprLoc right
@@ -491,22 +487,11 @@ exprLoc = \case
 data CmpOp = OpEq | OpNeq | OpLt | OpLe | OpGt | OpGe
   deriving stock (Eq, Show, Generic)
 
--- | An atom is either a bare boolean literal (@true@/@false@) or a name. Names
--- are kept syntactically neutral: at parse time an identifier is
--- indistinguishable between a register, a command field, an enum constructor,
--- and a rule, so the validator's scope-check (M2) resolves which one each
--- 'AName' is against the declared sets. This keeps the parser honest and the
--- round-trip exact.
-data Atom
-  = AName !Name
-  | ABool !Bool
-  deriving stock (Eq, Show, Generic)
-
 -- | The logical complement of a guard, expressed inside the existing grammar —
 -- 'Expr' has no negation constructor, but negation is eliminable: De Morgan over
 -- 'EOr'\/'EAnd', comparison-operator flipping, boolean-literal flip, and
--- @x == false@ for a bare name atom (guards are boolean-valued, so a bare name
--- in guard position is a boolean read). Used by @diff@ to compute the
+-- @x == false@ for any other expression (guards are boolean-valued, so a bare
+-- path in guard position is a boolean read). Used by @diff@ to compute the
 -- replay-only twin of a tightened guard (@old ∧ ¬new@, plan 143): the printed
 -- complement re-parses as a valid guard today.
 --
@@ -518,8 +503,6 @@ complementExpr = \case
   EAnd l r -> EOr (complementExpr l) (complementExpr r)
   ECmp op l r -> ECmp (complementCmp op) l r
   ELiteral loc (LiteralBool value) -> ELiteral loc (LiteralBool (not value))
-  EAtom (ABool b) -> EAtom (ABool (not b))
-  e@(EAtom _) -> ECmp OpEq e (EAtom (ABool False))
   e -> ECmp OpEq e (ELiteral (exprLoc e) (LiteralBool False))
   where
     complementCmp = \case
@@ -691,18 +674,14 @@ data WireSpec = WireSpec
   }
   deriving stock (Eq, Show, Generic)
 
--- | @projection table consistency=… key=… status-map { … }@ — the read-model
+-- | @projection table key=… status-map { … }@ — the read-model
 -- projection and its event→status 'Mapping' (hole-kind 3).
 data ProjectionSpec = ProjectionSpec
   { table :: !Name,
-    consistency :: !(Maybe Consistency),
     key :: !Name,
     statusMap :: !(Maybe Mapping),
     loc :: !Loc
   }
-  deriving stock (Eq, Show, Generic)
-
-data Consistency = Strong | Eventual
   deriving stock (Eq, Show, Generic)
 
 -- | A generated aggregate snapshot policy supported by the notation.
@@ -1251,7 +1230,7 @@ data PublisherNode = PublisherNode
 
 -- EP-5: the pgmq @workqueue@ + @dispatch@ nodes.
 
--- | The legacy lower-case workqueue scalar vocabulary. These constructors
+-- | The lower-case workqueue scalar vocabulary. These constructors
 -- retain the released generated JSON meaning of @text@, @int@, and @bool@.
 data QueueScalar
   = QueueText
@@ -1266,10 +1245,13 @@ queueScalarName QueueInt = "int"
 queueScalarName QueueBool = "bool"
 queueScalarName (QueueOther name) = name
 
--- | A workqueue field either retains its released scalar spelling or owns a
--- complete mapped type expression.
+-- | A workqueue payload field's type: a lower-case scalar spelling
+-- (@field -> "wire" text@), or a complete mapped type expression after a colon
+-- (@field -> "wire" : Text@). Both are current Language 6 syntax. A scalar name
+-- other than @text@, @int@ or @bool@ parses as 'QueueOther' and is refused by
+-- the validator.
 data QueuePayloadType
-  = LegacyQueueScalar !QueueScalar
+  = ScalarQueuePayload !QueueScalar
   | TypedQueueExpression !TypeExpr
   deriving stock (Eq, Show, Generic)
 
@@ -1359,10 +1341,6 @@ data RmColumn = RmColumn
   }
   deriving stock (Eq, Show, Generic)
 
--- | Whether the model is fed in a command transaction or by a subscription.
-data RmFeed = RmInline | RmSubscription
-  deriving stock (Eq, Show, Generic)
-
 -- | Which event-log head a strong read waits for.
 data RmScope = RmEntireLog | RmCategory !Text
   deriving stock (Eq, Show, Generic)
@@ -1399,7 +1377,7 @@ data ReadModelNode = ReadModelNode
     version :: !Int,
     shape :: !Text,
     freshness :: !QueryFreshnessNode,
-    group :: !(Maybe Name),
+    group :: !Name,
     observedTargets :: ![Name],
     backingTarget :: !(Maybe Name),
     queryTypes :: !(Maybe ReadModelQueryTypes),

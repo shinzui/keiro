@@ -1,0 +1,47 @@
+language keiro-dsl 6
+context billing
+
+# A projection owner that still writes the retired `feed =` clause. The parser
+# refuses it in the body grammar and names the replacement,
+# `delivery = inline | subscription`.
+
+target subscriptions_table {
+  schema = "billing"
+  table = "subscriptions"
+  reset = clear
+}
+
+rebuild-group subscriptions_group {
+  targets = [ subscriptions_table ]
+  order = [ subscriptions_table ]
+}
+
+projection-owner subscriptions_owner {
+  source = aggregate Subscription
+  feed = inline
+  group = subscriptions_group
+  targets = [ subscriptions_table ]
+  order = 1
+  replay = explicit
+}
+
+readmodel subscriptions {
+  columns {
+    subscription_id text required
+    status text required
+  }
+  version = 1
+  shape = "fnv1a:26567c3089a6384e"
+  freshness = immediate
+  group = subscriptions_group
+  targets = [ subscriptions_table ]
+}
+
+aggregate Subscription
+  regs
+  states Active
+
+  command Activate { subscriptionId }
+  event Activated = fields(Activate)
+
+  Active -- Activate --> emit Activated ; goto Active

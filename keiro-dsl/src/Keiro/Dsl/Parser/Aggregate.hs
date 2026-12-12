@@ -5,7 +5,7 @@ module Keiro.Dsl.Parser.Aggregate
 where
 
 import Data.Text qualified as T
-import Keiro.Dsl.Frontend.Internal (FrontendContext, frontendSupportsFeature)
+import Keiro.Dsl.Frontend.Internal (FrontendContext)
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.LanguageVersion
 import Keiro.Dsl.Parser.Core
@@ -149,7 +149,7 @@ pBodyItem context =
     [ uncurry BICommand <$> pCommand context,
       uncurry BIEvent <$> pEvent context,
       BIWire <$> pWire,
-      BIProjection <$> pProjection context,
+      BIProjection <$> pProjection,
       BISnapshot <$> pSnapshot,
       do
         -- A following top-level declaration ends the aggregate.
@@ -262,20 +262,16 @@ pWire = do
   v <- boundedDecimal
   pure WireSpec {kind = k, fields = f, schemaVersion = v}
 
-pProjection :: FrontendContext -> P ProjectionSpec
-pProjection context = do
+pProjection :: P ProjectionSpec
+pProjection = do
   loc <- getLoc
   keyword "projection"
   table <- ident
-  cons <-
-    if frontendSupportsFeature context SeparatedProjectionQueryPolicySyntax
-      then do
-        startOffset <- getOffset
-        legacyConsistency <- optional (lookAhead (keyword "consistency"))
-        case legacyConsistency of
-          Just _ -> failAt startOffset "Language 5 aggregate projections do not declare consistency; put `freshness` on the referenced readmodel"
-          Nothing -> pure Nothing
-      else optional (symbol "consistency" *> symbol "=" *> pConsistency)
+  startOffset <- getOffset
+  consistency <- optional (lookAhead (keyword "consistency"))
+  case consistency of
+    Just _ -> failAt startOffset "aggregate projections do not declare consistency; put `freshness` on the referenced readmodel"
+    Nothing -> pure ()
   _ <- symbol "key"
   _ <- symbol "="
   k <- ident
@@ -283,14 +279,10 @@ pProjection context = do
   pure
     ProjectionSpec
       { table = table,
-        consistency = cons,
         key = k,
         statusMap = sm,
         loc = loc
       }
-  where
-    pConsistency =
-      choice [Strong <$ keyword "Strong", Eventual <$ keyword "Eventual"]
 
 pStatusMap :: P Mapping
 pStatusMap = do

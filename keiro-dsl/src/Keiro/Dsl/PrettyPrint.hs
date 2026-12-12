@@ -432,10 +432,10 @@ docWorkqueue w =
     -- Always rendered: every payload field is required, and stating it keeps
     -- the canonical form self-describing.
     field f = pretty ((.name) f) <+> "->" <+> dquoted ((.wire) f) <+> docQueuePayloadType ((.valueType) f) <> " required"
-    docQueuePayloadType (LegacyQueueScalar QueueText) = "text"
-    docQueuePayloadType (LegacyQueueScalar QueueInt) = "int"
-    docQueuePayloadType (LegacyQueueScalar QueueBool) = "bool"
-    docQueuePayloadType (LegacyQueueScalar (QueueOther name)) = pretty name
+    docQueuePayloadType (ScalarQueuePayload QueueText) = "text"
+    docQueuePayloadType (ScalarQueuePayload QueueInt) = "int"
+    docQueuePayloadType (ScalarQueuePayload QueueBool) = "bool"
+    docQueuePayloadType (ScalarQueuePayload (QueueOther name)) = pretty name
     docQueuePayloadType (TypedQueueExpression expression) = ":" <+> docTypeExpr expression
     dispRow r = pretty ((.outcome) r) <+> "->" <+> act ((.action) r)
     act IAckOk = "ackOk"
@@ -475,8 +475,9 @@ docReadModel readModel =
            indent 2 ("shape =" <+> dquoted ((.shape) readModel))
          ]
       ++ [indent 2 ("freshness =" <+> docFreshness ((.freshness) readModel))]
-      ++ maybe [] (pure . indent 2 . ("group =" <+>) . pretty) ((.group) readModel)
-      ++ [indent 2 ("targets =" <+> bracketed (map pretty ((.observedTargets) readModel))) | (.group) readModel /= Nothing]
+      ++ [ indent 2 ("group =" <+> pretty ((.group) readModel)),
+           indent 2 ("targets =" <+> bracketed (map pretty ((.observedTargets) readModel)))
+         ]
       ++ maybe [] (pure . indent 2 . ("backing =" <+>) . pretty) ((.backingTarget) readModel)
       ++ ["}"]
   where
@@ -1100,18 +1101,12 @@ docProjection :: ProjectionSpec -> Doc ann
 docProjection p =
   vsep $
     [ hsep $
-        ["projection", pretty ((.table) p)]
-          ++ maybe [] (pure . ("consistency=" <>) . docConsistency) ((.consistency) p)
-          ++ ["key=" <> pretty ((.key) p)]
+        ["projection", pretty ((.table) p), "key=" <> pretty ((.key) p)]
     ]
       ++ maybe [] (\m -> [indent 2 (statusMapHead m <+> braced (map pair ((.pairs) m)))]) ((.statusMap) p)
   where
     statusMapHead m = if (.partial) m then "status-map partial" else "status-map"
     pair (l, r) = pretty l <> "=>" <> pretty r
-
-docConsistency :: Consistency -> Doc ann
-docConsistency Strong = "Strong"
-docConsistency Eventual = "Eventual"
 
 -- | @showsPrec@-style expression renderer. The 'Int' is the minimum precedence
 -- allowed without parentheses in the current context. Precedence levels:
@@ -1130,7 +1125,6 @@ docExpr ctx e = parensIf (precOf e < ctx) (body e)
     body EWriteInitial {} = "initial"
     body (EPath _ root path) = docPath root path
     body (ELiteral _ literal) = docLiteral literal
-    body (EAtom a) = docAtom a
 
 precOf :: Expr -> Int
 precOf EOr {} = 1
@@ -1143,7 +1137,6 @@ precOf EWriteMapped {} = 6
 precOf EWriteInitial {} = 6
 precOf EPath {} = 6
 precOf ELiteral {} = 6
-precOf EAtom {} = 6
 
 docRoot :: ExprRoot -> Doc ann
 docRoot UnqualifiedRoot = mempty
@@ -1170,11 +1163,6 @@ docCmp OpLt = "<"
 docCmp OpLe = "<="
 docCmp OpGt = ">"
 docCmp OpGe = ">="
-
-docAtom :: Atom -> Doc ann
-docAtom (AName n) = pretty n
-docAtom (ABool True) = "true"
-docAtom (ABool False) = "false"
 
 parensIf :: Bool -> Doc ann -> Doc ann
 parensIf True d = "(" <> d <> ")"

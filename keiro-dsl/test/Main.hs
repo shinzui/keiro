@@ -420,27 +420,27 @@ main = hspec $ do
     it "derives mapped projection impact from aggregate event authority and exposes heterogeneous boundaries" $ do
       source <- mappedConsumerSurfaceSource
       base <- parseInlineSpec "<mapped-consumer-projections>" source
-      let projection = ProjectionSpec "artifact_view" (Just Eventual) "key" Nothing noLoc
+      let projection = ProjectionSpec "artifact_view" "key" Nothing noLoc
           withInlineProjection node = case node of
             NAggregate aggregate -> Just (NAggregate (aggregateWithProjection (Just projection) aggregate))
             NReadModel readModel@ReadModelNode {name = "ArtifactLookup"} ->
-              Just (NReadModel (readModelWithGroupAndObservedTargets (Just "artifact_group") ["artifact_target"] readModel))
+              Just (NReadModel (readModelWithGroupAndObservedTargets "artifact_group" ["artifact_target"] readModel))
             NProjectionOwner ProjectionOwnerNode {name = "artifact_lookup_owner"} -> Nothing
             NProjectionTarget ProjectionTargetNode {name = "artifact_lookup_table"} -> Nothing
             NRebuildGroup RebuildGroupNode {name = "artifact_lookup_group"} -> Nothing
             other -> Just other
-          owner name sourceKind feed groupName targetNames replayPolicy =
+          owner name sourceKind delivery groupName targetNames replayPolicy =
             NProjectionOwner
               ProjectionOwnerNode
                 { name = name,
                   sources = [sourceKind],
-                  delivery = case feed of RmInline -> DeliveryInline; RmSubscription -> DeliverySubscription,
+                  delivery = delivery,
                   group = groupName,
                   targets = targetNames,
                   order = 1,
-                  subscription = if feed == RmSubscription then Just (name <> "-subscription") else Nothing,
-                  dedup = if feed == RmSubscription then Just (name <> "-dedup") else Nothing,
-                  checkpointOnMissing = if feed == RmSubscription then [CheckpointFromBeginning] else [],
+                  subscription = if delivery == DeliverySubscription then Just (name <> "-subscription") else Nothing,
+                  dedup = if delivery == DeliverySubscription then Just (name <> "-dedup") else Nothing,
+                  checkpointOnMissing = if delivery == DeliverySubscription then [CheckpointFromBeginning] else [],
                   replay = replayPolicy,
                   loc = noLoc
                 }
@@ -456,7 +456,7 @@ main = hspec $ do
                   version = 1,
                   shape = "fixture",
                   freshness = FreshnessImmediate,
-                  group = Just "disjoint_group",
+                  group = "disjoint_group",
                   observedTargets = ["disjoint_target"],
                   backingTarget = Nothing,
                   queryTypes = Nothing,
@@ -469,10 +469,10 @@ main = hspec $ do
                        target "disjoint_target",
                        groupNode "artifact_group" "artifact_target",
                        groupNode "disjoint_group" "disjoint_target",
-                       owner "artifactProjection" (CatalogAggregate "Catalog") RmSubscription "artifact_group" ["artifact_target"] ProjectionReplayExplicit,
-                       owner "liveProjection" (CatalogAggregate "Catalog") RmInline "disjoint_group" ["disjoint_target"] (ProjectionLiveOnly "live only"),
-                       owner "categoryProjection" (CatalogCategory "artifact") RmSubscription "artifact_group" ["artifact_target"] ProjectionReplayExplicit,
-                       owner "allProjection" CatalogAll RmInline "disjoint_group" ["disjoint_target"] (ProjectionLiveOnly "heterogeneous"),
+                       owner "artifactProjection" (CatalogAggregate "Catalog") DeliverySubscription "artifact_group" ["artifact_target"] ProjectionReplayExplicit,
+                       owner "liveProjection" (CatalogAggregate "Catalog") DeliveryInline "disjoint_group" ["disjoint_target"] (ProjectionLiveOnly "live only"),
+                       owner "categoryProjection" (CatalogCategory "artifact") DeliverySubscription "artifact_group" ["artifact_target"] ProjectionReplayExplicit,
+                       owner "allProjection" CatalogAll DeliveryInline "disjoint_group" ["disjoint_target"] (ProjectionLiveOnly "heterogeneous"),
                        disjointReadModel
                      ]
               )
@@ -1560,7 +1560,7 @@ main = hspec $ do
             aggregateWithTransitions
               (case aggregate.transitions of transition : rest -> transform transition : rest; [] -> [])
               aggregate
-          guardSpec = withAggregate (replaceFirstTransition (transitionWithGuard (Just (EAtom (AName "missingGuardRoot")))))
+          guardSpec = withAggregate (replaceFirstTransition (transitionWithGuard (Just (EPath noLoc UnqualifiedRoot ["missingGuardRoot"]))))
           outputSpec = withAggregate (replaceFirstTransition (transitionWithEmits ["MissingEvent"]))
           typeGraphSpec = specWithMapped recursiveMapped.mapped baseSpec
           nominalSpec = specWithNominalScalars brokenNominal.nominalScalars baseSpec
@@ -2207,7 +2207,8 @@ main = hspec $ do
         failureText
           "projection-freshness-legacy-owner.keiro"
           (T.replace "  delivery = subscription" "  feed = subscription" source)
-      ownerFailure `shouldSatisfy` T.isInfixOf "replace legacy `feed`"
+      ownerFailure `shouldSatisfy` T.isInfixOf "projection owners use `delivery = inline | subscription`; replace `feed`"
+      ownerFailure `shouldNotSatisfy` T.isInfixOf "Language 5"
 
       mappedSource <- mappedConsumerSurfaceSource
       aggregateFailure <-
@@ -6826,7 +6827,7 @@ main = hspec $ do
               "Reservation"
               ( \aggregate ->
                   aggregateWithTransitions
-                    (aggregate.transitions <> [transitionWithGuard (Just (EAtom (ABool True))) transition | transition <- take 1 (reverse aggregate.transitions)])
+                    (aggregate.transitions <> [transitionWithGuard (Just (ELiteral noLoc (LiteralBool True))) transition | transition <- take 1 (reverse aggregate.transitions)])
                     aggregate
               )
               reservation
@@ -6906,7 +6907,7 @@ main = hspec $ do
       let huge = "18446744073709551618s"
           unknownPayload =
             mapWorkqueue
-              (\queue -> workqueueWithPayload [if field.name == "hospitalId" then wqFieldWithValueType (LegacyQueueScalar (QueueOther "numeric")) field else field | field <- queue.payload] queue)
+              (\queue -> workqueueWithPayload [if field.name == "hospitalId" then wqFieldWithValueType (ScalarQueuePayload (QueueOther "numeric")) field else field | field <- queue.payload] queue)
               queueSpec
           queueDelay = mapWorkqueue (workqueueWithDelay huge) queueSpec
           queueRetry = mapWorkqueue (\queue -> workqueueWithDisposition (updateFirst (wqDispRowWithAction (IRetry huge)) queue.disposition) queue) queueSpec
@@ -7219,10 +7220,11 @@ main = hspec $ do
 
   describe "complementExpr (plan 143)" $ do
     it "applies De Morgan over and/or and flips comparison operators" $ do
-      let a = EAtom (AName "a")
-          b = EAtom (AName "b")
+      let a = EPath noLoc UnqualifiedRoot ["a"]
+          b = EPath noLoc UnqualifiedRoot ["b"]
+          false = ELiteral noLoc (LiteralBool False)
       complementExpr (EAnd a b)
-        `shouldBe` EOr (ECmp OpEq a (EAtom (ABool False))) (ECmp OpEq b (EAtom (ABool False)))
+        `shouldBe` EOr (ECmp OpEq a false) (ECmp OpEq b false)
       complementExpr (ECmp OpLt a b) `shouldBe` ECmp OpGe a b
       complementExpr (ECmp OpEq a b) `shouldBe` ECmp OpNeq a b
       complementExpr (ECmp OpLe a b) `shouldBe` ECmp OpGt a b
@@ -7230,9 +7232,9 @@ main = hspec $ do
       complementExpr (ECmp OpGe a b) `shouldBe` ECmp OpLt a b
       complementExpr (ECmp OpNeq a b) `shouldBe` ECmp OpEq a b
     it "flips boolean literals and grounds bare names as == false" $ do
-      complementExpr (EAtom (ABool True)) `shouldBe` EAtom (ABool False)
-      complementExpr (EAtom (AName "open"))
-        `shouldBe` ECmp OpEq (EAtom (AName "open")) (EAtom (ABool False))
+      complementExpr (ELiteral noLoc (LiteralBool True)) `shouldBe` ELiteral noLoc (LiteralBool False)
+      complementExpr (EPath noLoc UnqualifiedRoot ["open"])
+        `shouldBe` ECmp OpEq (EPath noLoc UnqualifiedRoot ["open"]) (ELiteral noLoc (LiteralBool False))
     it "stays inside the grammar: the complement of any guard re-parses" $
       property $
         forAll genExpr $ \e ->
@@ -8794,17 +8796,17 @@ main = hspec $ do
                          RmColumn "decided_at" "timestamptz" False
                        ]
           subscriptionModel.freshness `shouldBe` FreshnessWaitForHead (RmCategory "reservation")
-          subscriptionModel.group `shouldBe` Just "transfer_decisions_group"
+          subscriptionModel.group `shouldBe` "transfer_decisions_group"
           subscriptionModel.observedTargets `shouldBe` ["transfer_decisions_table"]
           inlineModel.name `shouldBe` "subscriptions"
           inlineModel.freshness `shouldBe` FreshnessImmediate
-          inlineModel.group `shouldBe` Just "subscriptions_group"
+          inlineModel.group `shouldBe` "subscriptions_group"
         nodes -> expectationFailure ("expected two readmodel nodes, got " <> show (length nodes))
       parseStableRenderedSpec "in" spec `shouldBe` Right spec
     it "accepts an aggregate projection without a consistency clause" $ do
       spec <- parseInlineSpec "<projection-without-consistency>" projectionWithoutConsistencySpec
       case [projection | NAggregate aggregate <- (.nodes) spec, Just projection <- [(.projection) aggregate]] of
-        [projection] -> (.consistency) projection `shouldBe` Nothing
+        [projection] -> (.key) projection `shouldBe` "thingId"
         projections -> expectationFailure ("expected one projection, got " <> show (length projections))
     it "pins the canonical UTF-8 shape digest and runtime identities" $ do
       spec <- specOf "test/fixtures/readmodel.keiro"
@@ -8837,9 +8839,57 @@ main = hspec $ do
       withConsistency `shouldNotBe` source
       case parseSource "<projection-consistency>" withConsistency of
         Right _ -> expectationFailure "a projection declaring consistency was accepted"
-        Left failure ->
+        Left failure -> do
           renderParseFailure failure
             `shouldSatisfy` T.isInfixOf "aggregate projections do not declare consistency; put `freshness` on the referenced readmodel"
+          renderParseFailure failure `shouldNotSatisfy` T.isInfixOf "Language 5"
+    it "refuses the retired projection consistency and owner feed clauses in the body grammar" $ do
+      let bodyFailure path = do
+            source <- readTestText path
+            case parseSource path source of
+              Left (BodyGrammarFailure message) -> pure message
+              Left failure -> expectationFailure (path <> ": expected a body grammar failure, got " <> show failure) >> fail "unreachable"
+              Right _ -> expectationFailure (path <> " unexpectedly parsed") >> fail "unreachable"
+      consistencyFailure <- bodyFailure "test/fixtures/retired-projection-consistency.keiro"
+      consistencyFailure
+        `shouldSatisfy` T.isInfixOf "aggregate projections do not declare consistency; put `freshness` on the referenced readmodel"
+      consistencyFailure `shouldNotSatisfy` T.isInfixOf "Language 5"
+      feedFailure <- bodyFailure "test/fixtures/retired-projection-owner-feed.keiro"
+      feedFailure
+        `shouldSatisfy` T.isInfixOf "projection owners use `delivery = inline | subscription`; replace `feed`"
+      feedFailure `shouldNotSatisfy` T.isInfixOf "Language 5"
+    it "keeps the scalar payload, resolve-via-hole and query consistency spellings through pretty" $ do
+      let parsedSpec path source = case parseSource path source of
+            Left failure -> expectationFailure (path <> ": " <> T.unpack (renderParseFailure failure)) >> fail "unreachable"
+            Right parsed -> pure parsed.spec
+          replaceOnce old new source = do
+            source `shouldSatisfy` T.isInfixOf old
+            pure (T.replace old new source)
+          keepsSpelling path source spelling = do
+            source `shouldSatisfy` T.isInfixOf spelling
+            spec <- parsedSpec path source
+            let rendered = renderSpec spec
+            rendered `shouldSatisfy` T.isInfixOf spelling
+            parseStableRenderedSpec path spec `shouldBe` Right spec
+            fmap renderSpec (parseStableRenderedSpec path spec) `shouldBe` Right rendered
+            pure spec
+          payloadTypes spec = [(.valueType) field | NWorkqueue queue <- spec.nodes, field <- (.payload) queue]
+      queueSource <- readTestText "test/fixtures/workqueue-fifo-heads.keiro"
+      withRequired <- keepsSpelling "<scalar-payload-required>" queueSource "\"reservation_id\" text required"
+      payloadTypes withRequired `shouldBe` [ScalarQueuePayload QueueText, ScalarQueuePayload QueueText]
+      withoutRequiredSource <- replaceOnce "\"reservation_id\" text required" "\"reservation_id\" text" queueSource
+      withoutRequiredSource `shouldSatisfy` T.isInfixOf "\"reservation_id\" text\n"
+      withoutRequired <- parsedSpec "<scalar-payload-without-required>" withoutRequiredSource
+      withoutRequired `shouldBe` withRequired
+      renderSpec withoutRequired `shouldBe` renderSpec withRequired
+      routerSource <-
+        readTestText "test/fixtures/transfer-routing.keiro"
+          >>= replaceOnce "resolve stable via read-model hospital_load row { hospitalId }" "resolve stable via hole row { hospitalId }"
+      routerSpec <- keepsSpelling "<resolve-stable-via-hole>" routerSource "resolve stable via hole row { hospitalId }"
+      [(.source) ((.resolve) router) | NRouter router <- routerSpec.nodes] `shouldBe` [ResolveHole]
+      queryModelSource <- readTestText "test/fixtures/readmodel.keiro"
+      queryModelSpec <- keepsSpelling "<query-consistency-strong>" queryModelSource "consistency Strong"
+      [consistency | NOperation OperationNode {shape = QueryOp _ _ _ consistency} <- queryModelSpec.nodes] `shouldBe` ["Strong"]
     it "resolves query read models and validates query consistency" $ do
       codes <- errorCodesOf "test/fixtures/readmodel-query-unresolved.keiro"
       codes `shouldContain` [QueryUnresolvedReadModel, QueryConsistencyInvalid]
@@ -9582,7 +9632,7 @@ main = hspec $ do
                     loc = noLoc
                   }
               commandOverride = EPath noLoc CommandRoot ["lifeCriticalOverride"]
-              exact = sibling (Just (EAtom (ABool True))) ((.name) firstEvent)
+              exact = sibling (Just (ELiteral noLoc (LiteralBool True))) ((.name) firstEvent)
               loosenedOld = sibling (Just commandOverride) ((.name) firstEvent)
               loosenedNew = sibling Nothing ((.name) firstEvent)
               changedOld = sibling (Just (ECmp OpEq commandOverride (ELiteral noLoc (LiteralBool False)))) ((.name) secondEvent)
@@ -16492,7 +16542,6 @@ genProjection :: Gen ProjectionSpec
 genProjection =
   ProjectionSpec
     <$> genName
-    <*> pure Nothing
     <*> genName
     <*> genMaybe (Mapping <$> smallList ((,) <$> genName <*> genWire) <*> arbitrary)
     <*> pure noLoc
@@ -16656,7 +16705,7 @@ genPublisher =
     <*> pure noLoc
 
 genWqField :: Gen WqField
-genWqField = WqField <$> genName <*> genAdversarialText <*> (LegacyQueueScalar . QueueOther <$> genName) <*> pure noLoc
+genWqField = WqField <$> genName <*> genAdversarialText <*> (ScalarQueuePayload . QueueOther <$> genName) <*> pure noLoc
 
 genWqDispRow :: Gen WqDispRow
 genWqDispRow = WqDispRow <$> genName <*> genInboxAction <*> pure noLoc
@@ -16690,7 +16739,7 @@ genReadModel =
     <*> choose (0, 5)
     <*> genAdversarialText
     <*> oneof [pure FreshnessImmediate, FreshnessWaitForHead <$> oneof [pure RmEntireLog, RmCategory <$> genAdversarialText]]
-    <*> (Just <$> genName)
+    <*> genName
     <*> smallList genName
     <*> genMaybe genName
     <*> pure Nothing
@@ -17034,8 +17083,8 @@ fieldBindingWithValue :: Maybe T.Text -> FieldBinding -> FieldBinding
 fieldBindingWithValue value (FieldBinding name _) = FieldBinding name value
 
 projectionSpecWithKey :: Name -> ProjectionSpec -> ProjectionSpec
-projectionSpecWithKey key (ProjectionSpec table consistency _ statusMap loc) =
-  ProjectionSpec table consistency key statusMap loc
+projectionSpecWithKey key (ProjectionSpec table _ statusMap loc) =
+  ProjectionSpec table key statusMap loc
 
 eventWithNameAndLoc :: Name -> Loc -> Event -> Event
 eventWithNameAndLoc name loc (Event _ body version upcastFrom retiring deprecated _) =
@@ -17209,7 +17258,7 @@ readModelWithObservedTargets :: [Name] -> ReadModelNode -> ReadModelNode
 readModelWithObservedTargets observedTargets (ReadModelNode name table schema columns version shape freshness group _ backingTarget queryTypes loc) =
   ReadModelNode name table schema columns version shape freshness group observedTargets backingTarget queryTypes loc
 
-readModelWithGroupAndObservedTargets :: Maybe Name -> [Name] -> ReadModelNode -> ReadModelNode
+readModelWithGroupAndObservedTargets :: Name -> [Name] -> ReadModelNode -> ReadModelNode
 readModelWithGroupAndObservedTargets group observedTargets (ReadModelNode name table schema columns version shape freshness _ _ backingTarget queryTypes loc) =
   ReadModelNode name table schema columns version shape freshness group observedTargets backingTarget queryTypes loc
 

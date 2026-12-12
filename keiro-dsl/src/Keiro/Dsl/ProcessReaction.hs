@@ -301,8 +301,6 @@ checkProcessReaction _languageContract graph spec process = case (.body) process
       EAdd loc _ _ -> failure loc ProcessReactionGuardNotBoolean "arithmetic is not supported in reaction guards"
       ESubtract loc _ _ -> failure loc ProcessReactionGuardNotBoolean "arithmetic is not supported in reaction guards"
       EMultiply loc _ _ -> failure loc ProcessReactionGuardNotBoolean "arithmetic is not supported in reaction guards"
-      EAtom (ABool _) -> Right AggregateBool
-      EAtom (AName _) -> failure noLoc ProcessStateAccessUnsupported "bare names are not supported in reaction guards; use input.<field>"
       where
         booleanPair left right = do
           leftType <- guardType symbols input left

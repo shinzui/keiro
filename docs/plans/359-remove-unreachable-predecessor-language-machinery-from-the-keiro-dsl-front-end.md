@@ -88,9 +88,17 @@ keeps exiting 0 and prints one notice saying the code is retired.
     `conformance-corpus-policy` regenerates with no diff.
   - The keiro-dsl Unreleased changelog names the M1 and M2 API changes, and
     `changelog-exports` passes.
-- [ ] M3. The parser has no predecessor-grammar branch and `Keiro.Dsl.Grammar` exports no
+- [x] M3. The parser has no predecessor-grammar branch and `Keiro.Dsl.Grammar` exports no
   type the parser cannot produce; a full-corpus differential against the baseline binary
   shows only the two reworded refusal messages.
+  Done 2026-12-12:
+  - Removed: `EAtom`, `Atom`, `Consistency`, `ProjectionSpec.consistency`, `RmFeed` and
+    the `RmStrongInlineOnly` arm. `ReadModelNode.group` is now `Name`, and
+    `LegacyQueueScalar` is renamed `ScalarQueuePayload`.
+  - The capture is IDENTICAL: no tracked fixture writes either retired spelling. The two
+    new fixtures show only the reworded sentences against the baseline binary.
+  - `keiro-dsl-test` passes 1,013 examples. The corpus, topology and API-boundary
+    gates pass.
 - [ ] M4. Every `DiagnosticCode` constructor has an emitter, a test keeps it so, and
   `--deny` of a retired code is accepted with a notice.
 - [ ] M5. The frozen-surface ADR is accepted, changelogs and user pages are updated,
@@ -99,6 +107,13 @@ keeps exiting 0 and prints one notice saying the code is retired.
 
 
 ## Surprises & Discoveries
+
+- M3 (2026-12-12): `cellGuardCoverage` in `BehaviorCoverage.hs` recognised only the
+  removed atom form of `false`, never `ELiteral false`. M3 keeps today's behaviour
+  exactly, by writing it as `null guards`. As a result, a Language 6 `guard false` is
+  reported as unknown coverage rather than provably partial. This is a latent
+  imprecision for the owner, not a change made here. The `Diff.hs` change label still
+  says "consistency" so that diff output does not move.
 
 - M2 (2026-12-12), for M4: with the capability tests gone,
   `RouterSelectionCapabilityUnavailable` and `MappedNominalLeafRequiresLanguage` have no

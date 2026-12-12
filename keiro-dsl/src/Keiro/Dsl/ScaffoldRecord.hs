@@ -416,32 +416,31 @@ projectionCatalogFactsWith spec supplyAnalysis = sort (concatMap nodeFacts ((.no
             lineText ((.loc) owner)
           ]
       ]
-    nodeFacts (NReadModel readModel)
-      | Just groupName <- (.group) readModel =
-          [ T.intercalate
-              "|"
-              [ "query",
-                (.name) readModel,
-                groupName,
-                T.intercalate "," (sort ((.observedTargets) readModel)),
-                fromMaybe "" (effectiveBacking readModel),
-                lineText ((.loc) readModel)
-              ],
-            T.intercalate
-              "|"
-              [ "freshness",
-                (.name) readModel,
-                freshnessText ((.freshness) readModel),
-                lineText ((.loc) readModel)
-              ],
-            T.intercalate
-              "|"
-              [ "cursor",
-                (.name) readModel,
-                fromMaybe "none" (resolvedCursor readModel),
-                lineText ((.loc) readModel)
-              ]
+    nodeFacts (NReadModel readModel) =
+      [ T.intercalate
+          "|"
+          [ "query",
+            (.name) readModel,
+            (.group) readModel,
+            T.intercalate "," (sort ((.observedTargets) readModel)),
+            fromMaybe "" (effectiveBacking readModel),
+            lineText ((.loc) readModel)
+          ],
+        T.intercalate
+          "|"
+          [ "freshness",
+            (.name) readModel,
+            freshnessText ((.freshness) readModel),
+            lineText ((.loc) readModel)
+          ],
+        T.intercalate
+          "|"
+          [ "cursor",
+            (.name) readModel,
+            fromMaybe "none" (resolvedCursor readModel),
+            lineText ((.loc) readModel)
           ]
+      ]
     nodeFacts _ = []
     externalReadShape externalRead = case [(.shape) readModel | NReadModel readModel <- (.nodes) spec, (.name) readModel == (.queryModel) externalRead] of
       shape : _ -> shape

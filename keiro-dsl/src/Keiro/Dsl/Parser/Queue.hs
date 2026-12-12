@@ -100,7 +100,7 @@ pWorkqueue context = do
       n <- ident
       _ <- symbol "->"
       w <- stringLit
-      ty <- pTypedPayload <|> pLegacyPayload
+      ty <- pTypedPayload <|> pScalarPayload
       -- Every payload field is required: generated decoders use `o .:` for all
       -- of them. The keyword stays accepted so existing sources still parse, but
       -- it selects nothing, so it is not retained. See ExecPlan 199.
@@ -110,8 +110,8 @@ pWorkqueue context = do
       marker <- withOwnedSpan (symbol ":")
       requireLanguageFeatureAt context MappedConsumerSurfaceSyntax (spanOf marker)
       TypedQueueExpression <$> pMappedTypeExpr context
-    pLegacyPayload =
-      LegacyQueueScalar
+    pScalarPayload =
+      ScalarQueuePayload
         <$> choice
           [ QueueText <$ keyword "text",
             QueueInt <$ keyword "int",

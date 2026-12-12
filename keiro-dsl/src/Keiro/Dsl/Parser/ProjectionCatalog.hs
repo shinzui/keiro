@@ -8,9 +8,9 @@ module Keiro.Dsl.Parser.ProjectionCatalog
   )
 where
 
-import Keiro.Dsl.Frontend.Internal (FrontendContext, frontendSupportsFeature)
+import Keiro.Dsl.Frontend.Internal (FrontendContext)
 import Keiro.Dsl.Grammar
-import Keiro.Dsl.LanguageVersion (LanguageFeature (ExternalReadContractSyntax, ProjectionCatalogSyntax, SeparatedProjectionQueryPolicySyntax))
+import Keiro.Dsl.LanguageVersion (LanguageFeature (ExternalReadContractSyntax, ProjectionCatalogSyntax))
 import Keiro.Dsl.Parser.Core
 import Text.Megaparsec
 
@@ -149,16 +149,12 @@ pProjectionOwner context = do
       }
   where
     pSource = symbol "source" *> symbol "=" *> choice [CatalogAggregate <$> (keyword "aggregate" *> ident), CatalogCategory <$> (keyword "category" *> stringLit), CatalogAll <$ keyword "all"]
-    pDeliveryClause
-      | frontendSupportsFeature context SeparatedProjectionQueryPolicySyntax = do
-          startOffset <- getOffset
-          legacyFeed <- optional (lookAhead (keyword "feed"))
-          case legacyFeed of
-            Just _ -> failAt startOffset "Language 5 projection owners use `delivery = inline | subscription`; replace legacy `feed`"
-            Nothing -> symbol "delivery" *> symbol "=" *> pDelivery
-      | otherwise = do
-          _ <- symbol "feed" *> symbol "="
-          choice [DeliveryInline <$ keyword "inline", DeliverySubscription <$ keyword "subscription"]
+    pDeliveryClause = do
+      startOffset <- getOffset
+      feed <- optional (lookAhead (keyword "feed"))
+      case feed of
+        Just _ -> failAt startOffset "projection owners use `delivery = inline | subscription`; replace `feed`"
+        Nothing -> symbol "delivery" *> symbol "=" *> pDelivery
     pDelivery = choice [DeliveryInline <$ keyword "inline", DeliverySubscription <$ keyword "subscription"]
     pCheckpointOnMissing = do
       startOffset <- getOffset

@@ -4581,7 +4581,7 @@ scaffoldWorkqueueWithQueueText ctx w queueText =
 
 isTypedQueueField :: WqField -> Bool
 isTypedQueueField field = case (.valueType) field of
-  LegacyQueueScalar {} -> False
+  ScalarQueuePayload {} -> False
   TypedQueueExpression {} -> True
 
 emitWorkqueueGen :: Text -> WorkqueueNode -> Text
@@ -4632,7 +4632,7 @@ emitWorkqueueGen genPrefix w =
   where
     payloadTy = (.payloadName) w
     payloadFieldType field = case (.valueType) field of
-      LegacyQueueScalar scalar -> valueType (queueScalarName scalar)
+      ScalarQueuePayload scalar -> valueType (queueScalarName scalar)
       TypedQueueExpression _ -> error "keiro-dsl internal invariant: mapped queue lowering is pending"
     groupKeyExport = case (.groupKey) w of
       Nothing -> ""
@@ -4726,7 +4726,7 @@ emitMappedWorkqueueGen ctx genPrefix graph workqueue =
     payloadType = (.payloadName) workqueue
     fields = map resolveField ((.payload) workqueue)
     resolveField raw = case (.valueType) raw of
-      LegacyQueueScalar {} -> ResolvedQueueField raw Nothing Nothing
+      ScalarQueuePayload {} -> ResolvedQueueField raw Nothing Nothing
       TypedQueueExpression expression ->
         case resolveTypeExpression graph owner ((.loc) raw) expression of
           Left failure -> error ("checked queue expression failed: " <> show failure)
@@ -4838,7 +4838,7 @@ emitMappedWorkqueueGen ctx genPrefix graph workqueue =
       | T.any (== ' ') rendered && not ("[" `T.isPrefixOf` rendered) = "!(" <> rendered <> ")"
       | otherwise = "!" <> rendered
     legacyQueueType raw = case (.valueType) raw of
-      LegacyQueueScalar scalar -> case queueScalarName scalar of
+      ScalarQueuePayload scalar -> case queueScalarName scalar of
         "bool" -> "Bool"
         "int" -> "Int"
         _ -> "Text"
@@ -5157,34 +5157,32 @@ ownerDerivedCursor service readModel = do
     DeliverySubscription -> (.subscription) owner
 
 -- | Resolve a catalog-bound read model's physical binding to its backing
--- target's coordinates, by name. An unbound or unresolvable model is returned
--- unchanged; validation rejects those forms before scaffolding.
+-- target's coordinates, by name. An unresolvable model is returned unchanged;
+-- validation rejects that form before scaffolding.
 resolveCatalogReadModel :: Spec -> ReadModelNode -> ReadModelNode
-resolveCatalogReadModel spec readModel = case (.group) readModel of
-  Nothing -> readModel
-  Just _ ->
-    let backingName = case (.backingTarget) readModel of
-          Just name -> Just name
-          Nothing -> case (.observedTargets) readModel of
-            [single] -> Just single
-            _ -> Nothing
-     in case [target | NProjectionTarget target <- (.nodes) spec, Just ((.name) target) == backingName] of
-          target : _ ->
-            ReadModelNode
-              { name = readModel.name,
-                table = target.table,
-                schema = target.schema,
-                columns = readModel.columns,
-                version = readModel.version,
-                shape = readModel.shape,
-                freshness = readModel.freshness,
-                group = readModel.group,
-                observedTargets = readModel.observedTargets,
-                backingTarget = readModel.backingTarget,
-                queryTypes = readModel.queryTypes,
-                loc = readModel.loc
-              }
-          [] -> readModel
+resolveCatalogReadModel spec readModel =
+  let backingName = case (.backingTarget) readModel of
+        Just name -> Just name
+        Nothing -> case (.observedTargets) readModel of
+          [single] -> Just single
+          _ -> Nothing
+   in case [target | NProjectionTarget target <- (.nodes) spec, Just ((.name) target) == backingName] of
+        target : _ ->
+          ReadModelNode
+            { name = readModel.name,
+              table = target.table,
+              schema = target.schema,
+              columns = readModel.columns,
+              version = readModel.version,
+              shape = readModel.shape,
+              freshness = readModel.freshness,
+              group = readModel.group,
+              observedTargets = readModel.observedTargets,
+              backingTarget = readModel.backingTarget,
+              queryTypes = readModel.queryTypes,
+              loc = readModel.loc
+            }
+        [] -> readModel
 
 -- | Generate one service-level catalog facade and one create-once module that
 -- owns application handler/decoder bodies. The checked DSL graph owns every
@@ -5517,7 +5515,7 @@ emitProjectionCatalogWith aggregateFingerprint ctx spec supplyAnalysis =
         <> "."
         <> readModelStem readModel
         <> "ReadModel "
-        <> smart "mkRebuildGroupId" (fromMaybe "" ((.group) readModel))
+        <> smart "mkRebuildGroupId" ((.group) readModel)
         <> " "
         <> renderList (smart "mkTargetId") (sort ((.observedTargets) readModel))
         <> " "
@@ -6935,9 +6933,6 @@ renderGuardExpr = \case
     LiteralBool False -> "False"
     LiteralQualified _ constructor -> "N." <> constructor
     LiteralId typeName value -> "N.parse" <> typeName <> " " <> tshow value
-  EAtom (AName name) -> name
-  EAtom (ABool True) -> "True"
-  EAtom (ABool False) -> "False"
   where
     binary operator left right = "(" <> renderGuardExpr left <> " " <> operator <> " " <> renderGuardExpr right <> ")"
     renderCmp = \case

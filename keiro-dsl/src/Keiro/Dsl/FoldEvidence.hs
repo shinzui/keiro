@@ -544,8 +544,6 @@ exprNames = \case
   EWriteMapped _ child -> exprNames child
   EWriteInitial {} -> Set.empty
   ELiteral {} -> Set.empty
-  EAtom (AName name) -> Set.singleton name
-  EAtom (ABool _) -> Set.empty
 
 maybeToList :: Maybe a -> [a]
 maybeToList Nothing = []

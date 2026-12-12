@@ -45,6 +45,26 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
   - `RouterSelectionDiagnosticCode.SelectionCapabilityUnavailable`;
   - `NominalEqualityDomain.LegacyUnrestrictedTextDomain` and `TypeIdTextDomain`;
   - the `Agg` field `languageContract`.
+- `Keiro.Dsl.Grammar` no longer exports grammar the Language 6 parser cannot
+  produce. Removed with no replacement, because the parser never produced
+  them:
+  - the `Expr` constructor `EAtom` and the type `Atom` with its constructors
+    `AName` and `ABool`. Build `EPath loc UnqualifiedRoot [name]` for a name
+    and `ELiteral loc (LiteralBool value)` for a boolean literal;
+  - the type `Consistency` (`Strong`, `Eventual`) and the `ProjectionSpec`
+    field `consistency`. `ProjectionSpec` now has the fields `table`, `key`,
+    `statusMap` and `loc`. An aggregate projection never declares
+    consistency; freshness belongs on the referenced readmodel;
+  - the type `RmFeed` (`RmInline`, `RmSubscription`). Use
+    `ProjectionDelivery` (`DeliveryInline`, `DeliverySubscription`), which
+    the parser produces for `delivery = inline | subscription`.
+
+  Two changes retype what remains:
+  - `ReadModelNode.group :: Name` (was `Maybe Name`). Every readmodel names a
+    rebuild group; the parser already refused one without it;
+  - the `QueuePayloadType` constructor `LegacyQueueScalar` is renamed
+    `ScalarQueuePayload`. The scalar payload spelling
+    (`field -> "wire" text required`) is current Language 6 syntax.
 
 ## 0.28.0.0 — 2026-12-12
 

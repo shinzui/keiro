@@ -350,7 +350,7 @@ emitReadModelHarness genPrefix ctx spec supplyAnalysis readModel =
         [ expectedRegistry,
           T.pack (show ((.version) readModel)),
           (.shape) readModel,
-          fromMaybe "" ((.group) readModel)
+          (.group) readModel
         ]
     expectedCatalogSupply = case supply of
       Nothing -> "missing"

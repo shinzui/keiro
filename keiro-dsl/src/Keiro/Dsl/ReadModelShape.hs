@@ -16,16 +16,14 @@ import Data.Word (Word64)
 import Keiro.Dsl.Grammar (Name, ReadModelNode (..), RmColumn (..))
 import Numeric (showHex)
 
--- | The ordered query-row identity hashed into 'deriveShapeHash'. Legacy read
--- models include their table identity; catalog-bound query models deliberately
--- do not duplicate physical authority owned by their target declarations.
+-- | The ordered query-row identity hashed into 'deriveShapeHash'. Every read
+-- model is bound to a rebuild group, so the identity is rooted at the constant
+-- @query-model@: it deliberately does not duplicate the physical authority
+-- owned by the target declarations.
 canonicalShape :: ReadModelNode -> Text
 canonicalShape readModel =
-  T.intercalate "|" (shapeRoot : map columnSegment ((.columns) readModel))
+  T.intercalate "|" ("query-model" : map columnSegment ((.columns) readModel))
   where
-    shapeRoot = case (.group) readModel of
-      Nothing -> (.table) readModel
-      Just _ -> "query-model"
     columnSegment columnDecl =
       T.intercalate
         ":"

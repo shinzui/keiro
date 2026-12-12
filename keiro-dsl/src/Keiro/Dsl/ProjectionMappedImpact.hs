@@ -269,7 +269,7 @@ observingReadModels spec owner =
   Set.fromList
     [ (.name) readModel
     | readModel <- readModelNodes spec,
-      (.group) readModel == Just ((.group) owner),
+      (.group) readModel == (.group) owner,
       not (Set.disjoint (Set.fromList ((.observedTargets) readModel)) (Set.fromList ((.targets) owner)))
     ]
 

@@ -47,7 +47,7 @@ pReadModel context = do
         version = version,
         shape = shape,
         freshness = freshness,
-        group = Just group,
+        group = group,
         observedTargets = observedTargets,
         backingTarget = backingTarget,
         queryTypes,
