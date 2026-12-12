@@ -22,7 +22,7 @@ import Keiro.Ops.Http.Config qualified as Config
 import Keiro.Test.Postgres (Fixture, withFreshDatabase, withFreshStore)
 import Network.HTTP.Client qualified as Client
 import Network.HTTP.Types
-import Network.Wai (Application, requestHeaders, requestMethod)
+import Network.Wai (Application, Request, defaultRequest, requestHeaders, requestMethod)
 import Network.Wai.Test
 import Options.Applicative qualified as Options
 import System.Directory (getTemporaryDirectory, removeFile)
@@ -182,7 +182,7 @@ get manager host path = do
   pure (Client.responseStatus response, LazyByteString.toStrict (Client.responseBody response))
 
 call :: Application -> Method -> Text -> RequestHeaders -> IO SResponse
-call app method path headers = runSession (srequest (SRequest ((setPath defaultRequest (Text.Encoding.encodeUtf8 path)) {requestMethod = method, requestHeaders = headers}) "")) app
+call app method path headers = runSession (srequest (SRequest ((setPath localRequest (Text.Encoding.encodeUtf8 path)) {requestMethod = method, requestHeaders = (hHost, "localhost") : headers}) "")) app
 
 body :: SResponse -> Value
 body response = either error id (Aeson.eitherDecode (simpleBody response))
@@ -206,3 +206,7 @@ hostExecutable :: IO FilePath
 hostExecutable = do
   (exit, out, err) <- readProcessWithExitCode "cabal" ["list-bin", "exe:keiro-ops-http"] ""
   if exit == ExitSuccess then pure (Text.unpack (Text.strip (Text.pack out))) else fail err
+
+-- Synthetic WAI requests carry no Host; a browser always sends one.
+localRequest :: Request
+localRequest = defaultRequest {requestHeaders = [(hHost, "localhost")]}

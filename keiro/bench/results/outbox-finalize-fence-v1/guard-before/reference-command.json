@@ -1,0 +1,31 @@
+{
+  "command": [
+    "/Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/benchmark-reference/c0f45f8a10f29541c34e09126e458f5bfffaea4d26f9f762dbaddd3b3c3cd55c/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.21.0.0/b/keiro-bench/build/keiro-bench/keiro-bench",
+    "-p",
+    "outbox",
+    "-j1",
+    "--time-mode",
+    "wall",
+    "--hide-progress",
+    "--stdev",
+    "5",
+    "--timeout",
+    "10s",
+    "--csv",
+    "/Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/benchmark-reference/c0f45f8a10f29541c34e09126e458f5bfffaea4d26f9f762dbaddd3b3c3cd55c/samples-c0e3899b0f42880ef44c96ccef78c402106443d9310c385ed5bcf8ccd8e7750d/reference.csv",
+    "+RTS",
+    "-N2",
+    "-RTS"
+  ],
+  "cwd": "/Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/benchmark-reference/c0f45f8a10f29541c34e09126e458f5bfffaea4d26f9f762dbaddd3b3c3cd55c/keiro",
+  "finished": 1797038936.812549,
+  "load_average": [
+    1.65576171875,
+    1.8857421875,
+    1.9169921875
+  ],
+  "recoverable": false,
+  "started": 1797038925.570452,
+  "status": 0,
+  "timeout_only": false
+}

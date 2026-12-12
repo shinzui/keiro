@@ -24,7 +24,8 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Keiro.Ops.Http.Application (OpsHttpError (..), errorResponse)
-import Keiro.Ops.Http.Cors (corsMiddleware)
+import Keiro.Ops.Http.Config (defaultAllowedHosts)
+import Keiro.Ops.Http.Cors (corsMiddleware, hostGuard, validateAllowedHosts)
 import Network.HTTP.Types
 import Network.Wai
 
@@ -52,13 +53,17 @@ data MountedSurface = MountedSurface
     application :: !Application
   }
 
-newtype ComposeConfig = ComposeConfig {allowedOrigins :: [Text]}
+data ComposeConfig = ComposeConfig
+  { allowedOrigins :: ![Text],
+    -- | Checked before the root index and every mounted surface; see 'hostGuard'.
+    allowedHosts :: ![Text]
+  }
   deriving stock (Eq, Show)
 
 defaultComposeConfig :: ComposeConfig
-defaultComposeConfig = ComposeConfig []
+defaultComposeConfig = ComposeConfig [] defaultAllowedHosts
 
-data ComposeError = InvalidPrefix !Text | DuplicatePrefix !Text | NoSurfaces
+data ComposeError = InvalidPrefix !Text | DuplicatePrefix !Text | NoSurfaces | InvalidAllowedHosts !Text
   deriving stock (Eq, Show)
 
 renderComposeError :: ComposeError -> Text
@@ -66,10 +71,12 @@ renderComposeError = \case
   InvalidPrefix value -> "invalid surface prefix: " <> value
   DuplicatePrefix value -> "duplicate surface prefix: " <> value
   NoSurfaces -> "at least one inspection surface must be mounted"
+  InvalidAllowedHosts message -> message
 
 composeSurfaces :: ComposeConfig -> [MountedSurface] -> Either ComposeError Application
 composeSurfaces _ [] = Left NoSurfaces
 composeSurfaces config surfaces = do
+  either (Left . InvalidAllowedHosts) Right (validateAllowedHosts config.allowedHosts)
   mounts <- foldl add (Right Map.empty) surfaces
   let names = map (surfacePrefixText . (.prefix)) surfaces
       index =
@@ -83,7 +90,7 @@ composeSurfaces config surfaces = do
             Just relative -> surface.application relative respond
             Nothing -> respond (errorResponse (OpsHttpError status400 "invalid_path" "inconsistent encoded request path" Nothing))
           Nothing -> respond (errorResponse (OpsHttpError status404 "surface_not_mounted" ("no surface is mounted at /" <> name) (Just (object ["mounted" .= names]))))
-  pure (composedCorsMiddleware config.allowedOrigins router)
+  pure (hostGuard config.allowedHosts (composedCorsMiddleware config.allowedOrigins router))
   where
     add result surface = do
       mounts <- result

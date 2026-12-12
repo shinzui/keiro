@@ -32,7 +32,7 @@ import Kiroku.Store.Transaction (runTransaction)
 import Kiroku.Store.Types (EventId (..))
 import Network.HTTP.Client qualified as HTTP
 import Network.HTTP.Types
-import Network.Wai (Application, defaultRequest)
+import Network.Wai (Application, Request, defaultRequest, requestHeaders)
 import Network.Wai.Test qualified as Wai
 import Network.WebSockets qualified as WS
 import System.Timeout (timeout)
@@ -72,7 +72,7 @@ spec fixture = describe "inspection sockets" $ around (withFreshStore fixture) $
           assertType "update" update
           field "trigger" update `shouldBe` Just (String "notify")
           field "sequence" update `shouldBe` Just (Aeson.toJSON (1 :: Int))
-          response <- Wai.runSession (Wai.srequest (Wai.SRequest (Wai.setPath defaultRequest "/wf/inspect/list") "")) app
+          response <- Wai.runSession (Wai.srequest (Wai.SRequest (Wai.setPath localRequest "/wf/inspect/list") "")) app
           field "items" (decode (Wai.simpleBody response)) `shouldBe` field "changed" update
           forM_ [one, two] $ \connection -> do
             send connection (object ["type" .= ("unsubscribe" :: Text), "feed" .= ("workflows" :: Text)])
@@ -120,6 +120,16 @@ spec fixture = describe "inspection sockets" $ around (withFreshStore fixture) $
         field "changed" headOnly `shouldBe` Just (Aeson.toJSON ([] :: [Value]))
         field "removed" headOnly `shouldBe` Just (Aeson.toJSON ([] :: [Value]))
         field "visible_store_head" headOnly `shouldSatisfy` (\case Just (Number position) -> position > 0; _ -> False)
+  it "refuses an upgrade whose Host is not allowed and accepts the loopback address" $ \store -> do
+    manager <- HTTP.newManager HTTP.defaultManagerSettings
+    serve store defaultOpsHttpConfig socketConfig $ \_ _ port -> do
+      refused <- upgrade manager port [(hHost, "evil.example:9092"), (hOrigin, "http://evil.example:9092")]
+      HTTP.responseStatus refused `shouldSatisfy` ((== 421) . statusCode)
+      (field "error" (decode (HTTP.responseBody refused)) >>= field "code") `shouldBe` Just (String "host_not_allowed")
+      -- The client sends Host: 127.0.0.1:<port>.
+      within $ WS.runClient "127.0.0.1" port "/ws" $ \connection -> do
+        send connection (subscribe "timers")
+        receive connection >>= assertType "snapshot"
   it "checks upgrade origin, capacity and schema policy and closes active sockets" $ \store -> do
     manager <- HTTP.newManager HTTP.defaultManagerSettings
     serve store defaultOpsHttpConfig socketConfig {maxConnections = 1} $ \handle _ port -> do
@@ -187,3 +197,7 @@ requireWorkflowName = either (error . show) (\checked -> checked) . Identity.mkW
 
 requireWorkflowId :: Text.Text -> Identity.WorkflowId
 requireWorkflowId = either (error . show) (\checked -> checked) . Identity.mkWorkflowId
+
+-- Synthetic WAI requests carry no Host; a browser always sends one.
+localRequest :: Request
+localRequest = defaultRequest {requestHeaders = [(hHost, "localhost")]}

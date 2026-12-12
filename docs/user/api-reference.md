@@ -1255,7 +1255,14 @@ The optional `keiro-ops-http` package exports `Keiro.Ops.Http`: construct
 inspection pool. Scope `withFeedHandle` around the server lifetime. HTTP and
 feed reads share admission and deadlines; an idle handle owns no wake cursor.
 `Keiro.Ops.Http.Compose` mounts already allocated owner applications under stable
-prefixes while preserving their responses and WebSocket protocols.
+prefixes while preserving their responses and WebSocket protocols. Every request's `Host` must be on
+`OpsHttpConfig.allowedHosts` (default `defaultAllowedHosts`: `localhost`, `127.0.0.1`,
+`[::1]`, any port) or it is refused with 421 `host_not_allowed`.
+`Keiro.Ops.Http.Cors` exports the policy: `hostAllowed`, the `hostGuard` middleware,
+`validateAllowedHosts`, `hostNotAllowedResponse`, and `originAllowed`, whose first
+argument is now the host list. `ComposeConfig` is a record of `allowedOrigins` and
+`allowedHosts`, and `ComposeError` gains `InvalidAllowedHosts`.
+`Keiro.Ops.Http.Host` exports `effectiveAllowedHosts` and `allowedHostsForBind`.
 See [Serve Keiro Ops over HTTP](../guides/serve-keiro-ops-over-http.md),
 [Stream Keiro Inspection Views](../guides/stream-keiro-inspection-views.md) and
 [Compose Runtime Inspection Surfaces](../guides/compose-runtime-inspection-surfaces.md).

@@ -16,7 +16,7 @@ import Kiroku.Store.Connection (ConnectionSettingsM (..), KirokuStore (..), defa
 import Options.Applicative
 import System.IO (stderr)
 
-data Options = Options !(Maybe Text) !Text !Int ![Text]
+data Options = Options !(Maybe Text) !Text !Int ![Text] ![Text]
 
 options :: Parser Options
 options =
@@ -25,16 +25,18 @@ options =
     <*> textOption (long "bind" <> value "127.0.0.1")
     <*> option auto (long "port" <> value 9092)
     <*> many (textOption (long "allow-origin" <> metavar "ORIGIN"))
+    <*> many (textOption (long "allow-host" <> metavar "HOST[:PORT]"))
   where
     textOption modifiers = Text.pack <$> strOption modifiers
 
 main :: IO ()
 main = do
-  Options database host port origins <- execParser (info (options <**> helper) (fullDesc <> progDesc "Compose inspection surfaces on a trusted network or behind an authenticating proxy"))
+  Options database host port origins extraHosts <- execParser (info (options <**> helper) (fullDesc <> progDesc "Compose inspection surfaces on a trusted network or behind an authenticating proxy"))
   connectionString <- resolveConnectionString database
   parsedOrigins <- either (fail . show) pure (traverse Metrics.allowedOrigin origins)
   let cors = Metrics.corsAllowOrigins parsedOrigins
-  let config = defaultOpsHttpConfig {Config.allowedOrigins = origins}
+  let hosts = allowedHostsForBind host (Config.defaultAllowedHosts <> extraHosts)
+      config = defaultOpsHttpConfig {Config.allowedOrigins = origins, Config.allowedHosts = hosts}
       serverConfig = defaultOpsHttpServerConfig {bindHost = host, port}
       settings = (defaultConnectionSettings connectionString) {poolSize = config.inspectionLimits.maxConcurrentReads, statementTimeout = Just 2}
   -- An inspection-owned store and pool; the application never borrows the
@@ -50,7 +52,7 @@ main = do
       let keiro = feedsMiddleware config feeds http
       app <-
         either (fail . Text.unpack . renderComposeError) pure $
-          composeSurfaces (ComposeConfig origins) [MountedSurface keiroPrefix keiro, MountedSurface kirokuPrefix kiroku]
+          composeSurfaces (ComposeConfig origins hosts) [MountedSurface keiroPrefix keiro, MountedSurface kirokuPrefix kiroku]
       withOpsHttpServer serverConfig app $ \server -> do
         Text.hPutStrLn stderr ("keiro-ops-http-compose-example: listening on " <> host <> ":" <> Text.pack (show server.serverPort) <> "; surfaces /keiro /kiroku")
         wait server.serverThread

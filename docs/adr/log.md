@@ -2,6 +2,8 @@
 
 ## 2026-12-12
 
+* **Update**: [ADR-53](0053-the-http-operational-surface-is-a-transport-over-the-ops-command-tree.md) and [ADR-57](0057-compose-allocated-inspection-applications-without-changing-their-routes.md) check every request's Host against an allow-list before routing, CORS or an upgrade, and the same-origin fallback holds only for an allowed Host (plan 362, F22).
+
 * **Update**: Add the retained-sent family to [ADR-58](0058-benchmark-release-gates-require-isolated-fixed-workloads-and-attributed-baselines.md): outbox claims against 200,000 retained published rows, pinned to the commit that added the workload; the release gate now has eight guards.
 
 ## 2026-12-11

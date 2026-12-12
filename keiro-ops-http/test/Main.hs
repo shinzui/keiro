@@ -577,11 +577,54 @@ spec fixture = do
         response <- call app methodGet "/" ""
         assertError response status404 "not_found"
       it "normalizes parsed origins and rejects malformed or repeated origins" $ \_ -> do
-        let allowed headers = Cors.originAllowed ["https://console.example"] False headers
+        let allowed headers = Cors.originAllowed ["example.test"] ["https://console.example"] False headers
         forM_ [[], [("Origin", "http://EXAMPLE.test:80"), (hHost, "example.test")], [("Origin", "HTTPS://CONSOLE.EXAMPLE:443")]] $ \headers ->
           allowed headers `shouldBe` True
+        -- The same-origin fallback holds only for an allowed Host.
+        Cors.originAllowed defaultAllowedHosts ["https://console.example"] False [("Origin", "http://example.test"), (hHost, "example.test")] `shouldBe` False
+        Cors.originAllowed defaultAllowedHosts [] False [("Origin", "http://localhost:9092"), (hHost, "localhost:9092")] `shouldBe` True
         forM_ [[("Origin", "null")], [("Origin", "https://console.example/path")], [("Origin", "https://console.example#fragment")], [("Origin", "https://user@console.example")], [("Origin", "https://console.example https://other.example")], [("Origin", "https://console.example"), ("Origin", "https://console.example")], [("Origin", "http://console.example")], [("Origin", "https://console.example:444")], [("Origin", "https://evil.example"), ("X-Forwarded-Host", "evil.example")]] $ \headers ->
           allowed headers `shouldBe` False
+      it "accepts only an allowed Host, exactly once, on an allowed port" $ \_ -> do
+        let listed = defaultAllowedHosts <> ["ops.example:8443"]
+            allowed = Cors.hostAllowed listed False
+        forM_ ["LOCALHOST", "localhost:9092", "127.0.0.1:1", "[::1]:9092", "ops.example:8443"] $ \host ->
+          allowed [(hHost, host)] `shouldBe` True
+        Cors.hostAllowed (defaultAllowedHosts <> ["ops.example"]) False [(hHost, "ops.example:9443")] `shouldBe` True
+        Cors.hostAllowed defaultAllowedHosts False [(hHost, "ops.example")] `shouldBe` False
+        forM_ [[], [(hHost, "localhost"), (hHost, "localhost")], [(hHost, "evil.example:9092")], [(hHost, "localhost.")], [(hHost, "localhost@evil.example")], [(hHost, "ops.example:9443")], [(hHost, "ops.example")]] $ \headers ->
+          allowed headers `shouldBe` False
+      it "refuses a foreign Host with 421 before routing, CORS or schema verification" $ \store -> do
+        count <- newIORef (0 :: Int)
+        budget <- newInspectionBudget defaultInspectionLimits
+        -- Even an allow-listed origin does not help a request for a foreign host.
+        app <-
+          opsApplicationWithOperations
+            defaultOpsHttpConfig {mutations = MutationsEnabled, Config.allowedOrigins = ["http://evil.example:9092"]}
+            budget
+            hooks
+            store
+            (OpsHttpOperations (modifyIORef' count (+ 1) >> pure (Right [])) (\_ _ -> modifyIORef' count (+ 1) >> pure (Succeeded emptyResult)))
+        let foreignHeaders = [(hHost, "evil.example:9092"), ("Origin", "http://evil.example:9092")]
+            send method path headers payload = runSession (srequest (SRequest ((setPath defaultRequest path) {requestMethod = method, requestHeaders = foreignHeaders <> headers}) payload)) app
+        listed <- send methodGet "/wf/list" [] ""
+        posted <- send methodPost "/outbox/maintenance-pass" [(hContentType, "application/json")] "{\"confirm\":\"execute\"}"
+        preflight <- send methodOptions "/wf/list" [("Access-Control-Request-Method", "POST")] ""
+        forM_ [listed, posted, preflight] $ \response -> do
+          statusCode (simpleStatus response) `shouldBe` 421
+          simpleBody response `shouldBe` "{\"error\":{\"code\":\"host_not_allowed\",\"message\":\"request host is not served here\"}}"
+          lookup "Access-Control-Allow-Origin" (simpleHeaders response) `shouldBe` Nothing
+        readIORef count `shouldReturn` 0
+      it "reads the HTTP/2 authority when a request has no Host header" $ \store -> do
+        app <- opsApplication defaultOpsHttpConfig Ops.emptyAppHooks store
+        let request authority = (setPath defaultRequest "/wf/list") {requestHeaders = [], requestHeaderHost = Just authority}
+        refused <- runSession (srequest (SRequest (request "evil.example:9092") "")) app
+        statusCode (simpleStatus refused) `shouldBe` 421
+        served <- runSession (srequest (SRequest (request "localhost:9092") "")) app
+        simpleStatus served `shouldBe` status200
+      it "refuses an empty or malformed host list when mounting" $ \store ->
+        forM_ [[], ["evil.example/path"], ["user@localhost"], ["localhost:port"]] $ \listed ->
+          (opsApplication defaultOpsHttpConfig {Config.allowedHosts = listed} Ops.emptyAppHooks store >> pure ()) `shouldThrow` anyIOException
       it "rejects foreign mutations before reading their body or verifying schema" $ \store -> do
         count <- newIORef (0 :: Int)
         budget <- newInspectionBudget defaultInspectionLimits
@@ -593,14 +636,14 @@ spec fixture = do
             store
             (OpsHttpOperations (modifyIORef' count (+ 1) >> pure (Right [])) (\_ _ -> modifyIORef' count (+ 1) >> pure (Succeeded emptyResult)))
         let foreignApp request respond = app (request {requestBody = fail "foreign request body was read"}) respond
-            req = (setPath defaultRequest "/stream/soft-delete/order-1") {requestMethod = methodPost, requestHeaders = [("Origin", "https://evil.example"), (hContentType, "application/json")]}
+            req = (setPath localRequest "/stream/soft-delete/order-1") {requestMethod = methodPost, requestHeaders = (hHost, "localhost") : [("Origin", "https://evil.example"), (hContentType, "application/json")]}
         refused <- runSession (srequest (SRequest req "{\"confirm\":\"execute\"}")) foreignApp
         assertError refused status403 "origin_not_allowed"
         readIORef count `shouldReturn` 0
       it "requires JSON for nonempty bodies including chunked confirmation, and permits empty previews" $ \store -> do
         app <- opsApplication defaultOpsHttpConfig {mutations = MutationsEnabled} hooks store
         let post headers payload chunked =
-              let req = (setPath defaultRequest "/stream/soft-delete/order-1") {requestMethod = methodPost, requestHeaders = headers}
+              let req = (setPath localRequest "/stream/soft-delete/order-1") {requestMethod = methodPost, requestHeaders = (hHost, "localhost") : headers}
                   wrapped request respond = app (if chunked then request {requestBodyLength = ChunkedBody} else request) respond
                in runSession (srequest (SRequest req payload)) wrapped
         forM_ [False, True] $ \chunked -> do
@@ -608,13 +651,13 @@ spec fixture = do
             post headers "{\"confirm\":\"execute\"}" chunked >>= \response -> assertError response status415 "unsupported_media_type"
           preview <- post [] "" chunked
           simpleStatus preview `shouldBe` status200
-        forM_ [[("Origin", "http://example.test:80"), (hHost, "EXAMPLE.test")], [("Origin", "https://console.example")], []] $ \origins -> do
+        forM_ [[("Origin", "http://localhost:80"), (hHost, "LOCALHOST")], [("Origin", "https://console.example")], []] $ \origins -> do
           allowed <- opsApplication defaultOpsHttpConfig {mutations = MutationsEnabled, Config.allowedOrigins = ["https://console.example"]} hooks store
-          response <- runSession (srequest (SRequest ((setPath defaultRequest "/outbox/maintenance-pass") {requestMethod = methodPost, requestHeaders = (hContentType, "Application/JSON; charset=utf-8") : origins}) "{\"confirm\":\"execute\"}")) allowed
+          response <- runSession (srequest (SRequest ((setPath localRequest "/outbox/maintenance-pass") {requestMethod = methodPost, requestHeaders = (hContentType, "Application/JSON; charset=utf-8") : withLocalHost origins}) "{\"confirm\":\"execute\"}")) allowed
           simpleStatus response `shouldBe` status200
       it "applies exact-origin CORS without credentials or duplicate headers" $ \store -> do
         app <- opsApplication defaultOpsHttpConfig {Config.allowedOrigins = ["http://ui.example"]} Ops.emptyAppHooks store
-        let request origin method = (setPath defaultRequest "/wf/list") {requestMethod = method, requestHeaders = [("Origin", origin), ("Access-Control-Request-Method", "GET")]}
+        let request origin method = (setPath localRequest "/wf/list") {requestMethod = method, requestHeaders = (hHost, "localhost") : [("Origin", origin), ("Access-Control-Request-Method", "GET")]}
         allowed <- runSession (srequest (SRequest (request "http://ui.example" methodGet) "")) app
         lookup "Access-Control-Allow-Origin" (simpleHeaders allowed) `shouldBe` Just "http://ui.example"
         lookup "Access-Control-Allow-Credentials" (simpleHeaders allowed) `shouldBe` Nothing
@@ -980,7 +1023,7 @@ cliReads =
   ]
 
 call :: Application -> Method -> Text -> LazyByteString.ByteString -> IO SResponse
-call app method path payload = runSession (srequest (SRequest ((setPath defaultRequest (Text.encodeUtf8 path)) {requestMethod = method, requestHeaders = [(hContentType, "application/json")]}) payload)) app
+call app method path payload = runSession (srequest (SRequest ((setPath localRequest (Text.encodeUtf8 path)) {requestMethod = method, requestHeaders = (hHost, "localhost") : [(hContentType, "application/json")]}) payload)) app
 
 body :: SResponse -> Value
 body response = either error id (Aeson.eitherDecode (simpleBody response))
@@ -1049,3 +1092,12 @@ requireWorkflowName = either (error . show) (\checked -> checked) . Identity.mkW
 
 requireWorkflowId :: Text.Text -> Identity.WorkflowId
 requireWorkflowId = either (error . show) (\checked -> checked) . Identity.mkWorkflowId
+
+-- Synthetic WAI requests carry no Host; a browser always sends one.
+localRequest :: Request
+localRequest = defaultRequest {requestHeaders = [(hHost, "localhost")]}
+
+withLocalHost :: RequestHeaders -> RequestHeaders
+withLocalHost headers
+  | any ((== hHost) . fst) headers = headers
+  | otherwise = (hHost, "localhost") : headers

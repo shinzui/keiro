@@ -5,6 +5,8 @@ module Keiro.Ops.Http.Host
     hostOptionsParser,
     loadHostTopology,
     withHost,
+    effectiveAllowedHosts,
+    allowedHostsForBind,
     mainWithHooks,
   )
 where
@@ -54,10 +56,11 @@ hostOptionsParser :: Parser HostOptions
 hostOptionsParser =
   HostOptions
     <$> optional (textOption (long "database-url" <> metavar "URL"))
-    <*> ( (\enabled drift origins -> defaultOpsHttpConfig {mutations = if enabled then MutationsEnabled else MutationsDisabled, schemaDrift = if drift then AllowDrift else RefuseOnDrift, Config.allowedOrigins = origins})
+    <*> ( (\enabled drift origins hosts -> defaultOpsHttpConfig {mutations = if enabled then MutationsEnabled else MutationsDisabled, schemaDrift = if drift then AllowDrift else RefuseOnDrift, Config.allowedOrigins = origins, allowedHosts = defaultAllowedHosts <> hosts})
             <$> switch (long "enable-mutations")
             <*> switch (long "allow-schema-drift")
             <*> many (textOption (long "allow-origin" <> metavar "ORIGIN"))
+            <*> many (textOption (long "allow-host" <> metavar "HOST[:PORT]" <> help "Also accept requests whose Host is HOST (any port) or HOST:PORT; repeatable"))
         )
     <*> (OpsHttpServerConfig <$> textOption (long "bind" <> value "127.0.0.1") <*> option auto (long "port" <> value 9092) <*> option auto (long "request-timeout" <> value 300))
     <*> optional (strOption (long "topology" <> metavar "FILE" <> help "Mount a committed keiro-dsl service-topology document at /topology/show and /topology/summary"))
@@ -69,8 +72,12 @@ mainWithHooks :: AppHooks -> IO ()
 mainWithHooks hooks = do
   opts <- execParser (info (hostOptionsParser <**> helper) (fullDesc <> progDesc "Serve Keiro inspection on a trusted network or behind an authenticating proxy"))
   name <- Text.pack <$> getProgName
+  let hosts = effectiveAllowedHosts opts
+  if wildcardBind opts.server.bindHost && hosts == defaultAllowedHosts
+    then Text.hPutStrLn stderr (name <> ": warning: --bind " <> opts.server.bindHost <> " listens on every address, but only requests whose Host is a loopback name are accepted; pass --allow-host for the names clients use")
+    else pure ()
   started <- try $ withHost opts hooks $ \running -> do
-    Text.hPutStrLn stderr (name <> ": listening on " <> opts.server.bindHost <> ":" <> Text.pack (show running.serverPort) <> " (mutations " <> (if opts.http.mutations == MutationsEnabled then "enabled" else "disabled") <> ")")
+    Text.hPutStrLn stderr (name <> ": listening on " <> opts.server.bindHost <> ":" <> Text.pack (show running.serverPort) <> " (mutations " <> (if opts.http.mutations == MutationsEnabled then "enabled" else "disabled") <> "; accepted hosts " <> Text.intercalate ", " hosts <> ")")
     wait running.serverThread
   case started of
     Right () -> pure ()
@@ -83,7 +90,8 @@ mainWithHooks hooks = do
 -- Port zero selects a free port reported by 'OpsHttpServer'.
 withHost :: HostOptions -> AppHooks -> (OpsHttpServer -> IO a) -> IO a
 withHost opts suppliedHooks action = do
-  let config = opts.http
+  -- Computed before the feed handle: HTTP and feeds must receive equal configs.
+  let config = opts.http {allowedHosts = effectiveAllowedHosts opts}
   -- Resolve file-backed mounts before any database or listener work.
   hooks <- case opts.topology of
     Nothing -> pure suppliedHooks
@@ -107,6 +115,26 @@ withHost opts suppliedHooks action = do
     withFeedHandle config defaultFeedConfig store $ \feeds -> do
       app <- opsApplicationWithFeeds config feeds hooks store
       withOpsHttpServer opts.server app action
+
+-- | The configured hosts plus the @--bind@ address, unless that is a wildcard:
+-- a wildcard bind accepts only the configured (by default loopback) names.
+effectiveAllowedHosts :: HostOptions -> [Text]
+effectiveAllowedHosts opts = allowedHostsForBind opts.server.bindHost opts.http.allowedHosts
+
+-- | @allowedHostsForBind bind configured@ is the configured hosts plus the bind
+-- address (IPv6 bracketed) unless the bind is a wildcard.
+allowedHostsForBind :: Text -> [Text] -> [Text]
+allowedHostsForBind bind configured =
+  configured <> [bracketed bind | not (wildcardBind bind), bracketed bind `notElem` configured]
+  where
+    bracketed host
+      | Text.any (== ':') host && not (Text.isPrefixOf "[" host) = "[" <> host <> "]"
+      | otherwise = host
+
+-- Warp's host preferences @*@, @*4@, @!4@, @*6@ and @!6@, and the unspecified
+-- addresses, listen on every interface.
+wildcardBind :: Text -> Bool
+wildcardBind host = host `elem` ["0.0.0.0", "::", "[::]"] || Text.isPrefixOf "*" host || Text.isPrefixOf "!" host
 
 -- | Read and decode a topology file that must fit the response limit.
 -- The size is checked before decoding, and the read is bounded even if the

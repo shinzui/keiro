@@ -29,7 +29,7 @@ import Kiroku.Store.Connection
 import Kiroku.Store.Effect (runStoreIO)
 import Kiroku.Store.Transaction (runTransaction)
 import Network.HTTP.Types (status200)
-import Network.Wai (defaultRequest)
+import Network.Wai (defaultRequest, requestHeaders)
 import Network.Wai.Test (SRequest (..), runSession, setPath, simpleStatus, srequest)
 import System.Directory (createDirectoryIfMissing)
 import System.Environment (getArgs)
@@ -89,7 +89,7 @@ main = do
               unless (observed == Just Instance.HeaderUnchanged) (fail (show observed))
         uncachedHeader <- mount verification (Ops.runCommand Ops.emptyAppHooks)
         let header application = do
-              response <- runSession (srequest (SRequest (setPath defaultRequest "/wf/inspect/header/schema-cost/one") "")) application
+              response <- runSession (srequest (SRequest (setPath defaultRequest {requestHeaders = [("Host", "localhost")]} "/wf/inspect/header/schema-cost/one") "")) application
               unless (simpleStatus response == status200) (fail (show response))
         let applications = [("http-header", app), ("http-no-database", noDatabase), ("http-static-json-no-database", noDatabaseStaticJson), ("http-no-schema", noSchema), ("http-static-json-with-schema", noRead), ("http-uncached-header", uncachedHeader)]
         forM_ [1 .. (5 :: Int)] $ \trial -> do

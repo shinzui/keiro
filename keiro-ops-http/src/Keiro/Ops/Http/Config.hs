@@ -5,6 +5,7 @@ module Keiro.Ops.Http.Config
     defaultInspectionLimits,
     OpsHttpConfig (..),
     defaultOpsHttpConfig,
+    defaultAllowedHosts,
     OpsHttpServerConfig (..),
     defaultOpsHttpServerConfig,
   )
@@ -38,12 +39,19 @@ data OpsHttpConfig = OpsHttpConfig
   { mutations :: !MutationPolicy,
     schemaDrift :: !SchemaDriftPolicy,
     allowedOrigins :: ![Text],
+    -- | Every request's Host must be one of these (@host@ or @host:port@; an
+    -- entry without a port matches any port). Refused with 421 otherwise.
+    allowedHosts :: ![Text],
     inspectionLimits :: !InspectionLimits
   }
   deriving stock (Eq, Show)
 
 defaultOpsHttpConfig :: OpsHttpConfig
-defaultOpsHttpConfig = OpsHttpConfig MutationsDisabled RefuseOnDrift [] defaultInspectionLimits
+defaultOpsHttpConfig = OpsHttpConfig MutationsDisabled RefuseOnDrift [] defaultAllowedHosts defaultInspectionLimits
+
+-- | The loopback names, on any port.
+defaultAllowedHosts :: [Text]
+defaultAllowedHosts = ["localhost", "127.0.0.1", "[::1]"]
 
 data OpsHttpServerConfig = OpsHttpServerConfig
   { bindHost :: !Text,

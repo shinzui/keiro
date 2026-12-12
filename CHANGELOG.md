@@ -70,6 +70,12 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
 - **keiro-ops** and **keiro-ops-http** no longer refuse workflow references
   with `invalid_workflow_identity`. A reference the 0.28 constructors refuse is
   looked up by its stored text and is "not found" when no row exists.
+- **keiro-ops-http** refuses every request whose `Host` is not allow-listed
+  with `421 host_not_allowed`, before routing, CORS or a WebSocket upgrade.
+  `OpsHttpConfig` gains `allowedHosts` (default `localhost`, `127.0.0.1`,
+  `[::1]`), `ComposeConfig` becomes a record with `allowedHosts`, and
+  `Cors.originAllowed` takes the host list first. Hosts reached by another name
+  pass `--allow-host`.
 
 ### New Features
 
@@ -88,6 +94,9 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
 
 ### Bug Fixes
 
+- **keiro-ops-http** a page whose DNS name was re-pointed at loopback can no
+  longer read inspection data or run a mutation through the same-origin
+  fallback (F22).
 - **keiro** a stored workflow identity 0.28 refuses no longer stops the resume
   pass, collection, or the signal, child and cancel paths that wake it (F17). A
   throwing timer fire action no longer stops the drain (F18). A sleep timer

@@ -65,9 +65,13 @@ when the `enqueue_seq` column has lost its identity sequence.
 
 ## Progress
 
-- [ ] Milestone 1 (F22): every HTTP request and WebSocket upgrade is checked against a
+- [x] Milestone 1 (F22): every HTTP request and WebSocket upgrade is checked against a
   `Host` allow-list before routing; `Host: evil.example:9092` with a matching `Origin` is
   refused with 421 for GET, POST and `/ws`.
+  Completed 2026-12-12: 78 keiro-ops-http and 5 jitsurei-ops-http examples pass. The manual
+  check, on port 19092 because another session holds 9092, printed 200, 421, 421 and 200.
+  With the guard disabled, the three synthetic cases fail; the `/ws` case still passes,
+  because `feedServerApp` refuses with its own 421.
 - [ ] Milestone 2 (F24, F25, F36): `/health` is a liveness answer outside admission,
   `/ready` keeps schema verification, the confirmation body is read before admission, no
   response carries `show` of a database error, and the backpressure test passes 200
@@ -85,6 +89,9 @@ when the `enqueue_seq` column has lost its identity sequence.
   shapes on the seeded 200,000-row table, the before and after `outbox` guard ratios, and
   the paired HTTP medians are recorded in Surprises & Discoveries and retained under
   `keiro/bench/results/outbox-finalize-fence-v1/`.
+  So far: the `outbox` guard before Milestone 4, at `ab5b649c`, with ratios 0.821
+  (hot-key), 0.671 (hot-key-nolatency) and 1.000 (multi-key), all passed
+  (`guard-before/`).
 
 
 ## Surprises & Discoveries
@@ -194,6 +201,15 @@ Found in the pre-implementation review round of 2026-12-09, by reading the tree 
 
 
 ## Decision Log
+
+- Decision (M1, 2026-12-12): host entries are parsed by prefixing them with both
+  `http://` and `https://` and comparing the two effective ports. Equal ports mean an
+  explicit port; otherwise the entry has none. `validateAllowedHosts` is a separate export
+  so that `opsApplicationPrepared` and `composeSurfaces` refuse a bad list at mount, the
+  latter with a new `ComposeError` constructor, `InvalidAllowedHosts`.
+  `allowedHostsForBind` is exported so that the compose example applies the same
+  `--bind` rule as `withHost`.
+  Date: 2026-12-12
 
 - Decision: check `Host` in the application (`opsApplication`, `feedsMiddleware`,
   `feedServerApp`, `composeSurfaces`), driven by a new `allowedHosts` field, not only in

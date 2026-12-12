@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: The HTTP operational surface is a transport over the ops command tree
 description: HTTP reuses the supported command grammar and handlers with bounded inspection work, schema agreement, and explicit mutation confirmation.
-timestamp: 2026-11-05T15:15:59Z
+timestamp: 2026-12-12T02:10:00Z
 docId: ADR-53
 status: Accepted
 date: 2026-10-20
@@ -38,9 +38,16 @@ Global CLI flags are reserved. GET returns the supported read's JSON value.
 POST previews a mutation and executes only for exactly `{"confirm":"execute"}`.
 A nonempty confirmation body requires application/json, with media-type parameters
 permitted, including chunked bodies. Empty-body preview needs no content type.
+Before routing, CORS, an upgrade or any database work, every request's `Host` must
+be exactly one entry on `allowedHosts` (`host` or `host:port`; no port matches any
+port; default the loopback names), or the request is refused with `421
+host_not_allowed` and a fixed body (plan 362, F22). Over HTTP/2 the `:authority`
+stands in for an absent `Host`. The check is a pure header comparison: no permit,
+pool or clock. There is no accept-any-host switch, and a wildcard bind adds no name.
 A present Origin is checked before any body read: one parsed HTTP/HTTPS origin must
-match the allow-list or request scheme/Host with normalized scheme, host and
-effective port. Null, malformed and multiple origins fail closed. HTTP, CORS and
+match the allow-list or, when that `Host` is allowed, the request scheme/Host, with
+normalized scheme, host and effective port. Without the host check a page whose name
+was re-pointed at loopback would satisfy that same-origin fallback with itself. Null, malformed and multiple origins fail closed. HTTP, CORS and
 WebSocket comparisons share this parser. No-Origin clients remain supported;
 TLS-terminating proxies explicitly configure their public HTTPS origin because
 forwarded headers are not trusted. Composed children retain this complete policy

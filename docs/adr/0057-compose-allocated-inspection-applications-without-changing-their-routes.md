@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Compose allocated inspection applications without changing their routes
 description: A pure prefix router mounts owner applications and preserves raw route spelling, shared admission and lifecycle ownership.
-timestamp: 2026-10-21T03:21:33Z
+timestamp: 2026-12-12T02:10:00Z
 docId: ADR-57
 status: Accepted
 date: 2026-10-20
@@ -33,8 +33,10 @@ strings, interior empty segments and route trailing slashes. Normalize only the
 mount root to `/`. Reject inconsistent synthetic raw/decoded paths. Responses,
 including streaming bodies and upgrades, pass through unchanged.
 
-Reuse the standalone exact-origin CORS middleware at the outer layer; it adds
-only absent response headers. Sharing this implementation avoids policy drift.
+Apply the `Host` allow-list (`ComposeConfig.allowedHosts`) outermost, before the
+root index and every mount, so sibling surfaces without a host policy of their own
+are covered; a mounted Keiro child checks again. Reuse the standalone exact-origin
+CORS middleware inside it; it adds only absent response headers. Sharing this implementation avoids policy drift.
 Allowed preflight headers follow `Access-Control-Request-Headers`. Hosts pass
 the same origin policy to each owner's WebSocket check. Keiro HTTP and feeds
 retain their one shared admission budget and dedicated inspection pool.

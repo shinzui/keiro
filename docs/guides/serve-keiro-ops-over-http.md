@@ -27,7 +27,7 @@ The health body on a migrated database is
 `{"status":"ok","schema_drift":[],"mutations_enabled":false}`. The workflow
 body equals `keiro-ops wf list --json` against the same state. The executable
 accepts `--bind`, `--port` (0 chooses a free port), repeated `--allow-origin`,
-`--enable-mutations`, `--allow-schema-drift`, and `--request-timeout`. Database
+repeated `--allow-host` (see "Host policy"), `--enable-mutations`, `--allow-schema-drift`, and `--request-timeout`. Database
 selection follows `--database-url`, `KEIRO_OPS_DATABASE_URL`, `DATABASE_URL`,
 then libpq environment settings. The network idle timeout defaults to 300
 seconds; operation deadlines are separate.
@@ -438,6 +438,7 @@ Errors have `{"error":{"code":"...","message":"...","details":...}}`;
 | 400 | `invalid_confirmation` | Invalid confirmation object |
 | 400 | `invalid_aggregate_id`, `invalid_correlation_id` | Blank inspector identity |
 | 403 | `origin_not_allowed` | Mutation Origin is malformed, repeated, or outside the allowed/request origin |
+| 421 | `host_not_allowed` | The request's `Host` is missing, repeated, or not on the host allow-list |
 | 403 | `mutations_disabled` | Host has not enabled mutation routes |
 | 404 | `not_found` | No command at the root path |
 | 405 | `method_not_allowed` | Method disagrees with classification; see `Allow` |
@@ -482,10 +483,43 @@ records the transport contract beneath
 The integrated runtime interference and retention measurements remain release
 gates in [MasterPlan 45](../masterplans/45-expose-the-keiro-inspection-surface-for-the-keiro-runtime-ui.md).
 
+## Host policy
+
+Every request is checked against a `Host` allow-list before routing, CORS, a
+WebSocket upgrade or any database work: ordinary reads, mutations, preflights and
+`/ws` alike. A request whose `Host` is missing, repeated, unparseable or not listed
+gets `421 Misdirected Request` with the fixed body
+`{"error":{"code":"host_not_allowed","message":"request host is not served here"}}`,
+which never echoes the header. This stops DNS rebinding: a page whose name was
+re-pointed at `127.0.0.1` stays same-origin with itself, but its requests still carry
+its own name as `Host`.
+
+An entry is `host` or `host:port`; one without a port matches any port, because a
+browser cannot forge the port. Hosts compare case-insensitively, and IPv6 addresses
+are written in brackets. The default list is `localhost`, `127.0.0.1` and `[::1]`.
+The executable adds its `--bind` address when that is a specific address or name, and
+each repeated `--allow-host HOST[:PORT]`. A wildcard bind (`*`, `0.0.0.0`, `::`)
+adds nothing: until you pass `--allow-host` for the names clients use, only loopback
+names are accepted, and startup prints a warning. There is deliberately no
+accept-any-host switch. The "listening on" line names the accepted hosts.
+
+Behind a TLS-terminating proxy keep passing `--allow-origin https://ops.example.com`.
+If the proxy forwards the public `Host`, also pass `--allow-host ops.example.com`; if it
+rewrites `Host` to the upstream address (`127.0.0.1:9092`), the default list already
+accepts it. `X-Forwarded-Host` is never read. A probe that reaches the server by an
+address not on the list (a pod IP, say) sets its `Host` header to `localhost`. Over
+HTTP/2 the `:authority` pseudo-header is used when there is no `Host` header.
+
+Embedders set `OpsHttpConfig.allowedHosts` (default `defaultAllowedHosts`); an empty
+list or an entry that is not `host` or `host:port` fails when the application is
+mounted. `Keiro.Ops.Http.Host.allowedHostsForBind` applies the `--bind` rule above.
+
 Mutation origins are checked before reading the body, verification or command
 execution. No-Origin clients remain supported. A present Origin must be one
 serialized HTTP/HTTPS origin matching the configured allow-list or the request's
 own scheme/Host, with case-insensitive scheme/host and normalized default ports.
+The request's own Host counts only when it is allowed, so a rebound name cannot
+satisfy the origin check by being same-origin with itself.
 Null, malformed and multiple origins are refused. Behind TLS termination, explicitly
 allow-list the public HTTPS origin; arbitrary forwarded headers are not trusted.
 CORS response headers do not themselves authorize a mutation.

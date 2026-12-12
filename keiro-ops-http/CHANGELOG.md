@@ -10,6 +10,35 @@
 - `GET /preflight/stored-data` serves the stored-data preflight report, with a
   `Keiro-Ops-Exit-Code: 3` header when a blocking category matches.
 
+### Breaking Changes
+
+- Every request, including preflights and `/ws` upgrades, is refused with
+  `421 host_not_allowed` and a fixed body unless its `Host` (or HTTP/2
+  `:authority`) is on the new `OpsHttpConfig.allowedHosts` list, default
+  `defaultAllowedHosts` (`localhost`, `127.0.0.1`, `[::1]`, any port). An empty
+  or malformed list fails when the application is mounted. Clients that reach
+  the server by another name need `--allow-host` or `allowedHosts`.
+- `Keiro.Ops.Http.Cors.originAllowed` takes the allowed hosts as its first
+  argument, and its same-origin fallback holds only for an allowed `Host`.
+- `ComposeConfig` is a record of `allowedOrigins` and `allowedHosts`
+  (`defaultComposeConfig` uses `defaultAllowedHosts`); `ComposeError` gains
+  `InvalidAllowedHosts`.
+
+### New Features
+
+- `--allow-host HOST[:PORT]` (repeatable). The standalone host also accepts its
+  `--bind` address unless that is a wildcard, warns when a wildcard bind leaves
+  only loopback names, and names the accepted hosts when it starts.
+- `Keiro.Ops.Http.Config.defaultAllowedHosts`; `Keiro.Ops.Http.Cors.hostAllowed`,
+  `hostGuard`, `validateAllowedHosts` and `hostNotAllowedResponse`;
+  `Keiro.Ops.Http.Host.effectiveAllowedHosts` and `allowedHostsForBind`.
+
+### Bug Fixes
+
+- A page whose DNS name was re-pointed at `127.0.0.1` (DNS rebinding) could read
+  inspection data and, with mutations enabled, run one, because the origin check
+  trusted any `Origin` equal to the request's own `Host` (F22).
+
 ## 0.27.0.0 — 2026-12-05
 
 ### Other Changes

@@ -97,6 +97,7 @@ opsApplicationWithOperations config budget hooks store operations =
 -- owning runner. They never change the public OpsResult or mutation protocol.
 opsApplicationPrepared :: OpsHttpConfig -> InspectionBudget -> AppHooks -> KirokuStore -> IO (Either Text [Text]) -> (OpsEnv -> Command -> IO (OpsOutcome, Maybe ByteString.ByteString)) -> IO Application
 opsApplicationPrepared config budget hooks store verify execute = do
+  either (ioError . userError . Text.unpack) pure (validateAllowedHosts config.allowedHosts)
   parsedReads <- newIORef (Map.empty, Seq.empty)
   let parser = commandParser hooks
       flags = flagNames parser
@@ -122,7 +123,7 @@ opsApplicationPrepared config budget hooks store verify execute = do
             outcome -> pure outcome
   -- Initialize static command metadata during mounting, before requests arrive.
   _ <- evaluate (flags [])
-  pure $ corsMiddleware config.allowedOrigins $ \request respond -> do
+  pure $ hostGuard config.allowedHosts $ corsMiddleware config.allowedOrigins $ \request respond -> do
     result <- trySync (dispatch parse flags request)
     case result of
       Left _ -> respond internalError
@@ -161,7 +162,7 @@ opsApplicationPrepared config budget hooks store verify execute = do
                 if requestMethod request /= method
                   then immediate (methodFailure method)
                   else
-                    if mutation && (any (\(key, value) -> key == "Origin" && ByteString.length value > limits.maxRequestBytes) (requestHeaders request) || not (originAllowed config.allowedOrigins (isSecure request) (requestHeaders request)))
+                    if mutation && (any (\(key, value) -> key == "Origin" && ByteString.length value > limits.maxRequestBytes) (requestHeaders request) || not (originAllowed config.allowedHosts config.allowedOrigins (isSecure request) (requestHeaders request)))
                       then immediate (failure status403 "origin_not_allowed" "mutation origin is not allowed")
                       else
                         if mutation && config.mutations == MutationsDisabled

@@ -27,10 +27,19 @@ withFeedHandle config defaultFeedConfig inspectionStore $ \feeds -> do
     (handleBudget feeds) hooks inspectionStore
   let keiro = feedsMiddleware config feeds http
   app <- either (fail . show) pure $ composeSurfaces
-    (ComposeConfig config.allowedOrigins)
+    (ComposeConfig config.allowedOrigins config.allowedHosts)
     [MountedSurface keiroPrefix keiro, MountedSurface kirokuPrefix kiroku]
   withOpsHttpServer serverConfig app $ \server -> wait server.serverThread
 ```
+
+`ComposeConfig` holds `allowedOrigins` and `allowedHosts`; `defaultComposeConfig`
+allows no CORS origin and the loopback hosts (`defaultAllowedHosts`). The composed
+router checks `Host` before its root index and every mounted surface, including
+sibling surfaces that have no host policy of their own, and refuses a foreign host
+with `421 host_not_allowed` (see "Host policy" in
+[Serve Keiro Ops over HTTP](serve-keiro-ops-over-http.md)). A mounted Keiro child
+checks again; the check is a pure header comparison. Pass the same host list to both.
+An empty or malformed list makes `composeSurfaces` return `InvalidAllowedHosts`.
 
 Import `Keiro.Ops.Http.Config` qualified as `Config`,
 `opsApplicationWithBudget` from `Keiro.Ops.Http.Application` and

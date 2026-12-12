@@ -36,10 +36,13 @@ opsApplicationWithFeeds config handle hooks store
   | config /= Feed.handleHttpConfig handle = ioError (userError "HTTP and feeds must share the same inspection policy and budget")
   | otherwise = feedsMiddleware config handle <$> opsApplicationWithBudget config (Feed.handleBudget handle) hooks store
 
+-- | The Host guard runs before the upgrade test, so no path reaches a socket
+-- or the inner application with a Host that is not allowed.
 feedsMiddleware :: OpsHttpConfig -> Feed.FeedHandle -> Middleware
-feedsMiddleware config handle application request respond
-  | pathInfo request == ["ws"] = WaiWS.websocketsOr options (feedServerApp config handle) application request respond
-  | otherwise = application request respond
+feedsMiddleware config handle application = Cors.hostGuard config.allowedHosts $ \request respond ->
+  if pathInfo request == ["ws"]
+    then WaiWS.websocketsOr options (feedServerApp config handle) application request respond
+    else application request respond
   where
     maximum = fromIntegral config.inspectionLimits.maxRequestBytes
     options = WS.defaultConnectionOptions {WS.connectionFramePayloadSizeLimit = WS.SizeLimit maximum, WS.connectionMessageDataSizeLimit = WS.SizeLimit maximum}
@@ -49,6 +52,7 @@ feedServerApp config handle pending
   | config /= Feed.handleHttpConfig handle = reject 500 "invalid_feed_policy" "HTTP and feeds have different host policies"
   | Char8.takeWhile (/= '?') request.requestPath /= "/ws" = reject 404 "not_found" "no inspection socket at this path"
   | Bytes.length request.requestPath > config.inspectionLimits.maxRequestBytes = reject 413 "inspection_request_too_large" "socket path exceeds the host limit"
+  | not (Cors.hostAllowed config.allowedHosts request.requestSecure request.requestHeaders) = reject 421 "host_not_allowed" "request host is not served here"
   | not (originAllowed config request) = reject 403 "origin_not_allowed" "socket origin is not allowed"
   | otherwise = do
       admitted <- Feed.withFeedConnection handle $ do
@@ -81,7 +85,7 @@ feedServerApp config handle pending
 originAllowed :: OpsHttpConfig -> WS.RequestHead -> Bool
 originAllowed config request =
   all (\(key, value) -> key /= "Origin" || Bytes.length value <= config.inspectionLimits.maxRequestBytes) request.requestHeaders
-    && Cors.originAllowed config.allowedOrigins request.requestSecure request.requestHeaders
+    && Cors.originAllowed config.allowedHosts config.allowedOrigins request.requestSecure request.requestHeaders
 
 type Subscription = (View, Feed.Driver, Feed.Subscriber)
 

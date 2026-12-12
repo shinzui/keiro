@@ -42,7 +42,7 @@ spec fixture = describe "Compose" $ do
         ("/keiro/x//y/", "/x//y/")
       ]
       $ \(path, relative) -> do
-        let req = Wai.setPath defaultRequest path
+        let req = Wai.setPath localRequest path
         Just stripped <- pure (stripSurfacePrefix keiroPrefix req)
         rawPathInfo stripped `shouldBe` relative
         rawQueryString stripped `shouldBe` rawQueryString req
@@ -50,30 +50,39 @@ spec fixture = describe "Compose" $ do
         response <- get app req
         Wai.simpleStatus response `shouldBe` status200
         Wai.simpleBody response `shouldBe` Lazy.fromStrict relative
-    stripSurfacePrefix keiroPrefix ((Wai.setPath defaultRequest "/keiro/one") {rawPathInfo = "/keiro/two"}) `shouldSatisfy` maybe True (const False)
+    stripSurfacePrefix keiroPrefix ((Wai.setPath localRequest "/keiro/one") {rawPathInfo = "/keiro/two"}) `shouldSatisfy` maybe True (const False)
+  it "refuses a foreign Host at the composed root and on every mounted surface" $ do
+    let app = composed (defaultComposeConfig {allowedOrigins = ["http://evil.example:9092"]}) [MountedSurface keiroPrefix echo, MountedSurface kirokuPrefix existingCors]
+    forM_ ["/", "/keiro/wf/list", "/kiroku/streams"] $ \path -> do
+      response <- get app ((Wai.setPath defaultRequest path) {requestHeaders = [(hHost, "evil.example:9092"), (hOrigin, "http://evil.example:9092")]})
+      statusCode (Wai.simpleStatus response) `shouldBe` 421
+      lookup "Access-Control-Allow-Origin" (Wai.simpleHeaders response) `shouldBe` Nothing
+    case composeSurfaces defaultComposeConfig {allowedHosts = []} [MountedSurface keiroPrefix echo] of
+      Left (InvalidAllowedHosts _) -> pure ()
+      _ -> expectationFailure "empty host list accepted"
   it "validates mounts, lists them in order, refuses absent surfaces and applies CORS once" $ do
     forM_ ["", "-x", "UPPER", "x/y"] $ \prefix -> mkSurfacePrefix prefix `shouldBe` Left (InvalidPrefix prefix)
     case composeSurfaces defaultComposeConfig [] of Left NoSurfaces -> pure (); _ -> expectationFailure "empty mount accepted"
     case composeSurfaces defaultComposeConfig [MountedSurface keiroPrefix echo, MountedSurface keiroPrefix echo] of
       Left (DuplicatePrefix "keiro") -> pure ()
       _ -> expectationFailure "duplicate mount accepted"
-    let app = composed (ComposeConfig ["http://ui.test"]) [MountedSurface keiroPrefix echo, MountedSurface kirokuPrefix existingCors]
-    index <- get app (Wai.setPath defaultRequest "/")
+    let app = composed (defaultComposeConfig {allowedOrigins = ["http://ui.test"]}) [MountedSurface keiroPrefix echo, MountedSurface kirokuPrefix existingCors]
+    index <- get app (Wai.setPath localRequest "/")
     decode (Wai.simpleBody index) `shouldBe` object ["surfaces" .= [object ["prefix" .= ("keiro" :: Text), "path" .= ("/keiro" :: Text)], object ["prefix" .= ("kiroku" :: Text), "path" .= ("/kiroku" :: Text)]]]
-    refused <- get app (Wai.setPath defaultRequest "/pgmq/queues")
+    refused <- get app (Wai.setPath localRequest "/pgmq/queues")
     Wai.simpleStatus refused `shouldBe` status404
-    method <- get app ((Wai.setPath defaultRequest "/") {requestMethod = methodPost})
+    method <- get app ((Wai.setPath localRequest "/") {requestMethod = methodPost})
     lookup hAllow (Wai.simpleHeaders method) `shouldBe` Just "GET"
     forM_ [("/keiro/x", "http://ui.test"), ("/kiroku/x", "http://already.test")] $ \(path, origin) -> do
-      response <- get app ((Wai.setPath defaultRequest path) {requestHeaders = [(hOrigin, "http://ui.test")]})
+      response <- get app ((Wai.setPath localRequest path) {requestHeaders = (hHost, "localhost") : [(hOrigin, "http://ui.test")]})
       filter ((== "Access-Control-Allow-Origin") . fst) (Wai.simpleHeaders response) `shouldBe` [("Access-Control-Allow-Origin", origin)]
       lookup "Access-Control-Allow-Credentials" (Wai.simpleHeaders response) `shouldBe` Nothing
-    let preflight = (Wai.setPath defaultRequest "/keiro/x") {requestMethod = methodOptions, requestHeaders = [(hOrigin, "http://ui.test"), ("Access-Control-Request-Method", "GET"), ("Access-Control-Request-Headers", "X-Request-Id")]}
+    let preflight = (Wai.setPath localRequest "/keiro/x") {requestMethod = methodOptions, requestHeaders = (hHost, "localhost") : [(hOrigin, "http://ui.test"), ("Access-Control-Request-Method", "GET"), ("Access-Control-Request-Headers", "X-Request-Id")]}
     response <- get app preflight
     Wai.simpleStatus response `shouldBe` status204
     lookup "Access-Control-Allow-Headers" (Wai.simpleHeaders response) `shouldBe` Just "X-Request-Id"
     forM_ [composed defaultComposeConfig [MountedSurface keiroPrefix echo], app] $ \candidate -> do
-      denied <- get candidate ((Wai.setPath defaultRequest "/keiro/x") {requestHeaders = [(hOrigin, "http://other.test")]})
+      denied <- get candidate ((Wai.setPath localRequest "/keiro/x") {requestHeaders = (hHost, "localhost") : [(hOrigin, "http://other.test")]})
       lookup "Access-Control-Allow-Origin" (Wai.simpleHeaders denied) `shouldBe` Nothing
   around (withFreshStore fixture) $ it "mounts real Keiro and Kiroku applications and both socket protocols on one port" $ \store -> do
     now <- getCurrentTime
@@ -86,15 +95,15 @@ spec fixture = describe "Compose" $ do
     withFeedHandle config defaultFeedConfig store $ \handle -> do
       http <- opsApplicationWithBudget config (handleBudget handle) emptyAppHooks store
       let keiro = feedsMiddleware config handle http
-          app = composed (ComposeConfig config.allowedOrigins) [MountedSurface keiroPrefix keiro, MountedSurface kirokuPrefix kiroku]
+          app = composed (defaultComposeConfig {allowedOrigins = config.allowedOrigins}) [MountedSurface keiroPrefix keiro, MountedSurface kirokuPrefix kiroku]
       forM_ [(keiro, "/health", "/keiro/health"), (kiroku, "/capabilities", "/kiroku/capabilities")] $ \(standalone, relative, mounted) -> do
-        plain <- get standalone (Wai.setPath defaultRequest relative)
-        through <- get app ((Wai.setPath defaultRequest mounted) {requestHeaders = [(hOrigin, "http://ui.test")]})
+        plain <- get standalone (Wai.setPath localRequest relative)
+        through <- get app ((Wai.setPath localRequest mounted) {requestHeaders = (hHost, "localhost") : [(hOrigin, "http://ui.test")]})
         Wai.simpleStatus through `shouldBe` Wai.simpleStatus plain
         Wai.simpleBody through `shouldBe` Wai.simpleBody plain
         filter ((== "Access-Control-Allow-Origin") . fst) (Wai.simpleHeaders through) `shouldBe` [("Access-Control-Allow-Origin", "http://ui.test")]
       forM_ [("http://ui.test", status200), ("http://evil.test", status403)] $ \(origin, status) -> do
-        let request = (Wai.setPath defaultRequest "/keiro/outbox/maintenance-pass") {requestMethod = methodPost, requestHeaders = [(hOrigin, origin)]}
+        let request = (Wai.setPath localRequest "/keiro/outbox/maintenance-pass") {requestMethod = methodPost, requestHeaders = (hHost, "localhost") : [(hOrigin, origin)]}
         response <- Wai.runSession (Wai.srequest (Wai.SRequest request "")) app
         Wai.simpleStatus response `shouldBe` status
       withOpsHttpServer defaultOpsHttpServerConfig {port = 0} app $ \server -> within $ do
@@ -143,3 +152,7 @@ requireWorkflowName = either (error . show) (\checked -> checked) . Identity.mkW
 
 requireWorkflowId :: Text.Text -> Identity.WorkflowId
 requireWorkflowId = either (error . show) (\checked -> checked) . Identity.mkWorkflowId
+
+-- Synthetic WAI requests carry no Host; a browser always sends one.
+localRequest :: Request
+localRequest = defaultRequest {requestHeaders = [(hHost, "localhost")]}
