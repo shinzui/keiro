@@ -7,7 +7,7 @@ tags: [keiro, workflows, durability, tutorial]
 generated:
   by: human:nadeem
   at: 2026-08-14T17:05:11Z
-timestamp: 2026-12-07T00:14:01Z
+timestamp: 2026-12-12T04:30:00Z
 ---
 
 # Durable Workflows
@@ -155,8 +155,9 @@ shipOrderWorkflow orderId =
 > **Parent and child must use distinct `WorkflowId`s.** The resume worker's
 > unfinished-workflow discovery groups by `workflow_id` alone, so a parent and
 > child that share an id would let the child's terminal marker hide the parent's
-> incompleteness. The example gives the child a distinct id
-> (`shipChildId orderId = WorkflowId (orderIdText orderId <> "-ship")`).
+> incompleteness. The example gives the child a distinct id: `shipChildId`
+> builds it with `mkWorkflowId (orderIdText orderId <> "-ship")`, which refuses
+> an empty id or one containing `:` or `#`.
 
 ## Running a workflow
 

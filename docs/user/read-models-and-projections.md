@@ -7,7 +7,7 @@ tags: [keiro, read-models, projections, reference]
 generated:
   by: process:codex-cli
   at: 2026-10-11T21:11:39Z
-timestamp: 2026-12-07T00:15:32Z
+timestamp: 2026-12-12T04:30:00Z
 ---
 
 # Read Models And Projections
@@ -127,9 +127,9 @@ DDL, migrations, SQL, row codecs, and the truthfulness of target declarations.
 Use `compareCatalogBaseline old new` separately when a persisted prior inventory
 must reveal a declaration that was removed completely.
 
-Existing callers remain source-compatible. The `unmanagedInlineProjections`,
-`unmanagedAsyncProjection`, and `unmanagedReadModel` wrappers label values that
-remain outside catalog validation while an application migrates incrementally.
+The `unmanagedInlineProjections` and `unmanagedAsyncProjection` wrappers label
+values that remain outside catalog validation while an application migrates
+incrementally.
 
 ### Generate the catalog with `keiro-dsl`
 
@@ -1107,31 +1107,12 @@ VALUES ($1, $2, $3)
 ON CONFLICT (source_event_id) DO NOTHING;
 ```
 
-## Legacy Rebuild Lifecycle
+## Single-Read-Model Rebuilds
 
-The supported offline workflow in `Keiro.ReadModel.Rebuild` is:
-
-1. Register the model at projection startup.
-2. Call `startRebuild model projectionNames replayFrom`. One transaction marks
-   the model `Rebuilding`, fences normal writers, truncates the model table,
-   clears only those projections' dedup keys, and, for a cursor-bearing model,
-   uses Kiroku's public reset API to move all existing members of its subscription
-   to the replay point. A cursorless model has no checkpoint to reset, so this
-   step is skipped; pair that inline-only shape with an empty projection-name list.
-3. Replay events through `applyAsyncProjectionUnfenced`. Do not use that entry
-   point in normal workers.
-4. After replay and application-specific verification, call
-   `finishRebuild model projectionNames replayFrom`. It refuses to promote a
-   rebuild that applied nothing even though the log contains replayable events.
-5. On failure, call `abandonRebuild` and keep the partial model offline while it
-   is repaired or restored.
-
-These single-read-model functions are an unmanaged compatibility path. They
-accept caller-supplied projection-name lists and cannot coordinate several
-targets. Keep them while migrating existing applications; new production code
-should register a validated catalog and use the group lifecycle above. The
-lower-level `rebuild` and `promote` functions additionally bypass reset and
-promotion safeguards.
+The single-read-model rebuild functions were removed in 0.28.0.0. Register a
+validated catalog and use the group lifecycle above; the
+[migration guide](../guides/migrating-keiro-pre-1.0-compatibility.md) lists the
+replacements.
 
 ## Errors
 

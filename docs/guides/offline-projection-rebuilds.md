@@ -7,7 +7,7 @@ tags: [keiro, projections, rebuilds, runbook]
 generated:
   by: human:nadeem
   at: 2026-08-14T02:24:56Z
-timestamp: 2026-10-27T21:15:00Z
+timestamp: 2026-12-12T04:30:00Z
 ---
 
 # Offline Projection Rebuilds
@@ -250,26 +250,12 @@ Run this only against the disposable Jitsurei database described in
 `keiro-ops` binary cannot discover application handlers; the application binary
 must mount its exact `ProjectionCatalogOperations` value.
 
-## Legacy Single-Model Offline Rebuild
+## Single-Model Rebuilds
 
-`Keiro.ReadModel.Rebuild` retains an unmanaged compatibility lifecycle for an
-existing single read model:
-
-1. `startRebuild model projectionNames replayFrom` fences the legacy model,
-   truncates its one table, clears the named dedup rows, and resets its
-   subscription members.
-2. Replay with `applyAsyncProjectionUnfenced`; never use that function in a live
-   worker.
-3. Run application verification, then call
-   `finishRebuild model projectionNames replayFrom`.
-4. Call `abandonRebuild` on failure and keep the partial model unavailable.
-
-This path accepts caller-supplied projection names and cannot coordinate
-several targets, query bindings, sources, verification hooks, or group-wide
-promotion. Keep it only while migrating existing applications. New production
-code should use a validated catalog and the group lifecycle above. The
-lower-level `rebuild` and `promote` status functions bypass reset and promotion
-safeguards and are not a complete rebuild workflow.
+The single-read-model rebuild functions were removed in 0.28.0.0. Use the
+catalog and group lifecycle above; the
+[migration guide](migrating-keiro-pre-1.0-compatibility.md) lists the
+replacements.
 
 ## Offline Rebuild Checklist
 

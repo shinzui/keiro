@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: API Reference
-timestamp: 2026-12-12T03:10:00Z
+timestamp: 2026-12-12T04:30:00Z
 description: Map Keiro's public modules and their user-facing interfaces.
 docId: DOC-2
 tags: [keiro, api, modules, reference]
@@ -373,9 +373,9 @@ Validation reports stable `catalog.query-model-empty-observed-targets`,
 `catalog.query-model-with-multiple-suppliers` diagnostics when the relation cannot be
 formed; prerequisite target/group/owner errors remain at their existing claim sites.
 
-`unmanagedInlineProjections`, `unmanagedAsyncProjection`, and
-`unmanagedReadModel` are explicit compatibility labels for existing callers.
-They preserve the wrapped value but do not imply catalog validation.
+`unmanagedInlineProjections` and `unmanagedAsyncProjection` are explicit
+compatibility labels for existing callers. They preserve the wrapped value but
+do not imply catalog validation.
 
 ## `Keiro.Projection.Catalog.Operations`
 
@@ -536,9 +536,8 @@ targeted stream request requires both a positive page size and a positive
 `maxEvents`; the locked stream version is refused against that limit before the
 group-wide repair fence is acquired. The one-transaction repair then clears,
 replays, verifies, and backfills dedup evidence without changing a shared
-checkpoint. The
-single-read-model functions are an unmanaged compatibility path;
-`rebuild` and `promote` are only low-level status transitions.
+checkpoint. The single-read-model functions were removed in 0.28.0.0; the
+group lifecycle is the only rebuild path.
 
 ## `Keiro.ProcessManager`
 
@@ -816,10 +815,6 @@ modules directly, the same way you import `Keiro.Timer` or `Keiro.Outbox`.
   `signalAwakeable`, `cancelAwakeable`, and opaque `AwakeableId` rendering.
   Fresh ids are allocated randomly, journaled, and must be published from the
   returned value rather than reconstructed from workflow coordinates.
-- `Keiro.Workflow.Awakeable.Compatibility` — frozen
-  `generation0AwakeableId` and `preUtf8Generation0AwakeableId` probes for
-  inspecting or adopting generation-0 history only. They are not fresh-id
-  allocation APIs or signalling recipes for a new `awakeableNamed` call.
 - `Keiro.Workflow.Child` — `spawnChild`, `awaitChild`, `cancelChild`.
 - `Keiro.Workflow.Resume` — `resumeWorkflowsOnce`, `runWorkflowResumeWorker`,
   `runWorkflowResumeWorkerPush`, `WorkflowResumeOptions (..)`,
