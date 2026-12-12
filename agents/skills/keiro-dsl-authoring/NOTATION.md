@@ -3,7 +3,7 @@
 A `.keiro` file begins with the language contract, then `context <name>`, followed by top-level
 declarations and nodes. Every source this skill writes declares Language 6:
 
-```text
+```keiro
 language keiro-dsl 6
 context hospital-capacity
 ```
@@ -34,7 +34,7 @@ exactly one `goto`; duplicates are positioned parse errors.
 
 ## Shared declarations
 
-```text
+```keiro
 language keiro-dsl 6
 context hospital-capacity
 
@@ -60,7 +60,7 @@ When adopting a binding, add the block to the source, run `parse`, then run
 generated wrapper from consumer code until the generated tree and compiled conformance harness
 are green.
 
-```text
+```keiro
 language keiro-dsl 6
 context orders
 
@@ -119,7 +119,8 @@ A mapped declaration keeps an application-owned Haskell type at the boundary. A 
 mapping gives the DSL complete authority over its JSON shape; `mapped refined` lowers to a frozen
 Keiro wire policy; `mapped opaque` delegates JSON authority to the consumer codec.
 
-```text
+<!-- keiro-example: fragment -->
+```keiro
 mapped structural record ArtifactInfo {
   haskell package=artifact-domain module=Artifact.Domain type=ArtifactInfo
   binding = "Artifact.KeiroBindings.artifactInfoBinding"
@@ -217,7 +218,7 @@ constructor namespace: state `Created` in aggregate `Reservation` generates
 Two optional clauses may follow `context <name>` to control where the emitted modules land. Both
 are optional; a spec that omits them scaffolds exactly as today.
 
-```text
+```keiro
 language keiro-dsl 6
 context hospital-capacity
 module Acme.Services        # optional PascalCase namespace prefix for every emitted module
@@ -235,7 +236,8 @@ override the spec clauses (precedence: CLI flag > spec clause > default).
 
 ## aggregate (EP-1) + evolution (EP-2)
 
-```text
+<!-- keiro-example: fragment -->
+```keiro
 aggregate Reservation
   regs
     note Text = "not requested"                            # Text initials are quoted
@@ -257,7 +259,7 @@ aggregate Reservation
     goto  Held
 
   wire kind=ctorName fields=camelCase schemaVersion=1
-  projection transfer_decisions key=reservationId          # an implicit inline owner of the same-named standalone readmodel
+  projection transfer_decisions key=reservationId          # aggregate-local inline projection; no readmodel may share its name
     status-map { TransferReservationCreated=>held TransferReservationConfirmed=>confirmed }
                                                              # exact event constructor => status; must be total
     # Or: status-map partial { TransferReservationCreated=>held }
@@ -291,12 +293,22 @@ construct an invalid empty-text ID.
 A direct aggregate or integration-contract field has **three independent names**, written in
 this order:
 
-```text
-command Change {
-  type haskell payloadType:Text      -- record selector payloadType, wire key "type"
-  region as "region_code":Text       -- record selector region,      wire key "region_code"
-  family:Text                        -- all three names are "family"
-}
+```keiro
+language keiro-dsl 6
+context catalog
+
+aggregate Catalog
+  regs
+  states Open
+
+  command Change {
+    type haskell payloadType:Text    # record selector payloadType, wire key "type"
+    region as "region_code":Text     # record selector region,      wire key "region_code"
+    family:Text                      # all three names are "family"
+  }
+  event Changed = fields(Change)
+
+  Open -- Change --> emit Changed ; goto Open
 ```
 
 The first token is the stable DSL identity — it is what fold identity and every cross-spec
@@ -340,10 +352,23 @@ unitless values and other suffixes are rejected.
 
 An aggregate may opt into generated snapshots after its projection:
 
-```text
-snapshot every 100
-  state-codec version=1 shape-hash="<captured-live-hash>"
-# Or: snapshot on-terminal with the same mandatory state-codec line.
+```keiro
+language keiro-dsl 6
+context hospital-capacity
+
+aggregate Reservation
+  regs
+  states Open
+
+  command Hold { reservationId }
+  event Held = fields(Hold)
+
+  Open -- Hold --> emit Held ; goto Open
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
+  snapshot every 100
+    state-codec version=1 shape-hash="<captured-live-hash>"
+  # Or: snapshot on-terminal with the same mandatory state-codec line.
 ```
 
 `check` requires an interval of at least 1, a codec version of at least 1, and a
@@ -364,7 +389,8 @@ Language 6 reactions generate the process decision, manager, worker, timer
 payloads/builders, and firing dispatcher. The only process Hole is the typed
 source decoder `decode<Process>Input :: RecordedEvent -> Maybe <Process>Input`.
 
-```text
+<!-- keiro-example: fragment -->
+```keiro
 process IncidentEscalation
   name "incident-escalation"
   reactions version 1
@@ -449,7 +475,8 @@ concatenation.
 
 ## router (EP-108)
 
-```text
+<!-- keiro-example: fragment -->
+```keiro
 router PagingRouter
   name "jitsurei-paging"                       # stable input to every dispatch id
   input IncidentRaised { incidentId service }
@@ -474,7 +501,8 @@ passed to `runRouterWorkerWith`; dispatch-level `CommandAmbiguous` follows `reje
 
 Input sources. A router input or any reaction process input may name the intake that feeds it, between the input name and its body:
 
-```text
+<!-- keiro-example: clause -->
+```keiro
 input IncidentRaised from intake pagingInbox event IncidentRaisedV1 { incidentId service }
 input CapacitySnapshot from intake hospitalInbox event HospitalCapacitySnapshotPublished : CapacitySnapshotInput
 ```
@@ -491,12 +519,23 @@ the dispatch arms; ambiguity cannot be marked benign.
 
 ## contract / intake / emit / publisher (EP-4)
 
-```text
+```keiro
+language keiro-dsl 6
+context hospital-capacity
+
 contract emergency {
   schemaVersion 1
   discriminator messageType
   topic incidentEvents "emergency.incident.events"
-  event IncidentTransferNeedDeclared on incidentEvents { incidentId: typeid "inc"; region: text; redCount: int }
+  topic hospitalEvents "emergency.hospital.events"
+  event IncidentTransferNeedDeclared on incidentEvents {
+    incidentId: typeid "inc"
+    region: text
+    redCount: int
+  }
+  event TransferReservationAccepted on hospitalEvents {
+    incidentId: typeid "inc"
+  }
 }
 
 intake incidentInbox {
@@ -507,7 +546,10 @@ intake incidentInbox {
   bind key from kafka-key
   dedupe key messageId policy PreferIntegrationMessageId
   persist = dedupe-only                                  # optional; default full-envelope
-  decode { envelope strict-required lenient-optional ; body strict schemaVersion == 1 }
+  decode {
+    envelope strict-required lenient-optional
+    body strict schemaVersion == 1
+  }
   disposition {                                            # MANDATORY + COMPLETE (7 outcomes)
     processed => ackOk
     duplicate => ackOk                                     # inversion 1: replay is SUCCESS
@@ -520,14 +562,24 @@ intake incidentInbox {
 }
 
 emit reservationResponse {
-  contract emergency ; topic hospitalEvents ; source "hospital-capacity" ; key incidentId
-  map status { "confirmed" => TransferReservationAccepted  _ => skip }   # `_ => skip` is MANDATORY
-  messageId derive "msg" hole ; idempotencyKey derive hole
+  contract emergency
+  topic hospitalEvents
+  source "hospital-capacity"
+  key incidentId
+  map status {
+    "confirmed" => TransferReservationAccepted
+    _ => skip                                              # `_ => skip` is MANDATORY
+  }
+  messageId derive "msg" hole
+  idempotencyKey derive hole
 }
 
 publisher hospitalPublisher {
-  emit reservationResponse ; ordering PerKeyHeadOfLine ; maxAttempts 10
-  backoff exponential 2s max=60s multiplier=2.0 ; outboxId stable from messageId
+  emit reservationResponse
+  ordering PerKeyHeadOfLine
+  maxAttempts 10
+  backoff exponential 2s max=60s multiplier=2.0
+  outboxId stable from messageId
 }
 ```
 
@@ -547,7 +599,8 @@ they are the operator-facing dead-letter record.
 `idempotence delegated` after the `dedupe` line hands receipt ownership to the downstream state
 machine instead of the inbox table:
 
-```text
+<!-- keiro-example: clause -->
+```keiro
   dedupe key messageId policy PreferIntegrationMessageId
   idempotence delegated                                  # optional; omission means `table`
 ```
@@ -569,7 +622,8 @@ remain hole-kind 8 runtime config, not deterministic service semantics.
 
 ## workqueue / dispatch (EP-5)
 
-```text
+<!-- keiro-example: fragment -->
+```keiro
 workqueue reservation_work {
   queue logical = "hospital_capacity.reservation_work"
   derive physical = "hospital_capacity_reservation_work"   # captured fixture trio; validator re-derives physical/dlq/table and checks drift
@@ -626,13 +680,36 @@ readmodel/field references resolve.
 
 ## readmodel (EP-107)
 
-A read model is standalone, supplied by the aggregate `projection` of the same name, or
-catalog-bound, supplied by a `projection-owner`. A standalone model keeps its table on the node:
+Every read model belongs to a projection catalog. A `target` holds the schema and table, a
+`rebuild-group` orders its targets, a `projection-owner` writes them, and the `readmodel` names
+its `group` and the `targets` it reads. A read model without `group =` is refused with
+`ReadModelGroupRequired`. Here the owner writes inline:
 
-```text
-readmodel transfer_decisions {
-  table = "transfer_decisions"
+```keiro
+language keiro-dsl 6
+context hospital-capacity
+
+target transfer_decisions_table {
   schema = "hospital_capacity"
+  table = "transfer_decisions"
+  reset = clear
+}
+
+rebuild-group transfer_reporting {
+  targets = [ transfer_decisions_table ]
+  order = [ transfer_decisions_table ]
+}
+
+projection-owner transfer_decisions_writer {
+  source = category "reservation"
+  delivery = inline
+  group = transfer_reporting
+  targets = [ transfer_decisions_table ]
+  order = 1
+  replay = explicit
+}
+
+readmodel transfer_decisions {
   columns {
     reservation_id text required
     hospital_id text required
@@ -640,13 +717,16 @@ readmodel transfer_decisions {
     decided_at timestamptz
   }
   version = 1
-  shape = "fnv1a:3717f6d9e3c44bd6"
-  freshness = immediate                                   # the only freshness an inline projection reaches
+  shape = "fnv1a:bbd9418e1212852d"
+  freshness = immediate                                   # the only freshness an inline owner reaches
+  group = transfer_reporting
+  targets = [ transfer_decisions_table ]
 }
 ```
 
 The registry name is `<context>-<node_name_with_hyphens>`. `shape` is a captured FNV-1a-64
-fixture derived from the table name and ordered `name:type:req|null` column surface. `check`
+fixture derived from the ordered `name:type:req|null` column surface; the table belongs to the
+target, not to the read model. `check`
 reports the recomputed value when it drifts, and changing the declared shape requires a version
 bump. `feed`, `subscription`, `consistency`, and `scope` are not part of the language and are
 rejected on a read model. Query operations and both read-model references in a dispatch resolve
@@ -656,10 +736,11 @@ of depending on PostgreSQL `search_path`. Maps to generated `ReadModelTable`, `R
 facts-harness modules plus a create-once `ReadModelHoles` module for inline apply, async apply,
 and query behavior.
 
-A catalog separates the writer from the query policy. A projection owner declares delivery, and a
-catalog-bound read model declares freshness and its targets instead of a schema or table:
+The owner's delivery bounds the read model's freshness. A subscription owner keeps a durable
+cursor, so the same read model may wait for the head of its category:
 
-```text
+<!-- keiro-example: fragment -->
+```keiro
 target transfer_decisions_table {
   schema = "hospital_capacity"
   table = "transfer_decisions"
@@ -709,7 +790,8 @@ name a catalog-bound read model from an aggregate-local `projection` clause.
 
 ## workflow / operation (EP-6)
 
-```text
+<!-- keiro-example: fragment -->
+```keiro
 workflow HospitalTransferReservation
   name "hospital-transfer-reservation"
   in ReservationWorkflowInput { reservationId:Id hospitalId:Id coolingOffDelay:Duration }

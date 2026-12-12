@@ -20,6 +20,9 @@ introduces the language, its versions, and source file structure.
 A contract owns public event names, topic aliases, and payload fields:
 
 ```keiro
+language keiro-dsl 6
+context emergency
+
 contract emergency {
   schemaVersion 1
   discriminator messageType
@@ -89,6 +92,7 @@ public-contract changes.
 
 A contract also admits lists of any of these four scalar types:
 
+<!-- keiro-example: clause -->
 ```keiro
 event TemplatesReassigned on templateEvents {
   templateIds: List TemplateId
@@ -131,10 +135,21 @@ A contract admits `Optional` of any of the four scalar types, for a field a
 producer leaves out when it has no value:
 
 ```keiro
-event MemberNoted on notes {
-  memberId: MemberId
-  note: Optional text
-  referrerId: Optional typeid "member"
+language keiro-dsl 6
+context members
+
+id MemberId prefix=member
+
+contract memberNotes {
+  schemaVersion 1
+  discriminator messageType
+  topic notes "members.notes"
+
+  event MemberNoted on notes {
+    memberId: MemberId
+    note: Optional text
+    referrerId: Optional typeid "member"
+  }
 }
 ```
 
@@ -242,6 +257,7 @@ before producers.
 
 An intake connects one contract topic to the inbox:
 
+<!-- keiro-example: fragment -->
 ```keiro
 intake incidentInbox {
   contract emergency
@@ -302,6 +318,7 @@ Dedupe policies are `PreferIntegrationMessageId`,
 An intake can delegate receipt ownership to the downstream state
 machine:
 
+<!-- keiro-example: clause -->
 ```keiro
 dedupe key messageId policy PreferIntegrationMessageId
 idempotence delegated
@@ -341,6 +358,7 @@ retry duration whose unit-adjusted seconds do not fit in `Int`.
 
 An emit maps a private discriminant to public contract events:
 
+<!-- keiro-example: fragment -->
 ```keiro
 emit reservationResponse {
   contract emergency
@@ -373,6 +391,7 @@ retries reproduce the same IDs.
 
 A publisher owns delivery policy for one emit:
 
+<!-- keiro-example: fragment -->
 ```keiro
 publisher hospitalPublisher {
   emit reservationResponse

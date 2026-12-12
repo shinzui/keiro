@@ -32,6 +32,9 @@ generated except for decoding a `RecordedEvent` into `IncidentReactionInput`:
 language keiro-dsl 6
 context incident-response
 
+id IncidentId prefix=inc
+enum Severity { Sev1=sev1 Sev2=sev2 Sev3=sev3 }
+
 process IncidentReaction
   name "incident-reaction"
   reactions version 1
@@ -56,6 +59,23 @@ process IncidentReaction
   dispatch-id strategy=uuidv5 from=(name, correlationId, sourceEventId, targetStreamName, occurrence)
   rejected => halt
   poison => halt
+
+aggregate IncidentSaga
+  regs
+  states Open
+  command RecordCritical { incidentId }
+  command RecordRoutine { incidentId }
+  event CriticalRecorded = fields(RecordCritical)
+  event RoutineRecorded = fields(RecordRoutine)
+  Open -- RecordCritical --> emit CriticalRecorded ; goto Open
+  Open -- RecordRoutine --> emit RoutineRecorded ; goto Open
+
+aggregate Incident
+  regs
+  states Open
+  command EscalateIncident { incidentId }
+  event IncidentEscalated = fields(EscalateIncident)
+  Open -- EscalateIncident --> emit IncidentEscalated ; goto Open
 ```
 
 Each input declaration has exactly one `on` block. Arms are tested top to bottom;
@@ -77,6 +97,7 @@ commands still commit in separate transactions.
 Timers are optional. When present, declare one process-wide worker policy and
 one block per timer:
 
+<!-- keiro-example: clause -->
 ```keiro
   on IncidentReported
     advance RecordIncident { incidentId }
@@ -202,6 +223,7 @@ compatibility obligations remain.
 A router resolves zero or more target rows for an input and dispatches one
 command per row without keeping its own event-sourced state.
 
+<!-- keiro-example: fragment -->
 ```keiro
 router HospitalTransferRouter
   name "hospital-transfer-router"
@@ -232,6 +254,7 @@ changes can accumulate the union of targets seen across attempts.
 
 A router also admits a checked, bounded selection:
 
+<!-- keiro-example: clause -->
 ```keiro
 resolve declarative {
   identity = "hospital-transfer-selection"

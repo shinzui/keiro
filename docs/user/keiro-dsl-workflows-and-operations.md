@@ -17,6 +17,9 @@ introduces the language, its versions, and source file structure.
 ## Workflows
 
 ```keiro
+language keiro-dsl 6
+context hospital-capacity
+
 workflow HospitalTransferReservation
   name "hospital-transfer-reservation"
   in ReservationWorkflowInput {
@@ -119,6 +122,7 @@ today; the command/query/signal/run implementation boundary is hand-owned.
 
 ### Command operation
 
+<!-- keiro-example: fragment -->
 ```keiro
 operation ConfirmReservation
   command on Reservation
@@ -131,6 +135,7 @@ hand-owned stream derivation.
 
 ### Query operation
 
+<!-- keiro-example: fragment -->
 ```keiro
 operation QueryTransferDecision
   query transferDecision
@@ -145,6 +150,7 @@ a Haskell type phrase and can contain multiple identifiers.
 
 ### Signal operation
 
+<!-- keiro-example: fragment -->
 ```keiro
 operation SignalReservationConfirmation
   signal reservation-confirmation of HospitalTransferReservation
@@ -158,6 +164,7 @@ and leave the workflow waiting.
 
 ### Run operation
 
+<!-- keiro-example: fragment -->
 ```keiro
 operation RunReservationWorkflow
   run HospitalTransferReservation

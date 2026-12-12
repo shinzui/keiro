@@ -2,6 +2,8 @@
 
 ## 2026-12-12
 
+* **Update**: DOC-23, DOC-26, DOC-27, DOC-28, DOC-29, DOC-30 and DOC-31 make every `keiro` example executable: each block is a complete source that passes `keiro-dsl check`, or carries a `keiro-example` marker (fragment, clause or rejected) that `scripts/check-doc-keiro-examples.py` runs or counts. DOC-30 replaces the standalone read model, which `ReadModelGroupRequired` refuses, with the catalog form.
+
 * **Update**: DOC-2 and DOC-19 no longer present APIs removed in 0.28.0.0: the `Keiro.Workflow.Awakeable.Compatibility` module, `unmanagedReadModel`, and the single-read-model rebuild lifecycle, which is replaced by a pointer to the group lifecycle and the migration guide.
 
 * **Update**: DOC-1, DOC-2, DOC-3, DOC-5, DOC-7, DOC-9, DOC-12, DOC-18, DOC-21, DOC-23, DOC-25, DOC-26, DOC-27, DOC-28, DOC-29, DOC-30, DOC-31, DOC-33, DOC-34 and DOC-35 describe Language 6 as the only language: candidate and Language 5 qualifiers are gone, older sources are refused and migrated with keiro-dsl 0.27.0.0, hand-written positional managers remain supported, and frozen 0.22.0.0 statements name the current release. Three headings lose their candidate suffix, so their anchors are now `#mapped-register-construction`, `#admission-domains` and `#exact-equality-for-structural-enums`. DOC-12 and DOC-21 have new descriptions.

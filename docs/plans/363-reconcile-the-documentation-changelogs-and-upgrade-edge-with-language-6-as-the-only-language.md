@@ -65,11 +65,16 @@ language with a checked example, instead of indexing what Language 6 added to La
   prose grep prints one line: `docs/guides/evolution-and-replayability.md:949` links
   plan 216, whose file name contains `candidate-language-5`, and a plan file name is
   historical. All three documentation gates pass, and `keiro-dsl-test` passes.
-- [ ] M2 Examples: `scripts/check-doc-keiro-examples.py` exists with its unit test, every
+- [x] M2 Examples: `scripts/check-doc-keiro-examples.py` exists with its unit test, every
   fenced `keiro` block is complete or marked, and the script reports `0 failed`, with its block
-  count and elapsed time recorded in Surprises.
-- [ ] M3 Removed APIs: no user page or guide presents an export removed since the
-  `keiro-0.27.0.0` tag; the M3 grep prints nothing.
+  count and elapsed time recorded in Surprises. Completed 2026-12-12: 84 blocks (30
+  complete, 27 fragment, 27 clause, 0 rejected), 0 failed, 1.4 s with 57 processes; the 16
+  unit tests pass.
+- [x] M3 Removed APIs: no user page or guide presents an export removed since the
+  `keiro-0.27.0.0` tag; the M3 grep prints nothing. Completed 2026-12-12 in `1ea2afbc`.
+  The grep prints nothing. The 71 names that `check-changelog-exports.py` reports removed
+  were each grepped across the documentation; the only hits are the common words `rebuild`
+  and `promote` in other senses.
 - [ ] M4 Reference: `docs/user/keiro-dsl-reference.md` describes Language 6 directly, with a
   passing example for every top-level keyword the parser accepts; `NOTATION.md` covers the
   four missing constructs.
@@ -83,6 +88,35 @@ language with a checked example, instead of indexing what Language 6 added to La
 
 
 ## Surprises & Discoveries
+
+- M2 and M3 (2026-12-12):
+  - `keiro-dsl` comments start with `#` (`Parser/Core.hs`, `skipLineComment "#"`), not
+    `--`. The script first skipped `--` lines when looking for the preamble. It now skips
+    `#` lines, and the unit-test fixture uses `#`. Two `NOTATION.md` examples wrote
+    comments as `--`; they now use `#`.
+  - `NOTATION.md` also wrote emit, publisher and contract-event bodies on one line with
+    `;`, which the parser refuses, as it does the one-line `decode`. They are split onto
+    separate lines.
+  - The plan expected 23 top-level keywords in the parser's `expecting` list. It now
+    names 25: the 22 declaration keywords plus the preamble words `language`, `module`
+    and `layout`. `--require-top-level` excludes all three, not only `language`, because
+    they belong to the preamble section of the reference rather than to keyword
+    subsections.
+  - `skills/keiro-dsl-authoring/SKILL.md` said `readmodel` has no starter.
+    `keiro-dsl new readmodel` (also `target`, `rebuild-group`, `projection-owner`,
+    `fragment`) prints one; corrected.
+  - Running the script while the M2 editors worked showed that a pre-commit stash in the
+    same tree hides their edits for a moment. No edit was lost: the final run over every
+    file gives the counts above. Commits now wait until every editor has finished.
+  - Final invocation for plan 364:
+
+    ```bash
+    python3 scripts/check-doc-keiro-examples.py --keiro-dsl "$(cabal list-bin exe:keiro-dsl)" --max-clause 27
+    ```
+
+    It prints `84 blocks: 30 complete, 27 fragment, 27 clause, 0 rejected, 0 failed` and
+    `elapsed: 1.4 s (57 processes)`. M4 will add reference examples and change these
+    numbers.
 
 - M1 (2026-12-12). Five parallel editors rewrote the pages, each on a disjoint file
   group from one brief; the coordinator then rechecked the greps and gates. Findings:

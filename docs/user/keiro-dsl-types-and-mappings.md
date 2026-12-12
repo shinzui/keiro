@@ -7,7 +7,7 @@ tags: [keiro, dsl, types, mappings, reference]
 generated:
   by: openai-codex/gpt-6.1-sol
   at: 2026-10-26T23:15:24Z
-timestamp: 2026-12-12T03:10:00Z
+timestamp: 2026-12-12T04:00:00Z
 ---
 
 # Keiro DSL Types and Mappings
@@ -27,6 +27,7 @@ workspace.
 
 ### IDs
 
+<!-- keiro-example: fragment -->
 ```keiro
 id TransferReservationId prefix=rsv
 id HospitalId prefix=hosp
@@ -40,6 +41,7 @@ within the service.
 
 An unbound ID register begins at the sentinel `placeholder`:
 
+<!-- keiro-example: clause -->
 ```keiro
 regs
   reservationId TransferReservationId = placeholder
@@ -47,6 +49,7 @@ regs
 
 Use a checked TypeID literal in a transition write:
 
+<!-- keiro-example: clause -->
 ```keiro
 write requestId := RequestId("req_00041061050r3gg28a1c60t3gf")
 ```
@@ -92,6 +95,7 @@ supported-use matrix.
 
 ### Enums
 
+<!-- keiro-example: fragment -->
 ```keiro
 enum PatientAcuity {
   RedTag=red
@@ -105,6 +109,7 @@ spelling. Constructor names and wire spellings must each be unique. Enum
 registers start at a declared constructor, and expression literals are
 qualified:
 
+<!-- keiro-example: clause -->
 ```keiro
 regs
   acuity PatientAcuity = GreenTag
@@ -114,6 +119,7 @@ guard cmd.acuity == PatientAcuity.RedTag
 
 ### Rules
 
+<!-- keiro-example: fragment -->
 ```keiro
 rule lifeCriticalOverride : PatientAcuity -> Bool
   ex RedTag => true ; YellowTag => false ; GreenTag => false
@@ -128,6 +134,7 @@ atoms in aggregate guards.
 
 Use `using` when an ID or enum already has an application-owned Haskell type:
 
+<!-- keiro-example: fragment -->
 ```keiro
 id OrderId prefix=ord using {
   haskell package=orders-domain module=Orders.Id type=OrderId
@@ -150,6 +157,7 @@ enum OrderStatus { Draft=draft Submitted=submitted } using {
 
 Use `mapped nominal` for an application-owned scalar wrapper:
 
+<!-- keiro-example: fragment -->
 ```keiro
 mapped nominal AccountNumber : Text {
   haskell package=orders-domain module=Orders.Account type=AccountNumber
@@ -172,6 +180,7 @@ required. `initial` is required when the type is used by a register. A
 consumer-owned register starts with the bare token `initial`, which selects the
 declared symbol:
 
+<!-- keiro-example: clause -->
 ```keiro
 regs
   orderId OrderId = initial
@@ -229,6 +238,11 @@ Give the optional value a named structural boundary, then use that mapped type
 at the aggregate field:
 
 ```keiro
+language keiro-dsl 6
+context templates
+
+id TemplateId prefix=tmpl
+
 mapped structural record TemplateIdRef {
   haskell package=templates-domain module=Templates.Domain type=TemplateIdRef
   binding = "Templates.KeiroBindings.templateIdRefBinding"
@@ -240,7 +254,19 @@ mapped structural record TemplateIdRef {
   }
 }
 
-command FindTemplate { reference:TemplateIdRef }
+aggregate TemplateLookup
+  regs
+    templateId TemplateId = placeholder
+  states Open Done!
+
+  command FindTemplate { reference:TemplateIdRef }
+  event TemplateFound = fields(FindTemplate)
+
+  Open -- FindTemplate -->
+    emit TemplateFound
+    goto Done
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
 ```
 
 The diagnostic prints the one-field `mapped structural record` shape as
@@ -259,6 +285,7 @@ A field without `:Type` is inferred in this order:
 For public and persisted shapes, explicit field types are easier to review and
 safer during evolution:
 
+<!-- keiro-example: clause -->
 ```keiro
 command Adjust { amount:Integer requestId:RequestId observedAt:Time }
 event Adjusted { amount:Integer requestId:RequestId observedAt:Time }
@@ -268,6 +295,7 @@ event Adjusted { amount:Integer requestId:RequestId observedAt:Time }
 
 Structural mapped fields support these recursive expressions:
 
+<!-- keiro-example: clause -->
 ```keiro
 Text
 Int
@@ -321,6 +349,7 @@ shape; an opaque mapping delegates JSON authority to the consumer type.
 
 ### Structural records
 
+<!-- keiro-example: fragment -->
 ```keiro
 mapped structural record ArtifactInfo {
   haskell package=artifact-domain module=Example.Artifact.Domain type=ArtifactInfo
@@ -362,6 +391,7 @@ JSON `null` cannot distinguish the cases.
 
 ### Structural string enums
 
+<!-- keiro-example: fragment -->
 ```keiro
 mapped structural enum ArtifactKind {
   haskell package=artifact-domain module=Example.Artifact.Domain type=ArtifactKind
@@ -380,6 +410,7 @@ Constructor names and JSON string values must each be unique.
 
 ### Structural tagged unions
 
+<!-- keiro-example: fragment -->
 ```keiro
 mapped structural union ArtifactLocation {
   haskell package=artifact-domain module=Example.Artifact.Domain type=ArtifactLocation
@@ -406,6 +437,9 @@ or tagged union:
 
 ```keiro
 language keiro-dsl 6
+context labels
+
+id ItemId prefix=item
 
 mapped structural value MaybeLabel {
   haskell package=labels-domain module=Labels.Domain type=MaybeLabel
@@ -418,12 +452,20 @@ mapped structural value MaybeLabel {
 }
 
 mapped structural value ImportantDays {
-  # binding metadata omitted
+  haskell package=labels-domain module=Labels.Domain type=ImportantDays
+  binding = "Labels.KeiroBindings.importantDaysBinding"
+  binding-version = "1"
+  canonical-type = "labels.ImportantDays.v1"
+  fixtures = "Labels.KeiroBindings.importantDaysFixtures"
   wire List Day
 }
 
 mapped structural value NestedIds {
-  # binding metadata omitted
+  haskell package=labels-domain module=Labels.Domain type=NestedIds
+  binding = "Labels.KeiroBindings.nestedIdsBinding"
+  binding-version = "1"
+  canonical-type = "labels.NestedIds.v1"
+  fixtures = "Labels.KeiroBindings.nestedIdsFixtures"
   wire List (Optional ItemId)
 }
 ```
@@ -460,6 +502,7 @@ one of Keiro's frozen refined policies. The only policy is `base16-bytes`:
 
 ```keiro
 language keiro-dsl 6
+context storage
 
 mapped refined ContentHash {
   haskell package=storage-domain module=Storage.Hash type=ContentHash
@@ -504,6 +547,7 @@ transition or fold semantics.
 
 ### Opaque mappings
 
+<!-- keiro-example: fragment -->
 ```keiro
 mapped opaque VendorGeometry {
   haskell package=vendor-geometry module=Vendor.Geometry type=Geometry
@@ -566,6 +610,7 @@ those values through the checked nominal path.
 
 Replace the opaque twin with the nominal declaration name directly:
 
+<!-- keiro-example: fragment -->
 ```keiro
 id ClaimId prefix=claim using {
   haskell package=claims-domain module=Claims.Id type=ClaimId

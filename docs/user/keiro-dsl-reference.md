@@ -7,7 +7,7 @@ tags: [keiro, dsl, language-6, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5-5
   at: 2026-11-18T18:28:55Z
-timestamp: 2026-12-12T03:10:00Z
+timestamp: 2026-12-12T04:00:00Z
 ---
 
 # Keiro DSL Reference
@@ -22,10 +22,12 @@ the behavior that remains application-owned. The generated application uses
 ordinary Keiro APIs; the DSL is not interpreted in production.
 
 This reference describes **Language 6**, the source contract accepted by
-the current frontend. Start every source or workspace member with this declaration.
+the current frontend. Start every source or workspace member with this declaration,
+followed by its `context`:
 
 ```keiro
 language keiro-dsl 6
+context my-service
 ```
 
 | Language 6 addition | Reference |

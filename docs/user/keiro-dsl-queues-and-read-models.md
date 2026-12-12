@@ -20,6 +20,9 @@ introduces the language, its versions, and source file structure.
 ### Work queues
 
 ```keiro
+language keiro-dsl 6
+context hospital-capacity
+
 workqueue reservation_work {
   queue logical = "hospital_capacity.reservation_work"
   derive physical = "hospital_capacity_reservation_work"
@@ -66,6 +69,7 @@ payload evolution is a persisted wire change and must go through `diff`.
 
 A colon form declares a complete mapped type expression instead:
 
+<!-- keiro-example: clause -->
 ```keiro
 jobData -> "job_data" : List (Optional ArtifactInfo)
 ```
@@ -84,6 +88,7 @@ heads. The two FIFO fill modes, `fifo-throughput` and `fifo-roundrobin`,
 require a runtime batch size of one.
 `via raw` requires a `text` field. An opaque derivation uses:
 
+<!-- keiro-example: clause -->
 ```keiro
 group key from reservationId via reservationGroup
   fixture "rsv_... => group-a"
@@ -93,6 +98,7 @@ The fixture captures the expected hand-owned derivation.
 
 Provisioning is `standard` (the default), `unlogged`, or:
 
+<!-- keiro-example: clause -->
 ```keiro
 provision partitioned(interval="daily", retention="7 days")
 ```
@@ -111,6 +117,7 @@ mistakes become compile errors in hand-owned handlers.
 
 ### Read-model-driven dispatch
 
+<!-- keiro-example: fragment -->
 ```keiro
 dispatch reservation_work_dispatch {
   source readModel = accepted_transfer_needs key = reservationId
@@ -135,18 +142,38 @@ with the declared wire key and read-model check.
 
 ## Read models
 
-A read model is declared in one of two forms. The standalone form below keeps
-its physical coordinates on the read model and is supplied by an
-aggregate-local [projection](keiro-dsl-aggregates.md#aggregate-projections) of
-the same name. The catalog form in
-[Projection catalogs](#projection-catalogs) names its
-targets and rebuild group instead, and is the form to use for a complete
-read-side inventory.
+A read model is a typed query contract in a projection catalog. It names its
+rebuild group and the targets it observes; a `target` holds the physical
+schema and table, and a `projection-owner` supplies those targets. Every read
+model needs `group =`; one without it is rejected with
+`ReadModelGroupRequired`. [Projection catalogs](#projection-catalogs) describes
+each declaration in full.
 
 ```keiro
-readmodel transfer_decisions {
-  table = "transfer_decisions"
+language keiro-dsl 6
+context hospital-capacity
+
+target transfer_decisions_table {
   schema = "hospital_capacity"
+  table = "transfer_decisions"
+  reset = clear
+}
+
+rebuild-group transfer_decisions_group {
+  targets = [ transfer_decisions_table ]
+  order = [ transfer_decisions_table ]
+}
+
+projection-owner transfer_decisions_owner {
+  source = category "transfer_decisions"
+  delivery = inline
+  group = transfer_decisions_group
+  targets = [ transfer_decisions_table ]
+  order = 1
+  replay = explicit
+}
+
+readmodel transfer_decisions {
   columns {
     reservation_id text required
     hospital_id text required
@@ -154,25 +181,27 @@ readmodel transfer_decisions {
     decided_at timestamptz
   }
   version = 1
-  shape = "fnv1a:3717f6d9e3c44bd6"
+  shape = "fnv1a:bbd9418e1212852d"
   freshness = immediate
+  group = transfer_decisions_group
+  targets = [ transfer_decisions_table ]
 }
 ```
 
-`schema`, `table`, and column names must be unquoted PostgreSQL identifiers:
-`[a-z_][a-z0-9_]{0,62}`. Column names are unique. Supported SQL types are
-`text`, `int`, `bigint`, `bool`, `timestamptz`, `jsonb`, and `numeric`.
-`required` means non-null.
+Target `schema` and `table` values and column names must be unquoted PostgreSQL
+identifiers: `[a-z_][a-z0-9_]{0,62}`. Column names are unique. Supported SQL
+types are `text`, `int`, `bigint`, `bool`, `timestamptz`, `jsonb`, and
+`numeric`. `required` means non-null.
 
 `version` starts at 1. `shape` is a captured FNV-1a-64 identity derived from
 the table and ordered column surface. If it drifts, `check` prints the expected
 value. Update the hash and bump `version` when the real table shape changes.
 
-A standalone read model is updated inline with its aggregate projection, so
-`freshness = immediate` is its only reachable freshness; a
-`wait-for-head` request is rejected with
-`CatalogQueryWaitWithoutCompatibleCursor`. The `consistency`, `scope`, `feed`,
-and `subscription` fields are not part of the language and are rejected.
+The owner above uses `delivery = inline`, so `freshness = immediate` is the
+only reachable freshness for this read model; a `wait-for-head` request is
+rejected with `CatalogQueryWaitWithoutCompatibleCursor`. The `schema`, `table`,
+`consistency`, `scope`, `feed`, and `subscription` fields are not part of a
+read model and are rejected.
 
 The SQL table remains application-migration-owned. The scaffold generates
 schema-qualified table facts and create-once apply/query functions. Use the
@@ -182,6 +211,7 @@ generated table constant in SQL rather than depending on PostgreSQL
 A read model may declare the two type parameters of `ReadModel q r` as
 one ordered pair after `columns`:
 
+<!-- keiro-example: clause -->
 ```keiro
 query input = AccountLookup
 query result = Optional AccountSummary
@@ -208,8 +238,7 @@ than guessing that the old API was `()`.
 
 A projection catalog declares the complete read-side inventory of a service:
 targets, rebuild groups, projection owners, and the read models they supply.
-Adopt it when the service is ready to declare that whole inventory; until then,
-standalone read models and aggregate-local projections remain valid.
+Every read model belongs to one.
 
 ```keiro
 language keiro-dsl 6
@@ -267,7 +296,7 @@ projection-owner order_summary_writer {
   replay = explicit
 }
 
-readmodel orderSummary {
+readmodel orderSummaryView {
   columns {
     order_id text required
   }
@@ -277,6 +306,15 @@ readmodel orderSummary {
   group = reporting
   targets = [ order_summary ]
 }
+
+aggregate Orders
+  regs
+  states Open
+
+  command RecordOrder { orderId }
+  event OrderRecorded = fields(RecordOrder)
+
+  Open -- RecordOrder --> emit OrderRecorded ; goto Open
 ```
 
 A `target` is the only physical schema/table authority. `reset = clear`
@@ -323,6 +361,7 @@ complete supplier check.
 
 Projection delivery and query freshness are separate axes:
 
+<!-- keiro-example: clause -->
 ```keiro
 delivery = inline
 delivery = subscription
@@ -360,6 +399,7 @@ bodies. Regeneration never overwrites reviewed hole code.
 
 The language also supports the bounded all-row external-read contract:
 
+<!-- keiro-example: fragment -->
 ```keiro
 external-read order_totals_reader {
   version = 1

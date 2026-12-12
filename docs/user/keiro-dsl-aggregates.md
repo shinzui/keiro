@@ -22,6 +22,9 @@ A generated transition can select its mapped target's declared initial value or
 apply one declaration-owned unary constructor:
 
 ```keiro
+language keiro-dsl 6
+context dormancy
+
 mapped opaque MaybeTime {
   haskell package=example module=Example.Domain type=MaybeTime
   codec = "example.MaybeTime.v1"
@@ -35,12 +38,30 @@ mapped opaque MaybeTime {
   }
 }
 
-# Inside a generated transition:
-write dormantSince := initial
-write dormantSince := mapped(cmd.markedAt)
+aggregate Watch
+  regs
+    dormantSince MaybeTime = initial
+  states Awake Dormant
+
+  command Mark { markedAt:Time }
+  command Awaken { awakenedAt:Time }
+  event Marked = fields(Mark)
+  event Awakened = fields(Awaken)
+
+  Awake -- Mark -->
+    write dormantSince := mapped(cmd.markedAt)
+    emit Marked
+    goto Dormant
+
+  Dormant -- Awaken -->
+    write dormantSince := initial
+    emit Awakened
+    goto Awake
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
 ```
 
-These are complete write right-hand sides. They are unavailable in guards,
+`initial` and `mapped(cmd.markedAt)` are complete write right-hand sides. They are unavailable in guards,
 event fields, outcomes, and nested arithmetic. `initial` requires a mapped
 register with a declared initial symbol; consumer nominal and direct targets
 receive `AggregateExpressionWriteInitialUnsupported`. Structural and refined
@@ -118,6 +139,7 @@ never compare even when their wire prefixes happen to match.
 
 ### Literals
 
+<!-- keiro-example: clause -->
 ```keiro
 "text"
 -100
@@ -161,16 +183,40 @@ written into a `Bool` register as scalar values.
 Example:
 
 ```keiro
-Open -- Adjust -->
-  guard cmd.amount + reg.balance >= -100
-    && reg.reserved + cmd.requested <= reg.capacity
-    && cmd.observedAt >= reg.openedAt
-    && cmd.mode == reg.mode
-  write balance := reg.balance + cmd.amount * 2
-  write reserved := reg.reserved + (cmd.requested - reg.capacity)
-  write mode := AccountMode.Restricted
-  emit Adjusted
-  goto Reviewed
+language keiro-dsl 6
+context accounts
+
+enum AccountMode { Normal=normal Restricted=restricted }
+
+aggregate Account
+  regs
+    balance Integer = 0
+    reserved Natural = 0
+    capacity Natural = 0
+    openedAt Time = "2026-01-01T00:00:00Z"
+    mode AccountMode = Normal
+  states Open Reviewed
+
+  command Adjust {
+    amount:Integer
+    requested:Natural
+    observedAt:Time
+    mode:AccountMode
+  }
+  event Adjusted = fields(Adjust)
+
+  Open -- Adjust -->
+    guard cmd.amount + reg.balance >= -100
+      && reg.reserved + cmd.requested <= reg.capacity
+      && cmd.observedAt >= reg.openedAt
+      && cmd.mode == reg.mode
+    write balance := reg.balance + cmd.amount * 2
+    write reserved := reg.reserved + (cmd.requested - reg.capacity)
+    write mode := AccountMode.Restricted
+    emit Adjusted
+    goto Reviewed
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
 ```
 
 ## Aggregates
@@ -178,6 +224,11 @@ Open -- Adjust -->
 An aggregate is an event-sourced consistency boundary.
 
 ```keiro
+language keiro-dsl 6
+context transfers
+
+id TransferReservationId prefix=rsv
+
 aggregate Reservation
   regs
     reservationId TransferReservationId = placeholder
@@ -219,6 +270,7 @@ single lifecycle authority.
 
 ### Commands and events
 
+<!-- keiro-example: clause -->
 ```keiro
 command Request { reservationId amount:Integer }
 event Requested = fields(Request)
@@ -257,6 +309,7 @@ consumers.
 
 ### Transitions
 
+<!-- keiro-example: clause -->
 ```keiro
 Source -- Command -->
   guard <Boolean expression>
@@ -280,6 +333,7 @@ By default, the toolchain generates transition behavior from its guard, writes,
 emits, and target. Use an explicit hole when the predicate or updates cannot be
 expressed:
 
+<!-- keiro-example: clause -->
 ```keiro
 Reviewed -- Close -->
   implementation hole
@@ -378,6 +432,7 @@ repository's quiet-host benchmark prerequisite is satisfied.
 A replay-only transition participates in hydration but never accepts a new
 command:
 
+<!-- keiro-example: clause -->
 ```keiro
 replay-only Held -- Confirm -->
   emit LegacyConfirmed
@@ -391,18 +446,27 @@ The initial state is not special. A historical first event can retain a
 replay-only sibling beside the current live start rule:
 
 ```keiro
-command Start { legacy:Bool }
-event Started = fields(Start)
+language keiro-dsl 6
+context sessions
 
-Empty -- Start -->
-  guard cmd.legacy == false
-  emit Started
-  goto Active
+aggregate Session
+  regs
+  states Empty Active
 
-replay-only Empty -- Start -->
-  guard cmd.legacy == true
-  emit Started
-  goto Active
+  command Start { legacy:Bool }
+  event Started = fields(Start)
+
+  Empty -- Start -->
+    guard cmd.legacy == false
+    emit Started
+    goto Active
+
+  replay-only Empty -- Start -->
+    guard cmd.legacy == true
+    emit Started
+    goto Active
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
 ```
 
 The generated harness emits one `acceptStart` for the live edge and no live
@@ -425,6 +489,7 @@ live emitter or a deprecated event is still emitted live.
 
 ### Event versions and upcasters
 
+<!-- keiro-example: clause -->
 ```keiro
 event ReservationConfirmed v2 { reservationId note:Text }
   upcast from v1 = HOLE
@@ -444,6 +509,7 @@ non-overwriting old-shape fixtures for version bumps.
 
 The only supported wire policy is:
 
+<!-- keiro-example: clause -->
 ```keiro
 wire kind=ctorName fields=camelCase schemaVersion=1
 ```
@@ -453,6 +519,7 @@ other byte convention.
 
 ### Aggregate projections
 
+<!-- keiro-example: clause -->
 ```keiro
 projection transfer_decisions key=reservationId
   status-map {
@@ -477,6 +544,7 @@ Catalog-managed queries should use a top-level projection owner instead; see
 
 ### Snapshots
 
+<!-- keiro-example: clause -->
 ```keiro
 snapshot every 100
   state-codec version=1 shape-hash="<captured-live-hash>"
@@ -484,6 +552,7 @@ snapshot every 100
 
 or:
 
+<!-- keiro-example: clause -->
 ```keiro
 snapshot on-terminal
   state-codec version=1 shape-hash="<captured-live-hash>"

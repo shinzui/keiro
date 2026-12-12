@@ -110,9 +110,10 @@ cabal run keiro-dsl -- new <kind>                      # print a minimal valid s
 
 `new <kind>` prints a minimal, guaranteed-valid `.keiro` skeleton to stdout for
 any of: `aggregate`, `process`, `router`, `contract`, `intake`, `emit`, `publisher`,
-`workqueue`, `dispatch`, `workflow`, `operation`. The starters declare Language 6.
-`readmodel` is a full top-level notation node but has no standalone starter; `new workqueue`
-includes the coupled readmodel nodes its dispatch example requires.
+`workqueue`, `dispatch`, `workflow`, `operation`, `readmodel`, `target`, `rebuild-group`,
+`projection-owner` and `fragment`. The starters declare Language 6. `readmodel`, `target`,
+`rebuild-group` and `projection-owner` print one coupled starter, because a read model checks
+only with its target, rebuild group and projection owner.
 
 There is a `keiro-dsl/bin/keiro-dsl` wrapper so you can drop the verbose
 `cabal run -v0 keiro-dsl --` prefix: put `keiro-dsl/bin` on your `PATH` and run
