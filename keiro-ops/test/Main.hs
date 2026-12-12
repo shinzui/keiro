@@ -1228,7 +1228,77 @@ spec fixture = do
       cancelled `shouldSatisfy` isSucceeded
       timerStatus store timerId `shouldReturn` Just Timer.Cancelled
 
+  describe "outbox and inbox list paging options" do
+    it "accepts a non-negative --after sequence and an inbox --after key" do
+      let outbox after = parseOps Ops.emptyAppHooks ["outbox", "list", "--source", "s", "--after", after]
+      isParseSuccess (outbox "0") `shouldBe` True
+      isParseSuccess (outbox "41") `shouldBe` True
+      isParseFailure (outbox "-1") `shouldBe` True
+      isParseFailure (outbox "x") `shouldBe` True
+      isParseSuccess (parseOps Ops.emptyAppHooks ["inbox", "list", "--source", "s", "--after", "key-10"]) `shouldBe` True
+
   describe "outbox handlers" $ around (withFreshStore fixture) do
+    it "lists a pending page through the source-order index, not the retained sent rows" $ \store -> do
+      seedSql store $
+        """
+        INSERT INTO keiro.keiro_outbox
+          (outbox_id, message_id, source, destination, event_type, schema_version,
+           content_type, payload_bytes, occurred_at, status, published_at)
+        SELECT gen_random_uuid(), 'bound-' || i, 's', 'sink', 'test', 1,
+               'application/json', '\\x7b7d'::bytea, now(),
+               CASE WHEN i <= 4900 THEN 'sent' ELSE 'pending' END,
+               CASE WHEN i <= 4900 THEN now() END
+        FROM generate_series(1, 5000) AS i
+        ORDER BY i
+        """
+      -- An unanalyzed table makes the plan choice arbitrary.
+      seedSql store "ANALYZE keiro.keiro_outbox"
+      listed <- OpsOutbox.runCommand (opsEnv False store) (OpsOutbox.List (OpsOutbox.ListOptions "s" (Just Outbox.OutboxPending) Nothing 2 Nothing))
+      resultArrayLengthFrom' listed `shouldBe` Just 2
+      -- The statement listOutboxPage sends for this filter, with its parameters
+      -- inlined. With the 4,900 sent rows first in sequence order, only a
+      -- partial index over non-terminal rows can read fewer than 100 rows.
+      plan <-
+        sqlJson
+          store
+          """
+          EXPLAIN (ANALYZE, FORMAT JSON)
+          SELECT * FROM keiro.keiro_outbox
+          WHERE source = 's' AND enqueue_seq > 0 AND status = 'pending'
+            AND (NULL::text IS NULL OR destination = NULL)
+          ORDER BY enqueue_seq LIMIT 2
+          """
+      rowsRead plan `shouldSatisfy` (< 100)
+      -- Either partial index in sequence order meets the bound; on this
+      -- fixture PostgreSQL 18 picks the claim-order index.
+      indexNames plan `shouldSatisfy` any (`elem` ["keiro_outbox_source_order_idx", "keiro_outbox_claim_order_idx"])
+
+    it "walks a source with --after and sees every row once" $ \store -> do
+      seedSql store $
+        """
+        INSERT INTO keiro.keiro_outbox
+          (outbox_id, message_id, source, destination, event_type, schema_version,
+           content_type, payload_bytes, occurred_at, status, published_at)
+        SELECT gen_random_uuid(), 'walk-' || i, CASE WHEN i % 5 = 0 THEN 'other' ELSE 's' END, 'sink', 'test', 1,
+               'application/json', '\\x7b7d'::bytea, now(),
+               CASE WHEN i % 3 = 0 THEN 'sent' ELSE 'pending' END,
+               CASE WHEN i % 3 = 0 THEN now() END
+        FROM generate_series(1, 25) AS i
+        ORDER BY i
+        """
+      let page after = do
+            outcome <- OpsOutbox.runCommand (opsEnv False store) (OpsOutbox.List (OpsOutbox.ListOptions "s" Nothing Nothing 4 after))
+            pure (map (round :: Double -> Int64) (numbersAt "enqueue_seq" outcome))
+          walk after seen = do
+            sequences <- page after
+            case reverse sequences of
+              [] -> pure (reverse seen)
+              lastSeq : _ -> walk (Just (Outbox.EnqueueSeq lastSeq)) (reverse sequences <> seen)
+      walked <- walk Nothing []
+      expected <- sqlNumbers store "SELECT enqueue_seq FROM keiro.keiro_outbox WHERE source = 's' ORDER BY enqueue_seq"
+      walked `shouldBe` expected
+      length walked `shouldBe` 20
+
     it "lists backlog and previews stale recovery without mutation" $ \store -> do
       now <- getCurrentTime
       let outboxId = testOutboxId "018f5f43-8a70-7b9a-9a9b-59d391a76801"
@@ -1272,7 +1342,8 @@ spec fixture = do
                 { source = "ops-source",
                   status = Just Outbox.OutboxRejected,
                   destination = Nothing,
-                  limit = 10
+                  limit = 10,
+                  after = Nothing
                 }
           )
       Just stored <- expectStore store (Outbox.lookupOutbox outboxId)
@@ -1989,6 +2060,53 @@ seedStep store ref stepName payload = do
 
 expectStore :: KirokuStore -> Eff '[Store, Error StoreError, IOE] a -> IO a
 expectStore store action = runStoreIO store action >>= either (fail . show) pure
+
+sqlJson :: KirokuStore -> Text -> IO Aeson.Value
+sqlJson store statement =
+  expectStore store . runTransaction $
+    Tx.statement () (HasqlStatement.unpreparable statement HasqlEncoders.noParams (HasqlDecoders.singleRow (HasqlDecoders.column (HasqlDecoders.nonNullable HasqlDecoders.json))))
+
+sqlNumbers :: KirokuStore -> Text -> IO [Int64]
+sqlNumbers store statement =
+  expectStore store . runTransaction $
+    Tx.statement () (HasqlStatement.unpreparable statement HasqlEncoders.noParams (HasqlDecoders.rowList (HasqlDecoders.column (HasqlDecoders.nonNullable HasqlDecoders.int8))))
+
+-- | Every plan node of an @EXPLAIN (FORMAT JSON)@ document.
+planNodes :: Aeson.Value -> [KeyMap.KeyMap Aeson.Value]
+planNodes = \case
+  Aeson.Array items -> concatMap planNodes (Vector.toList items)
+  Aeson.Object node ->
+    let here = [node | KeyMap.member "Node Type" node]
+        nested = concatMap planNodes [value | (key, value) <- KeyMap.toList node, key `elem` ["Plan", "Plans"]]
+     in here <> nested
+  _ -> []
+
+-- | Table rows read by the plan's scans: returned plus filtered out, per loop.
+rowsRead :: Aeson.Value -> Double
+rowsRead plan =
+  sum
+    [ (number "Actual Rows" node + number "Rows Removed by Filter" node) * max 1 (number "Actual Loops" node)
+    | node <- planNodes plan,
+      KeyMap.member "Relation Name" node
+    ]
+  where
+    number key node = case KeyMap.lookup key node of
+      Just (Aeson.Number value) -> realToFrac value
+      _ -> 0
+
+indexNames :: Aeson.Value -> [Text]
+indexNames plan = [name | node <- planNodes plan, Just (Aeson.String name) <- [KeyMap.lookup "Index Name" node]]
+
+numbersAt :: Key -> OpsOutcome -> [Double]
+numbersAt key = \case
+  Succeeded OpsResult {jsonValue = Aeson.Array values} ->
+    [realToFrac value | Aeson.Object row <- Vector.toList values, Just (Aeson.Number value) <- [KeyMap.lookup key row]]
+  _ -> []
+
+resultArrayLengthFrom' :: OpsOutcome -> Maybe Int
+resultArrayLengthFrom' = \case
+  Succeeded OpsResult {jsonValue = Aeson.Array values} -> Just (Vector.length values)
+  _ -> Nothing
 
 seedSql :: KirokuStore -> ByteString.ByteString -> IO ()
 seedSql store statement = expectStore store (runTransaction (Tx.sql statement))

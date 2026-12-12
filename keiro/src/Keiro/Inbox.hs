@@ -27,6 +27,8 @@ module Keiro.Inbox
     -- * Storage primitives
     lookupInbox,
     listInbox,
+    InboxPage (..),
+    listInboxPage,
     listCompletedInboxGcCandidates,
     garbageCollectCompleted,
     countInboxBacklog,

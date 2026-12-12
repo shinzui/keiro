@@ -200,6 +200,25 @@ tasks that are deliberately off the publish hot path:
 Use `sampleOutboxBacklog metrics` when you only want to record the
 backlog gauge without running the crash-reclaim sweep.
 
+### Listing a source
+
+`keiro-ops outbox list --source SOURCE [--status S] [--destination D] [--limit N]
+[--after SEQ]` sends one bounded query (`listOutboxPage`) and returns at most `N` rows
+(default 100) in `enqueue_seq` order. To read the next page, pass the last row's
+`seq` (JSON `enqueue_seq`) as `--after`; over HTTP the option is `?after=`. How much a
+listing reads depends on the status:
+
+- `pending`, `publishing` or `failed`: a partial index over non-terminal rows is
+  already in sequence order, so the scan stops after `N` matches. A `--destination`
+  filter is applied along that scan, bounded by the non-terminal backlog.
+- `sent`, `dead`, `rejected`, or no status: no index has this order. PostgreSQL reads
+  the source's retained rows and keeps the best `N` in a bounded top-N sort. Memory
+  and returned rows are bounded by `N`; rows examined grow with what the source
+  retains, which `outbox gc-sent` bounds. Over HTTP the statement timeout bounds the
+  rest and surfaces as `500 store_error`.
+
+`listOutbox` loads every row of a source and is for tests and benchmarks.
+
 ## The Kafka conversion
 
 `Keiro.Outbox.Kafka.outboxRowToKafkaRecord` converts an `OutboxRow` to

@@ -90,6 +90,12 @@ broker retention setting covers every source of replay.
 Failed rows are not deleted by `garbageCollectCompleted`; they remain
 in the table for operator inspection until manually resolved.
 
+`keiro-ops inbox list --source SOURCE [--status S] [--limit N] [--after KEY]` sends one
+bounded query (`listInboxPage`) and returns at most `N` rows (default 100) in
+`dedupe_key` order, served by the primary key for every status. To read the next page,
+pass the last row's `dedupe_key` as `--after` (`?after=` over HTTP). `listInbox`
+loads every row of a source and is for tests.
+
 ## Delegated idempotence
 
 `runInboxDelegated`, `runInboxDelegatedWithRetries`, and

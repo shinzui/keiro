@@ -25,7 +25,7 @@ import Effectful.Error.Static (Error)
 import Keiro.DeadLetter
 import Keiro.Integration.Event (IntegrationEvent (..))
 import Keiro.Ops.Env (OpsEnv (..), OutputMode (..))
-import Keiro.Ops.Parse (durationReader, positiveIntReader)
+import Keiro.Ops.Parse (durationReader, nonNegativeReader, positiveIntReader)
 import Keiro.Ops.Render
 import Keiro.Outbox
 import Kiroku.Store.Effect (Store, runStoreIO)
@@ -38,7 +38,9 @@ data ListOptions = ListOptions
   { source :: !Text,
     status :: !(Maybe OutboxStatus),
     destination :: !(Maybe Text),
-    limit :: !Int
+    limit :: !Int,
+    -- | Continue after this enqueue sequence: the previous page's last @seq@.
+    after :: !(Maybe EnqueueSeq)
   }
   deriving stock (Eq, Show)
 
@@ -73,6 +75,7 @@ commandParser =
                 <*> optional (option statusReader (long "status" <> metavar "STATUS" <> help "pending, publishing, sent, rejected, failed, or dead"))
                 <*> optional (textOption "destination" "DESTINATION" "Destination filter")
                 <*> option positiveIntReader (long "limit" <> metavar "N" <> Opt.value 100 <> showDefault <> help "Maximum rows")
+                <*> optional (EnqueueSeq <$> option (nonNegativeReader "expected a non-negative enqueue sequence") (long "after" <> metavar "SEQ" <> help "Continue after this enqueue sequence (the previous page's last seq)"))
             )
     requeueParser =
       RequeueStuck
@@ -115,19 +118,17 @@ isMutation = \case
 runCommand :: OpsEnv -> Command -> IO OpsOutcome
 runCommand env = \case
   Backlog -> runAction env countOutboxBacklog (Succeeded . countResult "outbox_backlog")
-  List options -> runAction env (listOutbox options.source) (Succeeded . outboxListResult . applyListOptions options)
+  List options ->
+    runAction
+      env
+      (listOutboxPage (OutboxPage options.source options.after options.status options.destination options.limit))
+      (Succeeded . outboxListResult)
   Show outboxId -> runAction env (lookupOutbox outboxId) (Succeeded . maybe emptyResult (outboxListResult . pure))
   RequeueStuck olderThan maxAttempts -> runRequeue env olderThan maxAttempts
   GcSent olderThan -> runGc env olderThan
   MaintenancePass -> runMaintenance env
   DispatchDeadLetters dispatcher limit ->
     runAction env (listDispatchDeadLetters dispatcher) (Succeeded . dispatchListResult . take limit)
-
-applyListOptions :: ListOptions -> [OutboxRow] -> [OutboxRow]
-applyListOptions options =
-  take options.limit
-    . filter (maybe (const True) (\expected row -> row.status == expected) options.status)
-    . filter (maybe (const True) (\expected row -> row.event.destination == expected) options.destination)
 
 runRequeue :: OpsEnv -> NominalDiffTime -> Int -> IO OpsOutcome
 runRequeue env olderThan maxAttempts = do

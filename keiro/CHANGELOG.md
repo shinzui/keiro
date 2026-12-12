@@ -55,6 +55,12 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 
 ### New Features
 
+- `Keiro.Outbox.listOutboxPage` over `OutboxPage` and `Keiro.Inbox.listInboxPage`
+  over `InboxPage` read one bounded page in `enqueue_seq` or `dedupe_key` order,
+  continued with `after`. The outbox status filter is a literal in the
+  statement text so a partial index can serve non-terminal statuses.
+  `listOutbox` and `listInbox` remain for tests.
+
 - `Keiro.StoredDataPreflight.runStoredDataPreflight` counts and samples stored
   data 0.28 parks, dead-letters or refuses, using only columns present at
   migration 0033.

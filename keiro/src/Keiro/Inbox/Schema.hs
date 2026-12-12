@@ -14,6 +14,8 @@ module Keiro.Inbox.Schema
     recordFailedAttemptTx,
     lookupInbox,
     listInbox,
+    InboxPage (..),
+    listInboxPage,
     listCompletedInboxGcCandidates,
     garbageCollectCompleted,
     countInboxBacklog,
@@ -148,11 +150,36 @@ lookupInbox src dedupe =
   runTransaction $
     Tx.statement (src, dedupe) selectByKeyStmt
 
--- | List inbox rows for a source, ordered by @received_at@. Test helper.
+-- | List every inbox row of a source, ordered by @received_at@. It loads the
+-- whole source, so it is for tests; operator listings use 'listInboxPage'.
 listInbox :: (Store :> es) => Text -> Eff es [InboxRow]
 listInbox src =
   runTransaction $
     Tx.statement src listBySourceStmt
+
+-- | One page of a source's inbox rows in dedupe-key order.
+--
+-- [@after@] continue after this dedupe key (exclusive); 'Nothing' starts at
+--   the beginning. The next page's @after@ is the last row's @dedupeKey@.
+-- [@status@] optional filter.
+-- [@limit@] the most rows returned; a non-positive limit returns none.
+data InboxPage = InboxPage
+  { source :: !Text,
+    after :: !(Maybe Text),
+    status :: !(Maybe InboxStatus),
+    limit :: !Int
+  }
+  deriving stock (Eq, Show, Generic)
+
+-- | Run one bounded page query. The primary key @(source, dedupe_key)@ serves
+-- every combination in order; for @processing@ and @failed@ the planner may
+-- instead read @keiro_inbox_backlog_idx@ and sort the small backlog.
+listInboxPage :: (Store :> es) => InboxPage -> Eff es [InboxRow]
+listInboxPage InboxPage {source, after, status, limit} =
+  runTransaction $
+    Tx.statement
+      (source, fromMaybe "" after, fromIntegral (max 0 limit))
+      (listInboxPageStmt status)
 
 -- | List completed rows a retention pass would delete, oldest first.
 -- This is a read-only operator preview for 'garbageCollectCompleted'.
@@ -481,6 +508,23 @@ listBySourceStmt =
   preparable
     (selectAllSql <> " WHERE source = $1 ORDER BY received_at, dedupe_key")
     (E.param (E.nonNullable E.text))
+    (D.rowList inboxRowDecoder)
+
+-- | The status is a literal in the statement text, built from the closed
+-- 'InboxStatus' type, so a partial index's predicate can be proven.
+listInboxPageStmt :: Maybe InboxStatus -> Statement (Text, Text, Int64) [InboxRow]
+listInboxPageStmt status =
+  preparable
+    ( selectAllSql
+        <> " WHERE source = $1 AND dedupe_key > $2"
+        <> maybe "" (\expected -> " AND status = '" <> inboxStatusText expected <> "'") status
+        <> " ORDER BY dedupe_key LIMIT $3"
+    )
+    ( contrazip3
+        (E.param (E.nonNullable E.text))
+        (E.param (E.nonNullable E.text))
+        (E.param (E.nonNullable E.int8))
+    )
     (D.rowList inboxRowDecoder)
 
 listCompletedGcCandidatesStmt :: Statement UTCTime [InboxRow]

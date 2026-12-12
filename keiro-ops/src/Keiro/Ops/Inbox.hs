@@ -36,7 +36,9 @@ import Options.Applicative qualified as Opt
 data ListOptions = ListOptions
   { source :: !Text,
     status :: !(Maybe InboxStatus),
-    limit :: !Int
+    limit :: !Int,
+    -- | Continue after this dedupe key: the previous page's last @dedupe_key@.
+    after :: !(Maybe Text)
   }
   deriving stock (Eq, Show)
 
@@ -64,6 +66,7 @@ commandParser =
                 <$> textOption "source" "SOURCE" "Producing bounded-context source"
                 <*> optional (option statusReader (long "status" <> metavar "STATUS" <> help "processing, completed, or failed"))
                 <*> option positiveIntReader (long "limit" <> metavar "N" <> Opt.value 100 <> showDefault <> help "Maximum rows")
+                <*> optional (textOption "after" "KEY" "Continue after this dedupe key (the previous page's last dedupe_key)")
             )
     showParser =
       Show
@@ -96,16 +99,12 @@ runCommand :: OpsEnv -> Command -> IO OpsOutcome
 runCommand env = \case
   Backlog -> runAction env countInboxBacklog (Succeeded . countResult "inbox_backlog")
   List options ->
-    runAction env (listInbox options.source) $ \rows ->
-      Succeeded (inboxListResult (take options.limit (filterByStatus options.status rows)))
+    runAction env (listInboxPage (InboxPage options.source options.after options.status options.limit)) $ \rows ->
+      Succeeded (inboxListResult rows)
   Show source messageId ->
     runAction env (lookupInbox source messageId) (Succeeded . maybe emptyResult (inboxListResult . pure))
   Gc olderThan -> runGc env olderThan
   MarkFailed source messageId reason -> runMarkFailed env source messageId reason
-
-filterByStatus :: Maybe InboxStatus -> [InboxRow] -> [InboxRow]
-filterByStatus Nothing = id
-filterByStatus (Just expected) = filter ((== expected) . (.status))
 
 runGc :: OpsEnv -> NominalDiffTime -> IO OpsOutcome
 runGc env olderThan = do

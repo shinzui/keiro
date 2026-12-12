@@ -79,10 +79,14 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
 - **keiro-ops-http** `/health` is liveness outside admission and no longer
   reports the schema; readiness, with the former body, is `/ready`. Database
   failures answer 500 `store_error` with a fixed message. **keiro-ops**
-  `OpsOutcome` gains `InternalFailure`.
+  `OpsOutcome` gains `InternalFailure`; `outbox list` and `inbox list` page in
+  SQL, their `ListOptions` gain `after`, and `inbox list` orders by
+  `dedupe_key`.
 
 ### New Features
 
+- **keiro** adds `listOutboxPage` and `listInboxPage`; **keiro-ops** adds
+  `outbox list --after SEQ` and `inbox list --after KEY`.
 - **keiro-ops** adds `preflight stored-data`, which counts and samples stored
   data 0.28 parks, dead-letters or refuses, and exits 3 when a blocking category
   matches. Run it before upgrading from 0.27.0.0. **keiro** adds
@@ -102,6 +106,8 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
   longer read inspection data or run a mutation through the same-origin
   fallback (F22). Error bodies no longer carry database error text (F24), and
   liveness and a slow confirmation no longer contend for admission (F25).
+  **keiro-ops** `outbox list` and `inbox list` no longer load every row of a
+  source (F23).
 - **keiro** a stored workflow identity 0.28 refuses no longer stops the resume
   pass, collection, or the signal, child and cancel paths that wake it (F17). A
   throwing timer fire action no longer stops the drain (F18). A sleep timer

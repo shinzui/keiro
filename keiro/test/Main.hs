@@ -24,7 +24,7 @@ import Data.ByteString.Lazy qualified as LazyByteString
 import Data.Char (isDigit)
 import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
 import Data.Int (Int32)
-import Data.List (isInfixOf)
+import Data.List (isInfixOf, sortOn)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes)
@@ -150,7 +150,8 @@ import Keiro.Inbox.Delegated
     delegatedNoOpReceiptKey,
   )
 import Keiro.Inbox.Kafka qualified as InboxKafka
-import Keiro.Inbox.Schema (recordFailedAttemptTx, tryInsertCompletedTx)
+import Keiro.Inbox.Schema (InboxPage (..), listInboxPage, recordFailedAttemptTx, tryInsertCompletedTx)
+import Keiro.Inbox.Types (InboxRow)
 import Keiro.Inspection.Aggregate qualified as Aggregate
 import Keiro.Inspection.Cursor qualified as Cursor
 import Keiro.Integration.Event
@@ -7743,6 +7744,54 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         lookup "keiro.outbox.identity.conflict" (flattenScalarPoints exported) `shouldBe` Just (IntNumber 1)
 
   describe "Keiro.Outbox" $ around (withFreshStore fixture) $ do
+    it "Page: listOutboxPage pages in enqueue order and equals the Haskell filter over listOutbox" $ \storeHandle -> do
+      -- Thirty rows of one source cycle through every status and two
+      -- destinations; a second source must never appear.
+      Right () <-
+        Store.runStoreIO storeHandle . Store.runTransaction . Tx.sql $
+          """
+          INSERT INTO keiro.keiro_outbox
+            (outbox_id, message_id, source, destination, event_type, schema_version,
+             content_type, payload_bytes, occurred_at, status, published_at,
+             rejected_at, rejection_code)
+          SELECT gen_random_uuid(), 'page-' || i, source,
+                 CASE WHEN i % 2 = 0 THEN 'even' ELSE 'odd' END, 'test', 1,
+                 'application/json', '\\x7b7d'::bytea, now(), state,
+                 CASE WHEN state = 'sent' THEN now() END,
+                 CASE WHEN state = 'rejected' THEN now() END,
+                 CASE WHEN state = 'rejected' THEN 'test.rejected' END
+          FROM generate_series(1, 32) AS i,
+               LATERAL (SELECT (ARRAY['pending', 'publishing', 'sent', 'rejected', 'failed', 'dead'])[1 + i % 6] AS state,
+                               CASE WHEN i > 30 THEN 'paging-other' ELSE 'paging' END AS source) AS shape
+          ORDER BY i
+          """
+      Right everything <- Store.runStoreIO storeHandle (ProducerOutbox.listOutbox "paging")
+      length everything `shouldBe` 30
+      let sequences = map (unEnqueueSeq . (^. #enqueueSeq))
+          expected after status destination limit =
+            take limit
+              . filter (\row -> maybe True (\expectedDestination -> row ^. #event . #destination == expectedDestination) destination)
+              . filter (\row -> maybe True (\expectedStatus -> row ^. #status == expectedStatus) status)
+              . filter (\row -> maybe True (\cursor -> row ^. #enqueueSeq > cursor) after)
+              $ everything
+          middle = Just ((everything !! 9) ^. #enqueueSeq)
+      forM_ [Nothing, middle] $ \after ->
+        forM_ (Nothing : map Just [OutboxPending, OutboxPublishing, OutboxSent, OutboxRejected, OutboxFailed, OutboxDead]) $ \status ->
+          forM_ [Nothing, Just "even", Just "odd", Just "absent"] $ \destination ->
+            forM_ [1, 3, 100] $ \limit -> do
+              Right page <- Store.runStoreIO storeHandle (ProducerOutbox.listOutboxPage (ProducerOutbox.OutboxPage "paging" after status destination limit))
+              sequences page `shouldBe` sequences (expected after status destination limit)
+      Right none <- Store.runStoreIO storeHandle (ProducerOutbox.listOutboxPage (ProducerOutbox.OutboxPage "paging" Nothing Nothing Nothing 0))
+      none `shouldBe` []
+      -- Walking with the last row's sequence visits every row exactly once.
+      let walk cursor seen = do
+            Right page <- Store.runStoreIO storeHandle (ProducerOutbox.listOutboxPage (ProducerOutbox.OutboxPage "paging" cursor Nothing Nothing 7))
+            case reverse page of
+              [] -> pure (reverse seen)
+              lastRow : _ -> walk (Just (lastRow ^. #enqueueSeq)) (reverse page <> seen)
+      walked <- walk Nothing []
+      sequences walked `shouldBe` sequences everything
+
     it "validates terminal publication rejection data at its public boundary" $ \_storeHandle -> do
       let validCode64 = "a" <> Text.replicate 63 "z"
           validDetail1024 = Text.replicate 1024 "x"
@@ -9735,6 +9784,40 @@ main = withMigratedSuite $ \fixture -> hspec $ do
             fmap (^. #status) rows `shouldBe` [InboxCompleted]
 
   describe "Keiro.Inbox" $ around (withFreshStore fixture) $ do
+    it "Page: listInboxPage pages in dedupe-key order and equals the Haskell filter over listInbox" $ \storeHandle -> do
+      Right () <-
+        Store.runStoreIO storeHandle . Store.runTransaction . Tx.sql $
+          """
+          INSERT INTO keiro.keiro_inbox (source, dedupe_key, content_type, payload_bytes, status, received_at)
+          SELECT source, 'key-' || lpad(((i * 7) % 31)::text, 2, '0'), 'application/json', '\\x7b7d'::bytea,
+                 (ARRAY['processing', 'completed', 'failed'])[1 + i % 3],
+                 now() - make_interval(secs => i)
+          FROM generate_series(1, 32) AS i,
+               LATERAL (SELECT CASE WHEN i > 30 THEN 'paging-other' ELSE 'paging' END AS source) AS shape
+          """
+      Right received <- Store.runStoreIO storeHandle (listInbox "paging")
+      length received `shouldBe` 30
+      let keys :: [InboxRow] -> [Text]
+          keys = map (^. #dedupeKey)
+          everything = sortOn (^. #dedupeKey) received
+          expected after status limit =
+            take limit
+              . filter (\row -> maybe True (\expectedStatus -> row ^. #status == expectedStatus) status)
+              . filter (\row -> maybe True (\cursor -> row ^. #dedupeKey > cursor) after)
+              $ everything
+      forM_ [Nothing, Just "key-10", Just "key-99"] $ \after ->
+        forM_ [Nothing, Just InboxProcessing, Just InboxCompleted, Just InboxFailed] $ \status ->
+          forM_ [1, 4, 100] $ \limit -> do
+            Right page <- Store.runStoreIO storeHandle (listInboxPage (InboxPage "paging" after status limit))
+            keys page `shouldBe` keys (expected after status limit)
+      let walk cursor seen = do
+            Right page <- Store.runStoreIO storeHandle (listInboxPage (InboxPage "paging" cursor Nothing 4))
+            case reverse page of
+              [] -> pure (reverse seen)
+              lastRow : _ -> walk (Just (lastRow ^. #dedupeKey)) (reverse page <> seen)
+      walked <- walk Nothing []
+      keys walked `shouldBe` keys everything
+
     it "runs the handler once and records the row as completed" $ \storeHandle -> do
       Right () <-
         Store.runStoreIO storeHandle $

@@ -18,6 +18,8 @@ module Keiro.Outbox.Schema
     markOutboxSkippedTx,
     lookupOutbox,
     listOutbox,
+    OutboxPage (..),
+    listOutboxPage,
     listStuckOutbox,
     listSentOutboxGcCandidates,
     countOutboxBacklog,
@@ -97,12 +99,42 @@ lookupOutbox outboxId =
   runTransaction $
     Tx.statement (unOutboxId outboxId) lookupOutboxStmt
 
--- | List outbox rows for a source, ordered by enqueue sequence. Used by tests;
--- not intended for application traffic.
+-- | List every outbox row of a source, ordered by enqueue sequence. It loads
+-- the whole source, so it is for tests and benchmarks; operator listings use
+-- 'listOutboxPage'.
 listOutbox :: (Store :> es) => Text -> Eff es [OutboxRow]
 listOutbox source =
   runTransaction $
     Tx.statement source listOutboxStmt
+
+-- | One page of a source's outbox rows in enqueue order.
+--
+-- [@after@] continue after this sequence (exclusive); 'Nothing' starts at the
+--   beginning, because sequences start at 1. The next page's @after@ is the
+--   last row's 'enqueueSeq'.
+-- [@status@], [@destination@] optional filters.
+-- [@limit@] the most rows returned; a non-positive limit returns none.
+data OutboxPage = OutboxPage
+  { source :: !Text,
+    after :: !(Maybe EnqueueSeq),
+    status :: !(Maybe OutboxStatus),
+    destination :: !(Maybe Text),
+    limit :: !Int
+  }
+  deriving stock (Eq, Show, Generic)
+
+-- | Run one bounded page query. With a status of @pending@, @publishing@ or
+-- @failed@ the partial index @keiro_outbox_source_order_idx@ is already in
+-- @(source, enqueue_seq)@ order, so the scan stops after @limit@ matches.
+-- Otherwise PostgreSQL reads the source's retained rows and keeps the best
+-- @limit@ in a bounded top-N sort: transferred rows and memory are bounded by
+-- the limit; rows examined by what @outbox gc-sent@ retains.
+listOutboxPage :: (Store :> es) => OutboxPage -> Eff es [OutboxRow]
+listOutboxPage OutboxPage {source, after, status, destination, limit} =
+  runTransaction $
+    Tx.statement
+      (source, maybe 0 unEnqueueSeq after, destination, fromIntegral (max 0 limit))
+      (listOutboxPageStmt status)
 
 -- | List rows a stale-publisher recovery pass would consider, oldest first.
 -- This is a read-only operator preview for 'requeueStuckOutbox'.
@@ -766,6 +798,26 @@ listOutboxStmt =
   preparable
     (selectAllSql <> " WHERE source = $1 ORDER BY enqueue_seq")
     (E.param (E.nonNullable E.text))
+    (D.rowList outboxRowDecoder)
+
+-- | The status is a literal in the statement text, built from the closed
+-- 'OutboxStatus' type as 'claimStmt' builds its text from the policy:
+-- PostgreSQL cannot prove that a parameter satisfies a partial index's
+-- predicate, so a parameterized status could never use the source-order index.
+listOutboxPageStmt :: Maybe OutboxStatus -> Statement (Text, Int64, Maybe Text, Int64) [OutboxRow]
+listOutboxPageStmt status =
+  preparable
+    ( selectAllSql
+        <> " WHERE source = $1 AND enqueue_seq > $2"
+        <> maybe "" (\expected -> " AND status = '" <> statusText expected <> "'") status
+        <> " AND ($3::text IS NULL OR destination = $3) ORDER BY enqueue_seq LIMIT $4"
+    )
+    ( contrazip4
+        (E.param (E.nonNullable E.text))
+        (E.param (E.nonNullable E.int8))
+        (E.param (E.nullable E.text))
+        (E.param (E.nonNullable E.int8))
+    )
     (D.rowList outboxRowDecoder)
 
 listStuckOutboxStmt :: Statement UTCTime [OutboxRow]

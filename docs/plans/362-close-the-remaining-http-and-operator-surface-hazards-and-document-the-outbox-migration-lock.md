@@ -81,9 +81,11 @@ when the `enqueue_seq` column has lost its identity sequence.
   F36 check: with `threadDelay 200000` added before the permit decrement (reverted after),
   the old single probe failed 3 of 3 with a 503 and the rewritten test passed 3 of 3. The
   200-run loop, eight copies in parallel, printed `ALL-PASSED`.
-- [ ] Milestone 3 (F23): `outbox list` and `inbox list` run one keyset page in SQL with
+- [x] Milestone 3 (F23): `outbox list` and `inbox list` run one keyset page in SQL with
   `--after`; a test proves that a source with 5,000 rows returns `--limit 2` by fetching
   two rows.
+  Completed 2026-12-12: the keiro `Page` cases pass (2 examples), and keiro-ops passes
+  84 examples (0 failures), including the 5,000-row bound and the `--after` walk.
 - [ ] Milestone 4 (F27, BUG-5): finalization presents the claim's attempt count; the
   stale-publisher schedule leaves the second publisher's row `sent`; the bug report says
   `fixed`.
@@ -100,6 +102,22 @@ when the `enqueue_seq` column has lost its identity sequence.
 
 
 ## Surprises & Discoveries
+
+- M3 (2026-12-12): with 4,900 `sent` rows followed by 100 `pending` and the table
+  analyzed, PostgreSQL 18.6 serves `--status pending --limit 2` from
+  `keiro_outbox_claim_order_idx` (`enqueue_seq WHERE status IN ('pending','failed')`),
+  not from `keiro_outbox_source_order_idx`. Both are in sequence order, and the bound
+  holds either way, so the test accepts either index and asserts fewer than 100 rows
+  read. Plans captured on the scratch database:
+
+  ```text
+  --status pending: Limit (rows=2) -> Index Scan using keiro_outbox_claim_order_idx (rows=2)
+    Index Cond: (enqueue_seq > 0); Filter: source = 's' AND status = 'pending'; Buffers: shared hit=5
+  --status sent:    Limit (rows=2) -> Sort (top-N heapsort, 25kB) -> Seq Scan (rows=4900)
+    Rows Removed by Filter: 100; Buffers: shared hit=107
+  no status:        Limit (rows=2) -> Sort (top-N heapsort, 25kB) -> Seq Scan (rows=5000)
+    Buffers: shared hit=107
+  ```
 
 - M2 (2026-12-12): plain domain errors are not the only failures with database text.
   `CommandError` has three constructors that carry a `StoreError`: `StoreFailed`,

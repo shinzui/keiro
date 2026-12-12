@@ -926,7 +926,9 @@ Use it to construct and serialize events published across bounded contexts.
 
 Transactional outbox. Re-exports `Keiro.Outbox.Types` and `Keiro.Outbox.Identity`, and exports
 `enqueueOutboxTx`, `claimOutboxBatch`, `markOutboxSent`,
-`lookupOutbox`, `listOutbox`, `freshOutboxId`, `enqueueIntegrationEventTx`,
+`lookupOutbox`, `listOutbox` (every row of a source; for tests), `OutboxPage (..)` and
+`listOutboxPage` (one bounded page in `enqueue_seq` order, continued with `after`),
+`freshOutboxId`, `enqueueIntegrationEventTx`,
 `IntegrationProducer (..)`, `IntegrationEventDraft (..)`, `freshIntegrationEvent`,
 `draftToEvent`, `deriveProducerIdentity`, `enqueueProducerEventTx`,
 `recordProducerEnqueueOutcome`, `PublishOutcome (..)`,
@@ -970,7 +972,8 @@ The producer-config adapter `deriveProducerIdentity` lives in `Keiro.Outbox`.
 ## `Keiro.Inbox`
 
 Idempotent inbox. Re-exports `Keiro.Inbox.Types` and exports
-`lookupInbox`, `listInbox`, `listCompletedInboxGcCandidates` (read-only
+`lookupInbox`, `listInbox` (every row of a source; for tests), `InboxPage (..)` and
+`listInboxPage` (one bounded page in `dedupe_key` order), `listCompletedInboxGcCandidates` (read-only
 retention preview), `garbageCollectCompleted`, `countInboxBacklog`,
 `sampleInboxBacklog`, `markFailedTx`, `runInboxTransaction`,
 `runInboxTransactionWithKey`, `runInboxTransactionWith`,

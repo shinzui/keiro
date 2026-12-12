@@ -34,6 +34,12 @@ All notable changes to `keiro-ops` are recorded here. The format follows
   such failures with it instead of `Failed`; code matching `OpsOutcome`
   exhaustively must handle it. The CLI prints it exactly as it prints `Failed`.
   `Keiro.Ops.Render` exports `commandErrorCarriesStoreDetail`.
+- **Breaking.** `outbox list` and `inbox list` send one bounded page query
+  instead of loading every row of the source and filtering in memory (F23).
+  `Outbox.ListOptions` and `Inbox.ListOptions` gain `after`, and `inbox list`
+  now orders by `dedupe_key` instead of `received_at`.
+- `outbox list --after SEQ` and `inbox list --after KEY` continue a listing from
+  the previous page's last `seq` or `dedupe_key` (`?after=` over HTTP).
 
 ## 0.27.0.0 — 2026-12-05
 
