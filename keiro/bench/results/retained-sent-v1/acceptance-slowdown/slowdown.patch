@@ -1,0 +1,8 @@
+--- a/keiro/src/Keiro/Outbox/Schema.hs
++++ b/keiro/src/Keiro/Outbox/Schema.hs
+@@ claimOutboxBatch
+ claimOutboxBatch policy limit now =
+-  runTransaction $
++  runTransaction $ do
++    Tx.sql "SELECT pg_sleep(0.002)"
+     Tx.statement (fromIntegral limit, now) (claimStmt policy)

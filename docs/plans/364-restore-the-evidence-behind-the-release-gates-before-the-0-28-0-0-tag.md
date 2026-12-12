@@ -88,8 +88,11 @@ nothing.
 - [x] M6. The rerun and commit-binding policy is enforced by `scripts/release_workflow.py`
   and written into the release skill, `REGRESSION.md`, the evidence README and ADR-58. Completed
   2026-12-11: 10 new release-workflow cases; the 28 existing ones pass unchanged.
-- [ ] M7. The `retained-sent` guard exists, its baseline is recorded from five samples, and
-  it is the eighth guard of the release gate.
+- [x] M7. The `retained-sent` guard exists, its baseline is recorded from five samples, and
+  it is the eighth guard of the release gate. Completed 2026-12-12: workload `5b17e7b8`,
+  registration `1e7fcfba`. The guard prints 0 at the recording revision and 1 with the
+  `pg_sleep(0.002)` slowdown. Against `keiro-0.27.0.0`, 0.28 runs at 0.779 (hot-key) and
+  0.992 (multi-key). Each invocation runs VACUUM (Decision Log).
 - [ ] M8. After plans 357, 358, 361, 362 and 363 are Complete: `changelog-exports` is wired
   into `release-static`, and one `just verify` and one `just release-gate` pass at the
   commit to be tagged with the manifest committed.
@@ -98,6 +101,18 @@ nothing.
 
 
 ## Surprises & Discoveries
+
+- M7 (2026-12-12): a workload that never deletes drifts, and tasty-bench's spread
+  estimate cannot tell drift from noise. It derives the spread from successive doubled
+  batches, so a per-invocation cost that rises with dead index entries looked like a
+  two-standard-deviation spread of 25-40%. A process's mean also depended on how many
+  doublings it reached: 57 ms at 34 invocations, 75 ms at 130. The quiet-machine invocation
+  count (130) was also double the count under load (66), which a sizing probe taken under
+  load would have missed.
+- M7 (2026-12-11): the full `just verify` ran the thirteen remaining falsification proofs
+  in 1,022 s, against 698 s for the same scripts measured earlier. Other sessions held the
+  machine's one-minute load average at 9-16 during that run; the timings in Outcomes are
+  the quieter ones.
 
 - M4 (2026-12-11): committing a generated comparison module needs a corpus-manifest row. The
   regen check refuses any file under a `Generated` tree that no scaffold history records,
@@ -276,6 +291,19 @@ Found in the second review round on 2026-12-09, by reading the tree at `7d410f36
 
 ## Decision Log
 
+- Decision (M7, 2026-12-12, owner): each `retained-sent` invocation ends with
+  `VACUUM keiro.keiro_outbox`, and the setup runs `VACUUM (ANALYZE)`. As specified, with no
+  vacuum and nothing deleted, every claim also walked the dead index entries of all earlier
+  invocations. tasty-bench read the resulting drift as a spread of 25-40% of the mean, and
+  the deliberate slowdown compared as inconclusive in every pair, so M7's acceptance could
+  not be met. Three alternatives were measured and failed: autovacuum off, 2,000 events
+  per invocation, and deleting each invocation's rows. Asked how to proceed, the owner chose
+  "Add per-invocation VACUUM" over keeping the design and accepting exit 2, dropping the
+  guard, or pausing M7. The timed cost therefore includes one visibility-map-guided vacuum.
+  The growth bound is 300 invocations, not 200, because a quiet process made 130. The
+  evidence is in `keiro/bench/results/retained-sent-v1/README.md`.
+  Date: 2026-12-12
+
 - Decision (M3, 2026-12-11, owner): `mapped-surface-mutation-test.sh` (708 s) and
   `behavior-complete-mutation-test.sh` (270 s) move out of `verify` into
   `release-falsification-proofs`. The gate's correctness stage now runs `_release-verify`,
@@ -451,6 +479,14 @@ reruns after the repairs in Surprises; the other thirteen passed on the first ru
 corpus check (`scripts/check-corpus-document.py`) reads files only and takes 0.022 s; its
 seven unit cases take 0.054 s. `mutation-test.sh` and `mapped-surface-locality-test.sh` are
 deleted.
+
+M7 (2026-12-12). `retained-sent` is the eighth guard: nine gate stages. The workload is in
+`5b17e7b8` and the registration and baseline in `1e7fcfba`. The baseline is 63.7 ± 5.6 ms
+(hot-key) and 60.2 ± 4.0 ms (multi-key), taken from five runs at load 2.3-3.5. Setup takes
+2.4-3.4 s; at most 130 invocations were observed, and the bound is 300. Both acceptance runs
+behaved as required, `GUARD(retained-sent)=0` at the recording revision and `=1` with the
+slowdown, and the 0.27 comparison shows no slowdown. Evidence and figures are in
+`keiro/bench/results/retained-sent-v1/README.md`.
 
 M4 (2026-12-11). The comparison module for `ArtifactInfo` is committed, regenerated with its
 corpus through an `extra-args` row in `keiro-dsl/test/conformance-corpus-manifest.txt`, and

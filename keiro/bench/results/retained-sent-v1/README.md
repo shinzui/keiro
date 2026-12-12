@@ -68,3 +68,42 @@ ratio 1.31–1.47. Disabling autovacuum on the fixture table, 2,000 events per i
 and deleting each invocation's published rows each left spreads of 11–47%. The owner
 chose a VACUUM inside each timed invocation. The measured cost now includes one
 visibility-map-guided vacuum and the index cleanup of the outbox's indexes.
+
+## Acceptance
+
+Both runs used `nix develop -c just bench-regression retained-sent` at registration
+commit `1e7fcfba`, on 2026-12-12 with load average 1.7–2.2. Each built the pinned
+reference and measured it in the same environment. The only uncommitted change was a plan
+document, so the result reports `candidate_clean: false`.
+
+| Run | Evidence | hot-key ratio | multi-key ratio | Result |
+| --- | --- | ---: | ---: | --- |
+| Recording revision | `acceptance-recording-revision/` | 1.019 | 0.978 | `GUARD(retained-sent)=0` |
+| `pg_sleep(0.002)` per claimed batch | `acceptance-slowdown/` | 1.787 (confirmations 1.558 inconclusive, 1.658 regression) | 1.696 (confirmations 1.694, 1.724, both regression) | `GUARD(retained-sent)=1` |
+
+At the recording revision the candidate's ratios to this baseline were 1.006 and 0.976.
+The slowdown (`acceptance-slowdown/slowdown.patch`) was applied to
+`keiro/src/Keiro/Outbox/Schema.hs` only for that run and reverted afterwards.
+
+## Comparison with keiro-0.27.0.0
+
+The pinned reference cannot show how 0.28's outbox (claim order by `enqueue_seq`) compares
+with 0.27 against retained rows, so one attributed comparison was run as evidence, not as
+a gate. `comparison-keiro-0.27.0.0/workload.patch`, the workload diff of `5b17e7b8`
+including the `hasql-pool` bench dependency, applies cleanly to tag `keiro-0.27.0.0`. It
+was committed on a detached scratch worktree as `da7a1e0304e53f9358f7c8aa1725fa835aa4f110`;
+that commit exists only in the recording clone's object store. Command:
+
+```bash
+KEIRO_BENCH_OUTPUT_DIRECTORY=$PWD/keiro/bench/results/retained-sent-v1/comparison-keiro-0.27.0.0 \
+  nix develop -c python3 scripts/bench_guard.py retained-sent \
+  --reference-source da7a1e0304e53f9358f7c8aa1725fa835aa4f110
+```
+
+| Case | 0.28 candidate / 0.27 | Interval (lower, upper) |
+| --- | ---: | --- |
+| hot-key | 0.779 | 0.615, 0.965 |
+| multi-key | 0.992 | 0.891, 1.105 |
+
+Against 200,000 retained rows, 0.28 claims a single hot key about 22% faster than 0.27, and
+is unchanged across 200 keys.
