@@ -2,6 +2,7 @@
 
 ## 2026-12-13
 
+* **Update**: [ADR-72](0072-the-keiro-dsl-library-is-a-named-module-list-and-scaffold-ledgers-are-a-frozen-row-contract.md) records that the owner accepted the single-library boundary fallback (plan 360).
 * **Update**: [ADR-15](0015-workspace-scaffold-history-is-workspace-keyed-with-attributable-adoption.md) notes that its name- and edition-migration flags were removed after 0.28.0.0, per ADR-72 (plan 360).
 * **Update**: [ADR-22](0022-generated-sidecars-use-role-bearing-names-and-forward-compatible-ledgers.md) notes, per ADR-72, that retired sidecar names are refused rather than renamed and that the `semantic-impact` row is required (plan 360).
 * **Update**: [ADR-19](0019-generated-haskell-has-an-explicit-edition-and-local-extension-contract.md) notes, per ADR-72, that only `idiomatic-v2` is read and that a predecessor edition is refused with a pointer to 0.27.0.0; both apply flags are removed (plan 360).

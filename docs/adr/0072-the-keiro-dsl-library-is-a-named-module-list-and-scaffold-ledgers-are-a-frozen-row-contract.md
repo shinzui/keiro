@@ -72,8 +72,7 @@ that re-exported the twenty. It was rejected because of what
 private library: all 80 modules, under a `keiro-dsl-internal/` subdirectory, and no
 page for the public library. Hackage would have shown no `keiro-dsl` documentation
 while publishing every internal page. With one library, the archive keeps the
-0.27.0.0 layout. The owner's acceptance of this choice is pending and is tracked in
-the originating plan.
+0.27.0.0 layout. The owner accepted this choice on 2026-12-13.
 
 **Changing the list.** Adding a module is a minor version, and removing one, or
 removing or changing an export of one, is a major version. A change edits

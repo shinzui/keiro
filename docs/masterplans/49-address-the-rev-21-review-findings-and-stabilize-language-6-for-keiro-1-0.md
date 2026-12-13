@@ -52,6 +52,11 @@ provenance:
       at: 2026-12-13T01:23:25Z
       mode: "implement"
       note: "EP-3 marked Complete with ADR-71 and paired timing evidence"
+    - model: "claude-opus-5-5"
+      harness: "claude-code"
+      at: 2026-12-13T06:45:48Z
+      mode: "implement"
+      note: "EP-4 Complete; Phase 2 gate closed; Outcomes written"
 ---
 
 # Address the REV-21 review findings and stabilize Language 6 for Keiro 1.0
@@ -203,7 +208,7 @@ report; never retry for ever and never drop).
 | 1 | Validate every reference and safety rule in reaction processes | docs/plans/357-validate-every-reference-and-safety-rule-in-reaction-processes.md | None | EP-2 M0 | Complete |
 | 2 | Make the Language 6 parser order-independent and its pretty-printer and diagnostics exact | docs/plans/358-make-the-language-6-parser-order-independent-and-its-pretty-printer-and-diagnostics-exact.md | None | None | Complete |
 | 3 | Remove unreachable predecessor-language machinery from the keiro-dsl front end | docs/plans/359-remove-unreachable-predecessor-language-machinery-from-the-keiro-dsl-front-end.md | EP-1, EP-2 | None | Complete |
-| 4 | Retire predecessor ledger and edition migration paths and set the keiro-dsl 1.0 library boundary | docs/plans/360-retire-predecessor-ledger-and-edition-migration-paths-and-set-the-keiro-dsl-1-0-library-boundary.md | None | EP-3 | Not Started |
+| 4 | Retire predecessor ledger and edition migration paths and set the keiro-dsl 1.0 library boundary | docs/plans/360-retire-predecessor-ledger-and-edition-migration-paths-and-set-the-keiro-dsl-1-0-library-boundary.md | None | EP-3 | Complete |
 | 5 | Make retired workflow identities and data formats visible and recoverable across the 0.28 upgrade | docs/plans/361-make-retired-workflow-identities-and-data-formats-visible-and-recoverable-across-the-0-28-upgrade.md | None | None | Complete |
 | 6 | Close the remaining HTTP and operator-surface hazards and document the outbox migration lock | docs/plans/362-close-the-remaining-http-and-operator-surface-hazards-and-document-the-outbox-migration-lock.md | None | None | Complete |
 | 7 | Reconcile the documentation, changelogs and upgrade edge with Language 6 as the only language | docs/plans/363-reconcile-the-documentation-changelogs-and-upgrade-edge-with-language-6-as-the-only-language.md | Final milestone: EP-1, EP-2, EP-5, EP-6, EP-9 Complete | EP-3, EP-4, EP-8 | Complete |
@@ -496,8 +501,14 @@ its cross-plan results are below. Cross-plan gates not represented by a single c
   The capture is byte-identical apart from the two reworded refusals, and ADR-71 is
   accepted. The paired capture timing median is 1.016 and the parser-bench row median is
   0.999 (ceiling 1.10). EP-4 (plan 360) is next.
-- [ ] Phase 2 gate: after EP-3 and EP-4, the Language 6 corpus scaffolds to byte-identical
-  output and ledgers, and the frozen-surface ADRs are accepted.
+- [x] EP-4 complete (2026-12-13), in four commits, `0489f221` to `25ccc411`. The owner
+  accepted the single-library fallback for the boundary. Paired corpus-check ratios are
+  0.958 after M2 and 1.004 after M3 (ceiling 1.10).
+- [x] Phase 2 gate: after EP-3 and EP-4, the Language 6 corpus scaffolds to byte-identical
+  output and ledgers, and the frozen-surface ADRs are accepted. Done 2026-12-13:
+  - After every EP-3 and EP-4 milestone, corpus regeneration left no diff and the corpus
+    and static gates passed.
+  - ADR-71 and ADR-72 are accepted, and `just verify` passes.
 
 
 ## Surprises & Discoveries
@@ -788,4 +799,55 @@ Compare the result against the original vision. Before marking the MasterPlan co
 distill durable project context from this MasterPlan and its child ExecPlans into
 docs/adr/. Keep task-local execution and coordination details here.
 
-(To be filled during and after implementation.)
+Completed 2026-12-13. All nine child plans are complete, and both gates are closed.
+
+**Phase 1** fixed what REV-21 found wrong in behaviour:
+- process validation (EP-1);
+- the parser, pretty-printer and diagnostics (EP-2);
+- retired stored data, which is counted, parked and reported (EP-5);
+- the outbox and HTTP findings (EP-6);
+- the documentation (EP-7);
+- the release gate (EP-8);
+- retained-sent collection (EP-9).
+
+This shipped as Keiro 0.28.0.0 on 2026-12-12. The release gate manifest was accepted,
+the paired comparison against the previous release had 105 cases and 0 regressions,
+and the GitHub release and 16 Hackage uploads were published.
+
+**Phase 2** stabilised Language 6 for 1.0, in commits after the tag that ship in
+0.29.0.0:
+- EP-3 deleted the front end's predecessor machinery and made the Language 6
+  capabilities a registration floor (ADR-71).
+- EP-4 retired in-place ledger and edition migration and set the 20-module library
+  boundary as a checked contract (ADR-72).
+
+**Guarantees.** Every child plan stated its per-guarantee evidence: generated and ledger
+bytes, fold and wire identity, refusal before write, gating, and paired performance
+under the owner's ceilings. No ceiling was raised, and no baseline was re-recorded to
+pass. The owner's decisions are in the Decision Logs:
+- the EP-1 to EP-9 review defaults;
+- one inconclusive comparison case accepted as noise;
+- the EP-4 fallback.
+
+**ADRs produced:**
+- ADR-69: order-independent Language 6 meaning;
+- ADR-70: retired stored data;
+- ADR-71: frozen surface and capability floor;
+- ADR-72: library boundary and frozen ledger contract.
+
+The distillation pass found no further project-level decision outside these and the
+amendments already made to ADR-15, ADR-16, ADR-18, ADR-19 and ADR-22.
+
+**Follow-ups for the owner:**
+- A Language 6 `guard false` is reported as unknown coverage, not provably partial
+  (plan 359, Surprises).
+- Six types used in supported signatures are exported only by internal modules (plan 360).
+  A 1.0 boundary should re-export them or narrow those signatures.
+- The release after 0.29.0.0 must turn the `--deny` retired-code notice into the
+  unknown-code error.
+
+**Lessons:**
+- Paired measurement against a built baseline, rather than a recorded number, separated
+  drift from regression more than once (EP-5, EP-8, EP-4).
+- A saved baseline binary with a full capture made every deletion in Phase 2 cheap to
+  prove byte for byte.

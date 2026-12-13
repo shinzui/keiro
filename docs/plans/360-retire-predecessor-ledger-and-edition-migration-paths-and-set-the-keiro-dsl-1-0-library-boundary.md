@@ -296,6 +296,14 @@ tree at `7d410f36`.
 
 ## Decision Log
 
+- Decision: the owner accepts the Milestone 3 fallback. keiro-dsl stays one library,
+  and its 20 supported modules are a documented contract that
+  `check-keiro-dsl-api-boundaries.py` and `keiro-dsl-public-api-test` enforce.
+  Rationale: the two-library prototype would have published no usable Hackage
+  documentation (Surprises). The plan named this fallback and required the owner's
+  acceptance of it.
+  Date: 2026-12-13
+
 - Decision: delete the edition, source-move and sidecar-rename machinery and both flags, and
   refuse on sight. Recommended default; the owner may instead keep it for one more release.
   Rationale: it is reachable only from a hand-edited ledger or a tree no release since 0.14
@@ -386,8 +394,7 @@ Compare the result against the original purpose. Before marking the plan complet
 distill durable project context from the Decision Log, Surprises & Discoveries, and
 this section into docs/adr/. Keep task-local execution details here.
 
-Implementation finished 2026-12-13. The plan is not complete until the owner accepts the
-Milestone 3 fallback.
+Completed 2026-12-13. The owner accepted the Milestone 3 fallback the same day.
 
 Commits:
 - `0489f221` (M1): retired editions and sidecar names are refused.
