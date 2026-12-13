@@ -229,6 +229,7 @@ test-suite keiro-dsl-test
     Keiro.Dsl.ConformanceBaseline
     Keiro.Dsl.ConsumerEnumLiterals
     Keiro.Dsl.DeclarationOrderSpec
+    Keiro.Dsl.DiagnosticCodeEmitters
     Keiro.Dsl.FrontendProfiles
     Keiro.Dsl.FrontendPublicApiProbe
     Keiro.Dsl.FrontendSurface

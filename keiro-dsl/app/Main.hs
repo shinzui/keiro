@@ -3,7 +3,7 @@
 module Main (main) where
 
 import Control.Exception (IOException, onException, try)
-import Control.Monad (unless, when)
+import Control.Monad (forM_, unless, when)
 import Data.Aeson ((.:), (.=))
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Text qualified as AesonText
@@ -11,8 +11,9 @@ import Data.Aeson.Types qualified as AesonTypes
 import Data.Bifunctor (bimap)
 import Data.ByteString qualified as BS
 import Data.Char (isDigit)
+import Data.Either (partitionEithers)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
-import Data.List (isPrefixOf)
+import Data.List (isPrefixOf, nub)
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust)
@@ -44,7 +45,7 @@ import Keiro.Dsl.SemanticContract (CheckedService, checkedLanguageContract, chec
 import Keiro.Dsl.Skeleton (skeletonFor)
 import Keiro.Dsl.SourceIndex (ParsedSourceDocument (..), SemanticSourceIndex)
 import Keiro.Dsl.Topology (TopologySourceKind (..), buildServiceTopology, encodeServiceTopology, memberDigest, renderTopologyError)
-import Keiro.Dsl.Validate (Diagnostic (..), DiagnosticCode (..), DiagnosticOrigin (..), Severity (..), diagnosticCodeText, diagnosticOrigin, minimumLanguageDiagnostics, parseDiagnosticCode, renderDiagnostic, validateService)
+import Keiro.Dsl.Validate (Diagnostic (..), DiagnosticCode (..), DiagnosticOrigin (..), Severity (..), diagnosticCodeText, diagnosticOrigin, minimumLanguageDiagnostics, parseDiagnosticCode, renderDiagnostic, retiredDiagnosticCodes, validateService)
 import Keiro.Dsl.Workspace (ContentSource (..), LineMap (..), OwnershipIndex (..), WorkspaceDiagnostic (..), WorkspaceFailure (..), WorkspaceFile (..), WorkspaceLocation (..), WorkspaceManifest (..), WorkspaceMember (..), WorkspaceMemberRef (..), WorkspaceSpec (..), checkWorkspace, checkWorkspaceForService, checkedWorkspace, emptyWorkspaceBaseline, fileContentSource, isWorkspacePath, loadWorkspace, nodeOwner, oneMemberParsedDocumentWorkspace, parseWorkspaceManifest, renderWorkspaceDiagnostic, renderWorkspaceFailure, renderWorkspaceManifest, workspaceDisplayPath)
 import Keiro.Dsl.WorkspaceDiff (WorkspaceChange (..), WorkspaceMeta (..), diffWorkspaces, renderWorkspaceFinding, workspaceDiffReportWithImpacts)
 import Keiro.Dsl.WorkspaceScaffold (WorkspacePlan (..), executeWorkspaceScaffoldWithMigrations, planWorkspaceScaffoldWithRuntimePackageAndGoldens, renderWorkspaceScaffoldReport)
@@ -66,7 +67,7 @@ data Command
   | Topology FilePath TopologyFormat (Maybe FilePath)
   | BehaviorObligations FilePath BehaviorFormat
   | Scaffold FilePath FilePath (Maybe String) (Maybe RuntimePackageName) Bool Bool Bool Bool (Maybe FilePath) (Maybe (String, FilePath)) (Maybe FilePath)
-  | Diff FilePath String (Maybe FilePath) (Maybe FilePath) [CompatibilitySurface] Bool (Maybe FilePath) (Maybe DiffCoverageOptions) [DiagnosticCode]
+  | Diff FilePath String (Maybe FilePath) (Maybe FilePath) [CompatibilitySurface] Bool (Maybe FilePath) (Maybe DiffCoverageOptions) [DiagnosticCode] [RetiredDenyCode]
   | New String
 
 data InspectionFormat = InspectionJson
@@ -87,8 +88,18 @@ data CheckOptions = CheckOptions
     checkMinLanguage :: !(Maybe LanguageVersion),
     checkDenyWarnings :: !Bool,
     checkDenyCodes :: ![DiagnosticCode],
-    checkReportOut :: !(Maybe FilePath)
+    checkReportOut :: !(Maybe FilePath),
+    -- | Retired diagnostic code names given to @--deny@; reported once by
+    -- 'run' and otherwise ignored.
+    checkRetiredDenyCodes :: ![RetiredDenyCode]
   }
+
+-- | A @--deny@ token naming a retired diagnostic code, with the release that
+-- retired it (from 'retiredDiagnosticCodes').
+type RetiredDenyCode = (T.Text, T.Text)
+
+-- | The @--deny@ selection: retired names beside the codes actually selected.
+type DenySelection = ([RetiredDenyCode], [DiagnosticCode])
 
 data DiffCoverageOptions = DiffCoverageOptions
   { diffCoveragePath :: !FilePath,
@@ -135,7 +146,7 @@ commands =
           (info (Scaffold <$> fileArg <*> outOpt <*> optional moduleRootOpt <*> optional runtimePackageOpt <*> collocateSwitch <*> forceGeneratedOverwriteSwitch <*> applyNameMigrationsSwitch <*> applyGeneratedHaskellEditionSwitch <*> optional goldensOpt <*> codecComparisonOpts <*> optional topologyOutOpt <**> helper) (progDesc "Emit the generated layer + typed holes from a .keiro file"))
         <> command
           "diff"
-          (info (Diff <$> fileArg <*> sinceOpt <*> optional emitGoldensOpt <*> optional replayImpactOutOpt <*> many gateOpt <*> explainSwitch <*> optional reportOutOpt <*> diffCoverageOptions <*> diffDenyCodesOptions <**> helper) (progDesc "Classify spec changes since a git ref as per-surface compatibility vectors; exit non-zero on any gated BREAKING surface"))
+          (info (withDenySelection <$> (Diff <$> fileArg <*> sinceOpt <*> optional emitGoldensOpt <*> optional replayImpactOutOpt <*> many gateOpt <*> explainSwitch <*> optional reportOutOpt <*> diffCoverageOptions) <*> diffDenyCodesOptions <**> helper) (progDesc "Classify spec changes since a git ref as per-surface compatibility vectors; exit non-zero on any gated BREAKING surface"))
         <> command
           "new"
           (info (New <$> kindArg <**> helper) (progDesc "Print a minimal valid .keiro skeleton for a node kind (aggregate, process, router, contract, intake, emit, publisher, workqueue, dispatch, workflow, operation)"))
@@ -207,7 +218,7 @@ checkCoverageOptions =
 
 checkOptions :: Parser CheckOptions
 checkOptions =
-  CheckOptions
+  build
     <$> emitSwitch
     <*> explainBindingsSwitch
     <*> checkCoverageOptions
@@ -215,6 +226,38 @@ checkOptions =
     <*> switch (long "deny-warnings" <> help "Exit non-zero when any warning-severity diagnostic fires")
     <*> denyCodesOptions
     <*> optional checkReportOutOpt
+  where
+    build emit explainBindings coverage minLanguage denyWarnings (retired, denyCodes) reportOut =
+      CheckOptions emit explainBindings coverage minLanguage denyWarnings denyCodes reportOut retired
+
+-- | Apply a constructor expecting the selected codes, then the retired names.
+withDenySelection :: ([DiagnosticCode] -> [RetiredDenyCode] -> a) -> DenySelection -> a
+withDenySelection k (retired, denyCodes) = k denyCodes retired
+
+-- | Merge the selections of repeated @--deny@ options, naming each retired code once.
+concatDenySelections :: [DenySelection] -> DenySelection
+concatDenySelections selections = (nub (concatMap fst selections), concatMap snd selections)
+
+-- | Classify one @--deny@ token that 'parseDiagnosticCode' refused: a retired
+-- name is kept for the notice, anything else is an unknown code.
+retiredOrUnknown :: String -> T.Text -> Either String (Either RetiredDenyCode DiagnosticCode)
+retiredOrUnknown unknownMessage token = case lookup token retiredDiagnosticCodes of
+  Just release -> Right (Left (token, release))
+  Nothing -> Left unknownMessage
+
+-- | The notice 'run' prints for each retired code named by @--deny@.
+reportRetiredDenyCodes :: T.Text -> [RetiredDenyCode] -> IO ()
+reportRetiredDenyCodes commandName retired =
+  forM_ retired $ \(code, release) ->
+    TIO.hPutStrLn
+      stderr
+      ( commandName
+          <> ": --deny "
+          <> code
+          <> " names a diagnostic code retired in "
+          <> release
+          <> "; it can never match and is ignored. Remove it; the next release rejects it."
+      )
 
 minLanguageOpt :: Parser LanguageVersion
 minLanguageOpt =
@@ -240,33 +283,33 @@ leadingZero :: String -> Bool
 leadingZero ('0' : _ : _) = True
 leadingZero _ = False
 
-denyCodesOptions :: Parser [DiagnosticCode]
+denyCodesOptions :: Parser DenySelection
 denyCodesOptions =
-  concat
+  concatDenySelections
     <$> many
       ( option
           (eitherReader parseDenyCodes)
           (long "deny" <> metavar "CODE[,CODE...]" <> help "Exit non-zero for warning diagnostics with these stable codes (repeatable)")
       )
 
-diffDenyCodesOptions :: Parser [DiagnosticCode]
+diffDenyCodesOptions :: Parser DenySelection
 diffDenyCodesOptions =
-  concat
+  concatDenySelections
     <$> many
       ( option
           (eitherReader parseDiffDenyCodes)
           (long "deny" <> metavar "CODE[,CODE...]" <> help "Exit non-zero for advisory diff findings with these stable codes (repeatable)")
       )
 
-parseDiffDenyCodes :: String -> Either String [DiagnosticCode]
-parseDiffDenyCodes raw = traverse parseOne (T.splitOn "," (T.pack raw))
+parseDiffDenyCodes :: String -> Either String DenySelection
+parseDiffDenyCodes raw = partitionEithers <$> traverse parseOne (T.splitOn "," (T.pack raw))
   where
     parseOne token
       | T.null token = Left "--deny requires one or more comma-separated diagnostic codes"
       | otherwise = case parseDiagnosticCode token of
-          Nothing -> Left ("unknown diagnostic code `" <> T.unpack token <> "`; copy the spelling exactly from WARNING output")
+          Nothing -> retiredOrUnknown ("unknown diagnostic code `" <> T.unpack token <> "`; copy the spelling exactly from WARNING output") token
           Just diagnosticCode -> case diagnosticOrigin diagnosticCode of
-            DiffDiagnostic -> Right diagnosticCode
+            DiffDiagnostic -> Right (Right diagnosticCode)
             _ ->
               Left
                 ( "diagnostic code `"
@@ -280,20 +323,22 @@ parseDiffDenyCodes raw = traverse parseOne (T.splitOn "," (T.pack raw))
 -- a CI file and silently is not one. Diff-side and codec-comparison codes are
 -- therefore rejected outright here. Coverage codes are accepted at this stage
 -- and validated against @--coverage-report@ once the whole invocation is known,
--- because an option reader cannot see its sibling options.
-parseDenyCodes :: String -> Either String [DiagnosticCode]
-parseDenyCodes raw = traverse parseOne (T.splitOn "," (T.pack raw))
+-- because an option reader cannot see its sibling options. A retired code
+-- name ('retiredDiagnosticCodes') is set aside for 'run' to report and ignore.
+parseDenyCodes :: String -> Either String DenySelection
+parseDenyCodes raw = partitionEithers <$> traverse parseOne (T.splitOn "," (T.pack raw))
   where
     parseOne token
       | T.null token = Left "--deny requires one or more comma-separated diagnostic codes"
       | otherwise = case parseDiagnosticCode token of
-          Just diagnosticCode -> classify token diagnosticCode
+          Just diagnosticCode -> Right <$> classify token diagnosticCode
           Nothing ->
-            Left
+            retiredOrUnknown
               ( "unknown diagnostic code `"
                   <> T.unpack token
                   <> "`; copy the spelling exactly from warning[Code] output"
               )
+              token
     classify token diagnosticCode = case diagnosticOrigin diagnosticCode of
       CheckDiagnostic -> Right diagnosticCode
       CoverageDiagnostic -> Right diagnosticCode
@@ -557,8 +602,17 @@ writeWorkspaceRefusalReport subject options failure = case failure of
     enforcement = checkReportEnforcement options
 
 run :: Command -> IO ()
+-- A retired code named by @--deny@ is reported once and then dropped, so the
+-- run is exactly that of the same command without it.
+run (Check fp options)
+  | retired@(_ : _) <- (.checkRetiredDenyCodes) options = do
+      reportRetiredDenyCodes "check" retired
+      run (Check fp options {checkRetiredDenyCodes = []})
+run (Diff fp ref goldens replayImpact gate explain report coverage denyCodes retired@(_ : _)) = do
+  reportRetiredDenyCodes "diff" retired
+  run (Diff fp ref goldens replayImpact gate explain report coverage denyCodes [])
 run (Check fp options) | Composition.isCompositionPath fp = runCompositionCheck fp options
-run (Diff fp ref goldens replayImpact gate explain report coverage denyCodes)
+run (Diff fp ref goldens replayImpact gate explain report coverage denyCodes _)
   | Composition.isCompositionPath fp = do
       when
         (any isJust [() <$ goldens, () <$ replayImpact, () <$ report, () <$ coverage])
@@ -580,7 +634,7 @@ run (BehaviorObligations fp format)
   | isWorkspacePath fp = runWorkspaceBehaviorObligations fp format
 run (Scaffold fp out cliRoot cliRuntimePackage cliCollocate forceGeneratedOverwrite applyNameMigrations applyGeneratedHaskellEdition cliGoldens comparisonRequest topologyOut)
   | isWorkspacePath fp = runWorkspaceScaffold fp out cliRoot cliRuntimePackage cliCollocate forceGeneratedOverwrite applyNameMigrations applyGeneratedHaskellEdition cliGoldens comparisonRequest topologyOut
-run (Diff fp ref emitGoldensRoot replayImpactOut gatedSurfaces explain reportOut coverageOptions denyCodes)
+run (Diff fp ref emitGoldensRoot replayImpactOut gatedSurfaces explain reportOut coverageOptions denyCodes _)
   | isWorkspacePath fp = runWorkspaceDiff fp ref emitGoldensRoot replayImpactOut gatedSurfaces explain reportOut coverageOptions denyCodes
 run (Parse fp) = do
   input <- TIO.readFile fp
@@ -701,7 +755,7 @@ run (BehaviorObligations fp format) = do
         else case sourceAwareBehaviorReport fp Nothing sourceIndex spec of
           Left failure -> renderBehaviorReportFailure failure
           Right report -> writeBehaviorReport format report
-run (Diff fp ref emitGoldensRoot replayImpactOut gatedSurfaces explain reportOut coverageOptions denyCodes) = do
+run (Diff fp ref emitGoldensRoot replayImpactOut gatedSurfaces explain reportOut coverageOptions denyCodes _) = do
   -- Resolve the spec to a repo-relative path so `git show <ref>:<relpath>` works.
   let dir = takeDirectory fp
   rootRes <- git dir ["rev-parse", "--show-toplevel"]

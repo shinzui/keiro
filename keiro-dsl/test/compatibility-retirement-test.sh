@@ -117,6 +117,18 @@ test ! -e "$scratch/refused"
 printf 'context old-language\n' > "$scratch/old.keiro"
 refuse MissingLanguageDeclaration check "$scratch/old.keiro"
 
+# A retired diagnostic code named by --deny is reported and ignored; the run is
+# that of the same command without it. An unknown code is still refused.
+"$cli" check "$scratch/aggregate.keiro" --min-language 6 > "$scratch/plain-stdout"
+"$cli" check "$scratch/aggregate.keiro" --min-language 6 --deny DeprecatedLanguageVersion > "$scratch/stdout" 2> "$scratch/stderr"
+rg -q -F 'check: --deny DeprecatedLanguageVersion names a diagnostic code retired in ' "$scratch/stderr"
+cmp "$scratch/plain-stdout" "$scratch/stdout"
+status=0
+"$cli" check "$scratch/aggregate.keiro" --min-language 6 --deny NoSuchCode > "$scratch/stdout" 2> "$scratch/stderr" || status=$?
+[[ "$status" -eq 1 ]]
+rg -q -F 'unknown diagnostic code' "$scratch/stderr"
+printf 'ok: --deny of a retired diagnostic code is a notice; an unknown code is refused\n'
+
 mkdir "$scratch/diff"
 git -C "$scratch/diff" init -q
 sed '1s/ 6$/ 5/' "$scratch/aggregate.keiro" > "$scratch/diff/service.keiro"

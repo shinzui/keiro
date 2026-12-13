@@ -65,6 +65,7 @@ import Keiro.Dsl.ConsumerTypePlan
 import Keiro.Dsl.CoordinationImpact
 import Keiro.Dsl.Coverage qualified as Coverage
 import Keiro.Dsl.DeclarationOrderSpec (declarationOrderSpec)
+import Keiro.Dsl.DiagnosticCodeEmitters (diagnosticCodeEmittersSpec)
 import Keiro.Dsl.Diff (Change (..), ChangeKind (..), CompatibilitySurface (..), CompatibilityVector (..), FamilyDiff (..), Label (..), MappedPersistedImpact (..), MappedPersistedSurface (..), NodeFamily, RolloutConstraint (..), SurfaceVerdict (..), defaultGate, deriveLabel, familyRegistry, gateWith, gatedBreaking, isAdvisory, isBreaking, verdictFor)
 import Keiro.Dsl.Diff qualified as CheckedDiff
 import Keiro.Dsl.DiffReport (Remedy (..), diffReport, diffReportWithImpacts, diffReportWithSemanticImpact, parseSurfaceName, remediationFor, renderExplainBlock, renderFinding, renderSemanticImpact)
@@ -244,6 +245,7 @@ main = hspec $ do
   inputSourceSpec
   workflowFragmentSpec
   declarationOrderSpec
+  diagnosticCodeEmittersSpec
 
   describe "calendar-day codec policy v1" $ do
     it "pins the stable identity and Aeson-compatible full-carrier writer" $ do
@@ -594,9 +596,6 @@ main = hspec $ do
       parsed <- case parseSource "<mapped-consumer-pending>" source of
         Left failure -> expectationFailure (show failure) >> fail "unreachable"
         Right value -> pure value
-      let codes = map (.code) (validateService (checkedSource parsed))
-      codes `shouldNotContain` [MappedReadModelLoweringPending]
-      codes `shouldNotContain` [MappedQueueLoweringPending]
       case [workqueue | NWorkqueue workqueue <- (.nodes) ((.spec) parsed)] of
         [workqueue] -> do
           let modules = scaffoldWorkqueueForService (defaultContext (parsed.spec.context)) (checkedSource parsed) workqueue
@@ -6682,9 +6681,7 @@ main = hspec $ do
     it "keeps unrelated aggregate-only specs free of inert-surface warnings" $ do
       codes <- diagnosticCodesOf "test/fixtures/reservation.keiro"
       codes
-        `shouldNotContain` [ IntakeBindFlagUnenforced,
-                             RmInlineSubscriptionIgnored
-                           ]
+        `shouldNotContain` [IntakeBindFlagUnenforced]
     it "reports empty aggregates at their declaration under legacy and stable contracts" $ do
       spec <- specOf "test/fixtures/reservation.keiro"
       case [aggregate | NAggregate aggregate <- (.nodes) spec] of

@@ -15,6 +15,7 @@ module Keiro.Dsl.Validate
     diagnosticCodeText,
     diagnosticOrigin,
     parseDiagnosticCode,
+    retiredDiagnosticCodes,
     renderDiagnostic,
     minimumLanguageDiagnostics,
     runtimeTimerStatuses,
@@ -75,6 +76,29 @@ parseDiagnosticCode raw =
   case [diagnosticCode | diagnosticCode <- [minBound .. maxBound], diagnosticCodeText diagnosticCode == raw] of
     diagnosticCode : _ -> Just diagnosticCode
     [] -> Nothing
+
+-- | Diagnostic code names that no longer exist, each paired with the release
+-- that removed it. None of these had an emitter when it was removed, so a
+-- @--deny@ naming one could never match. The command line accepts them with a
+-- notice instead of rejecting them, so that a CI invocation written against an
+-- earlier release keeps working for one release. No name here parses with
+-- 'parseDiagnosticCode'.
+retiredDiagnosticCodes :: [(Text, Text)]
+retiredDiagnosticCodes =
+  [ (code, "0.29.0.0")
+  | code <-
+      [ "DeprecatedLanguageVersion",
+        "MappedNominalLeafRequiresLanguage",
+        "MappedQueueLoweringPending",
+        "MappedReadModelLoweringPending",
+        "RmConsistencyConflict",
+        "RmInlineFeedUnreferenced",
+        "RmInlineSubscriptionIgnored",
+        "RmScopeWithoutStrong",
+        "RmStrongInlineOnly",
+        "RouterSelectionCapabilityUnavailable"
+      ]
+  ]
 
 -- | A machine-checkable code per rule, so tests match on the code, not prose.
 data DiagnosticCode
@@ -225,11 +249,7 @@ data DiagnosticCode
   | GeneratedOccurrenceCollision
   | -- EP-107 (first-class read models).
     RmShapeHashDrift
-  | RmStrongInlineOnly
-  | RmScopeWithoutStrong
   | RmUnknownColumnType
-  | RmInlineFeedUnreferenced
-  | RmConsistencyConflict
   | RmProjectionWithoutNode
   | QueryUnresolvedReadModel
   | QueryConsistencyInvalid
@@ -365,7 +385,6 @@ data DiagnosticCode
   | WorkflowEvolutionGuardAdded
   | -- MasterPlan 25 / EP-149 (consumer-owned mapped types).
     MappedUnresolvedName
-  | MappedNominalLeafRequiresLanguage
   | MappedNominalLeafUnsupported
   | MappedAmbiguousName
   | MappedDuplicateFieldName
@@ -537,7 +556,6 @@ data DiagnosticCode
     EvtFieldWireKeyChanged
   | -- ExecPlan 193: a CI-required released language floor was not met.
     LanguageVersionBelowMinimum
-  | DeprecatedLanguageVersion
   | -- ExecPlan 194: scaffold's empty-node refusals are reported by check at
     -- the owning declaration before planning begins.
     AggregateEmpty
@@ -555,7 +573,6 @@ data DiagnosticCode
   | -- ExecPlan 197: accepted but currently inert spec surfaces are reported
     -- through the ordinary warning pipeline.
     IntakeBindFlagUnenforced
-  | RmInlineSubscriptionIgnored
   | -- ExecPlan 197: process and router references close under language 4.
     ProcessKeyFieldUnknown
   | ProcessDispatchKeyUnresolved
@@ -579,12 +596,8 @@ data DiagnosticCode
     TimerDecodeStatusUnknown
   | TimerDeadLetterTextInvalid
   | PgmqFanoutFunctionInvalid
-  | -- MasterPlan 35 / EP-1: candidate typed surfaces remain fail-closed until
-    -- their complete lowering plans land.
-    MappedQueueLoweringPending
-  | MappedReadModelLoweringPending
-  | RouterSelectionNotDeclarative
-  | RouterSelectionCapabilityUnavailable
+  | -- MasterPlan 35 / EP-1: declarative router selection.
+    RouterSelectionNotDeclarative
   | RouterSelectionIdentityEmpty
   | RouterSelectionVersionInvalid
   | RouterSelectionQueryUnknown

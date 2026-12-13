@@ -65,6 +65,27 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
   - the `QueuePayloadType` constructor `LegacyQueueScalar` is renamed
     `ScalarQueuePayload`. The scalar payload spelling
     (`field -> "wire" text required`) is current Language 6 syntax.
+- `DiagnosticCode` (`Keiro.Dsl.Validate`) loses ten constructors that no
+  pipeline emits: `DeprecatedLanguageVersion`,
+  `MappedNominalLeafRequiresLanguage`, `MappedQueueLoweringPending`,
+  `MappedReadModelLoweringPending`, `RmConsistencyConflict`,
+  `RmInlineFeedUnreferenced`, `RmInlineSubscriptionIgnored`,
+  `RmScopeWithoutStrong`, `RmStrongInlineOnly` and
+  `RouterSelectionCapabilityUnavailable`. No source could produce them, so
+  only code that names a constructor is affected; `parseDiagnosticCode` no
+  longer accepts the names.
+
+### New Features
+
+- `retiredDiagnosticCodes :: [(Text, Text)]` (`Keiro.Dsl.Validate`) lists each
+  removed diagnostic code name with the release that removed it, `0.29.0.0`.
+- `keiro-dsl check --deny` and `keiro-dsl diff --deny` accept a retired
+  diagnostic code name with a notice on stderr instead of refusing it, for
+  example `check: --deny DeprecatedLanguageVersion names a diagnostic code
+  retired in 0.29.0.0; it can never match and is ignored. Remove it; the next
+  release rejects it.` The exit status and the report are those of the same
+  command without that name, so a CI command written for 0.28.0.0 keeps
+  working. An unknown name is still refused with "unknown diagnostic code".
 
 ## 0.28.0.0 — 2026-12-12
 

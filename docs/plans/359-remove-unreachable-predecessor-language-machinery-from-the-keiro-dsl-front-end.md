@@ -99,8 +99,17 @@ keeps exiting 0 and prints one notice saying the code is retired.
     new fixtures show only the reworded sentences against the baseline binary.
   - `keiro-dsl-test` passes 1,013 examples. The corpus, topology and API-boundary
     gates pass.
-- [ ] M4. Every `DiagnosticCode` constructor has an emitter, a test keeps it so, and
+- [x] M4. Every `DiagnosticCode` constructor has an emitter, a test keeps it so, and
   `--deny` of a retired code is accepted with a notice.
+  Done 2026-12-12:
+  - Ten constructors are deleted. The derivation now prints nothing, and 496 remain.
+  - `DiagnosticCodeEmitters` fails when a constructor has no emitter; a probe
+    constructor failed it, and the probe was removed.
+  - `--deny DeprecatedLanguageVersion` exits 0 and prints the retired-in-0.29.0.0
+    notice; `--deny NoSuchCode` exits 1.
+  - `keiro-dsl-test` passes 1,015 examples. The capture differs from the baseline only in
+    M3's two reworded sentences, on the two fixtures M3 added. Those were added to the
+    baseline capture with the baseline binary.
 - [ ] M5. The frozen-surface ADR is accepted, changelogs and user pages are updated,
   `nix develop -c just verify` passes, and the paired timing of the baseline and final
   binaries (Validation and Acceptance, Performance) is recorded in Outcomes.
@@ -206,6 +215,12 @@ hold (498 constructors, 21 without an emitter, the 32/5/5/4/2/2 selector call si
 
 
 ## Decision Log
+
+- Decision: `retiredDiagnosticCodes` names release 0.29.0.0.
+  Rationale: the plan says to use the release that ships it. Keiro 0.28.0.0 was tagged
+  and published before M4, and this plan's removals are breaking, so the next release is
+  the 0.29.0.0 major.
+  Date: 2026-12-12
 
 - Decision: Keep the registry, `LanguageFeature`, `RuntimeCapability`, both profile types
   and `capabilityFoldSegment`. Make the fifteen Language 6 runtime capabilities a floor

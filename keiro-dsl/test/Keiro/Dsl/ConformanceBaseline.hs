@@ -1,4 +1,4 @@
-module Keiro.Dsl.ConformanceBaseline (conformanceBaselineSpec, readRepoText) where
+module Keiro.Dsl.ConformanceBaseline (conformanceBaselineSpec, readRepoText, resolveRepoDirectory) where
 
 import Control.Monad (filterM, forM, forM_, unless)
 import Data.Aeson (FromJSON (..), withObject, (.!=), (.:), (.:?))
