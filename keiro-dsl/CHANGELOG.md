@@ -74,6 +74,64 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
   `RouterSelectionCapabilityUnavailable`. No source could produce them, so
   only code that names a constructor is affected; `parseDiagnosticCode` no
   longer accepts the names.
+- `keiro-dsl scaffold` no longer migrates output trees written by releases
+  before 0.15.0.0. The flags `--apply-name-migrations` and
+  `--apply-generated-haskell-edition` are removed; passing either is an option
+  parser error ("Invalid option") with exit status 1. Use `keiro-dsl`
+  0.27.0.0 to migrate such a tree, commit, then upgrade. Two refusals replace
+  the migration, each before anything is written:
+  - a ledger whose `naming-edition` row is not `idiomatic-v2` (for example
+    `legacy-v1` or `idiomatic-v1`) is refused as unusable;
+  - an output tree holding a sidecar under a name retired in 0.11.0.0
+    (`keiro-dsl-scaffold-record.<context>.txt`,
+    `keiro-dsl-manifest.<context>.txt`, their `workspace.<service>` forms, or
+    a `keiro-dsl-conformance-record.txt` up to three directories below the
+    output root) is refused with the new `Refusal` constructor
+    `RetiredSidecarPresent`, which names each file and its current name. This
+    holds even when the current file also exists. Files under
+    `.keiro-dsl-name-migrations/`, where earlier releases kept backups, are
+    never read and never cause a refusal.
+- The edition, source-move and sidecar-rename machinery is removed with no
+  replacement other than `keiro-dsl` 0.27.0.0:
+  - the modules `Keiro.Dsl.HaskellSourceMove` and `Keiro.Dsl.SidecarMigration`.
+    `SidecarScope` moves to the new module `Keiro.Dsl.RetiredSidecars`, and
+    its `WorkspaceSidecars` constructor also takes the context name;
+  - from `Keiro.Dsl.HaskellName`: `GeneratedHaskellNamingEdition` with its
+    constructors `LegacyNamingV1`, `IdiomaticNamingV1` and `IdiomaticNamingV2`,
+    `currentGeneratedHaskellNamingEdition`,
+    `renderGeneratedHaskellNamingEdition` and
+    `parseGeneratedHaskellNamingEdition`. The constant
+    `generatedHaskellNamingEdition` holds the literal `idiomatic-v2`;
+  - from `Keiro.Dsl.ScaffoldRecord`: the `GeneratedHaskellNamingEdition`
+    re-export and the `ScaffoldRecord` field `namingEdition`. From
+    `Keiro.Dsl.WorkspaceRecord`: the `WorkspaceRecord` field `namingEdition`.
+    The writers still emit `naming-edition idiomatic-v2` at the same position,
+    so ledger bytes are unchanged;
+  - from `Keiro.Dsl.SidecarNames`: `legacyContextRecordFileName`,
+    `legacyWorkspaceRecordFileName`, `legacyConformanceRecordFileName`,
+    `legacyContextManifestFileName` and `legacyWorkspaceManifestFileName`;
+  - from `Keiro.Dsl.ScaffoldRun`: `GeneratedHaskellEditionImpact`,
+    `GeneratedHaskellEditionUse`, `HoleUseForm`,
+    `PreparedGeneratedHaskellEditionMigration`,
+    `preparedGeneratedHaskellEditionImpact`,
+    `preflightGeneratedHaskellEditionMigration`,
+    `applyPreparedGeneratedHaskellEditionMigration`,
+    `withGeneratedHaskellEditionSourceMoves`,
+    `generatedHaskellEditionBackupRoot`, `PreparedSourceMove`,
+    `preparedSourceMove`, `preflightSourceMoves`, `applyPreparedSourceMoves`
+    and `withSidecarMovesApplied`;
+  - `executeServiceScaffoldWithRuntimePackageAndNameMigrations` and
+    `executeServiceScaffoldWithRuntimePackageAndMigrations`. Use
+    `executeServiceScaffoldWithRuntimePackage`;
+  - from `Keiro.Dsl.WorkspaceScaffold`:
+    `executeWorkspaceScaffoldWithNameMigrations` and
+    `executeWorkspaceScaffoldWithMigrations`. Use `executeWorkspaceScaffold`;
+  - the `Refusal` constructors `NameMigrationRequired`,
+    `NameMigrationRefusal`, `SidecarMigrationRequired`,
+    `SidecarMigrationRefusal`, `GeneratedHaskellEditionRequired`,
+    `GeneratedHaskellEditionRefusal` and `SidecarMovesAlreadyApplied`;
+  - the fields `nameMoves` and `sidecarMoves` of `ScaffoldReport` and of
+    `WorkspaceScaffoldReport`, and the report sections they printed.
 
 ### New Features
 

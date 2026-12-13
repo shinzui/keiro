@@ -6,11 +6,6 @@ module Keiro.Dsl.ScaffoldRun
     WriteDisposition (..),
     GeneratedArtifactCategory (..),
     GeneratedArtifactImpact (..),
-    GeneratedHaskellEditionImpact (..),
-    GeneratedHaskellEditionUse (..),
-    HoleUseForm (..),
-    PreparedGeneratedHaskellEditionMigration,
-    preparedGeneratedHaskellEditionImpact,
     StaleGeneratedEvidence (..),
     StaleModule (..),
     MappingDrift (..),
@@ -25,8 +20,6 @@ module Keiro.Dsl.ScaffoldRun
     planIndexedServiceScaffoldWithRuntimePackageAndGoldens,
     executeServiceScaffold,
     executeServiceScaffoldWithRuntimePackage,
-    executeServiceScaffoldWithRuntimePackageAndNameMigrations,
-    executeServiceScaffoldWithRuntimePackageAndMigrations,
     renderRefusals,
     renderScaffoldReport,
     checkedSemanticImpactSnapshot,
@@ -45,21 +38,12 @@ module Keiro.Dsl.ScaffoldRun
     checkIndexedServiceDiagnostics,
     inertNodesOf,
     renderInertNodeSection,
-    withSidecarMovesApplied,
     originLine,
     pureRefusalsForService,
     auditGeneratedHaskell,
     generatedImportResolutionViolations,
     missingGeneratedBanners,
     staleAgainst,
-    PreparedSourceMove,
-    preparedSourceMove,
-    preflightSourceMoves,
-    applyPreparedSourceMoves,
-    preflightGeneratedHaskellEditionMigration,
-    applyPreparedGeneratedHaskellEditionMigration,
-    withGeneratedHaskellEditionSourceMoves,
-    generatedHaskellEditionBackupRoot,
     readRecord,
     ledgerToMaybe,
     constraintPlanForService,
@@ -72,8 +56,7 @@ module Keiro.Dsl.ScaffoldRun
   )
 where
 
-import Data.ByteString qualified as BS
-import Data.List (sort, sortOn)
+import Data.List (sortOn)
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
@@ -86,6 +69,7 @@ import Keiro.Dsl.BehaviorSourceMap (BehaviorSourceFailure)
 import Keiro.Dsl.BehaviorSourceMap qualified as BehaviorSource
 import Keiro.Dsl.ConformancePackage
   ( ConformancePackageFailure,
+    ConformancePackagePlan (..),
     ConformancePackageReport,
     ConformanceServiceKey (StandaloneConformanceService),
     executePreparedConformancePackage,
@@ -97,13 +81,10 @@ import Keiro.Dsl.ConformancePackage
 import Keiro.Dsl.CoordinationImpact (ProcessReactionDrift, ProcessReactionSnapshot (..), RouterSelectionDrift, processReactionDrift, processReactionSnapshots, renderProcessReactionDrift, renderRouterSelectionDrift, routerSelectionDrift, routerSelectionSnapshots)
 import Keiro.Dsl.ExplainBindings (BindingHole (..), BindingObligationKind (..), bindingHolesForService, structuralEnumEqualityIdentitiesForService)
 import Keiro.Dsl.FoldFingerprint (FoldSurfaceError, aggregateFoldSurfaceForService, renderFoldSurfaceError)
-import Keiro.Dsl.GeneratedHaskellLanguage (idiomaticV2LabelMigrations)
 import Keiro.Dsl.Goldens (GoldenPayload)
 import Keiro.Dsl.Grammar (EmitNode (..), Loc (..), Node (..), OperationNode (..), PgmqDispatchNode (..), Spec (..), noLoc)
 import Keiro.Dsl.Harness (harnessForServiceWithGoldens, harnessFragment, harnessProcessForService, harnessReadModelForService, harnessRouterForService, harnessWorkflow)
-import Keiro.Dsl.HaskellName (currentGeneratedHaskellNamingEdition)
 import Keiro.Dsl.HaskellName qualified as HaskellName
-import Keiro.Dsl.HaskellSourceMove
 import Keiro.Dsl.IdDomain (idDomainIdentitiesForService)
 import Keiro.Dsl.LanguageVersion (SourceLanguage (..), declaredSourceForm, effectiveLanguageVersion, languageVersionText)
 import Keiro.Dsl.Manifest (moduleNameOf, renderManifestForServiceWithFacade)
@@ -111,6 +92,7 @@ import Keiro.Dsl.MappedConsumer (ConsumerPlan (..), MappingIdentity (..), consum
 import Keiro.Dsl.NominalType (nominalEqualityIdentitiesForService)
 import Keiro.Dsl.ProjectionMappedImpact (ProjectionMappedImpact, projectionMappedImpactForService, renderProjectionMappedImpact)
 import Keiro.Dsl.ReadModelQueryContract
+import Keiro.Dsl.RetiredSidecars (RetiredSidecar (..), SidecarScope (..), findRetiredSidecars)
 import Keiro.Dsl.RuntimePackage (RuntimePackageName)
 import Keiro.Dsl.Scaffold
 import Keiro.Dsl.ScaffoldRecord (ProcessReactionRecordRow (..), ScaffoldModuleRoleRow (..), ScaffoldRecord (..), parseRecord, processReactionRowsForService, projectionCatalogFactsForService, recordFileName, renderRecord)
@@ -129,14 +111,13 @@ import Keiro.Dsl.SemanticImpact
     semanticImpactSnapshot,
   )
 import Keiro.Dsl.ServiceHarness (DuplicateServiceFactKey (..), serviceConformanceModuleName, serviceHarnessModule)
-import Keiro.Dsl.SidecarMigration
-import Keiro.Dsl.SidecarNames (contextCabalFragmentFileName, legacyContextRecordFileName)
+import Keiro.Dsl.SidecarNames (contextCabalFragmentFileName)
 import Keiro.Dsl.Source (SourcePoint (..), SourceSpan (..))
 import Keiro.Dsl.SourceIndex (SemanticSourceIndex)
 import Keiro.Dsl.StructuralConformance (structuralConformanceModule)
 import Keiro.Dsl.TypeGraph (MappedKey (..), RootRef (..), TypeGraph (..), UseSite (..))
 import Keiro.Dsl.Validate (Diagnostic (..), DiagnosticCode (..), Severity (..), validateService)
-import System.Directory (copyFile, createDirectoryIfMissing, doesFileExist, removeFile, renameFile)
+import System.Directory (createDirectoryIfMissing, doesFileExist)
 import System.FilePath (takeDirectory, (</>))
 import Text.Read (readMaybe)
 
@@ -169,19 +150,10 @@ data Refusal
   | ConformancePackageRefusal !ConformancePackageFailure
   | GeneratedNameInvariantViolation ![Text]
   | ProcessReactionRefusal ![Text]
-  | NameMigrationRequired ![SourceMove]
-  | NameMigrationRefusal ![Text]
-  | SidecarMigrationRequired ![SidecarMove]
-  | SidecarMigrationRefusal ![Text]
-  | GeneratedHaskellEditionRequired !GeneratedHaskellEditionImpact
-  | GeneratedHaskellEditionRefusal ![Text]
+  | -- | The output tree holds a sidecar under a name retired in 0.11.0.0.
+    --       Checked before any ledger is read or any directory is created.
+    RetiredSidecarPresent ![RetiredSidecar]
   | LedgerUnreadable !FilePath
-  | -- | Not a refusal on its own: an accompanying note that the run had already
-    --       applied its sidecar renames before a later gate refused. Every other
-    --       refusal says "nothing was written", which without this note is false.
-    --       The renames are idempotent and forward-consistent, so re-running after
-    --       fixing the refusal is correct and needs no undo.
-    SidecarMovesAlreadyApplied ![SidecarMove]
   deriving stock (Eq, Show)
 
 data LedgerRead a
@@ -189,43 +161,6 @@ data LedgerRead a
   | LedgerParsed !a
   | LedgerReadUnreadable !FilePath
   deriving stock (Eq, Show)
-
-data GeneratedHaskellEditionUse = GeneratedHaskellEditionUse
-  { path :: !FilePath,
-    line :: !Int,
-    current :: !Text,
-    replacement :: !Text,
-    form :: !HoleUseForm
-  }
-  deriving stock (Eq, Ord, Show)
-
-data HoleUseForm
-  = PrefixApplication
-  | QualifiedApplication
-  | RecordDotRenamed
-  | RecordFieldBinding
-  | OperatorOperand
-  deriving stock (Eq, Ord, Show)
-
-data GeneratedHaskellEditionImpact = GeneratedHaskellEditionImpact
-  { fromEdition :: !HaskellName.GeneratedHaskellNamingEdition,
-    generatedPaths :: ![FilePath],
-    sidecarPaths :: ![FilePath],
-    handOwnedUses :: ![GeneratedHaskellEditionUse]
-  }
-  deriving stock (Eq, Show)
-
-data PreparedGeneratedHaskellEditionMigration = PreparedGeneratedHaskellEditionMigration
-  { impact :: !GeneratedHaskellEditionImpact,
-    backups :: ![(FilePath, FilePath)],
-    reportPath :: !FilePath,
-    reportText :: !Text,
-    sourceMoves :: ![SourceMove]
-  }
-  deriving stock (Eq, Show)
-
-preparedGeneratedHaskellEditionImpact :: PreparedGeneratedHaskellEditionMigration -> GeneratedHaskellEditionImpact
-preparedGeneratedHaskellEditionImpact = (.impact)
 
 -- | What one module write did. 'Unchanged' means an existing Generated module
 -- already had identical bytes, or is reported by the workspace write path under
@@ -299,9 +234,7 @@ data ScaffoldReport = ScaffoldReport
     addedBehavior :: ![BehaviorRecordRow],
     removedBehavior :: ![BehaviorRecordRow],
     obsoleteOutputHooks :: ![(Text, Text)],
-    conformancePackage :: !(Maybe ConformancePackageReport),
-    nameMoves :: ![SourceMove],
-    sidecarMoves :: ![SidecarMove]
+    conformancePackage :: !(Maybe ConformancePackageReport)
   }
   deriving stock (Eq, Show)
 
@@ -980,166 +913,6 @@ collisionRefusals modules =
         (flip (<>))
         [(T.toCaseFold (T.pack ((.path) m)), [m]) | m <- modules]
 
-generatedHaskellEditionBackupRoot :: HaskellName.GeneratedHaskellNamingEdition -> FilePath
-generatedHaskellEditionBackupRoot fromEdition =
-  ".keiro-dsl-generated-haskell-migrations"
-    </> ( T.unpack (HaskellName.renderGeneratedHaskellNamingEdition fromEdition)
-            <> "-to-"
-            <> T.unpack (HaskellName.renderGeneratedHaskellNamingEdition HaskellName.currentGeneratedHaskellNamingEdition)
-        )
-
-preflightGeneratedHaskellEditionMigration :: FilePath -> Maybe HaskellName.GeneratedHaskellNamingEdition -> [(ModuleKind, FilePath)] -> [FilePath] -> IO (Either [Text] (Maybe PreparedGeneratedHaskellEditionMigration))
-preflightGeneratedHaskellEditionMigration out previousEdition recordedFiles sidecars
-  | previousEdition == Nothing || previousEdition == Just HaskellName.currentGeneratedHaskellNamingEdition = pure (Right Nothing)
-  | otherwise = do
-      let fromEdition = maybe HaskellName.LegacyNamingV1 id previousEdition
-          backupRoot = generatedHaskellEditionBackupRoot fromEdition
-          generatedPaths = sort [path | (Generated, path) <- recordedFiles]
-          handOwnedPaths = sort [path | (HoleStub, path) <- recordedFiles]
-          sidecarPaths = sort sidecars
-          sourcePaths = generatedPaths <> sidecarPaths
-      existingSources <- fmap (map fst . filter snd) (mapM existing sourcePaths)
-      let labels = map fst idiomaticV2LabelMigrations
-      uses <- fmap (sort . concat) (mapM (scanFile labels) handOwnedPaths)
-      let impact = GeneratedHaskellEditionImpact fromEdition generatedPaths sidecarPaths uses
-          backups = [(path, backupRoot </> path) | path <- existingSources]
-          reportPath = backupRoot </> "remediation-report.txt"
-          reportText = renderGeneratedHaskellEditionRemediation impact []
-      conflicts <- fmap concat (mapM checkBackup backups)
-      pure $
-        if null conflicts
-          then Right (Just (PreparedGeneratedHaskellEditionMigration impact backups reportPath reportText []))
-          else Left conflicts
-  where
-    relative path = out </> path
-    existing path = do
-      exists <- doesFileExist (relative path)
-      pure (path, exists)
-    checkBackup (sourcePath, backupPath) = do
-      exists <- doesFileExist (relative backupPath)
-      if not exists
-        then pure []
-        else do
-          sourceBytes <- BS.readFile (relative sourcePath)
-          backupBytes <- BS.readFile (relative backupPath)
-          pure ["edition backup conflict for " <> T.pack sourcePath <> ": " <> T.pack backupPath <> " contains different bytes" | sourceBytes /= backupBytes]
-    scanFile labels path = do
-      exists <- doesFileExist (relative path)
-      if not exists
-        then pure []
-        else do
-          contents <- TIO.readFile (relative path)
-          pure
-            [ GeneratedHaskellEditionUse path lineNumber label (replacementFor label form) form
-            | (lineNumber, sourceLine) <- zip [1 ..] (T.lines contents),
-              label <- labels,
-              form <- holeUsesOnLine label (replacementLabel label) sourceLine
-            ]
-    replacementLabel label = maybe label id (lookup label idiomaticV2LabelMigrations)
-    replacementFor label = \case
-      RecordFieldBinding -> replacementLabel label <> " = ..."
-      RecordDotRenamed -> "record." <> replacementLabel label
-      _ ->
-        "record."
-          <> replacementLabel label
-          <> " (or a positional constructor pattern for dual-edition code)"
-
-applyPreparedGeneratedHaskellEditionMigration :: FilePath -> Maybe PreparedGeneratedHaskellEditionMigration -> IO ()
-applyPreparedGeneratedHaskellEditionMigration _ Nothing = pure ()
-applyPreparedGeneratedHaskellEditionMigration out (Just prepared) = do
-  mapM_ copyBackup ((.backups) prepared)
-  let reportPath = out </> (.reportPath) prepared
-  createDirectoryIfMissing True (takeDirectory reportPath)
-  TIO.writeFile reportPath ((.reportText) prepared)
-  where
-    copyBackup (sourcePath, backupPath) = do
-      let source = out </> sourcePath
-          backup = out </> backupPath
-      backupExists <- doesFileExist backup
-      if backupExists
-        then pure ()
-        else do
-          createDirectoryIfMissing True (takeDirectory backup)
-          copyFile source backup
-
-withGeneratedHaskellEditionSourceMoves :: [SourceMove] -> Maybe PreparedGeneratedHaskellEditionMigration -> Maybe PreparedGeneratedHaskellEditionMigration
-withGeneratedHaskellEditionSourceMoves moves =
-  fmap
-    ( \prepared ->
-        prepared
-          { sourceMoves = moves,
-            reportText = renderGeneratedHaskellEditionRemediation ((.impact) prepared) moves
-          }
-    )
-
-renderGeneratedHaskellEditionRemediation :: GeneratedHaskellEditionImpact -> [SourceMove] -> Text
-renderGeneratedHaskellEditionRemediation impact sourceMoves =
-  T.unlines $
-    [ "keiro-dsl generated Haskell edition migration",
-      "from: " <> HaskellName.renderGeneratedHaskellNamingEdition ((.fromEdition) impact),
-      "to: " <> HaskellName.renderGeneratedHaskellNamingEdition HaskellName.currentGeneratedHaskellNamingEdition,
-      "generated-files: " <> tshow (length ((.generatedPaths) impact)),
-      "sidecars: " <> tshow (length ((.sidecarPaths) impact)),
-      "hand-owned-selector-uses: " <> tshow (length ((.handOwnedUses) impact)),
-      "source-moves: " <> tshow (length sourceMoves)
-    ]
-      <> map renderUse ((.handOwnedUses) impact)
-      <> map renderSourceMove sourceMoves
-      <> [attributableUsesCaveat]
-  where
-    renderUse use =
-      T.pack ((.path) use)
-        <> ":"
-        <> tshow ((.line) use)
-        <> ": "
-        <> (.current) use
-        <> " ("
-        <> T.pack (show ((.form) use))
-        <> ") -> "
-        <> (.replacement) use
-    renderSourceMove move = T.pack ((.oldPath) move) <> " -> " <> T.pack ((.newPath) move)
-
-attributableUsesCaveat :: Text
-attributableUsesCaveat =
-  "attributable uses only: unchanged concise labels and files outside the recorded Hole paths are not scanned; compile errors after adoption are the authority"
-
-holeUsesOnLine :: Text -> Text -> Text -> [HoleUseForm]
-holeUsesOnLine label target sourceLine
-  | "--" `T.isPrefixOf` T.stripStart sourceLine = []
-  | otherwise = go sourceLine
-  where
-    go remaining | T.null remaining = []
-    go remaining = case T.breakOn label remaining of
-      (_, suffix) | T.null suffix -> []
-      (prefix, suffix) ->
-        let before = snd <$> T.unsnoc prefix
-            after = T.drop (T.length label) suffix
-            next = T.dropWhile (== ' ') after
-            leftBoundary = maybe True (not . isHaskellIdentifier) before
-            rightBoundary = maybe True (not . isHaskellIdentifier) (fst <$> T.uncons after)
-            application = maybe False (\character -> character == '(' || isHaskellIdentifier character) (fst <$> T.uncons next)
-            qualifier = T.takeWhileEnd isHaskellIdentifier (T.dropEnd 1 prefix)
-            qualified = before == Just '.' && maybe False isUpperAscii (fst <$> T.uncons qualifier) && application
-            recordDot =
-              before == Just '.'
-                && maybe False isLowerIdentifier (snd <$> T.unsnoc (T.dropEnd 1 prefix))
-                && target /= label
-            fieldBinding = unmatchedOpeningBrace prefix && "=" `T.isPrefixOf` next
-            operatorOperand = any (`T.isPrefixOf` next) ["<$>", "<&>", "$", ".", "&", "`"]
-            prefixApplication = before /= Just '.' && application
-            found
-              | leftBoundary && rightBoundary && qualified = [QualifiedApplication]
-              | leftBoundary && rightBoundary && recordDot = [RecordDotRenamed]
-              | leftBoundary && rightBoundary && fieldBinding = [RecordFieldBinding]
-              | leftBoundary && rightBoundary && operatorOperand = [OperatorOperand]
-              | leftBoundary && rightBoundary && prefixApplication = [PrefixApplication]
-              | otherwise = []
-         in found <> go (T.drop 1 suffix)
-    unmatchedOpeningBrace prefix = T.count "{" prefix > T.count "}" prefix
-    isUpperAscii character = character >= 'A' && character <= 'Z'
-    isLowerIdentifier character = character == '_' || character >= 'a' && character <= 'z' || character >= '0' && character <= '9'
-    isHaskellIdentifier character = character == '_' || character == '\'' || character >= 'A' && character <= 'Z' || character >= 'a' && character <= 'z' || character >= '0' && character <= '9'
-
 -- | Execute a module plan while retaining both the effective semantic contract
 -- and the source declaration provenance written to history. A mismatch refuses
 -- before checking or creating any output path.
@@ -1147,56 +920,32 @@ executeServiceScaffold :: FilePath -> Bool -> FilePath -> SourceLanguage -> Cont
 executeServiceScaffold = executeServiceScaffoldWithRuntimePackage Nothing
 
 executeServiceScaffoldWithRuntimePackage :: Maybe RuntimePackageName -> FilePath -> Bool -> FilePath -> SourceLanguage -> Context -> CheckedService -> [ScaffoldModule] -> IO (Either [Refusal] ScaffoldReport)
-executeServiceScaffoldWithRuntimePackage runtimePackage =
-  executeServiceScaffoldWithRuntimePackageAndNameMigrations runtimePackage False
-
-executeServiceScaffoldWithRuntimePackageAndNameMigrations :: Maybe RuntimePackageName -> Bool -> FilePath -> Bool -> FilePath -> SourceLanguage -> Context -> CheckedService -> [ScaffoldModule] -> IO (Either [Refusal] ScaffoldReport)
-executeServiceScaffoldWithRuntimePackageAndNameMigrations runtimePackage applyNameMigrations =
-  executeServiceScaffoldWithRuntimePackageAndMigrations runtimePackage applyNameMigrations False
-
-executeServiceScaffoldWithRuntimePackageAndMigrations :: Maybe RuntimePackageName -> Bool -> Bool -> FilePath -> Bool -> FilePath -> SourceLanguage -> Context -> CheckedService -> [ScaffoldModule] -> IO (Either [Refusal] ScaffoldReport)
-executeServiceScaffoldWithRuntimePackageAndMigrations runtimePackage applyNameMigrations applyGeneratedHaskellEdition out forceGeneratedOverwrite specPath sourceLanguage ctx service plannedModules
+executeServiceScaffoldWithRuntimePackage runtimePackage out forceGeneratedOverwrite specPath sourceLanguage ctx service plannedModules
   | effectiveLanguageContract sourceLanguage /= checkedLanguageContract service =
       pure (Left [SemanticContractMismatch "source provenance and checked service selected different effective language contracts"])
   | otherwise = case packagePlan of
       Left failures -> pure (Left (map ConformancePackageRefusal failures))
       Right plannedPackage -> do
-        sidecarResult <- planSidecarMigrations out (ContextSidecars ((.context) spec)) plannedPackage
-        case sidecarResult of
-          Left reasons -> pure (Left [SidecarMigrationRefusal reasons])
-          Right preparedSidecars -> do
-            previousBefore <- readMigrationRecord
-            editionBefore <- preflightEdition previousBefore
-            case editionBefore of
-              Left refusals -> pure (Left refusals)
-              Right preparedBefore
-                | not (null preparedSidecars) && not applyNameMigrations ->
-                    pure . Left $
-                      [SidecarMigrationRequired (map preparedSidecarMove preparedSidecars)]
-                        <> [GeneratedHaskellEditionRequired ((.impact) prepared) | Just prepared <- [preparedBefore]]
-                | otherwise -> do
-                    applyPreparedSidecarMoves out preparedSidecars
-                    let moves = map preparedSidecarMove preparedSidecars
-                        -- Past this point the renames are on disk, so a later
-                        -- refusal's "nothing was written" needs qualifying.
-                        noteApplied = withSidecarMovesApplied moves
-                    previousAfter <- if null preparedSidecars then pure previousBefore else readRecord currentRecordPath
-                    editionAfter <- preflightEdition previousAfter
-                    result <- case editionAfter of
-                      Left refusals -> pure (Left refusals)
-                      Right preparedEdition -> case plannedPackage of
-                        Nothing -> executeCheckedScaffold preparedEdition moves Nothing
-                        Just package -> do
-                          preparedPackage <- preflightConformancePackage out forceGeneratedOverwrite package
-                          case preparedPackage of
-                            Left failures -> pure (Left (map ConformancePackageRefusal failures))
-                            Right packageReady -> executeCheckedScaffold preparedEdition moves (Just packageReady)
-                    pure (either (Left . noteApplied) Right result)
+        -- Retired sidecar names are refused before any ledger is read and
+        -- before any directory is created.
+        retired <- findRetiredSidecars out (ContextSidecars ((.context) spec)) ((.directory) <$> plannedPackage)
+        if not (null retired)
+          then pure (Left [RetiredSidecarPresent retired])
+          else do
+            previousRead <- readRecord recordPath
+            case ledgerReadRefusals previousRead of
+              refusals@(_ : _) -> pure (Left refusals)
+              [] -> case plannedPackage of
+                Nothing -> executeCheckedScaffold (ledgerToMaybe previousRead) Nothing
+                Just package -> do
+                  preparedPackage <- preflightConformancePackage out forceGeneratedOverwrite package
+                  case preparedPackage of
+                    Left failures -> pure (Left (map ConformancePackageRefusal failures))
+                    Right packageReady -> executeCheckedScaffold (ledgerToMaybe previousRead) (Just packageReady)
   where
     spec = checkedSpec service
     modules = stampGeneratedModules (checkedLanguageContract service) plannedModules
-    currentRecordPath = out </> recordFileName ((.context) spec)
-    legacyRecordPath = out </> legacyContextRecordFileName ((.context) spec)
+    recordPath = out </> recordFileName ((.context) spec)
     facadeModule = case runtimePackage of
       Nothing -> Nothing
       Just _ -> Just (serviceConformanceModuleName ctx)
@@ -1204,29 +953,13 @@ executeServiceScaffoldWithRuntimePackageAndMigrations runtimePackage applyNameMi
       traverse
         (\packageName -> planConformancePackage (StandaloneConformanceService ((.name) ctx)) packageName (serviceConformanceModuleName ctx) service)
         runtimePackage
-    readMigrationRecord = do
-      current <- readRecord currentRecordPath
-      case current of
-        LedgerAbsent -> readRecord legacyRecordPath
-        _ -> pure current
-    preflightEdition previousRead = case ledgerReadRefusals previousRead of
-      refusals@(_ : _) -> pure (Left refusals)
-      [] -> do
-        let previousRecord = ledgerToMaybe previousRead
-        prepared <-
-          preflightGeneratedHaskellEditionMigration
-            out
-            ((.namingEdition) <$> previousRecord)
-            (maybe [] (.files) previousRecord)
-            [contextCabalFragmentFileName ((.context) spec), recordFileName ((.context) spec)]
-        pure (either (Left . pure . GeneratedHaskellEditionRefusal) Right prepared)
-    executeCheckedScaffold editionMigration sidecarMoves preparedPackage =
+    executeCheckedScaffold previousRecord preparedPackage =
       case processReactionSnapshots service of
         Left failures -> pure (Left [ProcessReactionRefusal (NE.toList failures)])
         Right currentProcessReactions -> case processReactionRowsForService service of
           Left failures -> pure (Left [ProcessReactionRefusal (NE.toList failures)])
-          Right processReactionRows -> executeCheckedScaffoldReady editionMigration sidecarMoves preparedPackage currentProcessReactions processReactionRows
-    executeCheckedScaffoldReady editionMigration sidecarMoves preparedPackage currentProcessReactions processReactionRows =
+          Right processReactionRows -> executeCheckedScaffoldReady previousRecord preparedPackage currentProcessReactions processReactionRows
+    executeCheckedScaffoldReady previousRecord preparedPackage currentProcessReactions processReactionRows =
       case deriveBehaviorRequirementsForService service of
         Left errors -> pure (Left [BehaviorRefusal errors])
         Right requirements -> do
@@ -1238,272 +971,70 @@ executeServiceScaffoldWithRuntimePackageAndMigrations runtimePackage applyNameMi
               if not (null holeDrifts)
                 then pure (Left [HoleContractDrift holeDrifts])
                 else do
-                  let recordPath = out </> recordFileName ((.context) spec)
-                  previousRead <- readRecord recordPath
-                  let previousRecord = ledgerToMaybe previousRead
-                  case (ledgerReadRefusals previousRead, planRecordedSourceMoves previousRecord modules) of
-                    (refusals@(_ : _), _) -> pure (Left refusals)
-                    (_, Left moveErrors) -> pure (Left [NameMigrationRefusal [T.pack (show moveError) | moveError <- NE.toList moveErrors]])
-                    (_, Right moves) -> do
-                      preparedMoves <- preflightSourceMoves out moves
-                      case preparedMoves of
-                        Left moveErrors -> pure (Left [NameMigrationRefusal moveErrors])
-                        Right prepared
-                          | Just edition <- editionWithMoves,
-                            (not (null prepared) || not (null sidecarMoves)),
-                            not (applyNameMigrations && applyGeneratedHaskellEdition) ->
-                              pure (Left [NameMigrationRequired sourceMoves, GeneratedHaskellEditionRequired ((.impact) edition)])
-                          | Just edition <- editionWithMoves,
-                            not applyGeneratedHaskellEdition ->
-                              pure (Left [GeneratedHaskellEditionRequired ((.impact) edition)])
-                          | not (null prepared) && not applyNameMigrations ->
-                              pure (Left [NameMigrationRequired sourceMoves])
-                          | otherwise -> do
-                              applyPreparedGeneratedHaskellEditionMigration out editionWithMoves
-                              applyPreparedSourceMoves out prepared
-                              stale <- maybe (pure []) (existingStale out modules) previousRecord
-                              queryMigrations <- queryContractMigrations out modules
-                              let currentConsumerPlan = consumerPlanForService service
-                                  drift = maybe [] (mappingDrift ((.mappings) currentConsumerPlan) . (.mappings)) previousRecord
-                                  currentQueryContracts = either (const []) id (queryContractIdentitiesForService service)
-                                  queryHistoryBaseline =
-                                    not (null currentQueryContracts)
-                                      || maybe False (.queryContractBaseline) previousRecord
-                                  -- Every ledger this release reads was written by a generator that knew
-                                  -- the query-contract row, so its absence means no query contracts, never
-                                  -- too old to know (plan 358, F9).
-                                  queryDrift = case previousRecord of
-                                    Just previous -> queryContractDrift currentQueryContracts ((.queryContracts) previous)
-                                    Nothing -> []
-                                  currentSemanticImpact = checkedSemanticImpactSnapshot service
-                                  semanticReport = semanticImpactForMappingDrift (previousRecord >>= (.semanticImpact)) currentSemanticImpact drift
-                                  currentRouterSelections = routerSelectionSnapshots service
-                                  selectionDrift = maybe [] (\previous -> routerSelectionDrift ((.routerSelections) previous) currentRouterSelections) previousRecord
-                                  reactionDrift = maybe [] (\previous -> processReactionDrift (map processRecordSnapshot ((.processReactions) previous)) currentProcessReactions) previousRecord
-                                  languageDrift = do
-                                    previous <- previousRecord
-                                    if (.sourceLanguage) previous == sourceLanguage
-                                      then Nothing
-                                      else Just (SourceLanguageDrift ((.sourceLanguage) previous) sourceLanguage)
-                                  currentObligations = either (const []) id (bindingHolesForService service)
-                                  newHoles = maybe [] (newBindingObligations currentObligations . (.bindingObligations)) previousRecord
-                                  currentBehavior = behaviorRecordRows requirements
-                                  (addedBehavior, removedBehavior) = maybe (currentBehavior, []) (behaviorDrift currentBehavior . (.behaviorRequirements)) previousRecord
-                              createDirectoryIfMissing True out
-                              dispositions <- mapM (writeModule out) modules
-                              let manifestPath = out </> contextCabalFragmentFileName ((.context) spec)
-                              TIO.writeFile manifestPath (renderManifestForServiceWithFacade facadeModule (T.pack specPath) modules service)
-                              TIO.writeFile recordPath (renderRecord (currentRecord specPath sourceLanguage ctx service modules queryHistoryBaseline currentBehavior currentSemanticImpact processReactionRows))
-                              packageReport <- traverse executePreparedConformancePackage preparedPackage
-                              pure $
-                                Right
-                                  ScaffoldReport
-                                    { specPath = specPath,
-                                      outDir = out,
-                                      context = ctx,
-                                      dispositions = dispositions,
-                                      inertNodes = inertNodesOf spec,
-                                      manifestPath = manifestPath,
-                                      recordPath = recordPath,
-                                      previousSpecPath = (.specPath) <$> previousRecord,
-                                      stale = stale,
-                                      consumerPlan = currentConsumerPlan,
-                                      constraintPlan = constraintPlanForService service currentConsumerPlan,
-                                      mappingDrift = drift,
-                                      queryContractDrift = queryDrift,
-                                      queryContractMigrations = queryMigrations,
-                                      semanticImpact = semanticReport,
-                                      routerSelectionDrift = selectionDrift,
-                                      processReactionCoordinationDrift = reactionDrift,
-                                      projectionMappedImpact = projectionMappedImpactForService service,
-                                      generatedArtifactImpact = generatedArtifactImpact dispositions,
-                                      sourceLanguageDrift = languageDrift,
-                                      newHoles = newHoles,
-                                      processReactionRows = processReactionRows,
-                                      addedBehavior = addedBehavior,
-                                      removedBehavior = removedBehavior,
-                                      obsoleteOutputHooks = obsoleteGeneratedOutputHooksForService service,
-                                      conformancePackage = packageReport,
-                                      nameMoves = map preparedSourceMove prepared,
-                                      sidecarMoves = sidecarMoves
-                                    }
-                          where
-                            sourceMoves = map preparedSourceMove prepared
-                            editionWithMoves = withGeneratedHaskellEditionSourceMoves sourceMoves editionMigration
-
-planRecordedSourceMoves :: Maybe ScaffoldRecord -> [ScaffoldModule] -> Either (NE.NonEmpty SourceMoveError) [SourceMove]
-planRecordedSourceMoves Nothing _ = Right []
-planRecordedSourceMoves (Just previous) current =
-  planSourceMoves priorArtifacts current
-  where
-    priorArtifacts = case (.moduleRoles) previous of
-      [] -> [(Nothing, fileKind, path) | (fileKind, path) <- (.files) previous]
-      rows -> [(Just ((.role) row), (.kind) row, (.path) row) | row <- rows]
-
-data PreparedSourceMove
-  = SourceMoveReady !SourceMove !Text
-  | SourceMoveAlreadyApplied !SourceMove
-
-preparedSourceMove :: PreparedSourceMove -> SourceMove
-preparedSourceMove = \case
-  SourceMoveReady move _ -> move
-  SourceMoveAlreadyApplied move -> move
-
-preflightSourceMoves :: FilePath -> [SourceMove] -> IO (Either [Text] [PreparedSourceMove])
-preflightSourceMoves out moves = do
-  prepared <- mapM preflight moves
-  let errors = [message | Left message <- prepared]
-  pure $ if null errors then Right [value | Right value <- prepared] else Left errors
-  where
-    replacements = Map.fromList [((.oldModule) move, (.newModule) move) | move <- moves]
-    preflight move = do
-      let oldPath = out </> (.oldPath) move
-          newPath = out </> (.newPath) move
-          backupPath = out </> (.backupPath) move
-          preparedPath = preparedSourcePath out move
-          statePath = sourceMoveStatePath out move
-      oldExists <- doesFileExist oldPath
-      newExists <- doesFileExist newPath
-      backupExists <- doesFileExist backupPath
-      preparedExists <- doesFileExist preparedPath
-      stateExists <- doesFileExist statePath
-      case (oldExists, backupExists) of
-        (True, True) -> conflict move newExists backupExists preparedExists "both legacy source and backup exist"
-        (False, False) ->
-          if newExists
-            then conflict move newExists backupExists preparedExists "target exists without a recoverable legacy source"
-            else pure (Left (T.pack ((.oldPath) move) <> ": recorded legacy source is missing"))
-        _ -> do
-          source <- TIO.readFile (if oldExists then oldPath else backupPath)
-          if (.kind) move == Generated && not (any isGeneratedBannerLine (T.lines source))
-            then pure (Left (T.pack ((.oldPath) move) <> ": generated source lacks an exact generated banner"))
-            else case rewriteHaskellModuleReferences replacements source of
-              Left lexicalError -> pure (Left (T.pack ((.oldPath) move) <> ": " <> T.pack (show lexicalError)))
-              Right rewritten
-                | not (declaresExpectedModule ((.newModule) move) rewritten) ->
-                    pure
-                      ( Left
-                          ( T.pack ((.oldPath) move)
-                              <> ": transformed source does not declare expected module "
-                              <> (.newModule) move
-                          )
-                      )
-                | otherwise -> do
-                    let hydrated =
-                          SourceMove
-                            { role = move.role,
-                              kind = move.kind,
-                              oldModule = move.oldModule,
-                              newModule = move.newModule,
-                              oldPath = move.oldPath,
-                              newPath = move.newPath,
-                              backupPath = move.backupPath,
-                              contentDigest = Just (contentDigest source),
-                              transformedDigest = Just (contentDigest rewritten)
-                            }
-                        expectedState = renderSourceMoveState hydrated
-                    stateError <- verifyOptionalText stateExists statePath expectedState "migration state"
-                    preparedError <- verifyOptionalDigest preparedExists preparedPath (contentDigest rewritten) "prepared source"
-                    targetError <- verifyOptionalDigest newExists newPath (contentDigest rewritten) "target source"
-                    case [message | Just message <- [stateError, preparedError, targetError]] of
-                      message : _ -> pure (Left (T.pack ((.oldPath) move) <> ": " <> message))
-                      []
-                        | newExists && not backupExists && not oldExists -> conflict hydrated newExists backupExists preparedExists "target has no recoverable backup"
-                        | newExists && backupExists && not oldExists -> pure (Right (SourceMoveAlreadyApplied hydrated))
-                        | otherwise -> pure (Right (SourceMoveReady hydrated rewritten))
-
-    conflict move newExists backupExists preparedExists reason =
-      pure
-        ( Left
-            ( T.pack ((.oldPath) move)
-                <> ": migration state conflicts ("
-                <> reason
-                <> "; target="
-                <> T.pack (show newExists)
-                <> ", backup="
-                <> T.pack (show backupExists)
-                <> ", prepared="
-                <> T.pack (show preparedExists)
-                <> ")"
-            )
-        )
-
-    verifyOptionalText False _ _ _ = pure Nothing
-    verifyOptionalText True path expected label = do
-      actual <- TIO.readFile path
-      pure $ if actual == expected then Nothing else Just (label <> " digest/path evidence does not match")
-
-    verifyOptionalDigest False _ _ _ = pure Nothing
-    verifyOptionalDigest True path expected label = do
-      actual <- contentDigest <$> TIO.readFile path
-      pure $ if actual == expected then Nothing else Just (label <> " digest does not match " <> expected)
-
-    declaresExpectedModule expected source =
-      any (T.isPrefixOf ("module " <> expected <> " ")) (T.lines source)
-        || any (== ("module " <> expected)) (T.lines source)
-
-applyPreparedSourceMoves :: FilePath -> [PreparedSourceMove] -> IO ()
-applyPreparedSourceMoves out prepared = do
-  -- Prepare every transformed file and durable digest record before moving a
-  -- single active source.  The temporary file lives beside its destination,
-  -- so installation is a same-filesystem rename.
-  mapM_ prepareMove prepared
-  mapM_ backupMove prepared
-  mapM_ installMove prepared
-  where
-    prepareMove preparedMove = do
-      let move = preparedSourceMove preparedMove
-          statePath = sourceMoveStatePath out move
-      createDirectoryIfMissing True (takeDirectory statePath)
-      TIO.writeFile statePath (renderSourceMoveState move)
-      case preparedMove of
-        SourceMoveAlreadyApplied _ -> pure ()
-        SourceMoveReady _ rewritten -> do
-          let path = preparedSourcePath out move
-          createDirectoryIfMissing True (takeDirectory path)
-          exists <- doesFileExist path
-          if exists then pure () else TIO.writeFile path rewritten
-
-    backupMove (SourceMoveAlreadyApplied _) = pure ()
-    backupMove (SourceMoveReady move _) = do
-      let oldPath = out </> (.oldPath) move
-          backupPath = out </> (.backupPath) move
-      oldExists <- doesFileExist oldPath
-      if oldExists
-        then do
-          createDirectoryIfMissing True (takeDirectory backupPath)
-          renameFile oldPath backupPath
-        else pure ()
-
-    installMove preparedMove = do
-      let move = preparedSourceMove preparedMove
-          preparedPath = preparedSourcePath out move
-          newPath = out </> (.newPath) move
-      newExists <- doesFileExist newPath
-      preparedExists <- doesFileExist preparedPath
-      if newExists
-        then if preparedExists then removeFile preparedPath else pure ()
-        else do
-          createDirectoryIfMissing True (takeDirectory newPath)
-          renameFile preparedPath newPath
-
-preparedSourcePath :: FilePath -> SourceMove -> FilePath
-preparedSourcePath out move = out </> ((.newPath) move <> ".keiro-dsl-name-migration-prepared")
-
-sourceMoveStatePath :: FilePath -> SourceMove -> FilePath
-sourceMoveStatePath out move = out </> ((.backupPath) move <> ".keiro-dsl-name-migration-state")
-
-renderSourceMoveState :: SourceMove -> Text
-renderSourceMoveState move =
-  T.unlines
-    [ "keiro-dsl-name-migration-state v1",
-      "old-path " <> T.pack ((.oldPath) move),
-      "new-path " <> T.pack ((.newPath) move),
-      "old-module " <> (.oldModule) move,
-      "new-module " <> (.newModule) move,
-      "source-digest " <> maybe "<missing>" id ((.contentDigest) move),
-      "transformed-digest " <> maybe "<missing>" id ((.transformedDigest) move)
-    ]
+                  stale <- maybe (pure []) (existingStale out modules) previousRecord
+                  queryMigrations <- queryContractMigrations out modules
+                  let currentConsumerPlan = consumerPlanForService service
+                      drift = maybe [] (mappingDrift ((.mappings) currentConsumerPlan) . (.mappings)) previousRecord
+                      currentQueryContracts = either (const []) id (queryContractIdentitiesForService service)
+                      queryHistoryBaseline =
+                        not (null currentQueryContracts)
+                          || maybe False (.queryContractBaseline) previousRecord
+                      -- Every ledger this release reads was written by a generator that knew
+                      -- the query-contract row, so its absence means no query contracts, never
+                      -- too old to know (plan 358, F9).
+                      queryDrift = case previousRecord of
+                        Just previous -> queryContractDrift currentQueryContracts ((.queryContracts) previous)
+                        Nothing -> []
+                      currentSemanticImpact = checkedSemanticImpactSnapshot service
+                      semanticReport = semanticImpactForMappingDrift (previousRecord >>= (.semanticImpact)) currentSemanticImpact drift
+                      currentRouterSelections = routerSelectionSnapshots service
+                      selectionDrift = maybe [] (\previous -> routerSelectionDrift ((.routerSelections) previous) currentRouterSelections) previousRecord
+                      reactionDrift = maybe [] (\previous -> processReactionDrift (map processRecordSnapshot ((.processReactions) previous)) currentProcessReactions) previousRecord
+                      languageDrift = do
+                        previous <- previousRecord
+                        if (.sourceLanguage) previous == sourceLanguage
+                          then Nothing
+                          else Just (SourceLanguageDrift ((.sourceLanguage) previous) sourceLanguage)
+                      currentObligations = either (const []) id (bindingHolesForService service)
+                      newHoles = maybe [] (newBindingObligations currentObligations . (.bindingObligations)) previousRecord
+                      currentBehavior = behaviorRecordRows requirements
+                      (addedBehavior, removedBehavior) = maybe (currentBehavior, []) (behaviorDrift currentBehavior . (.behaviorRequirements)) previousRecord
+                  createDirectoryIfMissing True out
+                  dispositions <- mapM (writeModule out) modules
+                  let manifestPath = out </> contextCabalFragmentFileName ((.context) spec)
+                  TIO.writeFile manifestPath (renderManifestForServiceWithFacade facadeModule (T.pack specPath) modules service)
+                  TIO.writeFile recordPath (renderRecord (currentRecord specPath sourceLanguage ctx service modules queryHistoryBaseline currentBehavior currentSemanticImpact processReactionRows))
+                  packageReport <- traverse executePreparedConformancePackage preparedPackage
+                  pure $
+                    Right
+                      ScaffoldReport
+                        { specPath = specPath,
+                          outDir = out,
+                          context = ctx,
+                          dispositions = dispositions,
+                          inertNodes = inertNodesOf spec,
+                          manifestPath = manifestPath,
+                          recordPath = recordPath,
+                          previousSpecPath = (.specPath) <$> previousRecord,
+                          stale = stale,
+                          consumerPlan = currentConsumerPlan,
+                          constraintPlan = constraintPlanForService service currentConsumerPlan,
+                          mappingDrift = drift,
+                          queryContractDrift = queryDrift,
+                          queryContractMigrations = queryMigrations,
+                          semanticImpact = semanticReport,
+                          routerSelectionDrift = selectionDrift,
+                          processReactionCoordinationDrift = reactionDrift,
+                          projectionMappedImpact = projectionMappedImpactForService service,
+                          generatedArtifactImpact = generatedArtifactImpact dispositions,
+                          sourceLanguageDrift = languageDrift,
+                          newHoles = newHoles,
+                          processReactionRows = processReactionRows,
+                          addedBehavior = addedBehavior,
+                          removedBehavior = removedBehavior,
+                          obsoleteOutputHooks = obsoleteGeneratedOutputHooksForService service,
+                          conformancePackage = packageReport
+                        }
 
 constraintPlanForService :: CheckedService -> ConsumerPlan -> [Text]
 constraintPlanForService service plan = case checkedTypeGraph service of
@@ -1685,7 +1216,6 @@ currentRecord specPath sourceLanguage ctx service modules queryHistoryBaseline c
       layout = case (.placement) ctx of GeneratedPrefix -> "prefixed"; CollocatedLeaf -> "collocated",
       sourceLanguage = sourceLanguage,
       languageContract = checkedLanguageContract service,
-      namingEdition = currentGeneratedHaskellNamingEdition,
       moduleRoles = [ScaffoldModuleRoleRow (moduleRole m) ((.kind) m) ((.path) m) | m <- modules],
       files = [((.kind) m, (.path) m) | m <- modules],
       mappings = (.mappings) (consumerPlanForService service),
@@ -1764,31 +1294,9 @@ writeModule out m = do
         then pure (m, Skipped)
         else TIO.writeFile path ((.text) m) >> pure (m, Created)
 
--- | Qualify a refusal set raised after the run's sidecar renames were applied.
---
--- Every refusal message says "nothing was written", which is true of the module
--- tree but not of the renames, so the note is appended rather than the claim
--- being weakened everywhere. A refusal set that is empty stays empty.
-withSidecarMovesApplied :: [SidecarMove] -> [Refusal] -> [Refusal]
-withSidecarMovesApplied [] refusals = refusals
-withSidecarMovesApplied _ [] = []
-withSidecarMovesApplied moves refusals = refusals <> [SidecarMovesAlreadyApplied moves]
-
 renderRefusals :: [Refusal] -> [Text]
-renderRefusals allRefusals =
-  concatMap render allRefusals
-    <> [ "this tree needs both --apply-name-migrations and --apply-generated-haskell-edition in one run"
-       | any requiresNameMigration allRefusals,
-         any requiresEditionMigration allRefusals
-       ]
+renderRefusals = concatMap render
   where
-    requiresNameMigration = \case
-      NameMigrationRequired _ -> True
-      SidecarMigrationRequired _ -> True
-      _ -> False
-    requiresEditionMigration = \case
-      GeneratedHaskellEditionRequired _ -> True
-      _ -> False
     renderHoleDrift (path, expected, actual) =
       [ "  " <> T.pack path,
         "    expected: " <> expected,
@@ -1839,54 +1347,17 @@ renderRefusals allRefusals =
     render (ProcessReactionRefusal reasons) =
       ["error: process reaction metadata cannot be derived -- refusing to scaffold; nothing was written"]
         <> map ("  " <>) reasons
-    render (NameMigrationRequired moves) =
-      [ "error: name migration required: legacy-v1 -> idiomatic-v1; nothing was written",
-        "re-run scaffold with --apply-name-migrations after reviewing these source moves:"
-      ]
-        <> map renderMove moves
-    render (NameMigrationRefusal reasons) =
-      ["error: name migration could not be applied safely; nothing was written"]
-        <> map ("  " <>) reasons
-    render (SidecarMigrationRequired moves) =
-      [ "error: sidecar migration required; nothing was written",
-        "re-run scaffold with --apply-name-migrations after reviewing these sidecar renames:"
-      ]
-        <> map (("  " <>) . renderSidecarMove) moves
-    render (SidecarMigrationRefusal reasons) =
-      ["error: sidecar migration could not be applied safely; nothing was written"]
-        <> map ("  " <>) reasons
-    render (GeneratedHaskellEditionRequired impact) =
-      [ "error: generated Haskell edition migration required: "
-          <> HaskellName.renderGeneratedHaskellNamingEdition ((.fromEdition) impact)
-          <> " -> "
-          <> HaskellName.renderGeneratedHaskellNamingEdition HaskellName.currentGeneratedHaskellNamingEdition
-          <> "; nothing was written",
-        "re-run scaffold with --apply-generated-haskell-edition after reviewing this impact:",
-        "  generated files: " <> tshow (length ((.generatedPaths) impact))
-      ]
-        <> map (("    " <>) . T.pack) ((.generatedPaths) impact)
-        <> ["  sidecars: " <> tshow (length ((.sidecarPaths) impact))]
-        <> map (("    " <>) . T.pack) ((.sidecarPaths) impact)
-        <> ["  hand-owned selector uses: " <> tshow (length ((.handOwnedUses) impact))]
-        <> map renderEditionUse ((.handOwnedUses) impact)
-        <> ["  " <> attributableUsesCaveat]
-    render (GeneratedHaskellEditionRefusal reasons) =
-      ["error: generated Haskell edition migration could not be applied safely; nothing was written"]
-        <> map ("  " <>) reasons
+    render (RetiredSidecarPresent retired) =
+      ["error: retired sidecar name present -- refusing to scaffold; nothing was written"]
+        <> [ "  " <> T.pack ((.retiredPath) sidecar) <> " (current name: " <> T.pack ((.currentName) sidecar) <> ")"
+           | sidecar <- retired
+           ]
+        <> ["  use keiro-dsl 0.27.0.0 to migrate this output tree; if the current file already exists, remove the retired one"]
     render (LedgerUnreadable path) =
       [ "error: scaffold ledger " <> T.pack path <> " exists but could not be used; nothing was written",
-        "  restore it from version control or from the edition backup before scaffolding again",
+        "  restore it from version control before scaffolding again",
         "  for a ledger from the retired format, use Keiro 0.27.0.0 to migrate it before retrying"
       ]
-    render (SidecarMovesAlreadyApplied moves) =
-      [ "note: this run had already applied "
-          <> tshow (length moves)
-          <> " sidecar rename(s) before the refusal above, so \"nothing was written\" excludes them:"
-      ]
-        <> map (("  " <>) . renderSidecarMove) moves
-        <> [ "The renames are idempotent and carry no spec content, so re-running scaffold",
-             "after fixing the refusal is correct; nothing needs to be undone."
-           ]
     render (FoldSurfaceRefusal surfaceError) =
       [ "error: aggregate fold identity could not be resolved -- refusing to scaffold; nothing was written",
         "  " <> renderFoldSurfaceError surfaceError
@@ -1907,26 +1378,6 @@ renderRefusals allRefusals =
       ["error: duplicate normalized service conformance fact keys -- refusing to scaffold; nothing was written"]
         <> ["  " <> (.duplicateServiceFactKey) duplicate | duplicate <- duplicates]
     render (ConformancePackageRefusal failure) = renderConformancePackageFailure failure
-    renderMove move =
-      "  "
-        <> (case (.kind) move of Generated -> "generated "; HoleStub -> "hole      ")
-        <> (.oldModule) move
-        <> " -> "
-        <> (.newModule) move
-        <> "  backup: "
-        <> T.pack ((.backupPath) move)
-    renderEditionUse use =
-      "    "
-        <> T.pack ((.path) use)
-        <> ":"
-        <> tshow ((.line) use)
-        <> ": "
-        <> (.current) use
-        <> " ("
-        <> T.pack (show ((.form) use))
-        <> ")"
-        <> " -> "
-        <> (.replacement) use
 
 renderSemanticImpactReport :: SemanticImpactReport -> [Text]
 renderSemanticImpactReport report = case (.declarations) report of
@@ -2020,8 +1471,6 @@ renderScaffoldReport report =
     <> sourceLanguageDriftSection
     <> behaviorDriftSection
     <> obsoleteOutputSection
-    <> sidecarMoveSection
-    <> nameMoveSection
     <> staleSection
     <> maybe [] renderConformancePackageReport ((.conformancePackage) report)
   where
@@ -2155,16 +1604,6 @@ renderScaffoldReport report =
       hooks ->
         ["obsolete identity-copy output hooks (if still present, they are unused and may be removed):"]
           <> ["  " <> aggregate <> ".Holes." <> hook | (aggregate, hook) <- hooks]
-    sidecarMoveSection = case (.sidecarMoves) report of
-      [] -> []
-      moves ->
-        ["sidecar migration: applied (" <> tshow (length moves) <> " move(s))"]
-          <> map (("  " <>) . renderSidecarMove) moves
-    nameMoveSection = case (.nameMoves) report of
-      [] -> []
-      moves ->
-        ["name migration: applied (" <> tshow (length moves) <> " source move(s))"]
-          <> ["  backup: " <> T.pack ((.backupPath) move) | move <- moves]
     staleSection = case (.stale) report of
       [] -> []
       stale ->

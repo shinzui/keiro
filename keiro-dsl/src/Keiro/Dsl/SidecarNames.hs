@@ -11,11 +11,6 @@ module Keiro.Dsl.SidecarNames
     contextCabalFragmentFileName,
     workspaceCabalFragmentFileName,
     workspaceMigrationReportFileName,
-    legacyContextRecordFileName,
-    legacyWorkspaceRecordFileName,
-    legacyConformanceRecordFileName,
-    legacyContextManifestFileName,
-    legacyWorkspaceManifestFileName,
   )
 where
 
@@ -39,18 +34,3 @@ workspaceCabalFragmentFileName service = "keiro-dsl-cabal-fragment.workspace." <
 
 workspaceMigrationReportFileName :: Text -> FilePath
 workspaceMigrationReportFileName service = "keiro-dsl-migration-report.workspace." <> T.unpack service <> ".txt"
-
-legacyContextRecordFileName :: Text -> FilePath
-legacyContextRecordFileName context = "keiro-dsl-scaffold-record." <> T.unpack context <> ".txt"
-
-legacyWorkspaceRecordFileName :: Text -> FilePath
-legacyWorkspaceRecordFileName service = "keiro-dsl-scaffold-record.workspace." <> T.unpack service <> ".txt"
-
-legacyConformanceRecordFileName :: FilePath
-legacyConformanceRecordFileName = "keiro-dsl-conformance-record.txt"
-
-legacyContextManifestFileName :: Text -> FilePath
-legacyContextManifestFileName context = "keiro-dsl-manifest." <> T.unpack context <> ".txt"
-
-legacyWorkspaceManifestFileName :: Text -> FilePath
-legacyWorkspaceManifestFileName service = "keiro-dsl-manifest.workspace." <> T.unpack service <> ".txt"

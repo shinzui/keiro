@@ -16,10 +16,7 @@ module Keiro.Dsl.HaskellName
     HaskellOccurrenceKey (..),
     PlannedOccurrence (..),
     HaskellNameError (..),
-    GeneratedHaskellNamingEdition (..),
-    currentGeneratedHaskellNamingEdition,
-    renderGeneratedHaskellNamingEdition,
-    parseGeneratedHaskellNamingEdition,
+    generatedHaskellNamingEdition,
     deriveHaskellName,
     deriveUpperCamelName,
     deriveLowerHelperName,
@@ -127,27 +124,11 @@ data HaskellNameError
   | InvalidExplicitHaskellName !NameSite !Text
   deriving stock (Eq, Show)
 
-data GeneratedHaskellNamingEdition
-  = LegacyNamingV1
-  | IdiomaticNamingV1
-  | IdiomaticNamingV2
-  deriving stock (Eq, Ord, Show)
-
-currentGeneratedHaskellNamingEdition :: GeneratedHaskellNamingEdition
-currentGeneratedHaskellNamingEdition = IdiomaticNamingV2
-
-renderGeneratedHaskellNamingEdition :: GeneratedHaskellNamingEdition -> Text
-renderGeneratedHaskellNamingEdition = \case
-  LegacyNamingV1 -> "legacy-v1"
-  IdiomaticNamingV1 -> "idiomatic-v1"
-  IdiomaticNamingV2 -> "idiomatic-v2"
-
-parseGeneratedHaskellNamingEdition :: Text -> Maybe GeneratedHaskellNamingEdition
-parseGeneratedHaskellNamingEdition = \case
-  "legacy-v1" -> Just LegacyNamingV1
-  "idiomatic-v1" -> Just IdiomaticNamingV1
-  "idiomatic-v2" -> Just IdiomaticNamingV2
-  _ -> Nothing
+-- | The naming edition every scaffold ledger records in its
+-- @naming-edition@ row. It is the only edition this release generates or
+-- reads; ledgers naming a predecessor edition are refused.
+generatedHaskellNamingEdition :: Text
+generatedHaskellNamingEdition = "idiomatic-v2"
 
 renderUpperCamelName :: UpperCamelName -> Text
 renderUpperCamelName (UpperCamelName value) = value

@@ -4,7 +4,7 @@ manifest: service.keiro-workspace
 context: behavior-complete
 module-root: (none)
 layout: prefixed
-naming-edition idiomatic-v1
+naming-edition idiomatic-v2
 member behavior-complete.keiro
 source-language {"declaredLanguageVersion":6,"effectiveLanguageVersion":6,"path":"behavior-complete.keiro","sourceForm":"declared"}
 semantic-contract {"languageSupport":"stable","languageVersion":6,"runtimeSemantics":"keiro-dsl/runtime-semantics/5"}

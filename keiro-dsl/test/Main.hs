@@ -16,7 +16,7 @@ import Data.ByteString qualified as BS
 import Data.Either (isLeft, isRight)
 import Data.Foldable (toList)
 import Data.KindID qualified as KindID
-import Data.List (find, isInfixOf, isSuffixOf, partition, permutations, sort, (\\))
+import Data.List (find, isInfixOf, isPrefixOf, isSuffixOf, partition, permutations, sort, (\\))
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
@@ -82,7 +82,6 @@ import Keiro.Dsl.Goldens (GoldenEvidence (..), GoldenPayload (..), emitGoldenPay
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.Harness (harnessForService, harnessForServiceWithGoldens, harnessRouter, harnessWorkflow)
 import Keiro.Dsl.HaskellImport
-import Keiro.Dsl.HaskellSourceMove
 import Keiro.Dsl.IdDomain (IdDomainContract (..), contractIdDomainContractFor, idDomainContractFor, idDomainIdentitiesForService)
 import Keiro.Dsl.InputSourceSpec (inputSourceSpec)
 import Keiro.Dsl.LanguageVersion
@@ -102,14 +101,14 @@ import Keiro.Dsl.ReadModelQueryContract (QueryContractDrift (..), QueryContractI
 import Keiro.Dsl.ReadModelShape (canonicalShape, deriveShapeHash, registryNameFor)
 import Keiro.Dsl.ReplayImpact (AggregateImpact (..), CatalogReplayImpact (..), ReplayImpact (..))
 import Keiro.Dsl.ReplayImpact qualified as ReplayImpact
+import Keiro.Dsl.RetiredSidecars (RetiredSidecar (..))
 import Keiro.Dsl.RouterSelection qualified as RouterSelection
 import Keiro.Dsl.Scaffold (Context (..), ModuleKind (..), ModuleRole (..), NominalGenerationOwner (..), NominalUseSite (..), ScaffoldModule (..), StructuralProjection (..), codecComparisonBanner, codecComparisonModule, defaultContext, firewallBreaches, genPrefixFor, generatedBanner, generatedBannerFor, generatedNominalModule, holePrefixFor, isGeneratedBannerLine, moduleRole, obsoleteGeneratedOutputHooks, pascal, planNominalGenerationForService, projectionSpecs, scaffoldAggregateForService, scaffoldContract, scaffoldContractForService, scaffoldInspection, scaffoldIntake, scaffoldProjectionCatalog, scaffoldPublisher, scaffoldReadModelForService, scaffoldRefusals, scaffoldReplayAudit, scaffoldRouter, scaffoldStructuralForService, scaffoldWorkqueue, scaffoldWorkqueueForService, windowSeconds)
-import Keiro.Dsl.ScaffoldRecord (GeneratedHaskellNamingEdition (..), ScaffoldModuleRoleRow (..), ScaffoldRecord (..), parseRecord, projectionCatalogFacts, projectionCatalogFactsForService, recordFileName, renderRecord)
-import Keiro.Dsl.ScaffoldRun (GeneratedArtifactCategory (..), GeneratedArtifactImpact (..), GeneratedHaskellEditionImpact (..), GeneratedHaskellEditionUse (..), HoleUseForm (..), MappingDrift (..), QueryContractMigration (..), Refusal (..), ScaffoldReport (..), SourceLanguageDrift (..), StaleGeneratedEvidence (..), StaleModule (..), WriteDisposition (..), auditGeneratedHaskell, checkIndexedServiceDiagnostics, executeServiceScaffold, executeServiceScaffoldWithRuntimePackage, executeServiceScaffoldWithRuntimePackageAndMigrations, executeServiceScaffoldWithRuntimePackageAndNameMigrations, generatedImportResolutionViolations, planIndexedServiceScaffold, planIndexedServiceScaffoldWithRuntimePackage, planningRefusalDiagnostics, pureRefusalsForService, renderRefusals, renderScaffoldReport, renderSemanticImpactReport, scaffoldServiceModules)
+import Keiro.Dsl.ScaffoldRecord (ScaffoldModuleRoleRow (..), ScaffoldRecord (..), parseRecord, projectionCatalogFacts, projectionCatalogFactsForService, recordFileName, renderRecord)
+import Keiro.Dsl.ScaffoldRun (GeneratedArtifactCategory (..), GeneratedArtifactImpact (..), MappingDrift (..), QueryContractMigration (..), Refusal (..), ScaffoldReport (..), SourceLanguageDrift (..), StaleGeneratedEvidence (..), StaleModule (..), WriteDisposition (..), auditGeneratedHaskell, checkIndexedServiceDiagnostics, executeServiceScaffold, executeServiceScaffoldWithRuntimePackage, generatedImportResolutionViolations, planIndexedServiceScaffold, planIndexedServiceScaffoldWithRuntimePackage, planningRefusalDiagnostics, pureRefusalsForService, renderRefusals, renderScaffoldReport, renderSemanticImpactReport, scaffoldServiceModules)
 import Keiro.Dsl.SemanticContract
 import Keiro.Dsl.SemanticImpact
 import Keiro.Dsl.ServiceHarness
-import Keiro.Dsl.SidecarMigration
 import Keiro.Dsl.SidecarNames
 import Keiro.Dsl.Skeleton (skeletonFor, skeletonKinds)
 import Keiro.Dsl.Source (SourcePoint (..), SourceSpan (..))
@@ -702,7 +701,6 @@ main = hspec $ do
                   layout = "prefixed",
                   sourceLanguage = (.sourceLanguage) parsed,
                   languageContract = checkedLanguageContract service,
-                  namingEdition = IdiomaticNamingV2,
                   moduleRoles = [],
                   files = [],
                   mappings = [],
@@ -4041,7 +4039,6 @@ main = hspec $ do
                 layout = "prefixed",
                 sourceLanguage = currentTestLanguage,
                 languageContract = effectiveLanguageContract (currentTestLanguage),
-                namingEdition = IdiomaticNamingV1,
                 moduleRoles = [],
                 files = [],
                 mappings = [],
@@ -4077,7 +4074,6 @@ main = hspec $ do
                 members = map (.path) ((.members) workspace),
                 sourceLanguages = [WorkspaceSourceLanguageRow ((.path) member) ((.sourceLanguage) member) | member <- (.members) workspace],
                 languageContract = (.languageContract) workspace,
-                namingEdition = IdiomaticNamingV1,
                 modules = [],
                 mappings = [],
                 idDomains = [],
@@ -4235,7 +4231,6 @@ main = hspec $ do
                 layout = "prefixed",
                 sourceLanguage = currentTestLanguage,
                 languageContract = effectiveLanguageContract currentTestLanguage,
-                namingEdition = IdiomaticNamingV1,
                 moduleRoles = [],
                 files = [],
                 mappings = (.mappings) plan,
@@ -5389,7 +5384,6 @@ main = hspec $ do
                 layout = "prefixed",
                 sourceLanguage = currentTestLanguage,
                 languageContract = effectiveLanguageContract currentTestLanguage,
-                namingEdition = IdiomaticNamingV1,
                 moduleRoles = [],
                 files = [],
                 mappings = [],
@@ -5979,428 +5973,7 @@ main = hspec $ do
         generatedImportResolutionViolations (scaffoldServiceModules (defaultContext (spec.context)) (stableCheckedService spec))
           `shouldBe` []
 
-  describe "Haskell.name-migration" $ do
-    it "pairs a legacy module path with its stable idiomatic artifact" $ do
-      let currentModule =
-            ScaffoldModule
-              { path = "Generated/IncidentPaging/ServiceOncall/ReadModel.hs",
-                text = "module Generated.IncidentPaging.ServiceOncall.ReadModel where\n",
-                kind = Generated,
-                origin = "readmodel service_oncall ReadModel"
-              }
-      planSourceMoves [(Nothing, Generated, "Generated/IncidentPaging/Service_oncall/ReadModel.hs")] [currentModule]
-        `shouldBe` Right
-          [ SourceMove
-              { role = moduleRole currentModule,
-                kind = Generated,
-                oldModule = "Generated.IncidentPaging.Service_oncall.ReadModel",
-                newModule = "Generated.IncidentPaging.ServiceOncall.ReadModel",
-                oldPath = "Generated/IncidentPaging/Service_oncall/ReadModel.hs",
-                newPath = "Generated/IncidentPaging/ServiceOncall/ReadModel.hs",
-                backupPath = ".keiro-dsl-name-migrations/legacy-v1-to-idiomatic-v1/Generated/IncidentPaging/Service_oncall/ReadModel.hs",
-                contentDigest = Nothing,
-                transformedDigest = Nothing
-              }
-          ]
-    it "rewrites code-token module references while preserving comments and literals" $ do
-      let old = "Generated.IncidentPaging.Service_oncall.ReadModel"
-          new = "Generated.IncidentPaging.ServiceOncall.ReadModel"
-          source =
-            T.unlines
-              [ "module IncidentPaging.Service_oncall.ReadModelHoles where",
-                "import Generated.IncidentPaging.Service_oncall.ReadModel",
-                "value = Generated.IncidentPaging.Service_oncall.ReadModel.constructor",
-                "-- Generated.IncidentPaging.Service_oncall.ReadModel in a comment",
-                "literal = \"Generated.IncidentPaging.Service_oncall.ReadModel\"",
-                "character = 'x'",
-                "{- outer {- Generated.IncidentPaging.Service_oncall.ReadModel -} comment -}"
-              ]
-      case rewriteHaskellModuleReferences (Map.singleton old new) source of
-        Left err -> expectationFailure (show err)
-        Right rewritten -> do
-          rewritten `shouldSatisfy` T.isInfixOf "import Generated.IncidentPaging.ServiceOncall.ReadModel"
-          rewritten `shouldSatisfy` T.isInfixOf "value = Generated.IncidentPaging.ServiceOncall.ReadModel.constructor"
-          rewritten `shouldSatisfy` T.isInfixOf "-- Generated.IncidentPaging.Service_oncall.ReadModel in a comment"
-          rewritten `shouldSatisfy` T.isInfixOf "literal = \"Generated.IncidentPaging.Service_oncall.ReadModel\""
-          rewritten `shouldSatisfy` T.isInfixOf "{- outer {- Generated.IncidentPaging.Service_oncall.ReadModel -} comment -}"
-    it "requires both flags when a legacy ledger needs only sidecar renames" $ do
-      withTempDirectory "keiro-dsl-sidecar-only-name-migration" $ \out -> do
-        spec <- specOf "test/fixtures/incident-paging/incident-paging.keiro"
-        let service = checkedService currentTestLanguage spec
-            ctx = defaultContext (spec.context)
-        modules <- case planTestServiceScaffold ctx service of
-          Left refusals -> expectationFailure (show refusals) >> fail "unreachable"
-          Right planned -> pure planned
-        initial <- executeServiceScaffoldWithRuntimePackageAndMigrations Nothing False False out False "incident-paging.keiro" currentTestLanguage ctx service modules
-        case initial of
-          Left refusals -> expectationFailure (show refusals)
-          Right _ -> pure ()
-        let recordPath = out </> recordFileName (spec.context)
-            fragmentPath = out </> contextCabalFragmentFileName (spec.context)
-        currentRecord <-
-          TIO.readFile recordPath >>= \contents ->
-            maybe (expectationFailure "fresh scaffold record did not parse" >> fail "unreachable") pure (parseRecord contents)
-        TIO.writeFile recordPath (renderRecord (scaffoldRecordWithEdition LegacyNamingV1 currentRecord))
-        renameFile recordPath (out </> legacyContextRecordFileName (spec.context))
-        renameFile fragmentPath (out </> legacyContextManifestFileName (spec.context))
-        nameOnly <- executeServiceScaffoldWithRuntimePackageAndMigrations Nothing True False out False "incident-paging.keiro" currentTestLanguage ctx service modules
-        nameOnly `shouldSatisfy` \case
-          Left [NameMigrationRequired [], GeneratedHaskellEditionRequired impact, SidecarMovesAlreadyApplied sidecars] ->
-            (.fromEdition) impact == LegacyNamingV1 && length sidecars == 2
-          _ -> False
-
-      withTempDirectory "keiro-dsl-workspace-sidecar-only-name-migration" $ \out -> do
-        workspace <- shouldComposeWorkspace canonicalWorkspacePath
-        plan <- shouldPlanWorkspaceSpec workspace
-        initial <- executeWorkspaceScaffold out False plan
-        case initial of
-          Left refusals -> expectationFailure (show refusals)
-          Right _ -> pure ()
-        let service = (.service) workspace
-            recordPath = out </> workspaceRecordFileName service
-            fragmentPath = out </> workspaceManifestFileName service
-        currentRecord <-
-          TIO.readFile recordPath >>= \contents ->
-            maybe (expectationFailure "fresh workspace record did not parse" >> fail "unreachable") pure (parseWorkspaceRecord contents)
-        TIO.writeFile recordPath (renderWorkspaceRecord (workspaceRecordWithEditionAndModules LegacyNamingV1 currentRecord.modules currentRecord))
-        renameFile recordPath (out </> legacyWorkspaceRecordFileName service)
-        renameFile fragmentPath (out </> legacyWorkspaceManifestFileName service)
-        nameOnly <- executeWorkspaceScaffoldWithMigrations out False True False plan
-        nameOnly `shouldSatisfy` \case
-          Left [NameMigrationRequired [], GeneratedHaskellEditionRequired impact, SidecarMovesAlreadyApplied sidecars] ->
-            (.fromEdition) impact == LegacyNamingV1 && length sidecars == 2
-          _ -> False
-    it "refuses without mutation, then applies recoverable generated and hole moves" $
-      withTempDirectory "keiro-dsl-name-migration" $ \out -> do
-        spec <- specOf "test/fixtures/incident-paging/incident-paging.keiro"
-        let service = checkedService currentTestLanguage spec
-            ctx = defaultContext (spec.context)
-        modules <- case planTestServiceScaffold ctx service of
-          Left refusals -> expectationFailure (show refusals) >> fail "unreachable"
-          Right planned -> pure planned
-        let selected =
-              [ scaffoldModule
-              | scaffoldModule <- modules,
-                any (`T.isSuffixOf` T.pack ((.path) scaffoldModule)) ["ServiceOncall/ReadModel.hs", "ServiceOncall/ReadModelHoles.hs"]
-              ]
-            legacyPath = T.unpack . T.replace "ServiceOncall" "Service_oncall" . T.pack
-            reverseModules =
-              Map.fromList
-                [ (moduleNameFromPath ((.path) scaffoldModule), moduleNameFromPath (legacyPath ((.path) scaffoldModule)))
-                | scaffoldModule <- selected
-                ]
-        forM_ selected $ \scaffoldModule -> do
-          legacyText <- case rewriteHaskellModuleReferences reverseModules ((.text) scaffoldModule) of
-            Left err -> expectationFailure (show err) >> fail "unreachable"
-            Right source -> pure source
-          let oldPath = out </> legacyPath ((.path) scaffoldModule)
-              withEvidence
-                | (.kind) scaffoldModule == HoleStub =
-                    legacyText
-                      <> "\n-- Generated.IncidentPaging.Service_oncall.ReadModel remains in this comment\n"
-                      <> "migrationLiteral = \"Generated.IncidentPaging.Service_oncall.ReadModel\"\n"
-                | otherwise = legacyText
-          createDirectoryIfMissing True (takeDirectory oldPath)
-          TIO.writeFile oldPath withEvidence
-        let legacyRecord =
-              ScaffoldRecord
-                { specPath = "incident-paging.keiro",
-                  moduleRoot = "",
-                  layout = "prefixed",
-                  sourceLanguage = currentTestLanguage,
-                  languageContract = effectiveLanguageContract currentTestLanguage,
-                  namingEdition = LegacyNamingV1,
-                  moduleRoles = [],
-                  files = [((.kind) scaffoldModule, legacyPath ((.path) scaffoldModule)) | scaffoldModule <- selected],
-                  mappings = [],
-                  idDomains = [],
-                  nominalEqualities = [],
-                  structuralEnumEqualities = [],
-                  bindingObligations = [],
-                  behaviorRequirements = [],
-                  projectionCatalogFacts = [],
-                  queryContractBaseline = False,
-                  queryContracts = [],
-                  routerSelections = [],
-                  processReactions = [],
-                  semanticImpact = Nothing
-                }
-            recordPath = out </> recordFileName (spec.context)
-        TIO.writeFile recordPath (renderRecord legacyRecord)
-        let currentFragment = out </> contextCabalFragmentFileName (spec.context)
-            legacyRecordPath = out </> legacyContextRecordFileName (spec.context)
-            legacyFragmentPath = out </> legacyContextManifestFileName (spec.context)
-        TIO.writeFile currentFragment "legacy cabal fragment\n"
-        renameFile recordPath legacyRecordPath
-        renameFile currentFragment legacyFragmentPath
-        beforeMigration <- treeSnapshot out
-        refused <- executeServiceScaffoldWithRuntimePackageAndNameMigrations Nothing False out False "incident-paging.keiro" currentTestLanguage ctx service modules
-        refused `shouldSatisfy` \case
-          Left [SidecarMigrationRequired sidecars, GeneratedHaskellEditionRequired impact] ->
-            length sidecars == 2 && (.fromEdition) impact == LegacyNamingV1
-          _ -> False
-        renderRefusals (either id (const []) refused)
-          `shouldSatisfy` any (T.isInfixOf "needs both --apply-name-migrations and --apply-generated-haskell-edition")
-        treeSnapshot out `shouldReturn` beforeMigration
-
-        nameOnly <- executeServiceScaffoldWithRuntimePackageAndMigrations Nothing True False out False "incident-paging.keiro" currentTestLanguage ctx service modules
-        nameOnly `shouldSatisfy` \case
-          Left [NameMigrationRequired moves, GeneratedHaskellEditionRequired impact, SidecarMovesAlreadyApplied sidecars] ->
-            length moves == 2
-              && all ((/= Nothing) . (.contentDigest)) moves
-              && all ((/= Nothing) . (.transformedDigest)) moves
-              && (.fromEdition) impact == LegacyNamingV1
-              && length sidecars == 2
-          _ -> False
-        applied <- executeServiceScaffoldWithRuntimePackageAndMigrations Nothing True True out False "incident-paging.keiro" currentTestLanguage ctx service modules
-        report <- case applied of
-          Left refusals -> expectationFailure (show refusals) >> fail "unreachable"
-          Right value -> pure value
-        length ((.nameMoves) report) `shouldBe` 2
-        let editionBackupRoot = out </> ".keiro-dsl-generated-haskell-migrations/legacy-v1-to-idiomatic-v2"
-        doesFileExist (editionBackupRoot </> recordFileName (spec.context)) `shouldReturn` True
-        doesFileExist (editionBackupRoot </> contextCabalFragmentFileName (spec.context)) `shouldReturn` True
-        remediation <- TIO.readFile (editionBackupRoot </> "remediation-report.txt")
-        remediation `shouldSatisfy` T.isInfixOf "source-moves: 2"
-        remediation `shouldSatisfy` T.isInfixOf "Service_oncall/ReadModel.hs -> Generated/IncidentPaging/ServiceOncall/ReadModel.hs"
-        let newHole = out </> "IncidentPaging/ServiceOncall/ReadModelHoles.hs"
-            oldHole = out </> "IncidentPaging/Service_oncall/ReadModelHoles.hs"
-            backupHole = out </> ".keiro-dsl-name-migrations/legacy-v1-to-idiomatic-v1/IncidentPaging/Service_oncall/ReadModelHoles.hs"
-        doesFileExist oldHole `shouldReturn` False
-        doesFileExist newHole `shouldReturn` True
-        doesFileExist backupHole `shouldReturn` True
-        migratedHole <- TIO.readFile newHole
-        migratedHole `shouldSatisfy` T.isInfixOf "module IncidentPaging.ServiceOncall.ReadModelHoles"
-        migratedHole `shouldSatisfy` T.isInfixOf "-- Generated.IncidentPaging.Service_oncall.ReadModel remains in this comment"
-        migratedHole `shouldSatisfy` T.isInfixOf "migrationLiteral = \"Generated.IncidentPaging.Service_oncall.ReadModel\""
-        backupBefore <- TIO.readFile backupHole
-        rerun <- executeServiceScaffoldWithRuntimePackageAndMigrations Nothing True True out False "incident-paging.keiro" currentTestLanguage ctx service modules
-        case rerun of
-          Left refusals -> expectationFailure (show refusals)
-          Right rerunReport -> (.nameMoves) rerunReport `shouldBe` []
-        TIO.readFile backupHole `shouldReturn` backupBefore
-        -- Recreate the exact crash state after every backup and prepared file
-        -- exists but before any destination is installed. A corrupted prepared
-        -- file refuses; restoring its digest lets the next run resume.
-        preparedSnapshots <- forM selected $ \scaffoldModule -> do
-          let newPath = out </> (.path) scaffoldModule
-              preparedPath = newPath <> ".keiro-dsl-name-migration-prepared"
-          bytes <- TIO.readFile newPath
-          renameFile newPath preparedPath
-          pure (preparedPath, bytes)
-        -- This is specifically the name-move crash state. Keep the ledger at
-        -- the current presentation edition so the independent edition-backup
-        -- conflict gate does not mask the prepared-source digest check.
-        TIO.writeFile recordPath (renderRecord (scaffoldRecordWithEdition IdiomaticNamingV2 legacyRecord))
-        case preparedSnapshots of
-          (firstPrepared, firstBytes) : _ -> TIO.writeFile firstPrepared (firstBytes <> "\ncorrupt")
-          [] -> expectationFailure "expected prepared migration sources"
-        conflicted <- executeServiceScaffoldWithRuntimePackageAndMigrations Nothing True True out False "incident-paging.keiro" currentTestLanguage ctx service modules
-        conflicted `shouldSatisfy` \case Left [NameMigrationRefusal messages] -> any (T.isInfixOf "prepared source digest") messages; _ -> False
-        forM_ preparedSnapshots (uncurry TIO.writeFile)
-        resumed <- executeServiceScaffoldWithRuntimePackageAndMigrations Nothing True True out False "incident-paging.keiro" currentTestLanguage ctx service modules
-        case resumed of
-          Left refusals -> expectationFailure (show refusals)
-          Right resumedReport -> length ((.nameMoves) resumedReport) `shouldBe` 2
-        doesFileExist newHole `shouldReturn` True
-        TIO.readFile backupHole `shouldReturn` backupBefore
-    it "applies the same move protocol to a two-member workspace without changing ownership" $
-      withTempDirectory "keiro-dsl-workspace-name-migration" $ \out -> do
-        workspace <- shouldComposeWorkspace canonicalWorkspacePath
-        plan <- shouldPlanWorkspaceSpec workspace
-        initial <- executeWorkspaceScaffold out False plan
-        case initial of
-          Left refusals -> expectationFailure (show refusals)
-          Right _ -> pure ()
-        let recordPath = out </> workspaceRecordFileName ((.service) workspace)
-        currentRecord <-
-          TIO.readFile recordPath >>= \contents ->
-            maybe (expectationFailure "fresh workspace record did not parse" >> fail "unreachable") pure (parseWorkspaceRecord contents)
-        let selectedRows = [row | row <- (.modules) currentRecord, "ProjectActivity" `T.isInfixOf` T.pack ((.path) row)]
-            legacyPath = T.unpack . T.replace "ProjectActivity" "Project_activity" . T.pack
-            reverseModules =
-              Map.fromList
-                [ (moduleNameFromPath ((.path) row), moduleNameFromPath (legacyPath ((.path) row)))
-                | row <- selectedRows
-                ]
-        selectedRows `shouldSatisfy` (not . null)
-        forM_ selectedRows $ \row -> do
-          currentSource <- TIO.readFile (out </> (.path) row)
-          legacySource <- case rewriteHaskellModuleReferences reverseModules currentSource of
-            Left err -> expectationFailure (show err) >> fail "unreachable"
-            Right source -> pure source
-          writeFileWithParents (out </> legacyPath ((.path) row)) legacySource
-          removeFile (out </> (.path) row)
-        let legacyRecord =
-              workspaceRecordWithEditionAndModules
-                LegacyNamingV1
-                [ if row `elem` selectedRows then workspaceModuleRowWithPath (legacyPath row.path) row else row
-                | row <- currentRecord.modules
-                ]
-                currentRecord
-            ownersBefore = Map.fromList [((.role) row, (.owner) row) | row <- selectedRows]
-        TIO.writeFile recordPath (renderWorkspaceRecord legacyRecord)
-        let currentFragment = out </> workspaceManifestFileName ((.service) workspace)
-            legacyRecordPath = out </> legacyWorkspaceRecordFileName ((.service) workspace)
-            legacyFragmentPath = out </> legacyWorkspaceManifestFileName ((.service) workspace)
-        renameFile recordPath legacyRecordPath
-        renameFile currentFragment legacyFragmentPath
-        beforeMigration <- treeSnapshot out
-        refused <- executeWorkspaceScaffoldWithNameMigrations out False False plan
-        refused `shouldSatisfy` \case
-          Left [SidecarMigrationRequired sidecars, GeneratedHaskellEditionRequired impact] ->
-            length sidecars == 2 && (.fromEdition) impact == LegacyNamingV1
-          _ -> False
-        treeSnapshot out `shouldReturn` beforeMigration
-        nameOnly <- executeWorkspaceScaffoldWithMigrations out False True False plan
-        nameOnly `shouldSatisfy` \case
-          Left [NameMigrationRequired moves, GeneratedHaskellEditionRequired impact, SidecarMovesAlreadyApplied sidecars] ->
-            length moves == length selectedRows
-              && (.fromEdition) impact == LegacyNamingV1
-              && length sidecars == 2
-          _ -> False
-        applied <- executeWorkspaceScaffoldWithMigrations out False True True plan
-        report <- case applied of
-          Left refusals -> expectationFailure (show refusals) >> fail "unreachable"
-          Right value -> pure value
-        length ((.nameMoves) report) `shouldBe` length selectedRows
-        let editionBackupRoot = out </> ".keiro-dsl-generated-haskell-migrations/legacy-v1-to-idiomatic-v2"
-        doesFileExist (editionBackupRoot </> workspaceRecordFileName ((.service) workspace)) `shouldReturn` True
-        doesFileExist (editionBackupRoot </> workspaceManifestFileName ((.service) workspace)) `shouldReturn` True
-        remediation <- TIO.readFile (editionBackupRoot </> "remediation-report.txt")
-        remediation `shouldSatisfy` T.isInfixOf ("source-moves: " <> T.pack (show (length selectedRows)))
-        migratedRecord <-
-          TIO.readFile recordPath >>= \contents ->
-            maybe (expectationFailure "migrated workspace record did not parse" >> fail "unreachable") pure (parseWorkspaceRecord contents)
-        (.namingEdition) migratedRecord `shouldBe` IdiomaticNamingV2
-        let migratedRows = [row | row <- (.modules) migratedRecord, (.role) row `Map.member` ownersBefore]
-        Map.fromList [((.role) row, (.owner) row) | row <- migratedRows] `shouldBe` ownersBefore
-        map (.path) migratedRows `shouldSatisfy` all (not . T.isInfixOf "Project_activity" . T.pack)
-        forM_ selectedRows $ \row -> do
-          doesFileExist (out </> legacyPath ((.path) row)) `shouldReturn` False
-          doesFileExist (out </> (.path) row) `shouldReturn` True
-          doesFileExist (out </> ".keiro-dsl-name-migrations/legacy-v1-to-idiomatic-v1" </> legacyPath ((.path) row)) `shouldReturn` True
-
-  describe "generated Haskell edition migration" $ do
-    it "refuses without mutation and adopts idiomatic-v2 with durable backups while preserving Hole bytes" $
-      withTempDirectory "keiro-dsl-generated-haskell-edition" $ \out -> do
-        parsed <- parsedSourceOf "test/fixtures/behavior-complete.keiro"
-        let service = checkedSource parsed
-            spec = checkedSpec service
-            ctx = defaultContext (spec.context)
-            sourceLanguage = (.sourceLanguage) parsed
-        modules <- either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure (planTestServiceScaffold ctx service)
-        let runAt applyEdition =
-              executeServiceScaffoldWithRuntimePackageAndMigrations
-                Nothing
-                False
-                applyEdition
-                out
-                False
-                "behavior-complete.keiro"
-                sourceLanguage
-                ctx
-                service
-                modules
-        _ <- runAt False >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
-        let recordPath = out </> recordFileName (spec.context)
-            backupRoot = out </> ".keiro-dsl-generated-haskell-migrations/legacy-v1-to-idiomatic-v2"
-        currentRecord <-
-          TIO.readFile recordPath >>= \contents ->
-            maybe (expectationFailure "fresh scaffold record did not parse" >> fail "unreachable") pure (parseRecord contents)
-        let legacyRecord = scaffoldRecordWithEdition LegacyNamingV1 currentRecord
-            behaviorHole =
-              head
-                [ out </> (.path) scaffoldModule
-                | scaffoldModule <- modules,
-                  (.kind) scaffoldModule == HoleStub,
-                  "BehaviorHoles.hs" `T.isSuffixOf` T.pack ((.path) scaffoldModule)
-                ]
-        TIO.writeFile recordPath (renderRecord legacyRecord)
-        originalHole <- TIO.readFile behaviorHole
-        let legacyHole =
-              originalHole
-                <> T.unlines
-                  [ "",
-                    "editionMigrationPrefix f = failureCode f",
-                    "editionMigrationQualified f = BC.failureCode f",
-                    "editionMigrationDot f = f.failureCode",
-                    "editionMigrationField f = f {failureCode = \"x\"}",
-                    "editionMigrationOperator fs = failureCode <$> fs",
-                    "-- failureCode f",
-                    "editionMigrationCurrent f = f.code"
-                  ]
-        TIO.writeFile behaviorHole legacyHole
-        beforeRefusal <- treeSnapshot out
-        refused <- runAt False
-        refused `shouldSatisfy` \case
-          Left [GeneratedHaskellEditionRequired impact] ->
-            (.fromEdition) impact == LegacyNamingV1
-              && not (null ((.generatedPaths) impact))
-              && length ((.sidecarPaths) impact) == 2
-              && Set.fromList [((.current) use, (.form) use) | use <- (.handOwnedUses) impact]
-                == Set.fromList
-                  [ ("failureCode", PrefixApplication),
-                    ("failureCode", QualifiedApplication),
-                    ("failureCode", RecordDotRenamed),
-                    ("failureCode", RecordFieldBinding),
-                    ("failureCode", OperatorOperand)
-                  ]
-          _ -> False
-        renderRefusals (either id (const []) refused)
-          `shouldSatisfy` \lines' ->
-            any (T.isInfixOf "--apply-generated-haskell-edition") lines'
-              && any (T.isInfixOf "legacy-v1 -> idiomatic-v2") lines'
-        treeSnapshot out `shouldReturn` beforeRefusal
-
-        _ <- runAt True >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
-        TIO.readFile behaviorHole `shouldReturn` legacyHole
-        backupRecord <- TIO.readFile (backupRoot </> recordFileName (spec.context))
-        backupRecord `shouldSatisfy` T.isInfixOf "naming-edition legacy-v1"
-        adoptedRecord <- TIO.readFile recordPath
-        adoptedRecord `shouldSatisfy` T.isInfixOf "naming-edition idiomatic-v2"
-        remediation <- TIO.readFile (backupRoot </> "remediation-report.txt")
-        remediation `shouldSatisfy` T.isInfixOf "failureCode (PrefixApplication) -> record.code"
-        remediation `shouldSatisfy` T.isInfixOf "attributable uses only"
-
-        backedUpFiles <- treeSnapshot backupRoot
-        forM_ backedUpFiles $ \(path, contents) ->
-          unless (path == "remediation-report.txt") (writeFileWithParents (out </> path) contents)
-        TIO.writeFile behaviorHole originalHole
-        _ <- runAt True >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
-        refreshedRemediation <- TIO.readFile (backupRoot </> "remediation-report.txt")
-        refreshedRemediation `shouldSatisfy` T.isInfixOf "hand-owned-selector-uses: 0"
-        rerun <- runAt False
-        case rerun of
-          Left failures -> expectationFailure (show failures)
-          Right _ -> pure ()
-    it "uses the same refusal and backup protocol for a workspace ledger" $
-      withTempDirectory "keiro-dsl-workspace-generated-haskell-edition" $ \out -> do
-        workspace <- shouldComposeWorkspace canonicalWorkspacePath
-        plan <- shouldPlanWorkspaceSpec workspace
-        _ <- executeWorkspaceScaffold out False plan >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
-        let recordPath = out </> workspaceRecordFileName ((.service) workspace)
-            backupRecord =
-              out
-                </> ".keiro-dsl-generated-haskell-migrations/legacy-v1-to-idiomatic-v2"
-                </> workspaceRecordFileName ((.service) workspace)
-        currentRecord <- TIO.readFile recordPath
-        let retainExplicitEdition row
-              | "naming-edition " `T.isPrefixOf` row = "naming-edition legacy-v1"
-              | otherwise = row
-        TIO.writeFile recordPath (T.unlines (map retainExplicitEdition (T.lines currentRecord)))
-        beforeRefusal <- treeSnapshot out
-        refused <- executeWorkspaceScaffoldWithMigrations out False False False plan
-        refused `shouldSatisfy` \case
-          Left [GeneratedHaskellEditionRequired impact] ->
-            (.fromEdition) impact == LegacyNamingV1 && not (null ((.generatedPaths) impact))
-          _ -> False
-        treeSnapshot out `shouldReturn` beforeRefusal
-        _ <- executeWorkspaceScaffoldWithMigrations out False False True plan >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
-        backedUp <- TIO.readFile backupRecord
-        backedUp `shouldSatisfy` T.isInfixOf "naming-edition legacy-v1"
-        adopted <- TIO.readFile recordPath
-        adopted `shouldSatisfy` T.isInfixOf "naming-edition idiomatic-v2"
+  describe "ledger refusals" $ do
     it "refuses an unreadable single-spec ledger without changing the tree" $
       withTempDirectory "keiro-dsl-unreadable-ledger" $ \out -> do
         parsed <- parsedSourceOf "test/fixtures/behavior-complete.keiro"
@@ -6410,10 +5983,8 @@ main = hspec $ do
             sourceLanguage = (.sourceLanguage) parsed
         modules <- either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure (planTestServiceScaffold ctx service)
         let run =
-              executeServiceScaffoldWithRuntimePackageAndMigrations
+              executeServiceScaffoldWithRuntimePackage
                 Nothing
-                False
-                False
                 out
                 False
                 "behavior-complete.keiro"
@@ -6424,9 +5995,9 @@ main = hspec $ do
             recordPath = out </> recordFileName (spec.context)
         _ <- run >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
         TIO.appendFile recordPath "spec: duplicate.keiro\n"
-        before <- treeSnapshot out
+        treeBefore <- treeSnapshot out
         run `shouldReturn` Left [LedgerUnreadable recordPath]
-        treeSnapshot out `shouldReturn` before
+        treeSnapshot out `shouldReturn` treeBefore
     it "refuses an unreadable workspace ledger without changing the tree" $
       withTempDirectory "keiro-dsl-workspace-unreadable-ledger" $ \out -> do
         workspace <- shouldComposeWorkspace canonicalWorkspacePath
@@ -6434,95 +6005,111 @@ main = hspec $ do
         _ <- executeWorkspaceScaffold out False plan >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
         let recordPath = out </> workspaceRecordFileName ((.service) workspace)
         TIO.appendFile recordPath "service: duplicate\n"
-        before <- treeSnapshot out
-        executeWorkspaceScaffoldWithMigrations out False False False plan
+        treeBefore <- treeSnapshot out
+        executeWorkspaceScaffold out False plan
           `shouldReturn` Left [LedgerUnreadable recordPath]
-        treeSnapshot out `shouldReturn` before
-    it "refuses a tampered edition backup without changing the tree" $
-      withTempDirectory "keiro-dsl-tampered-edition-backup" $ \out -> do
-        parsed <- parsedSourceOf "test/fixtures/behavior-complete.keiro"
-        let service = checkedSource parsed
-            spec = checkedSpec service
-            ctx = defaultContext (spec.context)
-            sourceLanguage = (.sourceLanguage) parsed
-        modules <- either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure (planTestServiceScaffold ctx service)
-        let runAt applyEdition =
-              executeServiceScaffoldWithRuntimePackageAndMigrations Nothing False applyEdition out False "behavior-complete.keiro" sourceLanguage ctx service modules
-            recordPath = out </> recordFileName (spec.context)
-            backupRoot = out </> ".keiro-dsl-generated-haskell-migrations/idiomatic-v1-to-idiomatic-v2"
-        _ <- runAt False >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
-        currentRecord <- TIO.readFile recordPath >>= maybe (fail "fresh record did not parse") pure . parseRecord
-        TIO.writeFile recordPath (renderRecord (scaffoldRecordWithEdition IdiomaticNamingV1 currentRecord))
-        _ <- runAt True >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
-        backedUpFiles <- treeSnapshot backupRoot
-        forM_ backedUpFiles $ \(path, contents) ->
-          unless (path == "remediation-report.txt") (writeFileWithParents (out </> path) contents)
-        let generatedBackup =
-              head [path | (path, _) <- backedUpFiles, takeExtension path == ".hs"]
-        TIO.appendFile (backupRoot </> generatedBackup) "\n-- tampered\n"
-        beforeRefusal <- treeSnapshot out
-        refused <- runAt True
-        refused `shouldSatisfy` \case
-          Left [GeneratedHaskellEditionRefusal [reason]] -> T.pack generatedBackup `T.isInfixOf` reason
-          _ -> False
-        treeSnapshot out `shouldReturn` beforeRefusal
-    it "detects an interrupted apply while the ledger is pre-current and recovers after restoring backups" $
-      withTempDirectory "keiro-dsl-interrupted-edition-apply" $ \out -> do
-        parsed <- parsedSourceOf "test/fixtures/behavior-complete.keiro"
-        let service = checkedSource parsed
-            spec = checkedSpec service
-            ctx = defaultContext (spec.context)
-            sourceLanguage = (.sourceLanguage) parsed
-        modules <- either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure (planTestServiceScaffold ctx service)
-        let runAt applyEdition =
-              executeServiceScaffoldWithRuntimePackageAndMigrations Nothing False applyEdition out False "behavior-complete.keiro" sourceLanguage ctx service modules
-            recordRelative = recordFileName (spec.context)
-            recordPath = out </> recordRelative
-            backupRoot = out </> ".keiro-dsl-generated-haskell-migrations/idiomatic-v1-to-idiomatic-v2"
-        _ <- runAt False >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
-        currentRecord <- TIO.readFile recordPath >>= maybe (fail "fresh record did not parse") pure . parseRecord
-        TIO.writeFile recordPath (renderRecord (scaffoldRecordWithEdition IdiomaticNamingV1 currentRecord))
-        forM_ [out </> path | (Generated, path) <- (.files) currentRecord] $ \path ->
-          TIO.appendFile path "\n-- pre-adoption edition bytes\n"
-        initialRefusal <- runAt False
-        generatedCount <- case initialRefusal of
-          Left [GeneratedHaskellEditionRequired impact] -> pure (length ((.generatedPaths) impact))
-          other -> expectationFailure (show other) >> fail "unreachable"
-        _ <- runAt True >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
-        cleanApply <- treeSnapshot out
-        -- Conflict detection is active only while the ledger records a
-        -- pre-current edition; restoring just that ledger models interruption.
-        TIO.readFile (backupRoot </> recordRelative) >>= TIO.writeFile recordPath
-        interrupted <- runAt True
-        interrupted `shouldSatisfy` \case
-          Left [GeneratedHaskellEditionRefusal reasons] ->
-            length reasons == generatedCount && all (T.isInfixOf "edition backup conflict") reasons
-          _ -> False
-        backedUpFiles <- treeSnapshot backupRoot
-        forM_ backedUpFiles $ \(path, contents) ->
-          unless (path == "remediation-report.txt") (writeFileWithParents (out </> path) contents)
-        _ <- runAt True >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
-        treeSnapshot out `shouldReturn` cleanApply
-    it "drives the built CLI through refusal, apply, and idempotent rerun" $
-      withTempDirectory "keiro-dsl-edition-cli" $ \out -> do
+        treeSnapshot out `shouldReturn` treeBefore
+    forM_ ["idiomatic-v1", "legacy-v1", "idiomatic-v9"] $ \edition -> do
+      it ("refuses a context ledger recording naming edition " <> T.unpack edition <> " without changing the tree") $
+        withTempDirectory "keiro-dsl-context-ledger-edition" $ \out -> do
+          (run, contextName) <- freshBehaviorCompleteScaffold out
+          let recordPath = out </> contextLedgerFileName contextName
+          rewriteNamingEdition edition recordPath
+          treeBefore <- treeSnapshot out
+          run `shouldReturn` Left [LedgerUnreadable recordPath]
+          treeSnapshot out `shouldReturn` treeBefore
+      it ("refuses a workspace ledger recording naming edition " <> T.unpack edition <> " without changing the tree") $
+        withTempDirectory "keiro-dsl-workspace-ledger-edition" $ \out -> do
+          workspace <- shouldComposeWorkspace canonicalWorkspacePath
+          plan <- shouldPlanWorkspaceSpec workspace
+          _ <- executeWorkspaceScaffold out False plan >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
+          let recordPath = out </> workspaceLedgerFileName ((.service) workspace)
+          rewriteNamingEdition edition recordPath
+          treeBefore <- treeSnapshot out
+          executeWorkspaceScaffold out False plan
+            `shouldReturn` Left [LedgerUnreadable recordPath]
+          treeSnapshot out `shouldReturn` treeBefore
+    it "refuses a tree holding only the retired context ledger name" $
+      withTempDirectory "keiro-dsl-retired-context-ledger" $ \out -> do
+        (run, contextName) <- freshBehaviorCompleteScaffold out
+        let current = contextLedgerFileName contextName
+            retired = "keiro-dsl-scaffold-record." <> T.unpack contextName <> ".txt"
+        renameFile (out </> current) (out </> retired)
+        treeBefore <- treeSnapshot out
+        run `shouldReturn` Left [RetiredSidecarPresent [RetiredSidecar (out </> retired) current]]
+        treeSnapshot out `shouldReturn` treeBefore
+    it "refuses a tree holding both the retired and the current context ledger" $
+      withTempDirectory "keiro-dsl-retired-and-current-context-ledger" $ \out -> do
+        (run, contextName) <- freshBehaviorCompleteScaffold out
+        let current = contextLedgerFileName contextName
+            retired = "keiro-dsl-scaffold-record." <> T.unpack contextName <> ".txt"
+        TIO.readFile (out </> current) >>= TIO.writeFile (out </> retired)
+        treeBefore <- treeSnapshot out
+        run `shouldReturn` Left [RetiredSidecarPresent [RetiredSidecar (out </> retired) current]]
+        treeSnapshot out `shouldReturn` treeBefore
+    it "refuses a tree holding the retired context Cabal fragment name" $
+      withTempDirectory "keiro-dsl-retired-context-fragment" $ \out -> do
+        (run, contextName) <- freshBehaviorCompleteScaffold out
+        let current = contextCabalFragmentFileName contextName
+            retired = "keiro-dsl-manifest." <> T.unpack contextName <> ".txt"
+        renameFile (out </> current) (out </> retired)
+        treeBefore <- treeSnapshot out
+        run `shouldReturn` Left [RetiredSidecarPresent [RetiredSidecar (out </> retired) current]]
+        treeSnapshot out `shouldReturn` treeBefore
+    forM_
+      [ ("ledger", workspaceLedgerFileName, "keiro-dsl-scaffold-record.workspace."),
+        ("Cabal fragment", workspaceCabalFragmentFileName, "keiro-dsl-manifest.workspace.")
+      ]
+      $ \(subject, currentName, retiredPrefix) ->
+        it ("refuses a tree holding the retired workspace " <> subject <> " name") $
+          withTempDirectory "keiro-dsl-retired-workspace-sidecar" $ \out -> do
+            workspace <- shouldComposeWorkspace canonicalWorkspacePath
+            plan <- shouldPlanWorkspaceSpec workspace
+            _ <- executeWorkspaceScaffold out False plan >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
+            let current = currentName ((.service) workspace)
+                retired = retiredPrefix <> T.unpack ((.service) workspace) <> ".txt"
+            renameFile (out </> current) (out </> retired)
+            treeBefore <- treeSnapshot out
+            executeWorkspaceScaffold out False plan
+              `shouldReturn` Left [RetiredSidecarPresent [RetiredSidecar (out </> retired) current]]
+            treeSnapshot out `shouldReturn` treeBefore
+    it "scaffolds normally when the only retired names are under the earlier name-migration backup root" $
+      withTempDirectory "keiro-dsl-retired-sidecar-backup" $ \out -> do
+        (run, contextName) <- freshBehaviorCompleteScaffold out
+        let backupRoot = out </> ".keiro-dsl-name-migrations" </> "sidecar-v1"
+        writeFileWithParents (backupRoot </> ("keiro-dsl-scaffold-record." <> T.unpack contextName <> ".txt")) "retired ledger\n"
+        writeFileWithParents (backupRoot </> ("keiro-dsl-manifest." <> T.unpack contextName <> ".txt")) "retired fragment\n"
+        writeFileWithParents (backupRoot </> "keiro-dsl-conformance.standalone.retired" </> "keiro-dsl-conformance-record.txt") "retired record\n"
+        treeBefore <- treeSnapshot out
+        result <- run
+        either (\failure -> expectationFailure (show failure)) (const (pure ())) result
+        treeSnapshot out `shouldReturn` treeBefore
+    it "prints the retired sidecar refusal through the built CLI and writes nothing" $
+      withTempDirectory "keiro-dsl-retired-sidecar-cli" $ \out -> do
         let fixture = "test/fixtures/behavior-complete.keiro"
         (initialCode, _, _) <- runKeiroDsl ["scaffold", fixture, "--out", out]
         initialCode `shouldBe` ExitSuccess
         spec <- specOf fixture
-        let recordPath = out </> recordFileName (spec.context)
-        currentRecord <- TIO.readFile recordPath
-        TIO.writeFile recordPath (T.replace "naming-edition idiomatic-v2" "naming-edition idiomatic-v1" currentRecord)
-        beforeRefusal <- treeSnapshot out
-        (refusalCode, _, refusalError) <- runKeiroDsl ["scaffold", fixture, "--out", out]
-        refusalCode `shouldBe` ExitFailure 1
-        refusalError `shouldSatisfy` isInfixOf "generated Haskell edition migration required: idiomatic-v1 -> idiomatic-v2"
-        treeSnapshot out `shouldReturn` beforeRefusal
-        (applyCode, _, _) <- runKeiroDsl ["scaffold", fixture, "--out", out, "--apply-generated-haskell-edition"]
-        applyCode `shouldBe` ExitSuccess
-        afterApply <- treeSnapshot out
-        (rerunCode, _, _) <- runKeiroDsl ["scaffold", fixture, "--out", out, "--apply-generated-haskell-edition"]
-        rerunCode `shouldBe` ExitSuccess
-        treeSnapshot out `shouldReturn` afterApply
+        let current = contextLedgerFileName (spec.context)
+            retired = out </> ("keiro-dsl-scaffold-record." <> T.unpack (spec.context) <> ".txt")
+        renameFile (out </> current) retired
+        treeBefore <- treeSnapshot out
+        (code, _, standardError) <- runKeiroDsl ["scaffold", fixture, "--out", out]
+        code `shouldBe` ExitFailure 1
+        -- The fixture's own check warnings precede the refusal on stderr.
+        dropWhile (not . isPrefixOf "error: ") (lines standardError)
+          `shouldBe` [ "error: retired sidecar name present -- refusing to scaffold; nothing was written",
+                       "  " <> retired <> " (current name: " <> current <> ")",
+                       "  use keiro-dsl 0.27.0.0 to migrate this output tree; if the current file already exists, remove the retired one"
+                     ]
+        treeSnapshot out `shouldReturn` treeBefore
+    it "rejects the retired migration flags in the option parser" $
+      withTempDirectory "keiro-dsl-retired-flags" $ \out ->
+        forM_ ["--apply-name-migrations", "--apply-generated-haskell-edition"] $ \flag -> do
+          (code, _, standardError) <- runKeiroDsl ["scaffold", "test/fixtures/behavior-complete.keiro", "--out", out, flag]
+          code `shouldBe` ExitFailure 1
+          standardError `shouldContain` ("Invalid option `" <> flag <> "'")
+          treeSnapshot out `shouldReturn` []
 
   describe "generated Haskell presentation rewrite" $ do
     it "keeps Template Haskell quotes and promoted ticks in Code" $ do
@@ -6539,73 +6126,6 @@ main = hspec $ do
       forM_ generatedSources $ \(path, source) -> do
         let (_, finalState) = modernizeGeneratedHaskellSourceWithState source
         unless (finalState == Code) (expectationFailure (path <> " ended in " <> show finalState))
-
-  describe "sidecar migration (EP-198)" $ do
-    it "refuses old context names, applies lossless moves, preserves stale history, and is idempotent" $
-      withTempDirectory "keiro-dsl-sidecar-migration" $ \base -> do
-        parsed <- parsedSourceOf "test/fixtures/reservation.keiro"
-        let service = checkedSource parsed
-            spec = checkedSpec service
-            ctx = defaultContext (spec.context)
-            sourceLanguage = (.sourceLanguage) parsed
-            plain = base </> "plain"
-            migrated = base </> "migrated"
-            runAt out apply specPath selected =
-              executeServiceScaffoldWithRuntimePackageAndNameMigrations
-                Nothing
-                apply
-                out
-                False
-                specPath
-                sourceLanguage
-                ctx
-                service
-                selected
-        modules <- either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure (planTestServiceScaffold ctx service)
-        _ <- runAt plain False "reservation.keiro" modules >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
-        _ <- runAt migrated False "reservation.keiro" modules >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
-        let reduced = drop 1 modules
-            currentLedger = contextLedgerFileName (spec.context)
-            currentFragment = contextCabalFragmentFileName (spec.context)
-            oldLedger = legacyContextRecordFileName (spec.context)
-            oldFragment = legacyContextManifestFileName (spec.context)
-        renameFile (migrated </> currentLedger) (migrated </> oldLedger)
-        renameFile (migrated </> currentFragment) (migrated </> oldFragment)
-        treeBefore <- treeSnapshot migrated
-        refused <- runAt migrated False "reservation-reduced.keiro" reduced
-        refused `shouldSatisfy` \case
-          Left [SidecarMigrationRequired moves] ->
-            length moves == 2
-              && all ((== RenameSidecar) . (.moveDisposition)) moves
-          _ -> False
-        renderRefusals (either id (const []) refused)
-          `shouldSatisfy` any (T.isInfixOf "--apply-name-migrations")
-        treeSnapshot migrated `shouldReturn` treeBefore
-
-        baseline <- runAt plain False "reservation-reduced.keiro" reduced >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
-        applied <- runAt migrated True "reservation-reduced.keiro" reduced >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
-        map (.moveDisposition) ((.sidecarMoves) applied) `shouldBe` [RenameSidecar, RenameSidecar]
-        (.stale) applied `shouldBe` (.stale) baseline
-        (.previousSpecPath) applied `shouldBe` Just "reservation.keiro"
-        doesFileExist (migrated </> oldLedger) `shouldReturn` False
-        doesFileExist (migrated </> oldFragment) `shouldReturn` False
-        doesFileExist (migrated </> currentLedger) `shouldReturn` True
-        doesFileExist (migrated </> currentFragment) `shouldReturn` True
-
-        rerun <- runAt migrated True "reservation-reduced.keiro" reduced >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
-        (.sidecarMoves) rerun `shouldBe` []
-
-        let duplicateBytes = "legacy duplicate cabal fragment\n"
-            backup = migrated </> ".keiro-dsl-name-migrations/sidecar-v1" </> oldFragment
-        TIO.writeFile (migrated </> oldFragment) duplicateBytes
-        duplicateRefusal <- runAt migrated False "reservation-reduced.keiro" reduced
-        duplicateRefusal `shouldSatisfy` \case
-          Left [SidecarMigrationRequired [move]] -> (.moveDisposition) move == RetireLegacySidecar
-          _ -> False
-        retired <- runAt migrated True "reservation-reduced.keiro" reduced >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
-        map (.moveDisposition) ((.sidecarMoves) retired) `shouldBe` [RetireLegacySidecar]
-        doesFileExist (migrated </> oldFragment) `shouldReturn` False
-        TIO.readFile backup `shouldReturn` duplicateBytes
 
   describe "Haskell.name-diff" $ do
     it "classifies a workqueue payload type rename only on consumer-build" $ do
@@ -11615,7 +11135,7 @@ main = hspec $ do
       withTempDirectory "keiro-dsl-orphan-conformance-ledger" $ \out -> do
         let path = "test/fixtures/process-reactions-minimal.keiro"
             orphanDirectory = out </> "keiro-dsl-conformance.standalone.retired-service"
-            orphanPath = orphanDirectory </> legacyConformanceRecordFileName
+            orphanPath = orphanDirectory </> "keiro-dsl-conformance-record.txt"
         writeFileWithParents orphanPath $
           T.unlines
             [ "schema 1",
@@ -11625,12 +11145,12 @@ main = hspec $ do
               "file generated Main.hs"
             ]
         before <- treeSnapshot out
-        forM_ [[], ["--apply-name-migrations"]] $ \flags -> do
-          (exitCode, _, standardError) <- runKeiroDsl (["scaffold", path, "--out", out] <> flags)
-          exitCode `shouldSatisfy` (/= ExitSuccess)
-          standardError `shouldContain` legacyConformanceRecordFileName
-          standardError `shouldContain` "use Keiro 0.27.0.0 to migrate it"
-          treeSnapshot out `shouldReturn` before
+        (exitCode, _, standardError) <- runKeiroDsl ["scaffold", path, "--out", out]
+        exitCode `shouldBe` ExitFailure 1
+        standardError `shouldContain` "retired sidecar name present"
+        standardError `shouldContain` (orphanPath <> " (current name: keiro-dsl-conformance-ledger.txt)")
+        standardError `shouldContain` "use keiro-dsl 0.27.0.0 to migrate this output tree"
+        treeSnapshot out `shouldReturn` before
     it "refuses a current conformance ledger with a different service key" $
       withTempDirectory "keiro-dsl-conformance-ledger-service-key" $ \out -> do
         let path = "test/fixtures/process-reactions-minimal.keiro"
@@ -12293,7 +11813,6 @@ main = hspec $ do
                   layout = "prefixed",
                   sourceLanguage = currentTestLanguage,
                   languageContract = effectiveLanguageContract currentTestLanguage,
-                  namingEdition = IdiomaticNamingV2,
                   moduleRoles = [ScaffoldModuleRoleRow (moduleRole m) ((.kind) m) ((.path) m) | (m, _) <- (.dispositions) report],
                   files = [((.kind) m, (.path) m) | (m, _) <- (.dispositions) report],
                   mappings = [],
@@ -13516,35 +13035,30 @@ main = hspec $ do
                   "Project/Generated/Domain.hs" `T.isSuffixOf` T.pack ((.path) row)
                 ]
                 `shouldBe` [Just "domain/project.keiro"]
-      it "refuses and then applies old workspace sidecar names before reading history" $
-        withWorkspaceFixture "keiro-dsl-workspace-sidecar-migration" id $ \_ out workspace -> do
+      it "refuses old workspace sidecar names before reading history, without changing the tree" $
+        withWorkspaceFixture "keiro-dsl-workspace-retired-sidecars" id $ \_ out workspace -> do
           plan <- shouldPlanWorkspaceSpec workspace
           first <- executeWorkspaceScaffold out False plan
           either (\failure -> expectationFailure (show failure)) (const (pure ())) first
           let service = workspace.service
               currentLedger = workspaceLedgerFileName service
               currentFragment = workspaceCabalFragmentFileName service
-              oldLedger = legacyWorkspaceRecordFileName service
-              oldFragment = legacyWorkspaceManifestFileName service
+              oldLedger = "keiro-dsl-scaffold-record.workspace." <> T.unpack service <> ".txt"
+              oldFragment = "keiro-dsl-manifest.workspace." <> T.unpack service <> ".txt"
           renameFile (out </> currentLedger) (out </> oldLedger)
           renameFile (out </> currentFragment) (out </> oldFragment)
-          migrationTreeBefore <- treeSnapshot out
-          refused <- executeWorkspaceScaffoldWithNameMigrations out False False plan
-          refused `shouldSatisfy` \case
-            Left [SidecarMigrationRequired moves] ->
-              length moves == 2 && all ((== RenameSidecar) . (.moveDisposition)) moves
-            _ -> False
-          treeSnapshot out `shouldReturn` migrationTreeBefore
-          applied <- executeWorkspaceScaffoldWithNameMigrations out False True plan
-          report <- either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure applied
-          map (.moveDisposition) ((.sidecarMoves) report) `shouldBe` [RenameSidecar, RenameSidecar]
-          (.stale) report `shouldBe` []
-          doesFileExist (out </> oldLedger) `shouldReturn` False
-          doesFileExist (out </> oldFragment) `shouldReturn` False
-          doesFileExist (out </> currentLedger) `shouldReturn` True
-          doesFileExist (out </> currentFragment) `shouldReturn` True
-          rerun <- executeWorkspaceScaffoldWithNameMigrations out False True plan
-          either (\failure -> expectationFailure (show failure)) (\value -> (.sidecarMoves) value `shouldBe` []) rerun
+          treeBefore <- treeSnapshot out
+          refused <- executeWorkspaceScaffold out False plan
+          refused
+            `shouldBe` Left
+              [ RetiredSidecarPresent
+                  [ RetiredSidecar (out </> oldLedger) currentLedger,
+                    RetiredSidecar (out </> oldFragment) currentFragment
+                  ]
+              ]
+          renderRefusals (either id (const []) refused)
+            `shouldSatisfy` any (T.isInfixOf "use keiro-dsl 0.27.0.0 to migrate this output tree")
+          treeSnapshot out `shouldReturn` treeBefore
       it "is idempotent: an unchanged second run rewrites nothing and reports nothing" $
         withWorkspaceFixture "keiro-dsl-workspace-idempotent" id $ \_ out workspace -> do
           first <- executePlannedWorkspaceScaffold out workspace
@@ -13831,14 +13345,12 @@ main = hspec $ do
         withInlineWorkspace "keiro-dsl-workspace-adopt-legacy-name" adoptionMembers $ \_ out workspace -> do
           _ <- scaffoldAdoptionMember out "domain/a.keiro" adoptionMemberA
           let current = contextLedgerFileName "adoption-demo"
-              retired = out </> legacyContextRecordFileName "adoption-demo"
+              retired = out </> "keiro-dsl-scaffold-record.adoption-demo.txt"
           renameFile (out </> current) retired
           before <- treeSnapshot out
           plan <- shouldPlanWorkspaceSpec workspace
           result <- executeWorkspaceScaffold out False plan
-          case result of
-            Left [LedgerUnreadable path] -> path `shouldBe` retired
-            other -> expectationFailure ("expected refusal for retired context ledger, got " <> show other)
+          result `shouldBe` Left [RetiredSidecarPresent [RetiredSidecar retired current]]
           treeSnapshot out `shouldReturn` before
       it "lists hand-written files as unclaimed and leaves their bytes alone" $
         withInlineWorkspace "keiro-dsl-workspace-unclaimed" adoptionMembers $ \_ out workspace -> do
@@ -14716,7 +14228,6 @@ sampleWorkspaceRecord workspace =
         | member <- (.members) workspace
         ],
       languageContract = (.languageContract) workspace,
-      namingEdition = IdiomaticNamingV1,
       modules =
         [ WorkspaceModuleRow Generated "Demo/Generated/StructuralProjections.hs" Nothing Nothing,
           WorkspaceModuleRow Generated "Demo/Project/Generated/Domain.hs" (Just "domain/project.keiro") Nothing,
@@ -14770,7 +14281,6 @@ representativeRecordMigrationContracts = do
             layout = "prefixed",
             sourceLanguage = sourceLanguageForm,
             languageContract = checkedLanguageContract service,
-            namingEdition = IdiomaticNamingV2,
             moduleRoles = [],
             files = [],
             mappings = [],
@@ -14796,7 +14306,6 @@ representativeRecordMigrationContracts = do
             members = ["behavior-complete.keiro"],
             sourceLanguages = [WorkspaceSourceLanguageRow "behavior-complete.keiro" sourceLanguageForm],
             languageContract = checkedLanguageContract service,
-            namingEdition = IdiomaticNamingV1,
             modules = [],
             mappings = [],
             idDomains = [],
@@ -15102,6 +14611,29 @@ keiroFixturePaths root = do
       else pure [path | takeExtension path == ".keiro"]
 
 -- by path — the comparison unit for "byte-identical output".
+
+-- | Scaffold @behavior-complete.keiro@ into @out@ once and return the action
+-- that scaffolds it again, together with the context name.
+freshBehaviorCompleteScaffold :: FilePath -> IO (IO (Either [Refusal] ScaffoldReport), T.Text)
+freshBehaviorCompleteScaffold out = do
+  parsed <- parsedSourceOf "test/fixtures/behavior-complete.keiro"
+  let service = checkedSource parsed
+      spec = checkedSpec service
+      ctx = defaultContext (spec.context)
+  modules <- either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure (planTestServiceScaffold ctx service)
+  let run = executeServiceScaffoldWithRuntimePackage Nothing out False "behavior-complete.keiro" ((.sourceLanguage) parsed) ctx service modules
+  _ <- run >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
+  pure (run, spec.context)
+
+-- | Replace the ledger's @naming-edition idiomatic-v2@ row, failing when the
+-- row is absent so the edit can never be vacuous.
+rewriteNamingEdition :: T.Text -> FilePath -> IO ()
+rewriteNamingEdition edition path = do
+  contents <- TIO.readFile path
+  let current = "naming-edition idiomatic-v2\n"
+  unless (T.count current contents == 1) (expectationFailure ("expected one current naming-edition row in " <> path))
+  TIO.writeFile path (T.replace current ("naming-edition " <> edition <> "\n") contents)
+
 treeSnapshot :: FilePath -> IO [(FilePath, T.Text)]
 treeSnapshot root = do
   exists <- doesDirectoryExist root
@@ -15117,51 +14649,6 @@ treeSnapshot root = do
           else do
             contents <- TIO.readFile (root </> child)
             pure [(child, contents)]
-
-scaffoldRecordWithEdition :: GeneratedHaskellNamingEdition -> ScaffoldRecord -> ScaffoldRecord
-scaffoldRecordWithEdition edition record = case record of
-  ScaffoldRecord
-    recordSpecPath
-    recordModuleRoot
-    recordLayout
-    recordSourceLanguage
-    recordLanguageContract
-    _recordNamingEdition
-    recordModuleRoles
-    recordFiles
-    recordMappings
-    recordIdDomains
-    recordNominalEqualities
-    recordStructuralEnumEqualities
-    recordBindingObligations
-    recordBehaviorRequirements
-    recordProjectionCatalogFacts
-    recordQueryContractBaseline
-    recordQueryContracts
-    recordRouterSelections
-    recordProcessReactions
-    recordSemanticImpact ->
-      ScaffoldRecord
-        recordSpecPath
-        recordModuleRoot
-        recordLayout
-        recordSourceLanguage
-        recordLanguageContract
-        edition
-        recordModuleRoles
-        recordFiles
-        recordMappings
-        recordIdDomains
-        recordNominalEqualities
-        recordStructuralEnumEqualities
-        recordBindingObligations
-        recordBehaviorRequirements
-        recordProjectionCatalogFacts
-        recordQueryContractBaseline
-        recordQueryContracts
-        recordRouterSelections
-        recordProcessReactions
-        recordSemanticImpact
 
 copyTextTree :: FilePath -> FilePath -> IO ()
 copyTextTree source destination =
@@ -17547,14 +17034,6 @@ operationWithShape shape (OperationNode name _ loc) = OperationNode name shape l
 semanticImpactSnapshotWithoutEvidence :: SemanticImpactSnapshot -> SemanticImpactSnapshot
 semanticImpactSnapshotWithoutEvidence (SemanticImpactSnapshot mappedConsumers _ _ serviceInventory declarationIdentities) =
   SemanticImpactSnapshot mappedConsumers Nothing Nothing serviceInventory declarationIdentities
-
-workspaceModuleRowWithPath :: FilePath -> WorkspaceModuleRow -> WorkspaceModuleRow
-workspaceModuleRowWithPath path (WorkspaceModuleRow kind _ owner role) =
-  WorkspaceModuleRow kind path owner role
-
-workspaceRecordWithEditionAndModules :: GeneratedHaskellNamingEdition -> [WorkspaceModuleRow] -> WorkspaceRecord -> WorkspaceRecord
-workspaceRecordWithEditionAndModules namingEdition modules (WorkspaceRecord service manifest contextName moduleRoot layout members sourceLanguages languageContract _ _ mappings idDomains nominalEqualities structuralEnumEqualities bindingObligations requirements projectionCatalogFacts queryContractBaseline queryContracts routerSelections adopted semanticImpact) =
-  WorkspaceRecord service manifest contextName moduleRoot layout members sourceLanguages languageContract namingEdition modules mappings idDomains nominalEqualities structuralEnumEqualities bindingObligations requirements projectionCatalogFacts queryContractBaseline queryContracts routerSelections adopted semanticImpact
 
 wireArmWithTag :: T.Text -> WireArm -> WireArm
 wireArmWithTag tag (WireArm ctor _ payload loc) = WireArm ctor tag payload loc

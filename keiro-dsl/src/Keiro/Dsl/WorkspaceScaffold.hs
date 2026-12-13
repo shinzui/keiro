@@ -45,15 +45,12 @@ module Keiro.Dsl.WorkspaceScaffold
     WorkspaceSourceLanguageDrift (..),
     WorkspaceScaffoldReport (..),
     executeWorkspaceScaffold,
-    executeWorkspaceScaffoldWithNameMigrations,
-    executeWorkspaceScaffoldWithMigrations,
     readWorkspaceRecord,
     renderWorkspaceScaffoldReport,
   )
 where
 
 import Data.List (nub, sortOn)
-import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -61,7 +58,7 @@ import Data.Text.IO qualified as TIO
 import Keiro.Dsl.BehaviorCoverage (BehaviorKey (..), BehaviorRecordRow (..), attributeBehaviorOwner, behaviorRecordRows, deriveBehaviorRequirementsForService)
 import Keiro.Dsl.BehaviorSourceMap qualified as BehaviorSource
 import Keiro.Dsl.ConformancePackage
-  ( ConformancePackagePlan,
+  ( ConformancePackagePlan (..),
     ConformancePackageReport,
     ConformanceServiceKey (WorkspaceConformanceService),
     executePreparedConformancePackage,
@@ -74,8 +71,6 @@ import Keiro.Dsl.ExplainBindings (BindingHole (..), bindingHolesForService, stru
 import Keiro.Dsl.Goldens (GoldenPayload)
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.Harness (harnessForServiceWithGoldens, harnessFragment, harnessProcessForService, harnessReadModelForService, harnessRouterForService, harnessWorkflow)
-import Keiro.Dsl.HaskellName (currentGeneratedHaskellNamingEdition)
-import Keiro.Dsl.HaskellSourceMove (SourceMove (..), SourceMoveError, planSourceMoves)
 import Keiro.Dsl.IdDomain (idDomainIdentitiesForService)
 import Keiro.Dsl.LanguageVersion (SourceLanguage, declaredSourceForm, effectiveLanguageVersion, languageVersionText)
 import Keiro.Dsl.Manifest (moduleNameOf, renderManifestForServiceWithFacade)
@@ -89,6 +84,7 @@ import Keiro.Dsl.ReadModelQueryContract
     queryContractDrift,
     queryContractIdentitiesForService,
   )
+import Keiro.Dsl.RetiredSidecars (SidecarScope (..), findRetiredSidecars)
 import Keiro.Dsl.RuntimePackage (RuntimePackageName)
 import Keiro.Dsl.Scaffold
 import Keiro.Dsl.ScaffoldRecord (projectionCatalogFactsForService)
@@ -96,15 +92,11 @@ import Keiro.Dsl.ScaffoldRun
   ( GeneratedArtifactImpact,
     LedgerRead (..),
     MappingDrift (..),
-    PreparedGeneratedHaskellEditionMigration,
-    PreparedSourceMove,
     QueryContractMigration (..),
     Refusal (..),
     StaleGeneratedEvidence (..),
     StaleModule (..),
     WriteDisposition (..),
-    applyPreparedGeneratedHaskellEditionMigration,
-    applyPreparedSourceMoves,
     behaviorDrift,
     checkedSemanticImpactSnapshot,
     constraintPlanForService,
@@ -116,10 +108,6 @@ import Keiro.Dsl.ScaffoldRun
     newBindingObligations,
     obligationKindLabel,
     planningGatePipeline,
-    preflightGeneratedHaskellEditionMigration,
-    preflightSourceMoves,
-    preparedGeneratedHaskellEditionImpact,
-    preparedSourceMove,
     queryContractMigrations,
     readRecord,
     renderGeneratedArtifactImpact,
@@ -128,14 +116,11 @@ import Keiro.Dsl.ScaffoldRun
     renderSemanticImpactReport,
     semanticImpactForMappingDrift,
     staleAgainst,
-    withGeneratedHaskellEditionSourceMoves,
-    withSidecarMovesApplied,
   )
 import Keiro.Dsl.SemanticContract (CheckedService, checkedLanguageContract, checkedSpec)
 import Keiro.Dsl.SemanticImpact (SemanticImpactReport, SemanticImpactSnapshot)
 import Keiro.Dsl.ServiceHarness (DuplicateServiceFactKey, serviceConformanceModuleName, serviceHarnessModule)
-import Keiro.Dsl.SidecarMigration
-import Keiro.Dsl.SidecarNames (contextLedgerFileName, legacyContextRecordFileName, legacyWorkspaceRecordFileName)
+import Keiro.Dsl.SidecarNames (contextLedgerFileName)
 import Keiro.Dsl.StructuralConformance (structuralConformanceModule)
 import Keiro.Dsl.Validate (nodeIdentity)
 import Keiro.Dsl.Workspace (WorkspaceMember (..), WorkspaceSpec (..), checkedWorkspace, declarationOwner, nodeOwner)
@@ -448,8 +433,6 @@ data WorkspaceScaffoldReport = WorkspaceScaffoldReport
     --     'Keiro.Dsl.ScaffoldRun.reportInertNodes'.
     inertNodes :: ![(Text, Text)],
     conformancePackage :: !(Maybe ConformancePackageReport),
-    nameMoves :: ![SourceMove],
-    sidecarMoves :: ![SidecarMove],
     -- | Present only on the run that adopted pre-workspace scaffold output.
     migration :: !(Maybe MigrationReport)
   }
@@ -475,113 +458,36 @@ data WorkspaceScaffoldReport = WorkspaceScaffoldReport
 --     not rewritten, which is what makes idempotence observable rather than
 --     merely claimed.
 executeWorkspaceScaffold :: FilePath -> Bool -> WorkspacePlan -> IO (Either [Refusal] WorkspaceScaffoldReport)
-executeWorkspaceScaffold out forceGeneratedOverwrite =
-  executeWorkspaceScaffoldWithNameMigrations out forceGeneratedOverwrite False
-
-executeWorkspaceScaffoldWithNameMigrations :: FilePath -> Bool -> Bool -> WorkspacePlan -> IO (Either [Refusal] WorkspaceScaffoldReport)
-executeWorkspaceScaffoldWithNameMigrations out forceGeneratedOverwrite applyNameMigrations =
-  executeWorkspaceScaffoldWithMigrations out forceGeneratedOverwrite applyNameMigrations False
-
-executeWorkspaceScaffoldWithMigrations :: FilePath -> Bool -> Bool -> Bool -> WorkspacePlan -> IO (Either [Refusal] WorkspaceScaffoldReport)
-executeWorkspaceScaffoldWithMigrations out forceGeneratedOverwrite applyNameMigrations applyGeneratedHaskellEdition plan = do
-  sidecarResult <- planSidecarMigrations out (WorkspaceSidecars service) ((.conformancePackage) plan)
-  case sidecarResult of
-    Left reasons -> pure (Left [SidecarMigrationRefusal reasons])
-    Right preparedSidecars -> do
-      previousBefore <- readMigrationRecord
-      editionBefore <- preflightEdition previousBefore
-      case editionBefore of
-        Left refusals -> pure (Left refusals)
-        Right preparedBefore
-          | not (null preparedSidecars) && not applyNameMigrations ->
-              pure . Left $
-                [SidecarMigrationRequired (map preparedSidecarMove preparedSidecars)]
-                  <> [GeneratedHaskellEditionRequired (preparedGeneratedHaskellEditionImpact prepared) | Just prepared <- [preparedBefore]]
-          | otherwise -> do
-              applyPreparedSidecarMoves out preparedSidecars
-              -- Past this point the renames are on disk, so a later
-              -- refusal's "nothing was written" needs qualifying. Mirrors the single-spec path.
-              let sidecarMoves = map preparedSidecarMove preparedSidecars
-                  noteApplied = withSidecarMovesApplied sidecarMoves
-              previousAfter <- if null preparedSidecars then pure previousBefore else readWorkspaceRecord recordPath
-              editionAfter <- preflightEdition previousAfter
-              result <- case editionAfter of
-                Left refusals -> pure (Left refusals)
-                Right preparedEdition -> case planWorkspaceSourceMoves (ledgerToMaybe previousAfter) modules of
-                  Left moveErrors -> pure (Left [NameMigrationRefusal [T.pack (show moveError) | moveError <- NE.toList moveErrors]])
-                  Right moves -> do
-                    preparedMoves <- preflightSourceMoves out moves
-                    case preparedMoves of
-                      Left moveErrors -> pure (Left [NameMigrationRefusal moveErrors])
-                      Right prepared
-                        | Just edition <- editionWithMoves,
-                          (not (null prepared) || not (null sidecarMoves)),
-                          not (applyNameMigrations && applyGeneratedHaskellEdition) ->
-                            pure (Left [NameMigrationRequired sourceMoves, GeneratedHaskellEditionRequired (preparedGeneratedHaskellEditionImpact edition)])
-                        | Just edition <- editionWithMoves,
-                          not applyGeneratedHaskellEdition ->
-                            pure (Left [GeneratedHaskellEditionRequired (preparedGeneratedHaskellEditionImpact edition)])
-                        | not (null prepared) && not applyNameMigrations -> pure (Left [NameMigrationRequired sourceMoves])
-                        | otherwise ->
-                            executeWorkspaceScaffoldBase
-                              out
-                              forceGeneratedOverwrite
-                              editionWithMoves
-                              sidecarMoves
-                              sourceMoves
-                              prepared
-                              plan
-                        where
-                          sourceMoves = map preparedSourceMove prepared
-                          editionWithMoves = withGeneratedHaskellEditionSourceMoves sourceMoves preparedEdition
-              pure (either (Left . noteApplied) Right result)
+executeWorkspaceScaffold out forceGeneratedOverwrite plan = do
+  -- Retired sidecar names are refused before any ledger is read and before
+  -- any directory is created.
+  retired <- findRetiredSidecars out (WorkspaceSidecars service context) ((.directory) <$> (.conformancePackage) plan)
+  if not (null retired)
+    then pure (Left [RetiredSidecarPresent retired])
+    else do
+      previousRead <- readHistory
+      case previousRead of
+        LedgerReadUnreadable path -> pure (Left [LedgerUnreadable path])
+        _ -> executeWorkspaceScaffoldBase out forceGeneratedOverwrite plan
   where
-    modules = map fst ((.modules) plan)
     service = (.service) ((.workspace) plan)
+    context = (.context) ((.workspace) plan)
     recordPath = out </> workspaceRecordFileName service
-    legacyRecordPath = out </> legacyWorkspaceRecordFileName service
-    readMigrationRecord = do
+    readHistory = do
       current <- readWorkspaceRecord recordPath
       case current of
-        LedgerAbsent -> do
-          previous <- readWorkspaceRecord legacyRecordPath
-          case previous of
-            LedgerAbsent -> checkContextHistory
-            _ -> pure previous
+        LedgerAbsent -> checkContextHistory
         _ -> pure current
+    -- Adoption reads the context ledger on the first workspace run, so an
+    -- unusable one refuses here rather than being silently skipped.
     checkContextHistory = do
-      let context = (.context) ((.workspace) plan)
-          retiredContextLedger = out </> legacyContextRecordFileName context
       history <- readRecord (out </> contextLedgerFileName context)
-      case history of
-        LedgerParsed _ -> pure LedgerAbsent
-        LedgerReadUnreadable path -> pure (LedgerReadUnreadable path)
-        LedgerAbsent -> do
-          retiredExists <- doesFileExist retiredContextLedger
-          pure (if retiredExists then LedgerReadUnreadable retiredContextLedger else LedgerAbsent)
-    preflightEdition previousRead = case previousRead of
-      LedgerReadUnreadable path -> pure (Left [LedgerUnreadable path])
-      _ -> do
-        let previous = ledgerToMaybe previousRead
-        prepared <-
-          preflightGeneratedHaskellEditionMigration
-            out
-            ((.namingEdition) <$> previous)
-            [((.kind) row, (.path) row) | row <- maybe [] (.modules) previous]
-            [workspaceManifestFileName service, workspaceRecordFileName service]
-        pure (either (Left . pure . GeneratedHaskellEditionRefusal) Right prepared)
+      pure $ case history of
+        LedgerReadUnreadable path -> LedgerReadUnreadable path
+        _ -> LedgerAbsent
 
-planWorkspaceSourceMoves :: Maybe WorkspaceRecord -> [ScaffoldModule] -> Either (NE.NonEmpty SourceMoveError) [SourceMove]
-planWorkspaceSourceMoves previous current =
-  case previous of
-    Nothing -> Right []
-    Just record ->
-      planSourceMoves
-        [((.role) row, (.kind) row, (.path) row) | row <- (.modules) record]
-        current
-
-executeWorkspaceScaffoldBase :: FilePath -> Bool -> Maybe PreparedGeneratedHaskellEditionMigration -> [SidecarMove] -> [SourceMove] -> [PreparedSourceMove] -> WorkspacePlan -> IO (Either [Refusal] WorkspaceScaffoldReport)
-executeWorkspaceScaffoldBase out forceGeneratedOverwrite editionMigration sidecarMoves nameMoves preparedNameMoves plan = do
+executeWorkspaceScaffoldBase :: FilePath -> Bool -> WorkspacePlan -> IO (Either [Refusal] WorkspaceScaffoldReport)
+executeWorkspaceScaffoldBase out forceGeneratedOverwrite plan = do
   previousRead <- readWorkspaceRecord recordPath
   stranded <- goldenRootDivergence ((.goldenRoot) plan) workspace
   bannerless <- if forceGeneratedOverwrite then pure [] else missingGeneratedBanners out modules
@@ -596,8 +502,6 @@ executeWorkspaceScaffoldBase out forceGeneratedOverwrite editionMigration sideca
   case ledgerRefusals <> stranded <> [MissingGeneratedBanner bannerless | not (null bannerless)] <> packageRefusals of
     refusals@(_ : _) -> pure (Left refusals)
     [] -> do
-      applyPreparedGeneratedHaskellEditionMigration out editionMigration
-      applyPreparedSourceMoves out preparedNameMoves
       stale <- staleAgainst out (map (.path) modules) (previousFiles previous)
       queryMigrations <- queryContractMigrations out modules
       -- Adoption is a one-shot, guarded by the absence of workspace
@@ -679,8 +583,6 @@ executeWorkspaceScaffoldBase out forceGeneratedOverwrite editionMigration sideca
               obsoleteOutputHooks = obsoleteGeneratedOutputHooksForService ((.checkedService) plan),
               inertNodes = inertNodesOf merged,
               conformancePackage = packageReport,
-              nameMoves = nameMoves,
-              sidecarMoves = sidecarMoves,
               migration = migration
             }
   where
@@ -722,7 +624,6 @@ currentWorkspaceRecord plan adopted queryHistoryBaseline currentSemanticImpact =
         | member <- (.members) workspace
         ],
       languageContract = checkedLanguageContract ((.checkedService) plan),
-      namingEdition = currentGeneratedHaskellNamingEdition,
       modules =
         [ WorkspaceModuleRow
             { kind = (.kind) m,
@@ -848,8 +749,6 @@ renderWorkspaceScaffoldReport report =
        ]
     <> previousManifestNote
     <> migrationSection
-    <> sidecarMoveSection
-    <> nameMoveSection
     <> constraintSection
     <> newHolesSection
     <> queryContractSection
@@ -910,23 +809,6 @@ renderWorkspaceScaffoldReport report =
       Just previous -> ["note: the previous workspace record was written from manifest " <> previous]
       Nothing -> []
     migrationSection = maybe [] renderMigrationReport ((.migration) report)
-    sidecarMoveSection = case (.sidecarMoves) report of
-      [] -> []
-      moves ->
-        ["sidecar migration: applied (" <> tshow (length moves) <> " move(s))"]
-          <> map (("  " <>) . renderSidecarMove) moves
-    nameMoveSection = case (.nameMoves) report of
-      [] -> []
-      moves ->
-        ["name migration: applied (" <> tshow (length moves) <> " source move(s))"]
-          <> [ "  "
-                 <> T.pack ((.oldPath) move)
-                 <> " -> "
-                 <> T.pack ((.newPath) move)
-                 <> "  backup="
-                 <> T.pack ((.backupPath) move)
-             | move <- moves
-             ]
     constraintSection = case (.constraintPlan) report of
       [] -> []
       constraints -> "constraint plan:" : map ("  " <>) constraints

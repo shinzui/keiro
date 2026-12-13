@@ -22,11 +22,6 @@ PROTECTED_EXPORTS: dict[str, tuple[set[str], set[str]]] = {
     "Keiro.Dsl.AggregateType": ({"AggregateHaskellSource"}, set()),
     "Keiro.Dsl.NominalType": ({"NominalTypeRegistry"}, {"nominalTypes"}),
     "Keiro.Dsl.Diff": ({"ChangeContext"}, {"changeContextRoot", "changeContextPaths"}),
-    "Keiro.Dsl.SidecarMigration": ({"PreparedSidecarMove"}, {"preparedSidecarMove"}),
-    "Keiro.Dsl.ScaffoldRun": (
-        {"PreparedGeneratedHaskellEditionMigration"},
-        {"preparedGeneratedHaskellEditionImpact"},
-    ),
 }
 
 COMPONENT_HEADER = re.compile(

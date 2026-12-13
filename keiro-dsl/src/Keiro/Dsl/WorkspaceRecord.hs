@@ -65,7 +65,7 @@ import Data.Text.Encoding qualified as Text
 import Keiro.Dsl.BehaviorCoverage (BehaviorRecordRow (..))
 import Keiro.Dsl.CoordinationImpact (RouterSelectionSnapshot (..))
 import Keiro.Dsl.ExplainBindings (BindingHole (..))
-import Keiro.Dsl.HaskellName (GeneratedHaskellNamingEdition, parseGeneratedHaskellNamingEdition, renderGeneratedHaskellNamingEdition)
+import Keiro.Dsl.HaskellName (generatedHaskellNamingEdition)
 import Keiro.Dsl.LanguageVersion (SourceLanguage, declaredSourceForm, effectiveLanguageVersion)
 import Keiro.Dsl.MappedConsumer (MappingIdentity (..))
 import Keiro.Dsl.ReadModelQueryContract (QueryContractIdentity, queryContractIdentityKey)
@@ -202,7 +202,6 @@ data WorkspaceRecord = WorkspaceRecord
     members :: ![FilePath],
     sourceLanguages :: ![WorkspaceSourceLanguageRow],
     languageContract :: !EffectiveLanguageContract,
-    namingEdition :: !GeneratedHaskellNamingEdition,
     modules :: ![WorkspaceModuleRow],
     mappings :: ![MappingIdentity],
     idDomains :: ![Text],
@@ -231,7 +230,7 @@ renderWorkspaceRecord record =
       "context: " <> (.context) record,
       "module-root: " <> rootLabel,
       "layout: " <> (.layout) record,
-      "naming-edition " <> renderGeneratedHaskellNamingEdition ((.namingEdition) record)
+      "naming-edition " <> generatedHaskellNamingEdition
     ]
       <> ["member " <> T.pack path | path <- (.members) record]
       <> ["source-language " <> encodeRow row | row <- (.sourceLanguages) record]
@@ -270,7 +269,7 @@ parseWorkspaceRecord contents = case T.lines contents of
         members <- traverse safePath [path | row <- rows, Just path <- [T.stripPrefix "member " row]]
         sourceLanguages <- parseSourceLanguages members rows
         languageContract <- parseLanguageContract sourceLanguages rows
-        namingEdition <- parseNamingEdition rows
+        requireNamingEdition rows
         modules <- traverse (decodeRow "module ") (rowsWith "module " rows)
         checkedModules <- traverse checkedModule modules
         ordinaryMappings <- traverse (decodeRow "mapping ") (rowsWith "mapping " rows)
@@ -311,7 +310,6 @@ parseWorkspaceRecord contents = case T.lines contents of
                   members = members,
                   sourceLanguages = sourceLanguages,
                   languageContract = languageContract,
-                  namingEdition = namingEdition,
                   modules = checkedModules,
                   mappings = mappings,
                   idDomains = idDomains,
@@ -368,8 +366,9 @@ parseWorkspaceRecord contents = case T.lines contents of
       case nub [effectiveLanguageContract ((.sourceLanguage) source) | source <- sourceLanguages] of
         [common] | contract == common -> Just contract
         _ -> Nothing
-    parseNamingEdition rows =
-      exactlyOne "naming-edition " rows >>= parseGeneratedHaskellNamingEdition
+    requireNamingEdition rows = do
+      edition <- exactlyOne "naming-edition " rows
+      if edition == generatedHaskellNamingEdition then Just () else Nothing
     parseSemanticImpact rows = case rowsWith "semantic-impact " rows of
       [] -> Just Nothing
       [row] -> Just <$> decodeRow "semantic-impact " row

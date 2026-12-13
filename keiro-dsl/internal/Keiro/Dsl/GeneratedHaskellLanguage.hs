@@ -7,7 +7,6 @@ module Keiro.Dsl.GeneratedHaskellLanguage
   ( GeneratedHaskellExtension (..),
     generatedHaskellDefaultLanguage,
     generatedHaskellDefaultExtensions,
-    idiomaticV2LabelMigrations,
     modernizeGeneratedHaskellSource,
     modernizeGeneratedHaskellSourceWithState,
     RewriteState (..),

@@ -59,9 +59,16 @@ the committed Language 6 corpus is rewritten to the same bytes.
 
 ## Progress
 
-- [ ] Milestone 1: predecessor naming editions and pre-0.11 sidecar names are refused on
+- [x] Milestone 1: predecessor naming editions and pre-0.11 sidecar names are refused on
   sight with a pointer to 0.27.0.0, and the two flags, the three migration modules' moving
   parts and the tests that synthesised such trees are gone; the corpus regenerates unchanged.
+  Done 2026-12-13:
+  - `HaskellSourceMove`, `SidecarMigration`, both flags and every "Removed outright"
+    export are gone. `RetiredSidecars` and the `RetiredSidecarPresent` refusal are new.
+  - `keiro-dsl-test` passes 1,018 examples; the new "ledger refusals" block has 16 cases,
+    each comparing tree snapshots.
+  - `corpus-regen` changes only the hand-built golden line. The sidecar transcript matches
+    Concrete Steps, and both flags are refused by the option parser with exit 1.
 - [ ] Milestone 2: the three ledger readers return a located, specific reason; every row the
   writer always emits is required; the conformance ledger no longer tolerates a malformed
   duplicate row; ledger bytes for the corpus are unchanged.
@@ -76,6 +83,23 @@ the committed Language 6 corpus is rewritten to the same bytes.
 
 
 ## Surprises & Discoveries
+
+- Milestone 1 (2026-12-13), two deviations from the plan:
+  - `WorkspaceSidecars` also takes the context name, so the retired-context-ledger check
+    happens in the same single bounded walk. A workspace run therefore refuses a retired
+    context ledger even when the current ledgers also exist, matching the context-scope
+    rule that refuses a tree holding both names.
+  - The single-spec run now reads its ledger once, before the conformance preflight,
+    instead of twice.
+
+  `RetiredSidecars` is in `exposed-modules` until Milestone 3 sets the boundary.
+
+- Performance baseline (2026-12-13), recorded before Milestone 1 at `29d350d3` on a quiet
+  Apple M5 Ultra (36 cores, 256 GiB). `scripts/check-conformance-corpus.sh` real seconds:
+  10.32, 6.42, 5.10, 5.06, 5.04, a median of 5.10. The first run is cold. The corpus check
+  takes about 5 s on this machine, not the 41 s the plan's example shows, so 0.1 s is
+  about 2% of it. The baseline `keiro-dsl` binary is kept outside the tree for paired
+  reruns.
 
 Findings from reading the code at `43edc0f6` while drafting, where it differs from or adds to
 REV-21 (`docs/reviews/keiro-0-22-to-0-28-candidate-review.md`).

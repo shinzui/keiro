@@ -6,7 +6,6 @@ module Keiro.Dsl.ScaffoldRecord
   ( ScaffoldRecord (..),
     ScaffoldModuleRoleRow (..),
     ProcessReactionRecordRow (..),
-    GeneratedHaskellNamingEdition (..),
     renderRecord,
     parseRecord,
     recordFileName,
@@ -29,7 +28,7 @@ import Keiro.Dsl.BehaviorCoverage (BehaviorRecordRow (..))
 import Keiro.Dsl.CoordinationImpact (RouterSelectionSnapshot (..))
 import Keiro.Dsl.ExplainBindings (BindingHole (..))
 import Keiro.Dsl.Grammar
-import Keiro.Dsl.HaskellName (GeneratedHaskellNamingEdition (..), parseGeneratedHaskellNamingEdition, renderGeneratedHaskellNamingEdition)
+import Keiro.Dsl.HaskellName (generatedHaskellNamingEdition)
 import Keiro.Dsl.LanguageVersion (SourceLanguage)
 import Keiro.Dsl.MappedConsumer (MappingIdentity (..))
 import Keiro.Dsl.ProcessReaction (CheckedProcessReaction (..), checkProcessReaction)
@@ -48,7 +47,6 @@ data ScaffoldRecord = ScaffoldRecord
     layout :: !Text,
     sourceLanguage :: !SourceLanguage,
     languageContract :: !EffectiveLanguageContract,
-    namingEdition :: !GeneratedHaskellNamingEdition,
     moduleRoles :: ![ScaffoldModuleRoleRow],
     files :: ![(ModuleKind, FilePath)],
     mappings :: ![MappingIdentity],
@@ -143,7 +141,7 @@ renderRecord record =
       "layout: " <> (.layout) record,
       "source-language " <> Text.decodeUtf8 (BL.toStrict (Aeson.encode ((.sourceLanguage) record))),
       "semantic-contract " <> Text.decodeUtf8 (BL.toStrict (Aeson.encode ((.languageContract) record))),
-      "naming-edition " <> renderGeneratedHaskellNamingEdition ((.namingEdition) record)
+      "naming-edition " <> generatedHaskellNamingEdition
     ]
       <> map ("module-role " <>) (map (Text.decodeUtf8 . BL.toStrict . Aeson.encode) ((.moduleRoles) record))
       <> map renderFile ((.files) record)
@@ -182,7 +180,7 @@ parseRecord contents = case T.lines contents of
         layout <- exactlyOne "layout: " rows
         sourceLanguage <- parseSourceLanguage rows
         languageContract <- parseLanguageContract sourceLanguage rows
-        namingEdition <- parseNamingEdition rows
+        requireNamingEdition rows
         moduleRoles <- traverse parseModuleRole (filter ("module-role " `T.isPrefixOf`) rows)
         files <- traverse parseFile (filter isFileRow rows)
         ordinaryMappings <- traverse (parseMapping "mapping ") (filter ("mapping " `T.isPrefixOf`) rows)
@@ -209,7 +207,6 @@ parseRecord contents = case T.lines contents of
                   layout = layout,
                   sourceLanguage = sourceLanguage,
                   languageContract = languageContract,
-                  namingEdition = namingEdition,
                   moduleRoles = moduleRoles,
                   files = files,
                   mappings = mappings,
@@ -298,8 +295,8 @@ parseRecord contents = case T.lines contents of
         contract <- Aeson.decodeStrict' (Text.encodeUtf8 payload)
         if contract == effectiveLanguageContract sourceLanguage then Just contract else Nothing
       _ -> Nothing
-    parseNamingEdition rows = case filter ("naming-edition " `T.isPrefixOf`) rows of
-      [row] -> T.stripPrefix "naming-edition " row >>= parseGeneratedHaskellNamingEdition
+    requireNamingEdition rows = case filter ("naming-edition " `T.isPrefixOf`) rows of
+      [row] | row == "naming-edition " <> generatedHaskellNamingEdition -> Just ()
       _ -> Nothing
     hasDuplicateMappingNames mappings =
       let names = map (.specName) mappings

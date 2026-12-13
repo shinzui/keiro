@@ -122,7 +122,6 @@ library
     Keiro.Dsl.Grammar
     Keiro.Dsl.Harness
     Keiro.Dsl.HaskellImport
-    Keiro.Dsl.HaskellSourceMove
     Keiro.Dsl.IdDomain
     Keiro.Dsl.LanguageVersion
     Keiro.Dsl.Manifest
@@ -138,6 +137,7 @@ library
     Keiro.Dsl.ReadModelQueryContract
     Keiro.Dsl.ReadModelShape
     Keiro.Dsl.ReplayImpact
+    Keiro.Dsl.RetiredSidecars
     Keiro.Dsl.RouterSelection
     Keiro.Dsl.RuntimePackage
     Keiro.Dsl.Scaffold
@@ -146,7 +146,6 @@ library
     Keiro.Dsl.SemanticContract
     Keiro.Dsl.SemanticImpact
     Keiro.Dsl.ServiceHarness
-    Keiro.Dsl.SidecarMigration
     Keiro.Dsl.SidecarNames
     Keiro.Dsl.Skeleton
     Keiro.Dsl.Source

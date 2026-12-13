@@ -34,7 +34,7 @@ import Distribution.Types.UnqualComponentName (unUnqualComponentName)
 import Distribution.Utils.Path (getSymbolicPath)
 import Keiro.Dsl.ConformancePackage (ConformancePackageRecord (..), conformanceRecordFileName, parseConformancePackageRecord)
 import Keiro.Dsl.Scaffold (ModuleKind (..), codecComparisonBanner, isGeneratedBannerLine)
-import Keiro.Dsl.ScaffoldRecord (GeneratedHaskellNamingEdition (IdiomaticNamingV1), ScaffoldRecord (..), parseRecord)
+import Keiro.Dsl.ScaffoldRecord (ScaffoldRecord (..), parseRecord)
 import Keiro.Dsl.WorkspaceRecord (WorkspaceModuleRow (..), WorkspaceRecord (..), parseWorkspaceRecord)
 import System.Directory (doesDirectoryExist, doesFileExist, listDirectory)
 import System.Exit (ExitCode (..))
@@ -51,8 +51,7 @@ data CorpusEntry
       }
   | WorkspaceSpec
       { ceManifestPath :: FilePath,
-        ceOutDir :: FilePath,
-        ceApplyGeneratedHaskellEdition :: Bool
+        ceOutDir :: FilePath
       }
   | SkeletonRun
       { ceKind :: Text,
@@ -73,9 +72,8 @@ renderInvocation SingleSpec {ceSpecPath, ceOutDir, ceModuleRoot, ceCollocate, ce
     <> maybe [] (\root -> ["--module-root", T.unpack root]) ceModuleRoot
     <> ["--collocate" | ceCollocate]
     <> map T.unpack ceExtraArgs
-renderInvocation WorkspaceSpec {ceManifestPath, ceOutDir, ceApplyGeneratedHaskellEdition} =
+renderInvocation WorkspaceSpec {ceManifestPath, ceOutDir} =
   ["scaffold", ceManifestPath, "--out", ceOutDir]
-    <> ["--apply-generated-haskell-edition" | ceApplyGeneratedHaskellEdition]
 renderInvocation SkeletonRun {ceRoot, ceOutDir} =
   ["scaffold", "/dev/stdin", "--out", ceOutDir, "--module-root", T.unpack ceRoot]
 
@@ -198,8 +196,7 @@ trackedTestPaths repoRoot = do
 isRecordPath :: FilePath -> Bool
 isRecordPath path =
   let name = takeFileName path
-   in ("keiro-dsl-ledger." `isPrefixOf` name || "keiro-dsl-scaffold-record." `isPrefixOf` name)
-        && ".txt" `isSuffixOf` name
+   in "keiro-dsl-ledger." `isPrefixOf` name && ".txt" `isSuffixOf` name
 
 loadHistory :: FilePath -> FilePath -> IO (Either [Text] RecordHistory)
 loadHistory repoRoot recordPath = do
@@ -227,8 +224,8 @@ buildPlan repoRoot supplement histories =
     skeletonDirs = Set.fromList [outDir | (_, _, outDir) <- supplement.supSkeletons]
     singleEntries = map makeSingle ordinaryRecords
     workspaceEntries =
-      [ WorkspaceSpec manifest outDir (record.namingEdition == IdiomaticNamingV1)
-      | (outDir, record) <- workspaceRecords,
+      [ WorkspaceSpec manifest outDir
+      | (outDir, _) <- workspaceRecords,
         Just manifest <- [Map.lookup outDir workspaceRows]
       ]
     skeletonEntries = [SkeletonRun kind root outDir | (kind, root, outDir) <- supplement.supSkeletons]
@@ -277,9 +274,7 @@ buildPlan repoRoot supplement histories =
           ceOutDir = outDir,
           ceModuleRoot = nonEmpty record.moduleRoot,
           ceCollocate = record.layout == "collocated",
-          ceExtraArgs =
-            ["--apply-generated-haskell-edition" | record.namingEdition == IdiomaticNamingV1]
-              <> Map.findWithDefault [] outDir extraArgs
+          ceExtraArgs = Map.findWithDefault [] outDir extraArgs
         }
 
 recordOutDir :: FilePath -> FilePath -> FilePath
