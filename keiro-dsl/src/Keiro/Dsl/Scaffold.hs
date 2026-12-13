@@ -19,6 +19,8 @@
 -- @InlineProjection@ wiring and the pure event→status mapping. The decode emitted
 -- here is /strict/ (every field required); lenient\/optional decode is EP-4's
 -- concern.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.Scaffold
   ( ScaffoldModule (..),
     ModuleRole (..),

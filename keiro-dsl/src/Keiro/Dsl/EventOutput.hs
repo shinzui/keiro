@@ -7,6 +7,8 @@
 -- provenance into the one semantic model consumed by validation, fingerprints,
 -- scaffolding, and behavior coverage.  No downstream consumer may infer
 -- ownership merely from coincidentally equal field names.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.EventOutput
   ( CheckedFieldCopy (..),
     OutputObligationKey (..),

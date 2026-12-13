@@ -7,6 +7,8 @@
 -- conformance fixtures prove a consumer binding for all values. Both the roots
 -- and transitive declaration edges come from a resolved 'TypeGraph', so callers
 -- must not reconstruct this relation from a raw specification.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.SemanticImpact
   ( DerivedMappedConsumer (..),
     UnsupportedProjectionSource (..),

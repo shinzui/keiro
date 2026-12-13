@@ -3,6 +3,8 @@
 -- | Pure lowering plan shared by persisted mapped consumers. The graph is the
 -- only schema authority; this module merely plans a consumer type and renders
 -- Aeson expressions for either consumer values or generated structural shapes.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.MappedCodecPlan
   ( MappedAuthorityMode (..),
     MappedReferenceBoundary (..),

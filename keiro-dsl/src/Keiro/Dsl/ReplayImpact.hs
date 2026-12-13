@@ -9,6 +9,8 @@
 -- or changed old transition affects the event types emitted by either side, and
 -- a decode-surface change affects that event type directly. Snapshot-bearing
 -- streams are included whenever the fold itself can change.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.ReplayImpact
   ( AggregateImpact (..),
     ReplayImpact (..),

@@ -5,6 +5,8 @@
 -- The report intentionally has no aggregate percentage. Private persisted event
 -- payloads, mapped register cache boundaries, and queued-job history have
 -- different authorities. Public contracts remain separately owned.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.Coverage
   ( CoverageSurface (..),
     CoverageMode (..),

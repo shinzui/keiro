@@ -1,5 +1,7 @@
 -- | Explicit Cabal package identity for the service runtime that compiles
 -- generated Keiro modules.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.RuntimePackage
   ( RuntimePackageName (..),
     unRuntimePackageName,

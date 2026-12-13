@@ -1,5 +1,7 @@
 -- | One generated facade that normalizes every node-level harness in a checked
 -- service into executable checks and review-owned facts.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.ServiceHarness
   ( DuplicateServiceFactKey (..),
     serviceConformanceModuleName,

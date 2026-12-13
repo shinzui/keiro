@@ -7,6 +7,8 @@
 -- @emit@/@intake@ needs a @contract@; a @dispatch@ needs a @workqueue@; an
 -- @operation@ references a @workflow@) ship the whole coupled mini-spec, so the
 -- skeleton is self-contained and checks clean on its own.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.Skeleton
   ( skeletonFor,
     skeletonKinds,

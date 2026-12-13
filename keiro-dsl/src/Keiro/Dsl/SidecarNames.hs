@@ -4,6 +4,8 @@
 -- is human-facing text to paste into a component stanza. The explicit
 -- @context@ and @workspace@ slots keep those namespaces disjoint by
 -- construction, including for a context literally named @workspace@.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.SidecarNames
   ( contextLedgerFileName,
     workspaceLedgerFileName,

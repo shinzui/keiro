@@ -3,6 +3,8 @@
 -- | Consumer-owned Haskell obligations implied by checked structural mapped
 -- declarations. The same values drive create-once skeletons, scaffold-record
 -- diffs, and the @check --explain-bindings@ report.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.ExplainBindings
   ( BindingResolutionError (..),
     BindingObligationKind (..),

@@ -1,5 +1,7 @@
 -- | Planning and safe filesystem execution for the one runnable conformance
 -- package generated per checked service.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.ConformancePackage
   ( ConformanceServiceKey (..),
     ConformanceFile (..),

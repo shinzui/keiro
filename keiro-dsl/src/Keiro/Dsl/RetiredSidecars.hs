@@ -6,6 +6,8 @@
 -- current name it corresponds to. @keiro-dsl@ 0.27.0.0 is the release that
 -- migrates such a tree. This module is the only place the retired names are
 -- spelled.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.RetiredSidecars
   ( SidecarScope (..),
     RetiredSidecar (..),

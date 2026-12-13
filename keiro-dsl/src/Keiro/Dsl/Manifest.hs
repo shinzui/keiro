@@ -27,6 +27,8 @@
 --                              with the body hand-owned)
 --
 -- @base@ is always present.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.Manifest
   ( renderManifestForService,
     renderManifestForServiceWithFacade,

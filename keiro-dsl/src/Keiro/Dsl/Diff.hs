@@ -41,6 +41,10 @@ module Keiro.Dsl.Diff
     isBreaking,
     isAdvisory,
     diffSources,
+    -- The failure type of diffSources and diffServices, re-exported so a
+    -- caller of either can name and render it.
+    FoldSurfaceError (..),
+    renderFoldSurfaceError,
     sourceLanguageChange,
     diffServices,
     mappedSemanticImpactForServices,
@@ -73,7 +77,7 @@ import Keiro.Dsl.FieldIdentity
     resolveAggregateFieldIdentity,
     resolveContractFieldIdentity,
   )
-import Keiro.Dsl.FoldFingerprint (FoldSurfaceError, aggregateFoldSurfaceForService)
+import Keiro.Dsl.FoldFingerprint (FoldSurfaceError (..), aggregateFoldSurfaceForService, renderFoldSurfaceError)
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.HaskellName qualified as HaskellName
 import Keiro.Dsl.IdDomain (IdDomainContract (..), contractIdDomainContractFor, contractIdDomainContractForAdmission, idDomainContractForDeclaration)

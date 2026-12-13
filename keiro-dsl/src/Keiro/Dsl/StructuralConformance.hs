@@ -1,6 +1,8 @@
 -- | Generate the single context-owned conformance module for mapped
 -- declarations. Declaration laws live here so aggregate harnesses need only
 -- import evidence for declarations in their checked semantic closure.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.StructuralConformance
   ( StructuralConformanceFailure (..),
     structuralConformanceModuleName,

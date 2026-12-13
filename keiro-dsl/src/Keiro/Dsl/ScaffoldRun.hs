@@ -1,5 +1,7 @@
 -- | The filesystem-facing scaffold pipeline. It separates pure planning from
 -- execution so every refusal is known before the first output byte is written.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.ScaffoldRun
   ( Refusal (..),
     LedgerRead (..),

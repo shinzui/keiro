@@ -7,6 +7,8 @@
 -- from this module have crossed the mapped-type boundary: every path is total,
 -- every scalar has one type, command mappings are complete, and the recipient
 -- set has a positive bound.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.RouterSelection
   ( CheckedReadModelQuery (..),
     CheckedMappedExpr (..),

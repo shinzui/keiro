@@ -46,6 +46,8 @@
 -- that are malformed, naming the line ('parseWorkspaceRecord'); unknown rows
 -- and unknown JSON keys are ignored so a later tool version can extend the
 -- schema.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.WorkspaceRecord
   ( WorkspaceRecord (..),
     WorkspaceModuleRow (..),

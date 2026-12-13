@@ -178,8 +178,56 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
   A ledger with no `source-language` row (an unversioned ledger) or with a
   retired language is refused as a ledger from a retired format.
 
+- The library's supported interface is now a documented list of twenty
+  modules: `Keiro.Dsl.CheckReport`, `Keiro.Dsl.CodecCompare`,
+  `Keiro.Dsl.Composition`, `Keiro.Dsl.Diff`, `Keiro.Dsl.DiffReport`,
+  `Keiro.Dsl.Expression`, `Keiro.Dsl.Frontend`, `Keiro.Dsl.Grammar`,
+  `Keiro.Dsl.LanguageVersion`, `Keiro.Dsl.Parser`, `Keiro.Dsl.PrettyPrint`,
+  `Keiro.Dsl.SemanticContract`, `Keiro.Dsl.Source`, `Keiro.Dsl.SourceIndex`,
+  `Keiro.Dsl.Syntax`, `Keiro.Dsl.Topology`, `Keiro.Dsl.TypeGraph`,
+  `Keiro.Dsl.Validate`, `Keiro.Dsl.Workspace` and `Keiro.Dsl.WorkspaceDiff`.
+  The package description lists them, and only they are covered by the
+  versioning policy. Every other exposed module stays importable, but its
+  module header now says it is internal to keiro-dsl and not covered by the
+  versioning policy, so it may change or disappear in any release. No module
+  is removed or hidden by this change. The modules that become internal are:
+  - the generation back end: `Keiro.Dsl.Scaffold`, `Keiro.Dsl.ScaffoldRun`,
+    `Keiro.Dsl.ScaffoldRecord`, `Keiro.Dsl.WorkspaceScaffold`,
+    `Keiro.Dsl.WorkspaceRecord`, `Keiro.Dsl.WorkspaceAdoption`,
+    `Keiro.Dsl.ConformancePackage`, `Keiro.Dsl.SidecarNames`,
+    `Keiro.Dsl.RetiredSidecars`, `Keiro.Dsl.LedgerFailure`,
+    `Keiro.Dsl.Manifest`, `Keiro.Dsl.Harness`, `Keiro.Dsl.ServiceHarness`,
+    `Keiro.Dsl.Skeleton`, `Keiro.Dsl.Goldens`, `Keiro.Dsl.HaskellImport`,
+    `Keiro.Dsl.StructuralConformance`, `Keiro.Dsl.ConsumerTypePlan`,
+    `Keiro.Dsl.MappedCodecPlan` and `Keiro.Dsl.AggregateType`. Use the
+    command line instead: `keiro-dsl scaffold` generates and
+    `keiro-dsl new` prints a skeleton;
+  - analyses behind the command line: `Keiro.Dsl.BehaviorCoverage`,
+    `Keiro.Dsl.BehaviorSourceMap`, `Keiro.Dsl.Coverage`,
+    `Keiro.Dsl.ExplainBindings`, `Keiro.Dsl.ReplayImpact`,
+    `Keiro.Dsl.CoordinationImpact`, `Keiro.Dsl.SemanticImpact`,
+    `Keiro.Dsl.ProjectionMappedImpact`, `Keiro.Dsl.MappedDiff`,
+    `Keiro.Dsl.MappedConsumer` and `Keiro.Dsl.FoldFingerprint`. Use
+    `keiro-dsl behavior-obligations`, `keiro-dsl diff` (its JSON report
+    carries the semantic and coordination impact), `keiro-dsl check` and
+    `keiro-dsl topology`;
+  - checker internals: `Keiro.Dsl.CanonicalEncoding`, `Keiro.Dsl.EventOutput`,
+    `Keiro.Dsl.IdDomain`, `Keiro.Dsl.NominalType`,
+    `Keiro.Dsl.ProcessReaction`, `Keiro.Dsl.ProjectionSupply`,
+    `Keiro.Dsl.ReadModelQueryContract`, `Keiro.Dsl.ReadModelShape`,
+    `Keiro.Dsl.RouterSelection`, `Keiro.Dsl.RuntimePackage` and
+    `Keiro.Dsl.TransitionFamily`. Use `validateService` (`Keiro.Dsl.Validate`)
+    and the check report (`Keiro.Dsl.CheckReport`). `RuntimePackageName` and
+    `mkRuntimePackageName` are also exported by `Keiro.Dsl.Workspace`.
+
+  So the ledger, sidecar and scaffold entries above describe the command
+  line's behaviour, not a supported library interface.
+
 ### New Features
 
+- `Keiro.Dsl.Diff` exports `FoldSurfaceError (..)` and
+  `renderFoldSurfaceError`, the failure `diffSources` and `diffServices`
+  return, so a caller can name and render it from a supported module.
 - `retiredDiagnosticCodes :: [(Text, Text)]` (`Keiro.Dsl.Validate`) lists each
   removed diagnostic code name with the release that removed it, `0.29.0.0`.
 - `keiro-dsl check --deny` and `keiro-dsl diff --deny` accept a retired

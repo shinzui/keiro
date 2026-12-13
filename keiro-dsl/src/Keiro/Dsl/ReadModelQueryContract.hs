@@ -3,6 +3,8 @@
 -- | Durable identity for the two compile-time query positions of a read model.
 -- These rows deliberately exclude SQL columns, codecs, and projection runtime
 -- identity: they describe only the generated Haskell API and its mapped closure.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.ReadModelQueryContract
   ( QueryContractPosition (..),
     QueryContractIdentity (..),

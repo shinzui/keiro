@@ -6,7 +6,6 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Keiro.Dsl.ConformanceBaseline (readRepoText)
 import Keiro.Dsl.Frontend
-import Keiro.Dsl.FrontendPublicApiProbe (apiProbe)
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.LanguageVersion
 import Keiro.Dsl.Parser (parseSource, parseSourceDocument, parseSpec, parseSpecText)
@@ -213,9 +212,6 @@ frontendSurfaceSpec = do
         other -> expectationFailure ("expected source ownership failure, got " <> show other)
 
   describe "parser module boundaries" $ do
-    it "keeps current public parser, renderer, and selector signatures compiling" $
-      apiProbe `shouldBe` ()
-
     it "keeps the public parser facade free of Megaparsec and grammar productions" $ do
       facade <- readRepoText "keiro-dsl/src/Keiro/Dsl/Parser.hs"
       facade `shouldNotSatisfy` T.isInfixOf "Text.Megaparsec"

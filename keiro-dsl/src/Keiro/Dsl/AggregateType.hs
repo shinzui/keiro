@@ -7,6 +7,8 @@
 -- Parsing a 'TypeExpr' only establishes syntax. This module decides whether that
 -- type is legal at an aggregate use site, canonicalizes aliases, validates
 -- register initials, and supplies total Haskell lowering for admitted values.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.AggregateType
   ( AggregateUseSite (..),
     AggregateCapability (..),

@@ -28,6 +28,8 @@
 --
 -- Atomicity here means what it means for a single spec: every refusal is computed
 -- before the first output byte changes. There are no staged temp-file writes.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.WorkspaceScaffold
   ( -- * Planning
     ModuleProvenance (..),

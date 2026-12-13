@@ -3,6 +3,8 @@
 -- | Consumer-facing Haskell type requirements for one checked mapped
 -- expression. This module deliberately plans no JSON, SQL, or runtime codec;
 -- queue and read-model emitters add their own surface authority around it.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.ConsumerTypePlan
   ( HaskellTypeOccurrence (..),
     unHaskellTypeOccurrence,

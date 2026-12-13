@@ -6,6 +6,8 @@
 -- selection metadata describes drain/redelivery coordination around the frozen
 -- target-keyed command identity; custom resolvers are reported honestly as
 -- unverified rather than assigned invented semantic metadata.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.CoordinationImpact
   ( SelectionVerification (..),
     CoordinationSeverity (..),

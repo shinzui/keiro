@@ -4,6 +4,8 @@
 -- roots. This module never invents a projection type expression: it projects
 -- the checked mapped-event graph onto the existing inline/catalog ownership
 -- graph and keeps SQL effects explicitly operational rather than typed.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.ProjectionMappedImpact
   ( ProjectionMappedRoot (..),
     ProjectionOperationalImpact (..),

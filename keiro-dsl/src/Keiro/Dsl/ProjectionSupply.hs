@@ -1,6 +1,8 @@
 -- | Order-independent projection-owner resolution for catalog-bound query
 -- models. Validation and generated consumers share this analysis so target
 -- ownership never acquires a second, list-order-sensitive interpretation.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.ProjectionSupply
   ( ResolvedProjectionSupply (..),
     ProjectionSupplyIssue (..),

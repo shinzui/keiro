@@ -3,6 +3,8 @@
 -- A renderer supplies every external reference needed by one target module.
 -- This module makes all qualification choices over that complete set so the
 -- resulting aliases and bytes do not depend on declaration traversal order.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.HaskellImport
   ( HaskellNamespace (..),
     QualificationPreference (..),

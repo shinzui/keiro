@@ -1,5 +1,24 @@
 #!/usr/bin/env python3
-"""Enforce the constructor and private-module boundaries of keiro-dsl."""
+"""Enforce the supported module list and the constructor boundaries of keiro-dsl.
+
+The keiro-dsl library exposes every module its executable and tests need, but
+only the modules in PUBLIC_MODULES are its supported interface. The contract is
+documented in three places this script keeps in step:
+
+- PUBLIC_MODULES, below;
+- the bulleted module list in the package `description` of keiro-dsl.cabal;
+- the Haddock module header of every other exposed module, which carries
+  INTERNAL_NOTICE, the sentence saying the module is internal.
+
+An exposed module is public exactly when its header lacks the notice. The
+`keiro-dsl-public-api-test` suite may import only public modules (and its own).
+`generated-haskell-language-internal` (private) holds the generated Haskell
+language model, which the library may not expose.
+
+Changing the public list is a versioning decision: adding a module is a minor
+version and removing one a major version. Change PUBLIC_MODULES, the package
+description and the module header in the same commit.
+"""
 
 from __future__ import annotations
 
@@ -16,7 +35,67 @@ SOURCE_ROOT = ROOT / "keiro-dsl" / "src"
 PRIVATE_SOURCE_ROOT = ROOT / "keiro-dsl" / "internal"
 GENERATED_LANGUAGE_MODULE = "Keiro.Dsl.GeneratedHaskellLanguage"
 PRIVATE_LIBRARY = "generated-haskell-language-internal"
+PUBLIC_API_TEST_ROOT = ROOT / "keiro-dsl" / "test" / "public-api"
+INTERNAL_NOTICE = (
+    "This module is internal to keiro-dsl and not covered by the package versioning policy; "
+    "see the package description for the supported modules."
+)
 PREPARED_CONSTRUCTOR_ALLOWLIST: set[tuple[str, str]] = set()
+
+# The supported modules, exactly. See
+# docs/plans/360-retire-predecessor-ledger-and-edition-migration-paths-and-set-the-keiro-dsl-1-0-library-boundary.md.
+PUBLIC_MODULES: frozenset[str] = frozenset(
+    {
+        "Keiro.Dsl.CheckReport",
+        "Keiro.Dsl.CodecCompare",
+        "Keiro.Dsl.Composition",
+        "Keiro.Dsl.Diff",
+        "Keiro.Dsl.DiffReport",
+        "Keiro.Dsl.Expression",
+        "Keiro.Dsl.Frontend",
+        "Keiro.Dsl.Grammar",
+        "Keiro.Dsl.LanguageVersion",
+        "Keiro.Dsl.Parser",
+        "Keiro.Dsl.PrettyPrint",
+        "Keiro.Dsl.SemanticContract",
+        "Keiro.Dsl.Source",
+        "Keiro.Dsl.SourceIndex",
+        "Keiro.Dsl.Syntax",
+        "Keiro.Dsl.Topology",
+        "Keiro.Dsl.TypeGraph",
+        "Keiro.Dsl.Validate",
+        "Keiro.Dsl.Workspace",
+        "Keiro.Dsl.WorkspaceDiff",
+    }
+)
+
+# The generation back end. None of these may ever be public: the command line
+# is the generation interface.
+BACK_END_MODULES: frozenset[str] = frozenset(
+    f"Keiro.Dsl.{name}"
+    for name in (
+        "Scaffold",
+        "ScaffoldRun",
+        "ScaffoldRecord",
+        "WorkspaceScaffold",
+        "WorkspaceRecord",
+        "WorkspaceAdoption",
+        "ConformancePackage",
+        "SidecarNames",
+        "RetiredSidecars",
+        "LedgerFailure",
+        "Manifest",
+        "Harness",
+        "ServiceHarness",
+        "Skeleton",
+        "Goldens",
+        "HaskellImport",
+        "HaskellName",
+    )
+)
+
+DESCRIPTION_MODULE = re.compile(r'^\s+\*\s+"(?P<name>[A-Z][A-Za-z0-9_.\']*)"\s*$')
+IMPORT = re.compile(r"^import\s+(?:qualified\s+)?(?P<name>Keiro\.Dsl\.[A-Za-z0-9_.']+)", re.MULTILINE)
 
 PROTECTED_EXPORTS: dict[str, tuple[set[str], set[str]]] = {
     "Keiro.Dsl.AggregateType": ({"AggregateHaskellSource"}, set()),
@@ -190,43 +269,129 @@ def check_prepared_exports(
     return failures
 
 
-def check_cabal(cabal_text: str) -> tuple[list[str], list[str]]:
+def description_modules(cabal_text: str) -> list[str]:
+    """The modules bulleted in the package description, in order."""
+    match = re.search(r"^description:\s*\n(?P<body>(?:[ \t]+.*\n|[ \t]*\n)*)", cabal_text, re.MULTILINE)
+    if match is None:
+        raise ParseFailure(f"{CABAL_FILE.relative_to(ROOT)}: no package description")
+    return [
+        found.group("name")
+        for line in match.group("body").splitlines()
+        if (found := DESCRIPTION_MODULE.match(line))
+    ]
+
+
+def module_header(source_text: str) -> str | None:
+    """The Haddock module header, whitespace-normalised, or None when there is none.
+
+    It is the run of line comments directly above the `module` line, and it
+    must open with `-- |`. A notice anywhere else in the file does not count.
+    """
+    lines = source_text.splitlines()
+    module_line = next((index for index, line in enumerate(lines) if line.startswith("module ")), None)
+    if module_line is None:
+        return None
+    start = module_line
+    while start > 0 and lines[start - 1].startswith("--"):
+        start -= 1
+    if start == module_line or not lines[start].startswith("-- |"):
+        return None
+    text = " ".join(line[2:].strip().removeprefix("|") for line in lines[start:module_line])
+    return " ".join(text.split())
+
+
+def check_notice(module_name: str, path_label: str, source_text: str) -> list[str]:
+    header = module_header(source_text)
+    internal = header is not None and INTERNAL_NOTICE in header
+    if module_name in PUBLIC_MODULES and internal:
+        return [f"{path_label}: public module `{module_name}` carries the internal-module notice"]
+    if module_name not in PUBLIC_MODULES and not internal:
+        return [
+            f"{path_label}: `{module_name}` is not in PUBLIC_MODULES, so its Haddock module header must say: {INTERNAL_NOTICE}"
+        ]
+    return []
+
+
+def check_public_api_imports(files: dict[str, str]) -> list[str]:
+    """The public-API suite imports only public modules and its own modules."""
+    local = {
+        match.group(1)
+        for text in files.values()
+        if (match := re.search(r"^module\s+([A-Z][A-Za-z0-9_.']*)", text, re.MULTILINE))
+    }
+    failures: list[str] = []
+    for path_label, text in sorted(files.items()):
+        for found in IMPORT.finditer(text):
+            name = found.group("name")
+            if name not in PUBLIC_MODULES and name not in local:
+                failures.append(f"{path_label}: imports `{name}`, which is not in PUBLIC_MODULES")
+    return failures
+
+
+def check_cabal(cabal_text: str, cabal_label: str | None = None) -> tuple[list[str], list[str]]:
+    """Check the library stanzas and the description; return failures and the exposed modules."""
+    label = cabal_label or str(CABAL_FILE.relative_to(ROOT))
     components = parse_components(cabal_text)
     main_library = component(components, "library")
     private_library = component(components, f"library {PRIVATE_LIBRARY}")
     main_exposed = component_field(main_library, "exposed-modules")
+    failures: list[str] = []
+
+    for module_name in sorted(PUBLIC_MODULES - set(main_exposed)):
+        failures.append(f"{label}: public module `{module_name}` is not exposed by the library")
+    described = description_modules(cabal_text)
+    for module_name in sorted({name for name in described if described.count(name) > 1}):
+        failures.append(f"{label}: the package description lists `{module_name}` more than once")
+    for module_name in sorted(set(described) - PUBLIC_MODULES):
+        failures.append(
+            f"{label}: the package description lists `{module_name}`, which is not in PUBLIC_MODULES"
+        )
+    for module_name in sorted(PUBLIC_MODULES - set(described)):
+        failures.append(
+            f"{label}: public module `{module_name}` is missing from the package description"
+        )
+
+    # The generated Haskell language model stays in its own private library.
     private_exposed = component_field(private_library, "exposed-modules")
     visibility = component_field(private_library, "visibility")
     private_source_dirs = component_field(private_library, "hs-source-dirs")
-    failures: list[str] = []
-    cabal_label = str(CABAL_FILE.relative_to(ROOT))
     if GENERATED_LANGUAGE_MODULE in main_exposed:
         failures.append(
-            f"{cabal_label}: `{GENERATED_LANGUAGE_MODULE}` must not be exposed by the main library"
+            f"{label}: `{GENERATED_LANGUAGE_MODULE}` must not be exposed by the main library"
         )
     if private_exposed.count(GENERATED_LANGUAGE_MODULE) != 1:
         failures.append(
-            f"{cabal_label}: `{GENERATED_LANGUAGE_MODULE}` must be exposed exactly once by `library {PRIVATE_LIBRARY}`"
+            f"{label}: `{GENERATED_LANGUAGE_MODULE}` must be exposed exactly once by `library {PRIVATE_LIBRARY}`"
         )
     if visibility != ["private"]:
         failures.append(
-            f"{cabal_label}: `library {PRIVATE_LIBRARY}` must declare `visibility: private`"
+            f"{label}: `library {PRIVATE_LIBRARY}` must declare `visibility: private`"
         )
     if private_source_dirs != ["internal"]:
         failures.append(
-            f"{cabal_label}: `library {PRIVATE_LIBRARY}` must declare `hs-source-dirs: internal`"
+            f"{label}: `library {PRIVATE_LIBRARY}` must declare `hs-source-dirs: internal`"
         )
+    return failures, main_exposed
+
+
+def check_constants() -> list[str]:
+    """The public list may never name a back-end module."""
+    return [
+        f"PUBLIC_MODULES names back-end module `{module}`"
+        for module in sorted(PUBLIC_MODULES & BACK_END_MODULES)
+    ]
+
+
+def run_policy() -> list[str]:
+    cabal_text = CABAL_FILE.read_text()
+    failures = check_constants()
+    cabal_failures, main_exposed = check_cabal(cabal_text)
+    failures.extend(cabal_failures)
     private_source = PRIVATE_SOURCE_ROOT.joinpath(*GENERATED_LANGUAGE_MODULE.split(".")).with_suffix(".hs")
     if not private_source.is_file():
         failures.append(
             f"{private_source.relative_to(ROOT)}: private source for `{GENERATED_LANGUAGE_MODULE}` was not found"
         )
-    return failures, main_exposed
-
-
-def run_policy() -> list[str]:
-    cabal_text = CABAL_FILE.read_text()
-    failures, main_exposed = check_cabal(cabal_text)
     parsed: dict[str, tuple[str, list[ExportItem]]] = {}
 
     for module_name in main_exposed:
@@ -235,8 +400,10 @@ def run_policy() -> list[str]:
         if not source.is_file():
             failures.append(f"{path_label}: source for exposed module `{module_name}` was not found")
             continue
+        source_text = source.read_text()
+        failures.extend(check_notice(module_name, path_label, source_text))
         try:
-            exports = parse_exports(source.read_text(), module_name)
+            exports = parse_exports(source_text, module_name)
         except ParseFailure as error:
             failures.append(f"{path_label}: {error}")
             continue
@@ -256,7 +423,42 @@ def run_policy() -> list[str]:
         failures.extend(
             check_export_contract(path_label, exports, abstract_types, required_functions)
         )
+
+    public_api_files = {
+        str(path.relative_to(ROOT)): path.read_text() for path in sorted(PUBLIC_API_TEST_ROOT.rglob("*.hs"))
+    }
+    if not public_api_files:
+        failures.append(f"{PUBLIC_API_TEST_ROOT.relative_to(ROOT)}: no public-API test sources found")
+    failures.extend(check_public_api_imports(public_api_files))
     return failures
+
+
+def self_test_cabal(described: list[str], exposed: list[str]) -> str:
+    return (
+        "name: keiro-dsl\n"
+        + "description:\n"
+        + "  The supported modules:\n"
+        + "  .\n"
+        + "".join(f'  * "{module}"\n' for module in described)
+        + "  .\n"
+        + "  Others are internal.\n"
+        + "\n"
+        + "library generated-haskell-language-internal\n"
+        + "  visibility: private\n"
+        + "  hs-source-dirs: internal\n"
+        + "  exposed-modules: Keiro.Dsl.GeneratedHaskellLanguage\n"
+        + "\n"
+        + "library\n"
+        + "  hs-source-dirs: src\n"
+        + "  exposed-modules:\n"
+        + "".join(f"    {module}\n" for module in exposed)
+    )
+
+
+def expect_failures(label: str, failures: list[str], expected: list[str]) -> None:
+    missing = [fragment for fragment in expected if not any(fragment in failure for failure in failures)]
+    if missing or len(failures) != len(expected):
+        raise AssertionError(f"{label}: expected failures matching {expected}, got {failures}")
 
 
 def run_self_test() -> None:
@@ -285,6 +487,95 @@ where
     ) + check_prepared_exports("Example.Rejected", "rejected.hs", rejected_exports)
     if len(rejected_failures) != 4:
         raise AssertionError(f"rejected fixture produced unexpected failures: {rejected_failures}")
+
+    # The package description and the exposed list.
+    public = sorted(PUBLIC_MODULES)
+    internal = "Keiro.Dsl.ScaffoldRun"
+    exposed = public + [internal]
+
+    def cabal_failures(label: str, cabal_text: str) -> list[str]:
+        return check_cabal(cabal_text, label)[0]
+
+    expect_failures("accepted.cabal", cabal_failures("accepted.cabal", self_test_cabal(public, exposed)), [])
+    expect_failures(
+        "description-extra.cabal",
+        cabal_failures("description-extra.cabal", self_test_cabal(public + [internal], exposed)),
+        [f"the package description lists `{internal}`, which is not in PUBLIC_MODULES"],
+    )
+    expect_failures(
+        "description-missing.cabal",
+        cabal_failures("description-missing.cabal", self_test_cabal(public[1:], exposed)),
+        [f"public module `{public[0]}` is missing from the package description"],
+    )
+    expect_failures(
+        "description-duplicate.cabal",
+        cabal_failures("description-duplicate.cabal", self_test_cabal(public + [public[0]], exposed)),
+        [f"the package description lists `{public[0]}` more than once"],
+    )
+    expect_failures(
+        "public-not-exposed.cabal",
+        cabal_failures("public-not-exposed.cabal", self_test_cabal(public, exposed[1:])),
+        [f"public module `{public[0]}` is not exposed by the library"],
+    )
+    expect_failures(
+        "generated-language-exposed.cabal",
+        cabal_failures(
+            "generated-language-exposed.cabal",
+            self_test_cabal(public, exposed + [GENERATED_LANGUAGE_MODULE]),
+        ),
+        [f"`{GENERATED_LANGUAGE_MODULE}` must not be exposed by the main library"],
+    )
+
+    # The internal-module notice in Haddock module headers.
+    first, rest = INTERNAL_NOTICE.split("; ", 1)
+    # The notice may wrap across comment lines.
+    noticed = f"-- | Scaffold internals.\n--\n-- {first};\n-- {rest}\nmodule {internal}\n  ( x,\n  )\nwhere\n"
+    plain = f"-- | Scaffold internals.\nmodule {internal}\n  ( x,\n  )\nwhere\n"
+    body_only = f"-- | Scaffold internals.\nmodule {internal}\n  ( x,\n  )\nwhere\n\n-- {INTERNAL_NOTICE}\n"
+    not_haddock = f"-- {INTERNAL_NOTICE}\nmodule {internal}\n  ( x,\n  )\nwhere\n"
+    expect_failures("internal-noticed.hs", check_notice(internal, "internal-noticed.hs", noticed), [])
+    expect_failures(
+        "internal-plain.hs",
+        check_notice(internal, "internal-plain.hs", plain),
+        [f"`{internal}` is not in PUBLIC_MODULES, so its Haddock module header must say"],
+    )
+    expect_failures(
+        "internal-body-only.hs",
+        check_notice(internal, "internal-body-only.hs", body_only),
+        [f"`{internal}` is not in PUBLIC_MODULES, so its Haddock module header must say"],
+    )
+    expect_failures(
+        "internal-not-haddock.hs",
+        check_notice(internal, "internal-not-haddock.hs", not_haddock),
+        [f"`{internal}` is not in PUBLIC_MODULES, so its Haddock module header must say"],
+    )
+    public_module = public[0]
+    expect_failures(
+        "public-plain.hs",
+        check_notice(public_module, "public-plain.hs", plain.replace(internal, public_module)),
+        [],
+    )
+    expect_failures(
+        "public-noticed.hs",
+        check_notice(public_module, "public-noticed.hs", noticed.replace(internal, public_module)),
+        [f"public module `{public_module}` carries the internal-module notice"],
+    )
+
+    # The public-API suite's imports.
+    suite = {
+        "Main.hs": f"module Main (main) where\n\nimport {public_module} (x)\nimport Probe (y)\n",
+        "Probe.hs": f"module Probe (y) where\n\nimport qualified {public[1]} as P\n",
+    }
+    expect_failures("public-api-accepted", check_public_api_imports(suite), [])
+    suite["Probe.hs"] += f"import {internal} (z)\n"
+    expect_failures(
+        "public-api-internal-import",
+        check_public_api_imports(suite),
+        [f"Probe.hs: imports `{internal}`, which is not in PUBLIC_MODULES"],
+    )
+
+    if check_constants():
+        raise AssertionError(f"PUBLIC_MODULES names back-end modules: {check_constants()}")
     print("keiro-dsl API boundary policy self-test: OK")
 
 

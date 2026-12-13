@@ -7,6 +7,8 @@
 -- each complete mapped use path into the appropriate event, snapshot, or build
 -- finding. Keeping that seam acyclic also makes the recursive comparison usable
 -- by mutation coverage without rendering a report.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.MappedDiff
   ( MappedFinding (..),
     diffMapped,

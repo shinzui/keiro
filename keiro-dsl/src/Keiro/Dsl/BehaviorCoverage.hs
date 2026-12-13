@@ -5,6 +5,8 @@
 -- This module deliberately knows nothing about consumer Haskell witnesses.  It
 -- inventories the finite obligations the source graph requires; the generated
 -- consumer contract reconciles and executes witness values in a later layer.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.BehaviorCoverage
   ( BehaviorKey (..),
     unBehaviorKey,

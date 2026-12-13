@@ -8,6 +8,8 @@
 -- reader requires every row the writer always emits and refuses known rows
 -- that are malformed, naming the line ('parseRecord'); unknown rows and unknown
 -- JSON keys are ignored so a later tool version can add them.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.ScaffoldRecord
   ( ScaffoldRecord (..),
     ScaffoldModuleRoleRow (..),

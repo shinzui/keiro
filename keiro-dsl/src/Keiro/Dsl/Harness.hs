@@ -21,6 +21,8 @@
 -- @Text@ samples include their field name so same-typed field swaps remain visible
 -- to the replay check. Other sample kinds remain uniform until fixture bindings can
 -- supply a wider, consumer-owned corpus.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.Harness
   ( harnessForService,
     harnessForServiceWithGoldens,

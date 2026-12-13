@@ -1,6 +1,8 @@
 -- | Deterministic identities derived from a first-class read-model declaration.
 -- The validator, scaffolder, harness, and differ share these functions so captured
 -- fixtures and generated runtime values cannot silently disagree.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.ReadModelShape
   ( canonicalShape,
     deriveShapeHash,

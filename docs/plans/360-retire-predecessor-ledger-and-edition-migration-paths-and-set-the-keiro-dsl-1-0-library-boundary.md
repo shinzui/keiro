@@ -78,9 +78,19 @@ the committed Language 6 corpus is rewritten to the same bytes.
   - Render-of-parse holds for all 50 committed scaffold ledgers and the conformance
     ledger.
   - `keiro-dsl-test` passes 1,034 examples. Corpus regeneration leaves no diff.
-- [ ] Milestone 3: the public `keiro-dsl` library offers exactly the modules in the
+- [x] Milestone 3: the public `keiro-dsl` library offers exactly the modules in the
   boundary list, proven by a suite that compiles against the public library alone and by the
-  rewritten `dsl-api-boundaries` gate; the stale `-Wno-deprecations` allowance is resolved.
+  rewritten `dsl-api-boundaries` gate; the stale `-Wno-deprecations` allowance is resolved. Done 2026-12-13 with the plan's fallback, which awaits the owner's acceptance:
+  - There is one library, compiled as before. The 20-module boundary is a documented
+    contract:
+    - the package description lists the modules;
+    - the 42 other exposed modules carry a "not covered by the package versioning
+      policy" header;
+    - `check-keiro-dsl-api-boundaries.py` checks the constant, the description and the
+      headers against each other, and restricts `keiro-dsl-public-api-test` to the 20.
+  - `-Wno-deprecations` is removed.
+  - `keiro-dsl-test` passes 1,033 examples, and `keiro-dsl-public-api-test` passes.
+    Corpus regeneration leaves no diff.
 - [ ] Milestone 4: the decision record, both changelogs and the user pages agree with the
   code, and `nix develop -c just verify` passes.
 - [ ] Performance evidence: corpus-check baseline recorded before Milestone 1; candidate
@@ -89,6 +99,31 @@ the committed Language 6 corpus is rewritten to the same bytes.
 
 
 ## Surprises & Discoveries
+
+- Milestone 3 prototype (2026-12-13). The two-library design failed the plan's
+  documentation test. `cabal haddock keiro-dsl --haddock-for-hackage` produced an archive
+  that documents only the private library: all 80 modules, under
+  `keiro-dsl-0.28.0.0-docs/keiro-dsl-internal/`, with nothing for the public library
+  itself. Hackage would have shown no `keiro-dsl` documentation while publishing every
+  internal page. The changelog checker also stopped seeing into re-exported modules.
+
+  The plan's fallback was taken: one library with every module exposed, and the boundary
+  a documented contract enforced by the same script. The archive again has the
+  0.27.0.0 layout: module pages at the root, internal pages carrying the notice. The
+  checker reads all 62 exposed modules unchanged. The fallback hides nothing from the
+  compiler, so the owner must accept it before this plan is complete.
+
+  Found while prototyping:
+  - Generated `--codec-comparison` modules import `Keiro.Dsl.CodecCompare`, so it is in
+    the boundary (20 modules, not 19).
+  - `Keiro.Dsl.Diff` now re-exports `FoldSurfaceError` and `renderFoldSurfaceError`, so
+    `diffSources` can be typed from boundary modules.
+  - Six types in boundary signatures are still exported only by internal modules:
+    `CoordinationImpact`, `MappedImpactDelta`, `ProjectionSupplyAnalysis`,
+    `AggregateSymbols`, `MappedConsequence` and `ResolvedAggregateType`. A 1.0 boundary
+    should re-export them or narrow those signatures.
+  - The `tools/corpus-regen` move into the package served only the split, and was
+    reverted.
 
 - Milestone 2 (2026-12-13):
   - **Row order.** The readers keep `mapping` and `nominal-mapping` rows in file order.
@@ -118,6 +153,15 @@ the committed Language 6 corpus is rewritten to the same bytes.
   takes about 5 s on this machine, not the 41 s the plan's example shows, so 0.1 s is
   about 2% of it. The baseline `keiro-dsl` binary is kept outside the tree for paired
   reruns.
+- Performance after Milestone 2 (2026-12-13, candidate `71cb9ef4`, same machine):
+  - Sequential run: 5.33, 5.45, 5.52, 5.44, 5.44, a median of 5.44. Against the 5.10
+    baseline that is a ratio of 1.067, under the 1.10 ceiling.
+  - Because the gap was steady, baseline and candidate were run back to back. The
+    baseline was a `git worktree` at `29d350d3`, built first; five alternating pairs.
+  - Baseline: 5.350, 5.549, 5.778, 5.541, 5.537, a median of 5.541.
+  - Candidate: 5.311, 5.254, 5.542, 5.504, 5.198, a median of 5.311.
+  - The paired ratio is 0.958. The sequential gap was drift between sessions, not a
+    cost of the change.
 
 Findings from reading the code at `43edc0f6` while drafting, where it differs from or adds to
 REV-21 (`docs/reviews/keiro-0-22-to-0-28-candidate-review.md`).

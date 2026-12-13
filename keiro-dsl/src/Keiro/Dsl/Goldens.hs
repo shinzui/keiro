@@ -4,6 +4,8 @@
 -- so golden payloads are synthesized while both the old and new specifications
 -- are available. Existing files are never overwritten: a hand-captured
 -- production payload is always more authoritative than a synthesized sample.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.Goldens
   ( GoldenEvidence (..),
     GoldenPayload (..),

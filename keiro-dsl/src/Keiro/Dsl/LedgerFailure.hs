@@ -8,6 +8,8 @@
 --
 -- Every helper here works on rows already in memory: each JSON payload is
 -- decoded once, and duplicate detection is one ordered pass.
+--
+-- This module is internal to keiro-dsl and not covered by the package versioning policy; see the package description for the supported modules.
 module Keiro.Dsl.LedgerFailure
   ( LedgerFailureClass (..),
     LedgerFailure (..),
