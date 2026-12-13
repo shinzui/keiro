@@ -61,6 +61,17 @@ check report names `RetiredLanguageVersion` for a declared version 1–5 and
 `MissingLanguageDeclaration` for a missing declaration. The only
 `--min-language` value is 6. A valid Language 6 source reports
 `"languageSupport": "stable"` and runtime semantics `keiro-dsl/runtime-semantics/5`.
+The `/5` suffix numbers the profile generation, not the language. Language 6
+was published on the fifth profile because its additions needed no new
+replay-fold identity, and the identifier is written to ledgers and topology
+documents, so it does not change. Every registered profile contains all the
+Language 6 runtime capabilities
+([ADR-71](../adr/0071-the-language-6-surface-is-frozen-and-its-capabilities-are-the-profile-floor.md)).
+
+Diagnostic codes that the checker can no longer emit are retired, not kept.
+`--deny` of a retired name, such as `DeprecatedLanguageVersion`, prints a notice
+on stderr and is ignored for one release; the exit status and report are those of
+the same command without it. After that release the name is rejected as unknown.
 
 Use Keiro 0.27.0.0 to check and diff affected inputs against retired
 revisions before upgrading. Review the resulting generation and replay

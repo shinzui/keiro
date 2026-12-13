@@ -37,7 +37,9 @@ siblings in declaration order.
 Every released registry row selects a private `RuntimeSemanticsProfile` with a
 stable serialized identifier and an explicit set of `RuntimeCapability` values.
 Consumers query named capabilities rather than identifiers. Released successor
-profiles are monotone, enforced by a registry test.
+profiles are monotone, enforced by a registry test. Since [ADR-71](0071-the-language-6-surface-is-frozen-and-its-capabilities-are-the-profile-floor.md), registration
+also refuses any profile that lacks the fifteen Language 6 capabilities, so code
+needs no arm for an absent Language 6 capability.
 
 Each capability exhaustively chooses `Just segment` or `Nothing` for aggregate
 fold identity. Profile segments are the deduplicated ascending union. Adding a

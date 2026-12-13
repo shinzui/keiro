@@ -37,6 +37,11 @@ keiro-dsl check service.keiro-workspace --min-language 6 --deny DeprecatedLangua
 keiro-dsl scaffold service.keiro-workspace --out <existing-generated-root>
 ```
 
+The `--deny DeprecatedLanguageVersion` line is for 0.27.0.0. The next release,
+0.29.0.0, accepts the flag on its own `check` and `diff`, prints a notice that
+the code is retired, and ignores it. The release after that rejects it as an
+unknown code, so remove it from CI files after migrating.
+
 A Language 5 declaration edit can suffice for a source that already uses
 current forms. Review check and diff output before treating the edit as a
 source-only change. Languages 1–4 and unversioned sources require reviewing

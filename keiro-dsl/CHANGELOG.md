@@ -87,6 +87,17 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
   command without that name, so a CI command written for 0.28.0.0 keeps
   working. An unknown name is still refused with "unknown diagnostic code".
 
+### Other Changes
+
+- Two refusals no longer name a language number. The checks are unchanged:
+  - "aggregate projections do not declare consistency; put `freshness` on the
+    referenced readmodel";
+  - "projection owners use `delivery = inline | subscription`; replace `feed`".
+- Check reports and topology documents still name the profiles
+  `keiro-dsl/syntax-profile/5` and `keiro-dsl/runtime-semantics/5`. The suffix
+  numbers the profile generation, not the language, so existing ledgers stay
+  valid. See ADR-71.
+
 ## 0.28.0.0 — 2026-12-12
 
 ### Breaking Changes

@@ -6,6 +6,18 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- **keiro-dsl** freezes the Language 6 front end:
+  - The language registry, grammar and diagnostic codes lose their predecessor
+    and lifecycle machinery, and the ID-domain selectors are total.
+  - `--deny` of a retired diagnostic code prints a notice and is ignored for
+    one release.
+  - Generated code and every committed corpus are byte-identical.
+
+  See the [keiro-dsl changelog](keiro-dsl/CHANGELOG.md) and
+  [ADR-71](docs/adr/0071-the-language-6-surface-is-frozen-and-its-capabilities-are-the-profile-floor.md).
+
 ## 0.28.0.0 — 2026-12-12
 
 ### Breaking Changes

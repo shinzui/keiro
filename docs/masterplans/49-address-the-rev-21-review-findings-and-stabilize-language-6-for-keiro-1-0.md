@@ -47,6 +47,11 @@ provenance:
       at: 2026-12-12T04:14:40Z
       mode: "implement"
       note: "EP-7 complete; registry and progress updated"
+    - model: "claude-opus-5-5"
+      harness: "claude-code"
+      at: 2026-12-13T01:23:25Z
+      mode: "implement"
+      note: "EP-3 marked Complete with ADR-71 and paired timing evidence"
 ---
 
 # Address the REV-21 review findings and stabilize Language 6 for Keiro 1.0
@@ -197,7 +202,7 @@ report; never retry for ever and never drop).
 |---|-------|------|-----------|-----------|--------|
 | 1 | Validate every reference and safety rule in reaction processes | docs/plans/357-validate-every-reference-and-safety-rule-in-reaction-processes.md | None | EP-2 M0 | Complete |
 | 2 | Make the Language 6 parser order-independent and its pretty-printer and diagnostics exact | docs/plans/358-make-the-language-6-parser-order-independent-and-its-pretty-printer-and-diagnostics-exact.md | None | None | Complete |
-| 3 | Remove unreachable predecessor-language machinery from the keiro-dsl front end | docs/plans/359-remove-unreachable-predecessor-language-machinery-from-the-keiro-dsl-front-end.md | EP-1, EP-2 | None | In Progress |
+| 3 | Remove unreachable predecessor-language machinery from the keiro-dsl front end | docs/plans/359-remove-unreachable-predecessor-language-machinery-from-the-keiro-dsl-front-end.md | EP-1, EP-2 | None | Complete |
 | 4 | Retire predecessor ledger and edition migration paths and set the keiro-dsl 1.0 library boundary | docs/plans/360-retire-predecessor-ledger-and-edition-migration-paths-and-set-the-keiro-dsl-1-0-library-boundary.md | None | EP-3 | Not Started |
 | 5 | Make retired workflow identities and data formats visible and recoverable across the 0.28 upgrade | docs/plans/361-make-retired-workflow-identities-and-data-formats-visible-and-recoverable-across-the-0-28-upgrade.md | None | None | Complete |
 | 6 | Close the remaining HTTP and operator-surface hazards and document the outbox migration lock | docs/plans/362-close-the-remaining-http-and-operator-surface-hazards-and-document-the-outbox-migration-lock.md | None | None | Complete |
@@ -487,6 +492,10 @@ its cross-plan results are below. Cross-plan gates not represented by a single c
   - The paired comparison is in
     `keiro/bench/results/release-gates/0.28.0.0-candidate/initiative-pair/README.md`:
     105 cases, 0 regressions, and one inconclusive case the owner accepted.
+- [x] EP-3 complete (2026-12-13): front-end predecessor machinery removed in five commits.
+  The capture is byte-identical apart from the two reworded refusals, and ADR-71 is
+  accepted. The paired capture timing median is 1.016 and the parser-bench row median is
+  0.999 (ceiling 1.10). EP-4 (plan 360) is next.
 - [ ] Phase 2 gate: after EP-3 and EP-4, the Language 6 corpus scaffolds to byte-identical
   output and ledgers, and the frozen-surface ADRs are accepted.
 

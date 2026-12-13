@@ -62,6 +62,12 @@ has no compatibility promise, and must be retired or repurposed when that number
 candidate. In particular, activating candidate 5 does not justify changing an old "future 5"
 sentinel to 6.
 
+*Superseded in part by [ADR-71](0071-the-language-6-surface-is-frozen-and-its-capabilities-are-the-profile-floor.md):* `LanguageMaturity`, `LanguageLifecycle`, the
+`CompatibilityOnly` and `Candidate` support labels and `currentAuthoringLanguageVersion` were
+removed once Language 6 became the only language. `LanguageSupport` has the single value
+`Stable`, and its serialized label is unchanged. A future candidate language adds constructors
+back in a major release. The two paragraphs below record the history.
+
 **Accepted language versions, the published stable contract, the authoring default, and
 publication maturity are distinct registry facts.** Each `LanguageDefinition` carries both
 `LanguageSupport` and `LanguageMaturity`. Support is `CompatibilityOnly`, `Stable`, or

@@ -1,5 +1,11 @@
 # Bundle Update Log
 
+## 2026-12-13
+
+* **Update**: [ADR-18](0018-runtime-semantics-use-capability-profiles-and-frozen-fold-identity.md) states that registration refuses a profile below the Language 6 capability floor, per ADR-71 (plan 359).
+* **Update**: [ADR-16](0016-source-language-provenance-wraps-the-semantic-keiro-dsl-graph.md) marks its support and maturity paragraph superseded in part by ADR-71: maturity, lifecycle and the non-stable support labels are removed (plan 359).
+* **Create**: [ADR-71](0071-the-language-6-surface-is-frozen-and-its-capabilities-are-the-profile-floor.md) freezes the Language 6 surface: its fifteen runtime capabilities are a floor every registered profile must contain, and the capability-absent arms, predecessor parser branches, unproducible grammar types and emitter-less diagnostic codes are deleted, with profile identifiers and serialized labels unchanged (plan 359, F10–F12).
+
 ## 2026-12-12
 
 * **Update**: [ADR-68](0068-outbox-publication-follows-enqueue-sequence.md) states that migration `0034` holds an exclusive outbox lock for the whole rewrite, waits at most five seconds for it, and that the schema fingerprint records the enqueue sequence's identity (plan 362, F26).

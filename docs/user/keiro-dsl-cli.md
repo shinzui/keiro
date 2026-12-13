@@ -114,7 +114,15 @@ is repeatable, and the spelling is copied exactly from `warning[Code]`. A code
 `check` cannot emit is refused rather than silently accepted: cross-revision
 codes belong to `diff`, and structural-coverage codes require
 `--coverage-report` in the same invocation. This makes a denial in a CI file
-either effective or an immediate error, never a decoration.
+either effective or an immediate error, never a decoration. The one exception
+is a retired code, which `check` and `diff` can never emit again. For one release,
+`--deny` of a retired code prints this notice and is otherwise ignored:
+
+```text
+check: --deny DeprecatedLanguageVersion names a diagnostic code retired in 0.29.0.0; it can never match and is ignored. Remove it; the next release rejects it.
+```
+
+The release after that rejects the name as unknown.
 `--report-out` writes `keiro-dsl/check-report/1` after source or workspace
 validation, on success or failure, creating missing parent directories. It
 records language provenance, enforcement flags, diagnostics and related
