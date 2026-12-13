@@ -87,7 +87,7 @@ import Keiro.Dsl.ReadModelQueryContract
 import Keiro.Dsl.RetiredSidecars (SidecarScope (..), findRetiredSidecars)
 import Keiro.Dsl.RuntimePackage (RuntimePackageName)
 import Keiro.Dsl.Scaffold
-import Keiro.Dsl.ScaffoldRecord (projectionCatalogFactsForService)
+import Keiro.Dsl.ScaffoldRecord (ScaffoldRecord, projectionCatalogFactsForService)
 import Keiro.Dsl.ScaffoldRun
   ( GeneratedArtifactImpact,
     LedgerRead (..),
@@ -465,55 +465,47 @@ executeWorkspaceScaffold out forceGeneratedOverwrite plan = do
   if not (null retired)
     then pure (Left [RetiredSidecarPresent retired])
     else do
-      previousRead <- readHistory
+      -- Each ledger is read and decoded once per run.
+      previousRead <- readWorkspaceRecord (out </> workspaceRecordFileName service)
       case previousRead of
-        LedgerReadUnreadable path -> pure (Left [LedgerUnreadable path])
-        _ -> executeWorkspaceScaffoldBase out forceGeneratedOverwrite plan
+        LedgerReadRefused path failure -> pure (Left [LedgerRefused path failure])
+        LedgerParsed previous -> executeWorkspaceScaffoldBase out forceGeneratedOverwrite plan (Just previous) Nothing
+        LedgerAbsent -> do
+          -- Adoption reads the context ledger on the first workspace run, so
+          -- an unusable one refuses here rather than being silently skipped.
+          history <- readRecord (out </> contextLedgerFileName context)
+          case history of
+            LedgerReadRefused path failure -> pure (Left [LedgerRefused path failure])
+            _ -> executeWorkspaceScaffoldBase out forceGeneratedOverwrite plan Nothing (ledgerToMaybe history)
   where
     service = (.service) ((.workspace) plan)
     context = (.context) ((.workspace) plan)
-    recordPath = out </> workspaceRecordFileName service
-    readHistory = do
-      current <- readWorkspaceRecord recordPath
-      case current of
-        LedgerAbsent -> checkContextHistory
-        _ -> pure current
-    -- Adoption reads the context ledger on the first workspace run, so an
-    -- unusable one refuses here rather than being silently skipped.
-    checkContextHistory = do
-      history <- readRecord (out </> contextLedgerFileName context)
-      pure $ case history of
-        LedgerReadUnreadable path -> LedgerReadUnreadable path
-        _ -> LedgerAbsent
 
-executeWorkspaceScaffoldBase :: FilePath -> Bool -> WorkspacePlan -> IO (Either [Refusal] WorkspaceScaffoldReport)
-executeWorkspaceScaffoldBase out forceGeneratedOverwrite plan = do
-  previousRead <- readWorkspaceRecord recordPath
+-- | The run after both ledgers were read and accepted: the workspace ledger,
+-- when present, and otherwise the context ledger that adoption imports.
+executeWorkspaceScaffoldBase :: FilePath -> Bool -> WorkspacePlan -> Maybe WorkspaceRecord -> Maybe ScaffoldRecord -> IO (Either [Refusal] WorkspaceScaffoldReport)
+executeWorkspaceScaffoldBase out forceGeneratedOverwrite plan previous contextHistory = do
   stranded <- goldenRootDivergence ((.goldenRoot) plan) workspace
   bannerless <- if forceGeneratedOverwrite then pure [] else missingGeneratedBanners out modules
   packagePreflight <- case (.conformancePackage) plan of
     Nothing -> pure (Right Nothing)
     Just packagePlan -> fmap (fmap Just) (preflightConformancePackage out forceGeneratedOverwrite packagePlan)
-  let previous = ledgerToMaybe previousRead
-      ledgerRefusals = case previousRead of
-        LedgerReadUnreadable path -> [LedgerUnreadable path]
-        _ -> []
-      packageRefusals = either (map ConformancePackageRefusal) (const []) packagePreflight
-  case ledgerRefusals <> stranded <> [MissingGeneratedBanner bannerless | not (null bannerless)] <> packageRefusals of
+  let packageRefusals = either (map ConformancePackageRefusal) (const []) packagePreflight
+  case stranded <> [MissingGeneratedBanner bannerless | not (null bannerless)] <> packageRefusals of
     refusals@(_ : _) -> pure (Left refusals)
     [] -> do
-      stale <- staleAgainst out (map (.path) modules) (previousFiles previous)
+      stale <- staleAgainst out (map (.path) modules) previousFiles
       queryMigrations <- queryContractMigrations out modules
       -- Adoption is a one-shot, guarded by the absence of workspace
       -- history: once this workspace owns the directory there is nothing
       -- left to import, and the migration report stays as written.
       migration <- case previous of
         Just _ -> pure Nothing
-        Nothing -> adoptionReport out ((.context) workspace) service modules
+        Nothing -> adoptionReport out ((.context) workspace) service contextHistory modules
       let currentPlan = consumerPlanForService ((.checkedService) plan)
           drift = maybe [] (mappingDrift ((.mappings) currentPlan) . (.mappings)) previous
           currentSemanticImpact = checkedSemanticImpactSnapshot ((.checkedService) plan)
-          semanticReport = semanticImpactForMappingDrift (previous >>= (.semanticImpact)) currentSemanticImpact drift
+          semanticReport = semanticImpactForMappingDrift ((.semanticImpact) <$> previous) currentSemanticImpact drift
           currentRouterSelections = routerSelectionSnapshots ((.checkedService) plan)
           selectionDrift = maybe [] (\record -> routerSelectionDrift ((.routerSelections) record) currentRouterSelections) previous
           languageDrift = workspaceSourceLanguageDrift workspace previous
@@ -596,7 +588,7 @@ executeWorkspaceScaffoldBase out forceGeneratedOverwrite plan = do
     facadeModule = case (.runtimePackage) plan of
       Nothing -> Nothing
       Just _ -> Just (serviceConformanceModuleName ((.context) plan))
-    previousFiles previous = [((.kind) row, (.path) row) | row <- maybe [] (.modules) previous]
+    previousFiles = [((.kind) row, (.path) row) | row <- maybe [] (.modules) previous]
 
 readWorkspaceRecord :: FilePath -> IO (LedgerRead WorkspaceRecord)
 readWorkspaceRecord path = do
@@ -605,7 +597,7 @@ readWorkspaceRecord path = do
     then pure LedgerAbsent
     else do
       parsed <- parseWorkspaceRecord <$> TIO.readFile path
-      pure (maybe (LedgerReadUnreadable path) LedgerParsed parsed)
+      pure (either (LedgerReadRefused path) LedgerParsed parsed)
 
 -- | The record this run writes: the plan's modules with their owners, the
 -- canonical member list, the merged graph's mappings and obligations, and any
@@ -644,7 +636,7 @@ currentWorkspaceRecord plan adopted queryHistoryBaseline currentSemanticImpact =
       queryContracts = either (const []) id (queryContractIdentitiesForService checkedService),
       routerSelections = routerSelectionSnapshots checkedService,
       adopted = adopted,
-      semanticImpact = Just currentSemanticImpact
+      semanticImpact = currentSemanticImpact
     }
   where
     workspace = (.workspace) plan

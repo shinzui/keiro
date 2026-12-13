@@ -48,7 +48,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
 import Keiro.Dsl.Scaffold (ModuleKind (..), ScaffoldModule (..), isGeneratedBannerLine)
-import Keiro.Dsl.ScaffoldRecord (ScaffoldRecord (..), parseRecord)
+import Keiro.Dsl.ScaffoldRecord (ScaffoldRecord (..))
 import Keiro.Dsl.ScaffoldRun (StaleGeneratedEvidence (..), StaleModule (..), staleAgainst)
 import Keiro.Dsl.SidecarNames (contextLedgerFileName)
 import Keiro.Dsl.WorkspaceRecord (AdoptedRow (..), supersededByLine, workspaceMigrationReportFileName)
@@ -88,12 +88,13 @@ data MigrationReport = MigrationReport
 -- Only the workspace's __own effective context__ is consulted. A record for a
 -- different context belongs to a different service and is never read, reported,
 -- or marked.
-adoptionReport :: FilePath -> Text -> Text -> [ScaffoldModule] -> IO (Maybe MigrationReport)
-adoptionReport out context service modules = do
-  ledger <- readContextLedger out context
+--
+-- The caller passes the context ledger it has already read and accepted, so the
+-- ledger is decoded once per run.
+adoptionReport :: FilePath -> Text -> Text -> Maybe ScaffoldRecord -> [ScaffoldModule] -> IO (Maybe MigrationReport)
+adoptionReport out context service legacy modules = do
   present <- Set.fromList <$> outputTreeFiles out
-  let legacyName = maybe (contextLedgerFileName context) fst ledger
-      legacy = snd <$> ledger
+  let legacyName = contextLedgerFileName context
       plannedGenerated = [(.path) m | m <- modules, (.kind) m == Generated]
       plannedAll = Set.fromList (map (.path) modules)
       onDisk path = path `Set.member` present
@@ -200,13 +201,6 @@ outputTreeFiles root = do
       if isDirectory
         then walk child
         else pure [child | ".hs" `T.isSuffixOf` T.pack child]
-
-readContextLedger :: FilePath -> Text -> IO (Maybe (FilePath, ScaffoldRecord))
-readContextLedger out context = do
-  relativePath <- existingContextLedgerPath out context
-  case relativePath of
-    Nothing -> pure Nothing
-    Just path -> fmap ((,) path) . parseRecord <$> TIO.readFile (out </> path)
 
 existingContextLedgerPath :: FilePath -> Text -> IO (Maybe FilePath)
 existingContextLedgerPath out context = do

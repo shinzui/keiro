@@ -132,6 +132,51 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
     `GeneratedHaskellEditionRefusal` and `SidecarMovesAlreadyApplied`;
   - the fields `nameMoves` and `sidecarMoves` of `ScaffoldReport` and of
     `WorkspaceScaffoldReport`, and the report sections they printed.
+- The three ledger readers say which line is wrong and why. They return the
+  new `LedgerFailure` (module `Keiro.Dsl.LedgerFailure`), whose
+  `failureClass` is `LedgerFromRetiredFormat` or `LedgerMalformed` and whose
+  `reason` names the 1-based line when one row is at fault:
+  - `parseRecord :: Text -> Either LedgerFailure ScaffoldRecord`,
+    `parseWorkspaceRecord :: Text -> Either LedgerFailure WorkspaceRecord` and
+    `parseConformancePackageRecord :: Text -> Either LedgerFailure
+    ConformancePackageRecord` (each was `Text -> Maybe …`);
+  - the `LedgerRead` constructor `LedgerReadUnreadable !FilePath` is replaced
+    by `LedgerReadRefused !FilePath !LedgerFailure`, and the `Refusal`
+    constructor `LedgerUnreadable !FilePath` by
+    `LedgerRefused !FilePath !LedgerFailure`;
+  - the `ConformancePackageFailure` constructor
+    `InvalidConformancePackageRecord` carries the `LedgerFailure` after the
+    path.
+- The readers require every row the writers always emit, so the record types
+  lose their `Maybe`:
+  - `ScaffoldRecord.semanticImpact` and `WorkspaceRecord.semanticImpact` are
+    `SemanticImpactSnapshot` (was `Maybe SemanticImpactSnapshot`);
+  - `ProcessReactionRecordRow.version` is `Natural` and
+    `ProcessReactionRecordRow.fingerprint` is `Text` (were `Maybe`). The JSON
+    encoding is unchanged.
+- `adoptionReport` (`Keiro.Dsl.WorkspaceAdoption`) takes the context ledger
+  the caller has already read, as a `Maybe ScaffoldRecord` before the module
+  list, instead of reading it again.
+- A `process-reaction` ledger row whose `version` or `fingerprint` is null or
+  absent is refused as a ledger from a retired format. Releases 0.17.0.0 to
+  0.27.0.0 wrote such a row for a process without a reaction body, which
+  Language 6 no longer admits; it used to be read and compared without a
+  baseline. Run `keiro-dsl` 0.27.0.0 over the reaction-form source to rewrite
+  the row.
+- `keiro-dsl scaffold` refuses, before writing anything, a ledger that lacks a
+  row the writer always emits or holds one it never would. In both scaffold
+  ledgers: the header must be the first line; `spec: `, `module-root: `,
+  `layout: `, `naming-edition` and `semantic-impact` (and in the workspace
+  ledger `service: `, `manifest: ` and `context: `) appear exactly once; a
+  `query-contract` row requires the `query-contract-baseline v1` row. In the
+  context ledger the `module-role` rows describe exactly the `generated` and
+  `hole` rows, in order; in the workspace ledger every `module` row carries
+  its three role keys. In the conformance ledger each of `service-key`,
+  `runtime-package` and `facade-module` occurs exactly once as a row and then
+  parses; one valid row beside a malformed one is no longer accepted. Unknown
+  rows, including adoption's `superseded-by:` line, are still ignored.
+  A ledger with no `source-language` row (an unversioned ledger) or with a
+  retired language is refused as a ledger from a retired format.
 
 ### New Features
 
@@ -147,6 +192,25 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
 
 ### Other Changes
 
+- A refused scaffold ledger is reported with its line and reason and with
+  what to do, in place of "exists but could not be used":
+
+  ```text
+  error: scaffold ledger o/keiro-dsl-ledger.context.my-service.txt cannot be used; nothing was written
+    line 7: naming edition `idiomatic-v1` is retired
+    use keiro-dsl 0.27.0.0 to migrate the ledger before regenerating
+  ```
+
+  A ledger from a retired format points to `keiro-dsl` 0.27.0.0; any other
+  failure says "restore the ledger from version control before scaffolding
+  again". An invalid conformance ledger refusal adds the same two lines.
+- The semantic-impact report says "baseline: none (no previous ledger)" where
+  it said "baseline: unavailable (legacy ledger)". A ledger without its
+  `semantic-impact` row is now refused, so the line can only mean there was
+  no previous ledger.
+- `parseRecord` and `parseWorkspaceRecord` keep `mapping` and
+  `nominal-mapping` rows in file order, so rendering a parsed ledger
+  reproduces its bytes. A test now checks this for every committed ledger.
 - Two refusals no longer name a language number. The checks are unchanged:
   - "aggregate projections do not declare consistency; put `freshness` on the
     referenced readmodel";

@@ -1,6 +1,7 @@
 module Keiro.Dsl.MappedStructuralEnumEquality (mappedStructuralEnumEqualitySpec) where
 
 import Control.Monad (forM_)
+import Data.Either (isLeft)
 import Data.List.NonEmpty qualified as NE
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -114,18 +115,18 @@ mappedStructuralEnumEqualitySpec = describe "mapped structural enum equality" $ 
         contracts `shouldSatisfy` all (`elem` identities)
     contents <- TIO.readFile "test/conformance-mapped-structural-enum-equality/keiro-dsl-ledger.context.mapped-structural-enum-equality.txt"
     case parseRecord contents of
-      Nothing -> expectationFailure "scaffold record did not parse"
-      Just record -> do
+      Left failure -> expectationFailure ("scaffold record did not parse: " <> show failure)
+      Right record -> do
         let updated = record {structuralEnumEqualities = identities}
-        parseRecord (renderRecord updated) `shouldBe` Just updated
-        parseRecord (renderRecord updated <> "structural-enum-equality " <> NE.head (NE.fromList identities) <> "\n") `shouldBe` Nothing
+        parseRecord (renderRecord updated) `shouldBe` Right updated
+        parseRecord (renderRecord updated <> "structural-enum-equality " <> NE.head (NE.fromList identities) <> "\n") `shouldSatisfy` isLeft
         renderRecord updated `shouldSatisfy` T.isInfixOf "structural-enum-equality keiro-dsl/structural-enum-equality/1:"
     workspaceContents <- TIO.readFile "test/conformance-workspace-nominals/keiro-dsl-ledger.workspace.workspace-nominal-proof.txt"
     case WR.parseWorkspaceRecord workspaceContents of
-      Nothing -> expectationFailure "workspace ledger did not parse"
-      Just record -> do
+      Left failure -> expectationFailure ("workspace ledger did not parse: " <> show failure)
+      Right record -> do
         let updated = record {WR.structuralEnumEqualities = identities}
-        WR.parseWorkspaceRecord (WR.renderWorkspaceRecord updated) `shouldBe` Just updated
+        WR.parseWorkspaceRecord (WR.renderWorkspaceRecord updated) `shouldBe` Right updated
   it "scopes fold identity to equality use and keeps fixture names and order out of it" $ do
     source <- fixture
     service <- parseChecked source

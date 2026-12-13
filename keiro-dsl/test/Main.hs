@@ -85,6 +85,7 @@ import Keiro.Dsl.HaskellImport
 import Keiro.Dsl.IdDomain (IdDomainContract (..), contractIdDomainContractFor, idDomainContractFor, idDomainIdentitiesForService)
 import Keiro.Dsl.InputSourceSpec (inputSourceSpec)
 import Keiro.Dsl.LanguageVersion
+import Keiro.Dsl.LedgerFailure (LedgerFailure (..), LedgerFailureClass (..))
 import Keiro.Dsl.Manifest (manifestDependenciesForService, moduleNameOf, renderManifestForService, renderManifestForServiceWithFacade)
 import Keiro.Dsl.MappedCodecPlan
 import Keiro.Dsl.MappedConsumer (ConsumerPlan (..), MappingIdentity (..), consumerPlanForService)
@@ -714,7 +715,7 @@ main = hspec $ do
                   queryContracts = [],
                   routerSelections = [],
                   processReactions = [],
-                  semanticImpact = Nothing
+                  semanticImpact = semanticImpactSnapshotForSpec spec
                 }
           )
         first <- run >>= either (\refusals -> expectationFailure (show refusals) >> fail "unreachable") pure
@@ -734,12 +735,12 @@ main = hspec $ do
         renderScaffoldReport first `shouldSatisfy` all (not . T.isInfixOf "query contract history")
         currentLedger <- TIO.readFile ((.recordPath) first)
         case parseRecord currentLedger of
-          Just record -> do
+          Right record -> do
             (.queryContractBaseline) record `shouldBe` True
             length ((.queryContracts) record) `shouldBe` 2
-          Nothing -> expectationFailure "standalone query-contract ledger did not parse"
+          Left failure -> expectationFailure ("standalone query-contract ledger did not parse: " <> show failure)
         case filter ("query-contract " `T.isPrefixOf`) (T.lines currentLedger) of
-          row : _ -> parseRecord (currentLedger <> row <> "\n") `shouldBe` Nothing
+          row : _ -> parseRecord (currentLedger <> row <> "\n") `shouldSatisfy` isLeft
           [] -> expectationFailure "expected standalone query-contract rows"
         TIO.writeFile holePath ((.text) typedHole)
         second <- run >>= either (\refusals -> expectationFailure (show refusals) >> fail "unreachable") pure
@@ -783,10 +784,10 @@ main = hspec $ do
         length ((.queryContractDrift) fourth) `shouldBe` 2
         removedLedger <- TIO.readFile ((.recordPath) fourth)
         case parseRecord removedLedger of
-          Just record -> do
+          Right record -> do
             (.queryContractBaseline) record `shouldBe` True
             (.queryContracts) record `shouldBe` []
-          Nothing -> expectationFailure "removed query-contract ledger did not parse"
+          Left failure -> expectationFailure ("removed query-contract ledger did not parse: " <> show failure)
 
     it "plans and records the same typed query contract across workspace members" $
       withTempDirectory "keiro-dsl-mapped-query-workspace" $ \out -> do
@@ -806,10 +807,10 @@ main = hspec $ do
         (.queryContractMigrations) report `shouldBe` []
         recordText <- TIO.readFile ((.recordPath) report)
         case parseWorkspaceRecord recordText of
-          Just record -> do
+          Right record -> do
             (.queryContractBaseline) record `shouldBe` True
             length ((.queryContracts) record) `shouldBe` 2
-          Nothing -> expectationFailure "workspace query-contract ledger did not parse"
+          Left failure -> expectationFailure ("workspace query-contract ledger did not parse: " <> show failure)
 
   describe "complete mapped surfaces" $ do
     it "projects exact queue, query, event, snapshot, and replayable projection consequences" $ do
@@ -2992,8 +2993,8 @@ main = hspec $ do
         result `shouldSatisfy` isRight
         recordContents <- TIO.readFile (out </> recordFileName (spec.context))
         record <- case parseRecord recordContents of
-          Nothing -> expectationFailure "generated ID-domain scaffold record did not parse" >> fail "unreachable"
-          Just value -> pure value
+          Left failure -> expectationFailure ("generated ID-domain scaffold record did not parse: " <> show failure) >> fail "unreachable"
+          Right value -> pure value
         (.idDomains) record `shouldBe` idDomainIdentitiesForService service
         (.nominalEqualities) record
           `shouldSatisfy` any (T.isInfixOf "keiro-dsl/id-domain/typeid-v7/1")
@@ -3064,8 +3065,8 @@ main = hspec $ do
         emitted `shouldSatisfy` isRight
         recordContents <- TIO.readFile (out </> workspaceRecordFileName ((.service) workspace))
         record <- case parseWorkspaceRecord recordContents of
-          Nothing -> expectationFailure "version-3 workspace record did not parse" >> fail "unreachable"
-          Just value -> pure value
+          Left failure -> expectationFailure ("version-3 workspace record did not parse: " <> show failure) >> fail "unreachable"
+          Right value -> pure value
         (.idDomains) record `shouldBe` idDomainIdentitiesForService (plan.checkedService)
         (.nominalEqualities) record
           `shouldSatisfy` any (T.isInfixOf "keiro-dsl/id-domain/typeid-v7/1")
@@ -3661,7 +3662,7 @@ main = hspec $ do
             renderedBytes = TextEncoding.encodeUtf8 rendered
         assertMatchesByteGolden "test/fixtures/record-migration/single-file-scaffold-record.ledger.golden" renderedBytes
         golden <- readTestText "test/fixtures/record-migration/single-file-scaffold-record.ledger.golden"
-        parseRecord golden `shouldBe` Just singleRecord
+        parseRecord golden `shouldBe` Right singleRecord
 
       it "freezes representative workspace scaffold ledger bytes and parses the golden" $ do
         (_, workspaceRecord) <- representativeRecordMigrationContracts
@@ -3669,7 +3670,7 @@ main = hspec $ do
             renderedBytes = TextEncoding.encodeUtf8 rendered
         assertMatchesByteGolden "test/fixtures/record-migration/workspace-scaffold-record.ledger.golden" renderedBytes
         golden <- readTestText "test/fixtures/record-migration/workspace-scaffold-record.ledger.golden"
-        parseWorkspaceRecord golden `shouldBe` Just workspaceRecord
+        parseWorkspaceRecord golden `shouldBe` Right workspaceRecord
 
     it "refuses line-only, missing, and duplicate behavior source anchors before writes" $
       withTempDirectory "keiro-dsl-source-anchor-refusal" $ \out -> do
@@ -4052,10 +4053,10 @@ main = hspec $ do
                 queryContracts = [],
                 routerSelections = [],
                 processReactions = [],
-                semanticImpact = Nothing
+                semanticImpact = semanticImpactSnapshotForSpec spec
               }
       T.count "behavior " (renderRecord singleRecord) `shouldBe` 19
-      parseRecord (renderRecord singleRecord) `shouldBe` Just singleRecord
+      parseRecord (renderRecord singleRecord) `shouldBe` Right singleRecord
 
       workspace <- shouldComposeWorkspace "test/fixtures/behavior-complete-workspace/service.keiro-workspace"
       workspaceRequirements <- either (\errors -> expectationFailure (show errors) >> pure []) pure (Behavior.deriveBehaviorRequirements ((.mergedSpec) workspace))
@@ -4086,11 +4087,11 @@ main = hspec $ do
                 queryContracts = [],
                 routerSelections = [],
                 adopted = [],
-                semanticImpact = Nothing
+                semanticImpact = semanticImpactSnapshotForSpec ((.mergedSpec) workspace)
               }
       map (.owner) ownedRows `shouldSatisfy` all (== Just "journey.keiro")
       T.count "behavior " (renderWorkspaceRecord workspaceRecord) `shouldBe` 19
-      parseWorkspaceRecord (renderWorkspaceRecord workspaceRecord) `shouldBe` Just workspaceRecord
+      parseWorkspaceRecord (renderWorkspaceRecord workspaceRecord) `shouldBe` Right workspaceRecord
 
     it "keeps the initial replay fixture byte-identical across single, workspace, and repeat scaffolds" $ do
       withTempDirectory "keiro-dsl-initial-replay-layout" $ \base -> do
@@ -4244,7 +4245,7 @@ main = hspec $ do
                 queryContracts = [],
                 routerSelections = [],
                 processReactions = [],
-                semanticImpact = Nothing
+                semanticImpact = semanticImpactSnapshotForSpec spec
               }
           encoded = renderRecord record
           workspaceRecord =
@@ -4257,11 +4258,11 @@ main = hspec $ do
       T.count "nominal-mapping " encoded `shouldBe` 7
       T.count "nominal-equality " encoded `shouldBe` 2
       T.count "\nmapping " encoded `shouldBe` 0
-      parseRecord encoded `shouldBe` Just record
+      parseRecord encoded `shouldBe` Right record
       T.count "nominal-mapping " workspaceEncoded `shouldBe` 7
       T.count "nominal-equality " workspaceEncoded `shouldSatisfy` (>= 2)
       T.count "\nmapping " workspaceEncoded `shouldBe` 0
-      parseWorkspaceRecord workspaceEncoded `shouldBe` Just workspaceRecord
+      parseWorkspaceRecord workspaceEncoded `shouldBe` Right workspaceRecord
 
     it "reports bound-ID decoder tightening and makes binding provenance replay-visible" $ do
       current <- specOf "test/fixtures/nominal-scalars.keiro"
@@ -5397,7 +5398,7 @@ main = hspec $ do
                 queryContracts = either (const []) id (queryContractIdentities spec),
                 routerSelections = [],
                 processReactions = [],
-                semanticImpact = Just snapshot
+                semanticImpact = snapshot
               }
           encoded = renderRecord singleRecord
           semanticRows = filter ("semantic-impact " `T.isPrefixOf`) (T.lines encoded)
@@ -5412,23 +5413,24 @@ main = hspec $ do
                 declarationIdentities = Map.adjust (const "") (MappedKey "CommandPayload") snapshot.declarationIdentities
               }
       length semanticRows `shouldBe` 1
-      parseRecord encoded `shouldBe` Just singleRecord
-      (.semanticImpact) <$> parseRecord legacyEncoded `shouldBe` Just Nothing
-      parseRecord futureEncoded `shouldBe` Just singleRecord
+      parseRecord encoded `shouldBe` Right singleRecord
+      parseRecord legacyEncoded
+        `shouldBe` Left (LedgerFailure LedgerMalformed "expected exactly one `semantic-impact ` row, found 0")
+      parseRecord futureEncoded `shouldBe` Right singleRecord
       (Aeson.decode (Aeson.encode emptyIdentitySnapshot) :: Maybe SemanticImpactSnapshot) `shouldBe` Nothing
       case semanticRows of
         [row] -> do
-          parseRecord (encoded <> row <> "\n") `shouldBe` Nothing
+          parseRecord (encoded <> row <> "\n") `shouldSatisfy` isLeft
           let duplicateConsumer = T.replace "\"consumers\":[\"Alpha\",\"Beta\"]" "\"consumers\":[\"Alpha\",\"Alpha\"]" encoded
           duplicateConsumer `shouldNotBe` encoded
-          parseRecord duplicateConsumer `shouldBe` Nothing
+          parseRecord duplicateConsumer `shouldSatisfy` isLeft
         _ -> expectationFailure "expected exactly one semantic-impact row"
       workspace <- shouldComposeWorkspace canonicalWorkspacePath
-      let workspaceRecord = (sampleWorkspaceRecord workspace) {WorkspaceRecord.semanticImpact = Just snapshot}
+      let workspaceRecord = (sampleWorkspaceRecord workspace) {WorkspaceRecord.semanticImpact = snapshot}
           workspaceEncoded = renderWorkspaceRecord workspaceRecord
       T.count "semantic-impact " workspaceEncoded `shouldBe` 1
-      parseWorkspaceRecord workspaceEncoded `shouldBe` Just workspaceRecord
-      parseWorkspaceRecord (workspaceEncoded <> "future-row ignored\n") `shouldBe` Just workspaceRecord
+      parseWorkspaceRecord workspaceEncoded `shouldBe` Right workspaceRecord
+      parseWorkspaceRecord (workspaceEncoded <> "future-row ignored\n") `shouldBe` Right workspaceRecord
 
   describe "string literal integrity" $ do
     it "parses an escaped emit-map value as exactly one row" $ do
@@ -5996,7 +5998,7 @@ main = hspec $ do
         _ <- run >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
         TIO.appendFile recordPath "spec: duplicate.keiro\n"
         treeBefore <- treeSnapshot out
-        run `shouldReturn` Left [LedgerUnreadable recordPath]
+        run `shouldReturn` Left [LedgerRefused recordPath (LedgerFailure LedgerMalformed "expected exactly one `spec: ` row, found 2")]
         treeSnapshot out `shouldReturn` treeBefore
     it "refuses an unreadable workspace ledger without changing the tree" $
       withTempDirectory "keiro-dsl-workspace-unreadable-ledger" $ \out -> do
@@ -6007,8 +6009,10 @@ main = hspec $ do
         TIO.appendFile recordPath "service: duplicate\n"
         treeBefore <- treeSnapshot out
         executeWorkspaceScaffold out False plan
-          `shouldReturn` Left [LedgerUnreadable recordPath]
+          `shouldReturn` Left [LedgerRefused recordPath (LedgerFailure LedgerMalformed "expected exactly one `service: ` row, found 2")]
         treeSnapshot out `shouldReturn` treeBefore
+    let editionFailure "idiomatic-v9" = LedgerFailure LedgerMalformed "line 7: unknown naming edition `idiomatic-v9`; expected `idiomatic-v2`"
+        editionFailure edition = LedgerFailure LedgerFromRetiredFormat ("line 7: naming edition `" <> edition <> "` is retired")
     forM_ ["idiomatic-v1", "legacy-v1", "idiomatic-v9"] $ \edition -> do
       it ("refuses a context ledger recording naming edition " <> T.unpack edition <> " without changing the tree") $
         withTempDirectory "keiro-dsl-context-ledger-edition" $ \out -> do
@@ -6016,7 +6020,7 @@ main = hspec $ do
           let recordPath = out </> contextLedgerFileName contextName
           rewriteNamingEdition edition recordPath
           treeBefore <- treeSnapshot out
-          run `shouldReturn` Left [LedgerUnreadable recordPath]
+          run `shouldReturn` Left [LedgerRefused recordPath (editionFailure edition)]
           treeSnapshot out `shouldReturn` treeBefore
       it ("refuses a workspace ledger recording naming edition " <> T.unpack edition <> " without changing the tree") $
         withTempDirectory "keiro-dsl-workspace-ledger-edition" $ \out -> do
@@ -6027,8 +6031,174 @@ main = hspec $ do
           rewriteNamingEdition edition recordPath
           treeBefore <- treeSnapshot out
           executeWorkspaceScaffold out False plan
-            `shouldReturn` Left [LedgerUnreadable recordPath]
+            `shouldReturn` Left [LedgerRefused recordPath (editionFailure edition)]
           treeSnapshot out `shouldReturn` treeBefore
+    it "refuses a ledger whose first line is not the header" $
+      withTempDirectory "keiro-dsl-ledger-header" $ \out -> do
+        (run, contextName) <- freshBehaviorCompleteScaffold out
+        failure <- refuseEditedLedger run (out </> contextLedgerFileName contextName) (T.replace "keiro-dsl scaffold record v1\n" "keiro-dsl scaffold record v2\n")
+        failure `shouldBe` LedgerFailure LedgerMalformed "line 1: expected the header `keiro-dsl scaffold record v1`"
+    it "refuses a duplicate layout row with the count found" $
+      withTempDirectory "keiro-dsl-ledger-duplicate-layout" $ \out -> do
+        (run, contextName) <- freshBehaviorCompleteScaffold out
+        failure <- refuseEditedLedger run (out </> contextLedgerFileName contextName) (<> "layout: prefixed\n")
+        failure `shouldBe` LedgerFailure LedgerMalformed "expected exactly one `layout: ` row, found 2"
+    it "refuses a retired source language as a retired-format ledger" $
+      withTempDirectory "keiro-dsl-ledger-retired-language" $ \out -> do
+        (run, contextName) <- freshBehaviorCompleteScaffold out
+        let recordPath = out </> contextLedgerFileName contextName
+        contents <- TIO.readFile recordPath
+        failure <- refuseEditedLedger run recordPath (T.replace "\"declaredLanguageVersion\":6,\"effectiveLanguageVersion\":6" "\"declaredLanguageVersion\":5,\"effectiveLanguageVersion\":5")
+        failure `shouldBe` LedgerFailure LedgerFromRetiredFormat (atLedgerLine "source-language " contents "unsupported source language in ledger")
+    it "refuses an unversioned ledger without source-language rows as a retired-format ledger" $
+      withTempDirectory "keiro-dsl-ledger-unversioned" $ \out -> do
+        (run, contextName) <- freshBehaviorCompleteScaffold out
+        failure <- refuseEditedLedger run (out </> contextLedgerFileName contextName) (T.unlines . filter (not . T.isPrefixOf "source-language ") . T.lines)
+        failure `shouldBe` LedgerFailure LedgerFromRetiredFormat "no `source-language ` row: the ledger records no source language"
+    it "refuses a workspace source-language row from a retired language" $
+      withTempDirectory "keiro-dsl-workspace-ledger-retired-language" $ \out -> do
+        workspace <- shouldComposeWorkspace canonicalWorkspacePath
+        plan <- shouldPlanWorkspaceSpec workspace
+        _ <- executeWorkspaceScaffold out False plan >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
+        let recordPath = out </> workspaceLedgerFileName ((.service) workspace)
+        contents <- TIO.readFile recordPath
+        failure <- refuseEditedLedger (executeWorkspaceScaffold out False plan) recordPath (T.replace "\"declaredLanguageVersion\":6,\"effectiveLanguageVersion\":6" "\"declaredLanguageVersion\":5,\"effectiveLanguageVersion\":5")
+        failure `shouldBe` LedgerFailure LedgerFromRetiredFormat (atLedgerLine "source-language " contents "unsupported source language in ledger")
+    it "refuses a semantic-contract row that does not decode" $
+      withTempDirectory "keiro-dsl-ledger-semantic-contract" $ \out -> do
+        (run, contextName) <- freshBehaviorCompleteScaffold out
+        let recordPath = out </> contextLedgerFileName contextName
+        contents <- TIO.readFile recordPath
+        semanticRow <- case filter ("semantic-contract " `T.isPrefixOf`) (T.lines contents) of
+          [row] -> pure row
+          rows -> expectationFailure ("expected one semantic-contract row, got " <> show rows) >> fail "unreachable"
+        failure <- refuseEditedLedger run recordPath (T.replace semanticRow "semantic-contract {malformed}")
+        (.failureClass) failure `shouldBe` LedgerMalformed
+        (.reason) failure `shouldSatisfy` T.isPrefixOf (atLedgerLine "semantic-contract " contents "`semantic-contract ` row does not decode: ")
+    it "refuses a context ledger whose module-role rows were deleted" $
+      withTempDirectory "keiro-dsl-ledger-module-roles" $ \out -> do
+        (run, contextName) <- freshBehaviorCompleteScaffold out
+        let recordPath = out </> contextLedgerFileName contextName
+        contents <- TIO.readFile recordPath
+        let edited = T.unlines (filter (not . T.isPrefixOf "module-role ") (T.lines contents))
+        failure <- refuseEditedLedger run recordPath (const edited)
+        failure `shouldBe` LedgerFailure LedgerMalformed (atLedgerLine "generated " edited "`generated ` row has no matching `module-role ` row")
+    it "refuses a context ledger whose module-role row names another path" $
+      withTempDirectory "keiro-dsl-ledger-module-role-path" $ \out -> do
+        (run, contextName) <- freshBehaviorCompleteScaffold out
+        let recordPath = out </> contextLedgerFileName contextName
+        contents <- TIO.readFile recordPath
+        (roleRow, filePath) <- case [(row, path) | row <- T.lines contents, Just payload <- [T.stripPrefix "module-role " row], (_, rest) <- [T.breakOn "\"path\":\"" payload], Just path <- [T.stripPrefix "\"path\":\"" rest]] of
+          value : _ -> pure value
+          [] -> expectationFailure "expected module-role rows" >> fail "unreachable"
+        let edited = T.replace roleRow (T.replace filePath ("Moved/" <> filePath) roleRow) contents
+        failure <- refuseEditedLedger run recordPath (const edited)
+        (.failureClass) failure `shouldBe` LedgerMalformed
+        (.reason) failure `shouldSatisfy` T.isPrefixOf (atLedgerLine "module-role " edited "`module-role ` row does not describe the `generated ` row at line ")
+    it "refuses a workspace module row without its role keys" $
+      withTempDirectory "keiro-dsl-workspace-ledger-module-role" $ \out -> do
+        workspace <- shouldComposeWorkspace canonicalWorkspacePath
+        plan <- shouldPlanWorkspaceSpec workspace
+        _ <- executeWorkspaceScaffold out False plan >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
+        let recordPath = out </> workspaceLedgerFileName ((.service) workspace)
+        contents <- TIO.readFile recordPath
+        moduleRow <- case filter ("module " `T.isPrefixOf`) (T.lines contents) of
+          row : _ -> pure row
+          [] -> expectationFailure "expected workspace module rows" >> fail "unreachable"
+        let (beforeRole, _) = T.breakOn ",\"roleFamily\"" moduleRow
+            stripped = beforeRole <> "}"
+        stripped `shouldNotBe` moduleRow
+        failure <- refuseEditedLedger (executeWorkspaceScaffold out False plan) recordPath (T.replace moduleRow stripped)
+        failure `shouldBe` LedgerFailure LedgerMalformed (atLedgerLine "module " contents "`module ` row lacks the role keys `roleOwnerKind`, `roleOwnerName` and `roleFamily`")
+    it "refuses a ledger whose semantic-impact row was deleted" $
+      withTempDirectory "keiro-dsl-ledger-semantic-impact" $ \out -> do
+        (run, contextName) <- freshBehaviorCompleteScaffold out
+        failure <- refuseEditedLedger run (out </> contextLedgerFileName contextName) (T.unlines . filter (not . T.isPrefixOf "semantic-impact ") . T.lines)
+        failure `shouldBe` LedgerFailure LedgerMalformed "expected exactly one `semantic-impact ` row, found 0"
+    it "refuses a process-reaction row with a null version as a retired-format ledger" $
+      withTempDirectory "keiro-dsl-ledger-null-reaction" $ \out -> do
+        (run, contextName) <- freshFixtureScaffold Nothing "test/fixtures/process-timers.keiro" out
+        let recordPath = out </> contextLedgerFileName contextName
+        contents <- TIO.readFile recordPath
+        (reactionRow, processName) <- case [(row, name) | row <- T.lines contents, Just payload <- [T.stripPrefix "process-reaction " row], (_, rest) <- [T.breakOn "\"processName\":\"" payload], Just named <- [T.stripPrefix "\"processName\":\"" rest], let name = T.takeWhile (/= '"') named] of
+          [value] -> pure value
+          values -> expectationFailure ("expected one process-reaction row, got " <> show values) >> fail "unreachable"
+        let (beforeVersion, afterVersion) = T.breakOn "\"version\":" reactionRow
+            nullVersion = beforeVersion <> "\"version\":null" <> T.dropWhile (\c -> c /= ',' && c /= '}') (T.drop (T.length "\"version\":") afterVersion)
+        nullVersion `shouldNotBe` reactionRow
+        failure <- refuseEditedLedger run recordPath (T.replace reactionRow nullVersion)
+        failure
+          `shouldBe` LedgerFailure
+            LedgerFromRetiredFormat
+            (atLedgerLine "process-reaction " contents ("`process-reaction ` row for `" <> processName <> "` records no reaction version or fingerprint"))
+    it "refuses a query-contract row without the query-contract baseline row" $
+      withTempDirectory "keiro-dsl-ledger-query-baseline" $ \out -> do
+        (run, contextName) <- freshFixtureScaffold Nothing "test/fixtures/calendar-days.keiro" out
+        let recordPath = out </> contextLedgerFileName contextName
+        contents <- TIO.readFile recordPath
+        let edited = T.unlines (filter (/= "query-contract-baseline v1") (T.lines contents))
+        edited `shouldNotBe` contents
+        failure <- refuseEditedLedger run recordPath (const edited)
+        failure `shouldBe` LedgerFailure LedgerMalformed (atLedgerLine "query-contract " edited "`query-contract ` row requires the `query-contract-baseline v1` row")
+    it "refuses a conformance ledger with a second, malformed service-key row" $
+      withTempDirectory "keiro-dsl-conformance-ledger-service-key" $ \out -> do
+        (run, contextName) <- freshFixtureScaffold (Just (RuntimePackageName "behavior-runtime")) "test/fixtures/behavior-complete.keiro" out
+        let relativePath = conformancePackageDirectory (StandaloneConformanceService contextName) </> conformanceRecordFileName
+            recordPath = out </> relativePath
+        contents <- TIO.readFile recordPath
+        let edited = contents <> "service-key not a key\n"
+            failure = LedgerFailure LedgerMalformed "expected exactly one `service-key ` row, found 2"
+        parseConformancePackageRecord edited `shouldBe` Left failure
+        TIO.writeFile recordPath edited
+        treeBefore <- treeSnapshot out
+        run `shouldReturn` Left [ConformancePackageRefusal (InvalidConformancePackageRecord relativePath failure)]
+        treeSnapshot out `shouldReturn` treeBefore
+    it "accepts an unknown row and a superseded-by line" $
+      withTempDirectory "keiro-dsl-ledger-unknown-rows" $ \out -> do
+        (run, contextName) <- freshBehaviorCompleteScaffold out
+        let recordPath = out </> contextLedgerFileName contextName
+        contents <- TIO.readFile recordPath
+        parsed <- either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure (parseRecord contents)
+        parseRecord (contents <> "future-row x\n") `shouldBe` Right parsed
+        parseRecord (contents <> supersededByLine "demo-service" <> "\n") `shouldBe` Right parsed
+        TIO.writeFile recordPath (contents <> "future-row x\n" <> supersededByLine "demo-service" <> "\n")
+        result <- run
+        either (\failure -> expectationFailure (show failure)) (const (pure ())) result
+    it "prints the located ledger refusal through the built CLI and writes nothing" $
+      withTempDirectory "keiro-dsl-ledger-refusal-cli" $ \out -> do
+        let fixture = "test/fixtures/behavior-complete.keiro"
+        (initialCode, _, _) <- runKeiroDsl ["scaffold", fixture, "--out", out]
+        initialCode `shouldBe` ExitSuccess
+        spec <- specOf fixture
+        let recordPath = out </> contextLedgerFileName (spec.context)
+        rewriteNamingEdition "idiomatic-v1" recordPath
+        treeBefore <- treeSnapshot out
+        (code, _, standardError) <- runKeiroDsl ["scaffold", fixture, "--out", out]
+        code `shouldBe` ExitFailure 1
+        dropWhile (not . isPrefixOf "error: ") (lines standardError)
+          `shouldBe` [ "error: scaffold ledger " <> recordPath <> " cannot be used; nothing was written",
+                       "  line 7: naming edition `idiomatic-v1` is retired",
+                       "  use keiro-dsl 0.27.0.0 to migrate the ledger before regenerating"
+                     ]
+        treeSnapshot out `shouldReturn` treeBefore
+    it "renders every committed ledger byte for byte from its parse" $ do
+      (contextLedgers, workspaceLedgers, conformanceLedgers) <- committedLedgers "test"
+      contextLedgers `shouldSatisfy` (not . null)
+      workspaceLedgers `shouldSatisfy` (not . null)
+      conformanceLedgers `shouldSatisfy` (not . null)
+      forM_ contextLedgers $ \path -> do
+        text <- TIO.readFile path
+        (path, renderRecord <$> parseRecord text) `shouldBe` (path, Right text)
+      forM_ workspaceLedgers $ \path -> do
+        text <- TIO.readFile path
+        (path, renderWorkspaceRecord <$> parseWorkspaceRecord text) `shouldBe` (path, Right text)
+      forM_ conformanceLedgers $ \path -> do
+        text <- TIO.readFile path
+        case T.breakOn "\n" text of
+          (banner, rest) -> do
+            (path, isGeneratedBannerLine banner) `shouldBe` (path, True)
+            (path, (\record -> banner <> "\n" <> renderConformancePackageRecord record) <$> parseConformancePackageRecord text)
+              `shouldBe` (path, Right (banner <> rest))
     it "refuses a tree holding only the retired context ledger name" $
       withTempDirectory "keiro-dsl-retired-context-ledger" $ \out -> do
         (run, contextName) <- freshBehaviorCompleteScaffold out
@@ -7451,9 +7621,9 @@ main = hspec $ do
         result <- executeServiceScaffold out False "contract-v4.keiro" ((.sourceLanguage) parsed) ctx service modules
         result `shouldSatisfy` isRight
         contents <- TIO.readFile (out </> recordFileName (spec.context))
-        record <- maybe (expectationFailure "typed contract scaffold record did not parse" >> fail "unreachable") pure (parseRecord contents)
+        record <- either (\failure -> expectationFailure ("typed contract scaffold record did not parse: " <> show failure) >> fail "unreachable") pure (parseRecord contents)
         (.idDomains) record `shouldBe` identities
-        parseRecord (contents <> "id-domain " <> duplicateIdentity <> "\n") `shouldBe` Nothing
+        parseRecord (contents <> "id-domain " <> duplicateIdentity <> "\n") `shouldSatisfy` isLeft
 
       let manifest = "service hospital-capacity\nspec domain/contract.keiro\n"
           source = memoryContentSource (Map.fromList [("service.keiro-workspace", manifest), ("domain/contract.keiro", sourceText)])
@@ -7467,11 +7637,11 @@ main = hspec $ do
         result <- executeWorkspaceScaffold out False workspacePlan
         result `shouldSatisfy` isRight
         contents <- TIO.readFile (out </> workspaceRecordFileName (workspace.service))
-        record <- maybe (expectationFailure "typed contract workspace record did not parse" >> fail "unreachable") pure (parseWorkspaceRecord contents)
+        record <- either (\failure -> expectationFailure ("typed contract workspace record did not parse: " <> show failure) >> fail "unreachable") pure (parseWorkspaceRecord contents)
         (.idDomains) record `shouldBe` identities
         [((.path) row, (.owner) row) | row <- record.modules, (.path) row == "Generated/HospitalCapacity/Emergency/Contract.hs"]
           `shouldBe` [("Generated/HospitalCapacity/Emergency/Contract.hs", Just "domain/contract.keiro")]
-        parseWorkspaceRecord (contents <> "id-domain " <> duplicateIdentity <> "\n") `shouldBe` Nothing
+        parseWorkspaceRecord (contents <> "id-domain " <> duplicateIdentity <> "\n") `shouldSatisfy` isLeft
     it "round-trips the contract spec through parse . pretty" $ do
       input <- readTestText "test/fixtures/contract.keiro"
       case parseSource "in" input of
@@ -10381,18 +10551,18 @@ main = hspec $ do
             bindingRows = filter (T.isPrefixOf "binding ") (T.lines recordText)
         length mappingRows `shouldBe` 4
         bindingRows `shouldSatisfy` (not . null)
-        fmap (.mappings) (parseRecord recordText) `shouldSatisfy` maybe False ((== 4) . length)
-        fmap (.bindingObligations) (parseRecord recordText) `shouldSatisfy` maybe False ((== length bindingRows) . length)
+        fmap (.mappings) (parseRecord recordText) `shouldSatisfy` either (const False) ((== 4) . length)
+        fmap (.bindingObligations) (parseRecord recordText) `shouldSatisfy` either (const False) ((== length bindingRows) . length)
         let bumped = spec {mapped = map bumpArtifactBindingVersion ((.mapped) spec)}
         second <- executePlannedScaffold out "consumer-types.keiro" ctx bumped
         (.mappingDrift) second
           `shouldSatisfy` any (\drift -> (.specName) drift == "ArtifactInfo" && (.previous) drift /= (.current) drift)
         renderScaffoldReport second `shouldSatisfy` any (T.isInfixOf "mapping drift:")
         case mappingRows of
-          row : _ -> parseRecord (recordText <> row <> "\n") `shouldBe` Nothing
+          row : _ -> parseRecord (recordText <> row <> "\n") `shouldSatisfy` isLeft
           [] -> expectationFailure "expected mapping rows"
         case bindingRows of
-          row : _ -> parseRecord (recordText <> row <> "\n") `shouldBe` Nothing
+          row : _ -> parseRecord (recordText <> row <> "\n") `shouldSatisfy` isLeft
           [] -> expectationFailure "expected binding rows"
     it "reports exactly the newly added binding field without rewriting the shared skeleton" $
       withTempDirectory "keiro-dsl-binding-drift" $ \out -> do
@@ -10417,7 +10587,7 @@ main = hspec $ do
       withTempDirectory "keiro-dsl-mapping-malformed" $ \out -> do
         report <- executePlannedScaffold out "consumer-types.keiro" (defaultContext (spec.context)) spec
         recordText <- TIO.readFile ((.recordPath) report)
-        parseRecord (recordText <> "mapping {not-json}\n") `shouldBe` Nothing
+        parseRecord (recordText <> "mapping {not-json}\n") `shouldSatisfy` isLeft
         parseRecord (recordText <> "future-row retained\n") `shouldBe` parseRecord recordText
     it "reports current and legacy semantic impact without globalizing aggregate artifacts" $
       withTempDirectory "keiro-dsl-semantic-impact-report" $ \root -> do
@@ -10445,19 +10615,31 @@ main = hspec $ do
         current <- executePlannedScaffold currentOut "semantic-impact.keiro" ctx new
         assertAlphaOnly current
 
+        -- A ledger without its semantic-impact row is refused, not read as
+        -- a legacy ledger with an unknown baseline.
         firstLegacy <- executePlannedScaffold legacyOut "semantic-impact.keiro" ctx old
         legacyText <- TIO.readFile ((.recordPath) firstLegacy)
         TIO.writeFile
           ((.recordPath) firstLegacy)
           (T.unlines (filter (not . T.isPrefixOf "semantic-impact ") (T.lines legacyText)))
-        legacy <- executePlannedScaffold legacyOut "semantic-impact.keiro" ctx legacyNew
-        let legacyLines = renderSemanticImpactReport (legacy.semanticImpact)
-        legacyLines `shouldSatisfy` any (T.isInfixOf "baseline: unavailable (legacy ledger)")
-        legacyLines `shouldSatisfy` any (T.isInfixOf "current aggregate consumers: Alpha")
-        legacyLines `shouldSatisfy` all (not . T.isInfixOf "Beta")
-        currentLedger <- TIO.readFile ((.recordPath) legacy)
-        (parseRecord currentLedger >>= (.semanticImpact)) `shouldSatisfy` maybe False (const True)
-        third <- executePlannedScaffold legacyOut "semantic-impact.keiro" ctx legacyNew
+        legacyTree <- treeSnapshot legacyOut
+        legacyResult <- executePlannedScaffoldResult legacyOut "semantic-impact.keiro" ctx legacyNew
+        refusalsOf legacyResult
+          `shouldBe` [LedgerRefused ((.recordPath) firstLegacy) (LedgerFailure LedgerMalformed "expected exactly one `semantic-impact ` row, found 0")]
+        treeSnapshot legacyOut `shouldReturn` legacyTree
+
+        -- Without a previous ledger there is no baseline, and the report says so.
+        let freshOut = root </> "fresh"
+        fresh <- executePlannedScaffold freshOut "semantic-impact.keiro" ctx legacyNew
+        (.declarations) (fresh.semanticImpact) `shouldBe` []
+        renderSemanticImpactReport (fresh.semanticImpact) `shouldBe` []
+        let noBaselineLines =
+              renderSemanticImpactReport
+                (semanticImpactReport Nothing (semanticImpactSnapshotForSpec legacyNew) [MappedKey "AlphaPayload"])
+        noBaselineLines `shouldSatisfy` any (T.isInfixOf "baseline: none (no previous ledger)")
+        noBaselineLines `shouldSatisfy` any (T.isInfixOf "current aggregate consumers: Alpha")
+        noBaselineLines `shouldSatisfy` all (not . T.isInfixOf "Beta")
+        third <- executePlannedScaffold freshOut "semantic-impact.keiro" ctx legacyNew
         (.declarations) (third.semanticImpact) `shouldBe` []
 
   describe "structural import plan" $ do
@@ -10678,8 +10860,8 @@ main = hspec $ do
           `shouldNotContain` [BehaviorSourceMapArtifact]
         ledger <- TIO.readFile ((.recordPath) report)
         case parseWorkspaceRecord ledger of
-          Just record -> record.semanticImpact `shouldSatisfy` (/= Nothing)
-          Nothing -> expectationFailure "semantic-locality workspace ledger did not parse"
+          Right _ -> pure ()
+          Left failure -> expectationFailure ("semantic-locality workspace ledger did not parse: " <> show failure)
 
     it "keeps the A-only delta constant with ten unrelated aggregates" $ do
       let deltaFor count =
@@ -11059,7 +11241,7 @@ main = hspec $ do
         files -> expectationFailure ("expected one package record, got " <> show (map (.path) files)) >> fail "unreachable"
       let recordText = (.text) recordFile
       parseConformancePackageRecord recordText
-        `shouldBe` Just
+        `shouldBe` Right
           ConformancePackageRecord
             { schema = 1,
               serviceKey = (.serviceKey) plan,
@@ -11085,12 +11267,12 @@ main = hspec $ do
                 facadeModule = "Generated.HospitalSurge.Conformance",
                 files = [(Generated, "generated/file with space.hs")]
               }
-      parseConformancePackageRecord recordText `shouldBe` Just expected
-      parseConformancePackageRecord (renderConformancePackageRecord expected) `shouldBe` Just expected
+      parseConformancePackageRecord recordText `shouldBe` Right expected
+      parseConformancePackageRecord (renderConformancePackageRecord expected) `shouldBe` Right expected
       parseConformancePackageRecord (T.replace "generated/file with space.hs" "../escape.hs" recordText)
-        `shouldBe` Nothing
+        `shouldBe` Left (LedgerFailure LedgerMalformed "line 5: `file ` row has an unsafe path `../escape.hs`")
       parseConformancePackageRecord (T.replace "future-row {\"value\":1}" "file {\"kind\":\"generated\",\"path\":\"GENERATED/FILE WITH SPACE.HS\"}" recordText)
-        `shouldBe` Nothing
+        `shouldBe` Left (LedgerFailure LedgerMalformed "line 6: `file ` row repeats an earlier path, ignoring case")
     it "compares unique facts by key and distinguishes mismatch, missing, and unexpected" $ do
       compareConformanceFacts [("a", "1"), ("b", "2"), ("d", "4")] [("c", "3"), ("a", "1"), ("b", "9")]
         `shouldBe` Right
@@ -11228,7 +11410,7 @@ main = hspec $ do
         length [path | (path, _) <- firstTree, "Generated/Conformance.hs" `T.isSuffixOf` T.pack path] `shouldBe` 1
         let recordPath = out </> conformancePackageDirectory (WorkspaceConformanceService "workspace-proof") </> conformanceRecordFileName
         record <- parseConformancePackageRecord <$> TIO.readFile recordPath
-        (.serviceKey) <$> record `shouldBe` Just (WorkspaceConformanceService "workspace-proof")
+        (.serviceKey) <$> record `shouldBe` Right (WorkspaceConformanceService "workspace-proof")
         (secondCode, secondOut, secondErr) <- runKeiroDsl ["scaffold", copied </> "service.keiro-workspace", "--out", out]
         unless (secondCode == ExitSuccess) (expectationFailure (secondOut <> secondErr))
         secondErr `shouldSatisfy` isInfixOfString "keiro-workspace-proof-conformance.cabal (unchanged)"
@@ -11826,30 +12008,30 @@ main = hspec $ do
                   queryContracts = either (const []) id (queryContractIdentities spec),
                   routerSelections = [],
                   processReactions = [],
-                  semanticImpact = Just (semanticImpactSnapshotForSpec spec)
+                  semanticImpact = semanticImpactSnapshotForSpec spec
                 }
             sourceRows = filter ("source-language " `T.isPrefixOf`) (T.lines contents)
             withoutSourceRows = T.unlines (filter (not . T.isPrefixOf "source-language ") (T.lines contents))
             semanticRows = filter ("semantic-contract " `T.isPrefixOf`) (T.lines contents)
             withoutSemanticRows = T.unlines (filter (not . T.isPrefixOf "semantic-contract ") (T.lines contents))
-        parseRecord contents `shouldBe` Just expected
+        parseRecord contents `shouldBe` Right expected
         contents `shouldNotSatisfy` T.isInfixOf "query-contract-baseline"
-        parseRecord withoutSourceRows `shouldBe` Nothing
-        parseRecord withoutSemanticRows `shouldBe` Nothing
-        parseRecord (T.unlines (filter (not . T.isPrefixOf "naming-edition ") (T.lines contents))) `shouldBe` Nothing
+        parseRecord withoutSourceRows `shouldSatisfy` isLeft
+        parseRecord withoutSemanticRows `shouldSatisfy` isLeft
+        parseRecord (T.unlines (filter (not . T.isPrefixOf "naming-edition ") (T.lines contents))) `shouldSatisfy` isLeft
         case sourceRows of
           [sourceRow] -> do
-            parseRecord (T.replace sourceRow (sourceRow <> "\n" <> sourceRow) contents) `shouldBe` Nothing
-            parseRecord (T.replace sourceRow "source-language {malformed}" contents) `shouldBe` Nothing
+            parseRecord (T.replace sourceRow (sourceRow <> "\n" <> sourceRow) contents) `shouldSatisfy` isLeft
+            parseRecord (T.replace sourceRow "source-language {malformed}" contents) `shouldSatisfy` isLeft
           _ -> expectationFailure "expected exactly one source-language row"
         case semanticRows of
           [semanticRow] -> do
-            parseRecord (T.replace semanticRow (semanticRow <> "\n" <> semanticRow) contents) `shouldBe` Nothing
-            parseRecord (T.replace semanticRow "semantic-contract {malformed}" contents) `shouldBe` Nothing
-            parseRecord (T.replace "\"languageVersion\":6" "\"languageVersion\":5" contents) `shouldBe` Nothing
+            parseRecord (T.replace semanticRow (semanticRow <> "\n" <> semanticRow) contents) `shouldSatisfy` isLeft
+            parseRecord (T.replace semanticRow "semantic-contract {malformed}" contents) `shouldSatisfy` isLeft
+            parseRecord (T.replace "\"languageVersion\":6" "\"languageVersion\":5" contents) `shouldSatisfy` isLeft
           _ -> expectationFailure "expected exactly one semantic-contract row"
         parseRecord (T.replace "spec: " "future-field: retained\nspec: " contents) `shouldBe` parseRecord contents
-        parseRecord (T.replace "record v1" "record v2" contents) `shouldBe` Nothing
+        parseRecord (T.replace "record v1" "record v2" contents) `shouldSatisfy` isLeft
   describe "faithful scaffold lowering" $ do
     it "escapes a trailing-backslash payload literal exactly once" $ do
       source <- readTestText "test/fixtures/hospital-surge.keiro"
@@ -12728,22 +12910,22 @@ main = hspec $ do
         workspace <- shouldComposeWorkspace canonicalWorkspacePath
         let record = sampleWorkspaceRecord workspace
             rendered = renderWorkspaceRecord record
-        parseWorkspaceRecord rendered `shouldBe` Just record
+        parseWorkspaceRecord rendered `shouldBe` Right record
         -- The header pins the schema: a v1 context-keyed record and a
         -- workspace record can never be read as each other.
         T.lines rendered `shouldSatisfy` \case
           header : _ -> header == "keiro-dsl workspace scaffold record v1"
           [] -> False
-        parseRecord rendered `shouldBe` Nothing
-        parseWorkspaceRecord (T.replace "record v1" "record v2" rendered) `shouldBe` Nothing
+        parseRecord rendered `shouldSatisfy` isLeft
+        parseWorkspaceRecord (T.replace "record v1" "record v2" rendered) `shouldSatisfy` isLeft
       it "ignores unknown rows and unknown JSON keys, and keeps context-level rows ownerless" $ do
         workspace <- shouldComposeWorkspace canonicalWorkspacePath
         let record = sampleWorkspaceRecord workspace
             rendered = renderWorkspaceRecord record
         parseWorkspaceRecord (T.replace "service: " "future-row: retained\nservice: " rendered)
-          `shouldBe` Just record
+          `shouldBe` Right record
         parseWorkspaceRecord (T.replace "\"kind\":\"generated\"" "\"kind\":\"generated\",\"future\":1" rendered)
-          `shouldBe` Just record
+          `shouldBe` Right record
         [row | row <- (.modules) record, (.owner) row == Nothing]
           `shouldSatisfy` (not . null)
       it "rejects absent stable language rows and partial, duplicate, malformed, or inconsistent contracts" $ do
@@ -12754,32 +12936,32 @@ main = hspec $ do
             withoutSourceRows = T.unlines (filter (not . T.isPrefixOf "source-language ") (T.lines rendered))
             semanticRows = filter ("semantic-contract " `T.isPrefixOf`) (T.lines rendered)
             withoutSemanticRows = T.unlines (filter (not . T.isPrefixOf "semantic-contract ") (T.lines rendered))
-        parseWorkspaceRecord withoutSourceRows `shouldBe` Nothing
+        parseWorkspaceRecord withoutSourceRows `shouldSatisfy` isLeft
         let withoutRequiredRows = T.unlines (filter (not . ("semantic-contract " `T.isPrefixOf`)) (T.lines withoutSourceRows))
             withoutNamingEdition = T.unlines (filter (not . ("naming-edition " `T.isPrefixOf`)) (T.lines rendered))
-        parseWorkspaceRecord withoutRequiredRows `shouldBe` Nothing
-        parseWorkspaceRecord withoutNamingEdition `shouldBe` Nothing
+        parseWorkspaceRecord withoutRequiredRows `shouldSatisfy` isLeft
+        parseWorkspaceRecord withoutNamingEdition `shouldSatisfy` isLeft
         case sourceRows of
           firstRow : secondRow : _ -> do
-            parseWorkspaceRecord (T.unlines (filter (/= secondRow) (T.lines rendered))) `shouldBe` Nothing
-            parseWorkspaceRecord (T.replace firstRow (firstRow <> "\n" <> firstRow) rendered) `shouldBe` Nothing
-            parseWorkspaceRecord (T.replace firstRow "source-language {malformed}" rendered) `shouldBe` Nothing
+            parseWorkspaceRecord (T.unlines (filter (/= secondRow) (T.lines rendered))) `shouldSatisfy` isLeft
+            parseWorkspaceRecord (T.replace firstRow (firstRow <> "\n" <> firstRow) rendered) `shouldSatisfy` isLeft
+            parseWorkspaceRecord (T.replace firstRow "source-language {malformed}" rendered) `shouldSatisfy` isLeft
           _ -> expectationFailure "expected multiple workspace source-language rows"
-        parseWorkspaceRecord withoutSemanticRows `shouldBe` Nothing
+        parseWorkspaceRecord withoutSemanticRows `shouldSatisfy` isLeft
         case semanticRows of
           [semanticRow] -> do
-            parseWorkspaceRecord (T.replace semanticRow (semanticRow <> "\n" <> semanticRow) rendered) `shouldBe` Nothing
-            parseWorkspaceRecord (T.replace semanticRow "semantic-contract {malformed}" rendered) `shouldBe` Nothing
-            parseWorkspaceRecord (T.replace "\"languageVersion\":6" "\"languageVersion\":5" rendered) `shouldBe` Nothing
+            parseWorkspaceRecord (T.replace semanticRow (semanticRow <> "\n" <> semanticRow) rendered) `shouldSatisfy` isLeft
+            parseWorkspaceRecord (T.replace semanticRow "semantic-contract {malformed}" rendered) `shouldSatisfy` isLeft
+            parseWorkspaceRecord (T.replace "\"languageVersion\":6" "\"languageVersion\":5" rendered) `shouldSatisfy` isLeft
           _ -> expectationFailure "expected one workspace semantic-contract row"
       it "rejects unsafe module, owner, member, and adoption paths" $ do
         workspace <- shouldComposeWorkspace canonicalWorkspacePath
         let rendered = renderWorkspaceRecord (sampleWorkspaceRecord workspace)
             corrupt from to = parseWorkspaceRecord (T.replace from to rendered)
-        corrupt "member domain/shared.keiro" "member /etc/passwd" `shouldBe` Nothing
-        corrupt "member domain/shared.keiro" "member ../escape.keiro" `shouldBe` Nothing
-        corrupt "\"owner\":\"domain/shared.keiro\"" "\"owner\":\"../shared.keiro\"" `shouldBe` Nothing
-        corrupt "\"path\":\"claimed/One.hs\"" "\"path\":\"/tmp/One.hs\"" `shouldBe` Nothing
+        corrupt "member domain/shared.keiro" "member /etc/passwd" `shouldSatisfy` isLeft
+        corrupt "member domain/shared.keiro" "member ../escape.keiro" `shouldSatisfy` isLeft
+        corrupt "\"owner\":\"domain/shared.keiro\"" "\"owner\":\"../shared.keiro\"" `shouldSatisfy` isLeft
+        corrupt "\"path\":\"claimed/One.hs\"" "\"path\":\"/tmp/One.hs\"" `shouldSatisfy` isLeft
       it "keys context and workspace history in structurally distinct explicit slots" $ do
         workspaceRecordFileName "demo-project"
           `shouldBe` workspaceLedgerFileName "demo-project"
@@ -13005,8 +13187,8 @@ main = hspec $ do
           buildManifest <- TIO.readFile ((.buildManifestPath) report)
           assertGeneratedHaskellContract "service.keiro-workspace" buildManifest
           case parseWorkspaceRecord contents of
-            Nothing -> expectationFailure ("workspace record did not parse:\n" <> T.unpack contents)
-            Just record -> do
+            Left failure -> expectationFailure ("workspace record did not parse: " <> show failure <> "\n" <> T.unpack contents)
+            Right record -> do
               (.service) record `shouldBe` "demo-project"
               (.manifest) record `shouldBe` "service.keiro-workspace"
               (.queryContractBaseline) record `shouldBe` False
@@ -13317,9 +13499,9 @@ main = hspec $ do
               -- Provenance is persisted, not merely printed.
               recorded <- parseWorkspaceRecord <$> TIO.readFile ((.recordPath) report)
               fmap (sort . map (.path) . (.adopted)) recorded
-                `shouldBe` Just (sort (map (.path) ((.claimed) migration)))
+                `shouldBe` Right (sort (map (.path) ((.claimed) migration)))
               fmap (sort . nubOrd . map (.evidence) . (.adopted)) recorded
-                `shouldBe` Just ["banner", "record"]
+                `shouldBe` Right ["banner", "record"]
               persisted <- TIO.readFile (out </> "keiro-dsl-migration-report.workspace.adoption-demo.txt")
               persisted `shouldBe` T.unlines (renderMigrationReport migration)
               renderWorkspaceScaffoldReport report
@@ -13619,6 +13801,12 @@ executePlannedScaffold out specPath ctx spec = case planTestScaffold ctx spec of
     case result of
       Left refusals -> expectationFailure ("unexpected execution refusal: " <> show refusals) >> error "unreachable"
       Right report -> pure report
+
+-- | 'executePlannedScaffold' without asserting that the run succeeds.
+executePlannedScaffoldResult :: FilePath -> FilePath -> Context -> Spec -> IO (Either [Refusal] ScaffoldReport)
+executePlannedScaffoldResult out specPath ctx spec = case planTestScaffold ctx spec of
+  Left refusals -> expectationFailure ("unexpected scaffold refusal: " <> show refusals) >> error "unreachable"
+  Right modules -> executeCurrentScaffold out False specPath ctx spec modules
 
 renameCounter :: Node -> Node
 renameCounter (NAggregate aggregate) =
@@ -14229,9 +14417,9 @@ sampleWorkspaceRecord workspace =
         ],
       languageContract = (.languageContract) workspace,
       modules =
-        [ WorkspaceModuleRow Generated "Demo/Generated/StructuralProjections.hs" Nothing Nothing,
-          WorkspaceModuleRow Generated "Demo/Project/Generated/Domain.hs" (Just "domain/project.keiro") Nothing,
-          WorkspaceModuleRow HoleStub "Demo/Project/Holes.hs" (Just "domain/shared.keiro") Nothing
+        [ WorkspaceModuleRow Generated "Demo/Generated/StructuralProjections.hs" Nothing (Just (ModuleRole "context" "demo-project" "StructuralProjections")),
+          WorkspaceModuleRow Generated "Demo/Project/Generated/Domain.hs" (Just "domain/project.keiro") (Just (ModuleRole "aggregate" "Project" "Domain")),
+          WorkspaceModuleRow HoleStub "Demo/Project/Holes.hs" (Just "domain/shared.keiro") (Just (ModuleRole "aggregate" "Project" "Holes"))
         ],
       mappings = (.mappings) (consumerPlan ((.mergedSpec) workspace)),
       idDomains = [],
@@ -14247,7 +14435,7 @@ sampleWorkspaceRecord workspace =
         [ AdoptedRow "claimed/One.hs" "record" (Just "keiro-dsl-ledger.context.demo-project.txt") (Just "project.keiro"),
           AdoptedRow "claimed/Two.hs" "banner" Nothing Nothing
         ],
-      semanticImpact = Just (semanticImpactSnapshotForSpec ((.mergedSpec) workspace))
+      semanticImpact = semanticImpactSnapshotForSpec ((.mergedSpec) workspace)
     }
 
 -- | Representative byte contracts for the two line-oriented scaffold ledgers.
@@ -14273,7 +14461,7 @@ representativeRecordMigrationContracts = do
       pure
       (Behavior.deriveBehaviorRequirements spec)
   let behaviorRows = Behavior.behaviorRecordRows requirements
-      impact = Just (semanticImpactSnapshotForSpec spec)
+      impact = semanticImpactSnapshotForSpec spec
       singleRecord =
         ScaffoldRecord
           { specPath = "behavior-complete.keiro",
@@ -14615,15 +14803,68 @@ keiroFixturePaths root = do
 -- | Scaffold @behavior-complete.keiro@ into @out@ once and return the action
 -- that scaffolds it again, together with the context name.
 freshBehaviorCompleteScaffold :: FilePath -> IO (IO (Either [Refusal] ScaffoldReport), T.Text)
-freshBehaviorCompleteScaffold out = do
-  parsed <- parsedSourceOf "test/fixtures/behavior-complete.keiro"
+freshBehaviorCompleteScaffold = freshFixtureScaffold Nothing "test/fixtures/behavior-complete.keiro"
+
+-- | Scaffold a fixture once into a fresh directory and return the run (to
+-- scaffold again) and the context name.
+freshFixtureScaffold :: Maybe RuntimePackageName -> FilePath -> FilePath -> IO (IO (Either [Refusal] ScaffoldReport), T.Text)
+freshFixtureScaffold runtimePackage fixture out = do
+  parsed <- parsedSourceOf fixture
   let service = checkedSource parsed
       spec = checkedSpec service
       ctx = defaultContext (spec.context)
-  modules <- either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure (planTestServiceScaffold ctx service)
-  let run = executeServiceScaffoldWithRuntimePackage Nothing out False "behavior-complete.keiro" ((.sourceLanguage) parsed) ctx service modules
+  modules <- either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure (planTestServiceScaffoldWithRuntimePackage runtimePackage ctx service)
+  let run = executeServiceScaffoldWithRuntimePackage runtimePackage out False (takeFileName fixture) ((.sourceLanguage) parsed) ctx service modules
   _ <- run >>= either (\failure -> expectationFailure (show failure) >> fail "unreachable") pure
   pure (run, spec.context)
+
+-- | Edit the ledger at the root of an output tree, scaffold again, and return
+-- the ledger refusal. The tree must be unchanged by the refused run.
+refuseEditedLedger :: IO (Either [Refusal] a) -> FilePath -> (T.Text -> T.Text) -> IO LedgerFailure
+refuseEditedLedger run recordPath edit = do
+  contents <- TIO.readFile recordPath
+  let edited = edit contents
+  edited `shouldNotBe` contents
+  TIO.writeFile recordPath edited
+  let out = takeDirectory recordPath
+  treeBefore <- treeSnapshot out
+  result <- run
+  treeSnapshot out `shouldReturn` treeBefore
+  case refusalsOf result of
+    [LedgerRefused path failure] | path == recordPath -> pure failure
+    refusals -> expectationFailure ("expected one ledger refusal for " <> recordPath <> ", got " <> show refusals) >> fail "unreachable"
+
+refusalsOf :: Either [Refusal] a -> [Refusal]
+refusalsOf = either id (const [])
+
+-- | Prefix a reason with the 1-based line of the first row carrying a prefix.
+atLedgerLine :: T.Text -> T.Text -> T.Text -> T.Text
+atLedgerLine prefix contents detail = case [line | (line, row) <- zip [1 :: Int ..] (T.lines contents), prefix `T.isPrefixOf` row] of
+  line : _ -> "line " <> T.pack (show line) <> ": " <> detail
+  [] -> error ("no " <> T.unpack prefix <> "row in ledger")
+
+-- | Committed scaffold ledgers (named as the corpus tool finds them) and
+-- conformance ledgers under a directory, split by header.
+committedLedgers :: FilePath -> IO ([FilePath], [FilePath], [FilePath])
+committedLedgers root = do
+  paths <- walk root
+  let ledgers = [path | path <- paths, let name = takeFileName path, "keiro-dsl-ledger." `isPrefixOf` name, ".txt" `isSuffixOf` name]
+      conformance = [path | path <- paths, takeFileName path == conformanceRecordFileName]
+  headed <- forM ledgers $ \path -> do
+    text <- TIO.readFile path
+    pure (path, T.takeWhile (/= '\n') text)
+  pure
+    ( [path | (path, header) <- headed, header /= "keiro-dsl workspace scaffold record v1"],
+      [path | (path, header) <- headed, header == "keiro-dsl workspace scaffold record v1"],
+      conformance
+    )
+  where
+    walk directory = do
+      entries <- sort <$> listDirectory directory
+      fmap concat . forM entries $ \entry -> do
+        let child = directory </> entry
+        isDirectory <- doesDirectoryExist child
+        if isDirectory then walk child else pure [child]
 
 -- | Replace the ledger's @naming-edition idiomatic-v2@ row, failing when the
 -- row is absent so the edit can never be vacuous.

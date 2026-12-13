@@ -1,7 +1,13 @@
--- | Versioned persistence for the files and mapped consumer identities used by
--- one successful scaffold run. Unknown header fields are ignored so v1 readers
--- can consume records extended by later tool versions. Mapping rows are canonical
--- single-line JSON after a @mapping @ prefix; old readers ignore that row kind.
+-- | The context ledger: what one successful single-specification scaffold run
+-- wrote, read back by the next run to report stale files and drift.
+--
+-- The file is @keiro-dsl-ledger.context.\<context\>.txt@. Its first line is the
+-- header @keiro-dsl scaffold record v1@, which names the container: one header
+-- line, then one row per line, each a prefix such as @spec: @, @generated @ or
+-- @semantic-impact @ followed by text or one line of canonical JSON. The
+-- reader requires every row the writer always emits and refuses known rows
+-- that are malformed, naming the line ('parseRecord'); unknown rows and unknown
+-- JSON keys are ignored so a later tool version can add them.
 module Keiro.Dsl.ScaffoldRecord
   ( ScaffoldRecord (..),
     ScaffoldModuleRoleRow (..),
@@ -15,10 +21,11 @@ module Keiro.Dsl.ScaffoldRecord
   )
 where
 
+import Control.Monad (when)
 import Data.Aeson ((.:), (.=))
 import Data.Aeson qualified as Aeson
 import Data.ByteString.Lazy qualified as BL
-import Data.List (nub, sort)
+import Data.List (sort)
 import Data.List.NonEmpty qualified as NE
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
@@ -30,6 +37,7 @@ import Keiro.Dsl.ExplainBindings (BindingHole (..))
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.HaskellName (generatedHaskellNamingEdition)
 import Keiro.Dsl.LanguageVersion (SourceLanguage)
+import Keiro.Dsl.LedgerFailure
 import Keiro.Dsl.MappedConsumer (MappingIdentity (..))
 import Keiro.Dsl.ProcessReaction (CheckedProcessReaction (..), checkProcessReaction)
 import Keiro.Dsl.ProjectionSupply
@@ -39,7 +47,6 @@ import Keiro.Dsl.SemanticContract (CheckedService, EffectiveLanguageContract, ch
 import Keiro.Dsl.SemanticImpact (SemanticImpactSnapshot)
 import Keiro.Dsl.SidecarNames (contextLedgerFileName)
 import Numeric.Natural (Natural)
-import System.FilePath (isAbsolute, splitDirectories)
 
 data ScaffoldRecord = ScaffoldRecord
   { specPath :: !Text,
@@ -60,7 +67,7 @@ data ScaffoldRecord = ScaffoldRecord
     queryContracts :: ![QueryContractIdentity],
     routerSelections :: ![RouterSelectionSnapshot],
     processReactions :: ![ProcessReactionRecordRow],
-    semanticImpact :: !(Maybe SemanticImpactSnapshot)
+    semanticImpact :: !SemanticImpactSnapshot
   }
   deriving stock (Eq, Show)
 
@@ -73,12 +80,13 @@ data ScaffoldModuleRoleRow = ScaffoldModuleRoleRow
 
 -- | Checked process-reaction identity retained by the scaffold ledger. The
 -- prefixed JSON row is forward-compatible with older readers, which ignore
--- unknown row kinds.
+-- unknown row kinds. Every Language 6 process has a reaction body, so the
+-- version and fingerprint are always present.
 data ProcessReactionRecordRow = ProcessReactionRecordRow
   { processName :: !Text,
     verification :: !Text,
-    version :: !(Maybe Natural),
-    fingerprint :: !(Maybe Text),
+    version :: !Natural,
+    fingerprint :: !Text,
     holeObligations :: ![Text]
   }
   deriving stock (Eq, Show)
@@ -94,13 +102,43 @@ instance Aeson.ToJSON ProcessReactionRecordRow where
       ]
 
 instance Aeson.FromJSON ProcessReactionRecordRow where
+  parseJSON value = do
+    wire <- Aeson.parseJSON value
+    maybe (fail "process reaction row requires a version and a fingerprint") pure (processReactionFromWire wire)
+
+-- | The row as releases 0.17 to 0.27 could write it: a process without a
+-- reaction body recorded @"version":null,"fingerprint":null@. Decoding into
+-- this shape once lets the reader classify that row as retired rather than
+-- malformed.
+data ProcessReactionWire = ProcessReactionWire
+  { wireProcessName :: !Text,
+    wireVerification :: !Text,
+    wireVersion :: !(Maybe Natural),
+    wireFingerprint :: !(Maybe Text),
+    wireHoleObligations :: ![Text]
+  }
+
+instance Aeson.FromJSON ProcessReactionWire where
   parseJSON = Aeson.withObject "ProcessReactionRecordRow" $ \fields ->
-    ProcessReactionRecordRow
+    ProcessReactionWire
       <$> fields .: "processName"
       <*> fields .: "verification"
       <*> fields Aeson..:? "version"
       <*> fields Aeson..:? "fingerprint"
       <*> fields .: "holeObligations"
+
+processReactionFromWire :: ProcessReactionWire -> Maybe ProcessReactionRecordRow
+processReactionFromWire wire = do
+  version <- (.wireVersion) wire
+  fingerprint <- (.wireFingerprint) wire
+  pure
+    ProcessReactionRecordRow
+      { processName = (.wireProcessName) wire,
+        verification = (.wireVerification) wire,
+        version = version,
+        fingerprint = fingerprint,
+        holeObligations = (.wireHoleObligations) wire
+      }
 
 instance Aeson.ToJSON ScaffoldModuleRoleRow where
   toJSON row =
@@ -135,7 +173,7 @@ instance Aeson.FromJSON ScaffoldModuleRoleRow where
 renderRecord :: ScaffoldRecord -> Text
 renderRecord record =
   T.unlines $
-    [ "keiro-dsl scaffold record v1",
+    [ scaffoldRecordHeader,
       "spec: " <> (.specPath) record,
       "module-root: " <> rootLabel,
       "layout: " <> (.layout) record,
@@ -156,7 +194,7 @@ renderRecord record =
       <> map ("query-contract " <>) (map (Text.decodeUtf8 . BL.toStrict . Aeson.encode) ((.queryContracts) record))
       <> map ("router-selection " <>) (map (Text.decodeUtf8 . BL.toStrict . Aeson.encode) ((.routerSelections) record))
       <> map ("process-reaction " <>) (map (Text.decodeUtf8 . BL.toStrict . Aeson.encode) ((.processReactions) record))
-      <> ["semantic-impact " <> Text.decodeUtf8 (BL.toStrict (Aeson.encode snapshot)) | Just snapshot <- [(.semanticImpact) record]]
+      <> ["semantic-impact " <> Text.decodeUtf8 (BL.toStrict (Aeson.encode ((.semanticImpact) record)))]
   where
     rootLabel = if T.null ((.moduleRoot) record) then "(none)" else (.moduleRoot) record
     renderFile (Generated, path) = "generated " <> T.pack path
@@ -168,143 +206,145 @@ renderRecord record =
     renderBehaviorRequirement requirement =
       "behavior " <> Text.decodeUtf8 (BL.toStrict (Aeson.encode requirement))
 
--- | Parse a v1 record. The version header and the three required fields must
--- be present exactly once. Unknown lines are ignored for forward compatibility;
--- unsafe file paths are rejected rather than joined to a scaffold output root.
-parseRecord :: Text -> Maybe ScaffoldRecord
-parseRecord contents = case T.lines contents of
-  header : rows
-    | header == "keiro-dsl scaffold record v1" -> do
-        specPath <- exactlyOne "spec: " rows
-        rootLabel <- exactlyOne "module-root: " rows
-        layout <- exactlyOne "layout: " rows
-        sourceLanguage <- parseSourceLanguage rows
-        languageContract <- parseLanguageContract sourceLanguage rows
-        requireNamingEdition rows
-        moduleRoles <- traverse parseModuleRole (filter ("module-role " `T.isPrefixOf`) rows)
-        files <- traverse parseFile (filter isFileRow rows)
-        ordinaryMappings <- traverse (parseMapping "mapping ") (filter ("mapping " `T.isPrefixOf`) rows)
-        nominalMappings <- traverse (parseMapping "nominal-mapping ") (filter ("nominal-mapping " `T.isPrefixOf`) rows)
-        let mappings = ordinaryMappings <> nominalMappings
-        let idDomains = [identity | row <- rows, Just identity <- [T.stripPrefix "id-domain " row]]
-        let nominalEqualities = [identity | row <- rows, Just identity <- [T.stripPrefix "nominal-equality " row]]
-        let structuralEnumEqualities = [identity | row <- rows, Just identity <- [T.stripPrefix "structural-enum-equality " row]]
-        bindingEntries <- traverse parseBindingObligation (filter ("binding " `T.isPrefixOf`) rows)
-        behaviorEntries <- traverse parseBehaviorRequirement (filter ("behavior " `T.isPrefixOf`) rows)
-        let catalogFacts = [fact | row <- rows, Just fact <- [T.stripPrefix "projection-catalog-fact " row]]
-        queryContractBaseline <- parseQueryContractBaseline rows
-        queryContracts <- traverse parseQueryContract (filter ("query-contract " `T.isPrefixOf`) rows)
-        routerSelections <- traverse parseRouterSelection (filter ("router-selection " `T.isPrefixOf`) rows)
-        processReactions <- traverse parseProcessReaction (filter ("process-reaction " `T.isPrefixOf`) rows)
-        semanticImpact <- parseSemanticImpact rows
-        if hasDuplicateMappingNames mappings || hasDuplicates idDomains || hasDuplicates nominalEqualities || hasDuplicates structuralEnumEqualities || hasDuplicateBindingObligations bindingEntries || hasDuplicateBehaviorRequirements behaviorEntries || hasDuplicates catalogFacts || hasDuplicates (map queryContractIdentityKey queryContracts) || hasDuplicates (map (.router) routerSelections) || hasDuplicates (map (.processName) processReactions)
-          then Nothing
-          else
-            pure
-              ScaffoldRecord
-                { specPath = specPath,
-                  moduleRoot = if rootLabel == "(none)" then "" else rootLabel,
-                  layout = layout,
-                  sourceLanguage = sourceLanguage,
-                  languageContract = languageContract,
-                  moduleRoles = moduleRoles,
-                  files = files,
-                  mappings = mappings,
-                  idDomains = idDomains,
-                  nominalEqualities = nominalEqualities,
-                  structuralEnumEqualities = structuralEnumEqualities,
-                  bindingObligations = bindingEntries,
-                  behaviorRequirements = behaviorEntries,
-                  projectionCatalogFacts = catalogFacts,
-                  queryContractBaseline = queryContractBaseline,
-                  queryContracts = queryContracts,
-                  routerSelections = routerSelections,
-                  processReactions = processReactions,
-                  semanticImpact = semanticImpact
-                }
-  _ -> Nothing
+-- | Parse a v1 record, naming the line and the reason when it cannot be used.
+--
+-- The header must come first. Every row the writer always emits is required:
+-- @spec: @, @module-root: @, @layout: @, @source-language@, @semantic-contract@,
+-- @naming-edition idiomatic-v2@ and @semantic-impact@ exactly once, and one
+-- @module-role@ row per @generated@ or @hole@ row, in the same order. A
+-- @query-contract@ row requires the @query-contract-baseline v1@ row, and a
+-- @process-reaction@ row must carry its version and fingerprint. Known JSON
+-- rows that do not decode, unsafe paths and duplicate identities are refused.
+-- Unknown rows are ignored so later tool versions can extend the format, and
+-- so adoption's @superseded-by:@ line keeps the ledger readable.
+parseRecord :: Text -> Either LedgerFailure ScaffoldRecord
+parseRecord contents = case ledgerRows contents of
+  (_, header) : rows
+    | header == scaffoldRecordHeader -> parseRows rows
+  _ -> Left (ledgerMalformedAt 1 ("expected the header `" <> scaffoldRecordHeader <> "`"))
   where
-    exactlyOne prefix rows = case [value | row <- rows, Just value <- [T.stripPrefix prefix row]] of
-      [value] -> Just value
-      _ -> Nothing
+    parseRows rows = do
+      (_, specPath) <- exactlyOneRow "spec: " rows
+      (_, rootLabel) <- exactlyOneRow "module-root: " rows
+      (_, layout) <- exactlyOneRow "layout: " rows
+      sourceLanguage <- case rowsWithPrefix "source-language " rows of
+        [] -> Left ledgerWithoutSourceLanguage
+        _ -> exactlyOneRow "source-language " rows >>= decodeSourceLanguageRowAt "source-language "
+      contractRow <- exactlyOneRow "semantic-contract " rows
+      languageContract <- decodeRowAt "semantic-contract " contractRow
+      when (languageContract /= effectiveLanguageContract sourceLanguage) $
+        Left (ledgerMalformedAt (fst contractRow) "semantic contract does not match the recorded source language")
+      requireNamingEdition rows
+      moduleRoles <- traverse (decodeChecked "module-role " checkedRole) (rowsWithPrefix "module-role " rows)
+      files <- traverse checkedFile [(line, row) | (line, row) <- rows, isFileRow row]
+      requireModuleRoles moduleRoles files
+      -- Ordinary and nominal mapping rows are one list, kept in file order.
+      mappings <- traverse decodeMapping [(line, row) | (line, row) <- rows, isMappingRow row]
+      let idDomains = rowsWithPrefix "id-domain " rows
+          nominalEqualities = rowsWithPrefix "nominal-equality " rows
+          structuralEnumEqualities = rowsWithPrefix "structural-enum-equality " rows
+          catalogFacts = rowsWithPrefix "projection-catalog-fact " rows
+      bindingEntries <- traverse (decodeNumbered "binding ") (rowsWithPrefix "binding " rows)
+      behaviorEntries <- traverse (decodeNumbered "behavior ") (rowsWithPrefix "behavior " rows)
+      queryContractBaseline <- parseQueryContractBaseline rows
+      queryContracts <- traverse (decodeNumbered "query-contract ") (rowsWithPrefix "query-contract " rows)
+      requireQueryContractBaseline queryContractBaseline queryContracts
+      routerSelections <- traverse (decodeNumbered "router-selection ") (rowsWithPrefix "router-selection " rows)
+      processReactions <- traverse processReactionAt (rowsWithPrefix "process-reaction " rows)
+      semanticImpact <- exactlyOneRow "semantic-impact " rows >>= decodeRowAt "semantic-impact "
+      rejectDuplicate "mapping " (.specName) mappings
+      rejectDuplicate "id-domain " id idDomains
+      rejectDuplicate "nominal-equality " id nominalEqualities
+      rejectDuplicate "structural-enum-equality " id structuralEnumEqualities
+      rejectDuplicate "binding " bindingKey bindingEntries
+      rejectDuplicate "behavior " (.key) behaviorEntries
+      rejectDuplicate "projection-catalog-fact " id catalogFacts
+      rejectDuplicate "query-contract " queryContractIdentityKey queryContracts
+      rejectDuplicate "router-selection " (.router) routerSelections
+      rejectDuplicate "process-reaction " (.processName) processReactions
+      pure
+        ScaffoldRecord
+          { specPath = specPath,
+            moduleRoot = if rootLabel == "(none)" then "" else rootLabel,
+            layout = layout,
+            sourceLanguage = sourceLanguage,
+            languageContract = languageContract,
+            moduleRoles = map snd moduleRoles,
+            files = [(fileKind, path) | (_, _, fileKind, path) <- files],
+            mappings = map snd mappings,
+            idDomains = map snd idDomains,
+            nominalEqualities = map snd nominalEqualities,
+            structuralEnumEqualities = map snd structuralEnumEqualities,
+            bindingObligations = map snd bindingEntries,
+            behaviorRequirements = map snd behaviorEntries,
+            projectionCatalogFacts = map snd catalogFacts,
+            queryContractBaseline = queryContractBaseline,
+            queryContracts = map snd queryContracts,
+            routerSelections = map snd routerSelections,
+            processReactions = map snd processReactions,
+            semanticImpact = semanticImpact
+          }
     isFileRow row = "generated " `T.isPrefixOf` row || "hole " `T.isPrefixOf` row
-    parseFile row
-      | Just path <- T.stripPrefix "generated " row = checkedFile Generated path
-      | Just path <- T.stripPrefix "hole " row = checkedFile HoleStub path
-      | otherwise = Nothing
-    checkedFile fileKind pathText =
-      let path = T.unpack pathText
-       in if null path || isAbsolute path || ".." `elem` splitDirectories path
-            then Nothing
-            else Just (fileKind, path)
-    parseMapping prefix row = do
-      payload <- T.stripPrefix prefix row
-      Aeson.decodeStrict' (Text.encodeUtf8 payload)
-    parseBindingObligation row = do
-      payload <- T.stripPrefix "binding " row
-      Aeson.decodeStrict' (Text.encodeUtf8 payload)
-    parseBehaviorRequirement row = do
-      payload <- T.stripPrefix "behavior " row
-      Aeson.decodeStrict' (Text.encodeUtf8 payload)
-    parseQueryContract row = do
-      payload <- T.stripPrefix "query-contract " row
-      Aeson.decodeStrict' (Text.encodeUtf8 payload)
-    parseRouterSelection row = do
-      payload <- T.stripPrefix "router-selection " row
-      Aeson.decodeStrict' (Text.encodeUtf8 payload)
-    parseProcessReaction row = do
-      payload <- T.stripPrefix "process-reaction " row
-      Aeson.decodeStrict' (Text.encodeUtf8 payload)
-    parseQueryContractBaseline rows = case filter ("query-contract-baseline " `T.isPrefixOf`) rows of
-      [] -> Just False
-      ["query-contract-baseline v1"] -> Just True
-      _ -> Nothing
-    parseSemanticImpact rows = case filter ("semantic-impact " `T.isPrefixOf`) rows of
-      [] -> Just Nothing
-      [row] -> do
-        payload <- T.stripPrefix "semantic-impact " row
-        Just <$> Aeson.decodeStrict' (Text.encodeUtf8 payload)
-      _ -> Nothing
-    parseModuleRole :: Text -> Maybe ScaffoldModuleRoleRow
-    parseModuleRole row = do
-      payload <- T.stripPrefix "module-role " row
-      decoded <- Aeson.decodeStrict' (Text.encodeUtf8 payload)
-      checkedRole decoded
-    checkedRole :: ScaffoldModuleRoleRow -> Maybe ScaffoldModuleRoleRow
-    checkedRole roleRow = do
-      path <- checkedPath (T.pack ((.path) roleRow))
+    checkedFile (line, row)
+      | Just path <- T.stripPrefix "generated " row = (\safe -> (line, "generated ", Generated, safe)) <$> safeRowPath "generated " line path
+      | Just path <- T.stripPrefix "hole " row = (\safe -> (line, "hole ", HoleStub, safe)) <$> safeRowPath "hole " line path
+      | otherwise = Left (ledgerMalformedAt line "not a `generated ` or `hole ` row")
+    decodeMapping :: LedgerRow -> Either LedgerFailure (Int, MappingIdentity)
+    decodeMapping (line, row) = case T.stripPrefix "nominal-mapping " row of
+      Just payload -> decodeNumbered "nominal-mapping " (line, payload)
+      Nothing -> decodeNumbered "mapping " (line, T.drop (T.length "mapping ") row)
+    isMappingRow row = "mapping " `T.isPrefixOf` row || "nominal-mapping " `T.isPrefixOf` row
+    decodeNumbered :: (Aeson.FromJSON a) => Text -> LedgerRow -> Either LedgerFailure (Int, a)
+    decodeNumbered prefix row = (,) (fst row) <$> decodeRowAt prefix row
+    decodeChecked prefix check row = do
+      decoded <- decodeRowAt prefix row
+      checked <- check (fst row) decoded
+      pure (fst row, checked)
+    checkedRole :: Int -> ScaffoldModuleRoleRow -> Either LedgerFailure ScaffoldModuleRoleRow
+    checkedRole line roleRow = do
+      path <- safeRowPath "module-role " line (T.pack ((.path) roleRow))
       pure
         ScaffoldModuleRoleRow
           { role = (.role) roleRow,
             kind = (.kind) roleRow,
             path = path
           }
-    checkedPath pathText =
-      let path = T.unpack pathText
-       in if null path || isAbsolute path || ".." `elem` splitDirectories path
-            then Nothing
-            else Just path
-    parseSourceLanguage rows = case filter ("source-language " `T.isPrefixOf`) rows of
-      [row] -> do
-        payload <- T.stripPrefix "source-language " row
-        Aeson.decodeStrict' (Text.encodeUtf8 payload)
-      _ -> Nothing
-    parseLanguageContract sourceLanguage rows = case filter ("semantic-contract " `T.isPrefixOf`) rows of
-      [row] -> do
-        payload <- T.stripPrefix "semantic-contract " row
-        contract <- Aeson.decodeStrict' (Text.encodeUtf8 payload)
-        if contract == effectiveLanguageContract sourceLanguage then Just contract else Nothing
-      _ -> Nothing
-    requireNamingEdition rows = case filter ("naming-edition " `T.isPrefixOf`) rows of
-      [row] | row == "naming-edition " <> generatedHaskellNamingEdition -> Just ()
-      _ -> Nothing
-    hasDuplicateMappingNames mappings =
-      let names = map (.specName) mappings
-       in length names /= length (nub names)
-    hasDuplicates values = length values /= length (nub values)
-    hasDuplicateBindingObligations obligations =
-      let keys = map bindingKey obligations
-       in length keys /= length (nub keys)
+    -- The writer emits one module-role row per generated or hole row, in the
+    -- same order, so the two lists must describe the same modules.
+    requireModuleRoles :: [(Int, ScaffoldModuleRoleRow)] -> [(Int, Text, ModuleKind, FilePath)] -> Either LedgerFailure ()
+    requireModuleRoles ((roleLine, roleRow) : roles) ((fileLine, filePrefix, fileKind, path) : rest)
+      | (.kind) roleRow == fileKind && (.path) roleRow == path = requireModuleRoles roles rest
+      | otherwise =
+          Left
+            ( ledgerMalformedAt
+                roleLine
+                ("`module-role ` row does not describe the `" <> filePrefix <> "` row at line " <> T.pack (show fileLine))
+            )
+    requireModuleRoles ((roleLine, _) : _) [] =
+      Left (ledgerMalformedAt roleLine "`module-role ` row has no matching `generated ` or `hole ` row")
+    requireModuleRoles [] ((fileLine, filePrefix, _, _) : _) =
+      Left (ledgerMalformedAt fileLine ("`" <> filePrefix <> "` row has no matching `module-role ` row"))
+    requireModuleRoles [] [] = Right ()
+    parseQueryContractBaseline rows = case rowsWithPrefix "query-contract-baseline " rows of
+      [] -> Right False
+      [(_, "v1")] -> Right True
+      [(line, _)] -> Left (ledgerMalformedAt line "`query-contract-baseline ` row is not `query-contract-baseline v1`")
+      found -> Left (ledgerMalformed ("expected at most one `query-contract-baseline ` row, found " <> T.pack (show (length found))))
+    requireQueryContractBaseline baseline queryContracts = case queryContracts of
+      (line, _) : _
+        | not baseline -> Left (ledgerMalformedAt line "`query-contract ` row requires the `query-contract-baseline v1` row")
+      _ -> Right ()
+    processReactionAt row@(line, _) = do
+      wire <- decodeRowAt "process-reaction " row
+      case processReactionFromWire wire of
+        Just reaction -> Right (line, reaction)
+        Nothing ->
+          Left
+            ( ledgerRetiredAt
+                line
+                ("`process-reaction ` row for `" <> (.wireProcessName) wire <> "` records no reaction version or fingerprint")
+            )
+    requireNamingEdition rows = exactlyOneRow "naming-edition " rows >>= checkNamingEdition generatedHaskellNamingEdition
     bindingKey hole =
       ( (.mappedName) hole,
         (.moduleName) hole,
@@ -312,9 +352,9 @@ parseRecord contents = case T.lines contents of
         (.kind) hole,
         (.path) hole
       )
-    hasDuplicateBehaviorRequirements requirements =
-      let keys = map (.key) requirements
-       in length keys /= length (nub keys)
+
+scaffoldRecordHeader :: Text
+scaffoldRecordHeader = "keiro-dsl scaffold record v1"
 
 recordFileName :: Text -> FilePath
 recordFileName = contextLedgerFileName
@@ -337,8 +377,8 @@ processReactionRowsForService service =
             ProcessReactionRecordRow
               { processName = (.name) process,
                 verification = (.verification) checked,
-                version = Just ((.version) checked),
-                fingerprint = Just ((.fingerprint) checked),
+                version = (.version) checked,
+                fingerprint = (.fingerprint) checked,
                 holeObligations = decoderObligation process : (.holeObligations) checked
               }
     decoderObligation process =

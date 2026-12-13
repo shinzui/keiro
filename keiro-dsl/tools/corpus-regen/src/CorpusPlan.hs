@@ -33,6 +33,7 @@ import Distribution.Types.TestSuiteInterface qualified as CabalTestSuiteInterfac
 import Distribution.Types.UnqualComponentName (unUnqualComponentName)
 import Distribution.Utils.Path (getSymbolicPath)
 import Keiro.Dsl.ConformancePackage (ConformancePackageRecord (..), conformanceRecordFileName, parseConformancePackageRecord)
+import Keiro.Dsl.LedgerFailure (LedgerFailure (..))
 import Keiro.Dsl.Scaffold (ModuleKind (..), codecComparisonBanner, isGeneratedBannerLine)
 import Keiro.Dsl.ScaffoldRecord (ScaffoldRecord (..), parseRecord)
 import Keiro.Dsl.WorkspaceRecord (WorkspaceModuleRow (..), WorkspaceRecord (..), parseWorkspaceRecord)
@@ -202,10 +203,18 @@ loadHistory :: FilePath -> FilePath -> IO (Either [Text] RecordHistory)
 loadHistory repoRoot recordPath = do
   contents <- TIO.readFile (repoRoot </> recordPath)
   pure $ case (parseRecord contents, parseWorkspaceRecord contents) of
-    (Just record, Nothing) -> Right (SingleHistory recordPath record)
-    (Nothing, Just record) -> Right (WorkspaceHistory recordPath record)
-    (Nothing, Nothing) -> Left [T.pack recordPath <> ": record does not parse"]
-    (Just _, Just _) -> Left [T.pack recordPath <> ": record ambiguously matches both formats"]
+    (Right record, Left _) -> Right (SingleHistory recordPath record)
+    (Left _, Right record) -> Right (WorkspaceHistory recordPath record)
+    (Left contextFailure, Left workspaceFailure) ->
+      Left
+        [ T.pack recordPath
+            <> ": record does not parse (as a context ledger: "
+            <> contextFailure.reason
+            <> "; as a workspace ledger: "
+            <> workspaceFailure.reason
+            <> ")"
+        ]
+    (Right _, Right _) -> Left [T.pack recordPath <> ": record ambiguously matches both formats"]
 
 buildPlan :: FilePath -> Supplement -> [RecordHistory] -> Either [Text] ([CorpusEntry], [FilePath])
 buildPlan repoRoot supplement histories =
@@ -356,8 +365,8 @@ loadConformanceRecordViews repoRoot = do
     loadOne path = do
       contents <- TIO.readFile (repoRoot </> path)
       pure $ case parseConformancePackageRecord contents of
-        Nothing -> Left (T.pack path <> ": conformance package record does not parse")
-        Just record -> Right (RecordView path record.files)
+        Left failure -> Left (T.pack path <> ": conformance package record does not parse: " <> failure.reason)
+        Right record -> Right (RecordView path record.files)
 
 comparisonOutputPaths :: [CorpusEntry] -> [FilePath]
 comparisonOutputPaths entries =

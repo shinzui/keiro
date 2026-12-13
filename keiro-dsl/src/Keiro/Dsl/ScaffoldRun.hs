@@ -87,6 +87,7 @@ import Keiro.Dsl.Harness (harnessForServiceWithGoldens, harnessFragment, harness
 import Keiro.Dsl.HaskellName qualified as HaskellName
 import Keiro.Dsl.IdDomain (idDomainIdentitiesForService)
 import Keiro.Dsl.LanguageVersion (SourceLanguage (..), declaredSourceForm, effectiveLanguageVersion, languageVersionText)
+import Keiro.Dsl.LedgerFailure (LedgerFailure, renderLedgerRefusal)
 import Keiro.Dsl.Manifest (moduleNameOf, renderManifestForServiceWithFacade)
 import Keiro.Dsl.MappedConsumer (ConsumerPlan (..), MappingIdentity (..), consumerPlanForService)
 import Keiro.Dsl.NominalType (nominalEqualityIdentitiesForService)
@@ -153,13 +154,15 @@ data Refusal
   | -- | The output tree holds a sidecar under a name retired in 0.11.0.0.
     --       Checked before any ledger is read or any directory is created.
     RetiredSidecarPresent ![RetiredSidecar]
-  | LedgerUnreadable !FilePath
+  | -- | A scaffold ledger exists but cannot be used; the failure names the
+    --       line and whether the ledger is from a retired format or malformed.
+    LedgerRefused !FilePath !LedgerFailure
   deriving stock (Eq, Show)
 
 data LedgerRead a
   = LedgerAbsent
   | LedgerParsed !a
-  | LedgerReadUnreadable !FilePath
+  | LedgerReadRefused !FilePath !LedgerFailure
   deriving stock (Eq, Show)
 
 -- | What one module write did. 'Unchanged' means an existing Generated module
@@ -986,7 +989,7 @@ executeServiceScaffoldWithRuntimePackage runtimePackage out forceGeneratedOverwr
                         Just previous -> queryContractDrift currentQueryContracts ((.queryContracts) previous)
                         Nothing -> []
                       currentSemanticImpact = checkedSemanticImpactSnapshot service
-                      semanticReport = semanticImpactForMappingDrift (previousRecord >>= (.semanticImpact)) currentSemanticImpact drift
+                      semanticReport = semanticImpactForMappingDrift ((.semanticImpact) <$> previousRecord) currentSemanticImpact drift
                       currentRouterSelections = routerSelectionSnapshots service
                       selectionDrift = maybe [] (\previous -> routerSelectionDrift ((.routerSelections) previous) currentRouterSelections) previousRecord
                       reactionDrift = maybe [] (\previous -> processReactionDrift (map processRecordSnapshot ((.processReactions) previous)) currentProcessReactions) previousRecord
@@ -1170,15 +1173,15 @@ readRecord path = do
     then pure LedgerAbsent
     else do
       parsed <- parseRecord <$> TIO.readFile path
-      pure (maybe (LedgerReadUnreadable path) LedgerParsed parsed)
+      pure (either (LedgerReadRefused path) LedgerParsed parsed)
 
 ledgerToMaybe :: LedgerRead a -> Maybe a
 ledgerToMaybe LedgerAbsent = Nothing
 ledgerToMaybe (LedgerParsed value) = Just value
-ledgerToMaybe (LedgerReadUnreadable _) = Nothing
+ledgerToMaybe (LedgerReadRefused _ _) = Nothing
 
 ledgerReadRefusals :: LedgerRead a -> [Refusal]
-ledgerReadRefusals (LedgerReadUnreadable path) = [LedgerUnreadable path]
+ledgerReadRefusals (LedgerReadRefused path failure) = [LedgerRefused path failure]
 ledgerReadRefusals _ = []
 
 existingStale :: FilePath -> [ScaffoldModule] -> ScaffoldRecord -> IO [StaleModule]
@@ -1229,7 +1232,7 @@ currentRecord specPath sourceLanguage ctx service modules queryHistoryBaseline c
       queryContracts = either (const []) id (queryContractIdentitiesForService service),
       routerSelections = routerSelectionSnapshots service,
       processReactions = processReactionRows,
-      semanticImpact = Just currentSemanticImpact
+      semanticImpact = currentSemanticImpact
     }
 
 processRecordSnapshot :: ProcessReactionRecordRow -> ProcessReactionSnapshot
@@ -1237,8 +1240,8 @@ processRecordSnapshot row =
   ProcessReactionSnapshot
     { process = (.processName) row,
       verification = (.verification) row,
-      version = (.version) row,
-      fingerprint = (.fingerprint) row
+      version = Just ((.version) row),
+      fingerprint = Just ((.fingerprint) row)
     }
 
 missingGeneratedBanners :: FilePath -> [ScaffoldModule] -> IO [FilePath]
@@ -1353,11 +1356,7 @@ renderRefusals = concatMap render
            | sidecar <- retired
            ]
         <> ["  use keiro-dsl 0.27.0.0 to migrate this output tree; if the current file already exists, remove the retired one"]
-    render (LedgerUnreadable path) =
-      [ "error: scaffold ledger " <> T.pack path <> " exists but could not be used; nothing was written",
-        "  restore it from version control before scaffolding again",
-        "  for a ledger from the retired format, use Keiro 0.27.0.0 to migrate it before retrying"
-      ]
+    render (LedgerRefused path failure) = renderLedgerRefusal path failure
     render (FoldSurfaceRefusal surfaceError) =
       [ "error: aggregate fold identity could not be resolved -- refusing to scaffold; nothing was written",
         "  " <> renderFoldSurfaceError surfaceError
@@ -1386,7 +1385,7 @@ renderSemanticImpactReport report = case (.declarations) report of
     ["semantic impact:"]
       <> case (.previous) report of
         Nothing ->
-          ["  baseline: unavailable (legacy ledger)"]
+          ["  baseline: none (no previous ledger)"]
             <> concatMap renderCurrent declarations
         Just _ -> concatMap renderDelta ((.deltas) report)
   where

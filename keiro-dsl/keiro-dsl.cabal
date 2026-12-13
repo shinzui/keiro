@@ -124,6 +124,7 @@ library
     Keiro.Dsl.HaskellImport
     Keiro.Dsl.IdDomain
     Keiro.Dsl.LanguageVersion
+    Keiro.Dsl.LedgerFailure
     Keiro.Dsl.Manifest
     Keiro.Dsl.MappedCodecPlan
     Keiro.Dsl.MappedConsumer

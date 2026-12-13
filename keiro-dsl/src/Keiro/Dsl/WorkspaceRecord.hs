@@ -1,4 +1,5 @@
--- | Versioned persistence for one successful __whole-workspace__ scaffold run.
+-- | The workspace ledger: what one successful __whole-workspace__ scaffold run
+-- wrote.
 --
 -- A workspace record answers three questions a context-keyed
 -- "Keiro.Dsl.ScaffoldRecord" cannot: which service produced this output tree,
@@ -10,14 +11,13 @@
 -- @keiro-dsl-ledger.workspace.\<service\>.txt@ slot, while standalone history uses
 -- @keiro-dsl-ledger.context.\<context\>.txt@. The distinct literal slot segments
 -- make collision impossible by construction, including for a context literally
--- named @workspace@. Legacy records can coexist during adoption because their
--- @keiro-dsl-scaffold-record.*@ stem is distinct. The one exception to ordinary
--- workspace isolation is the explicit adoption step, which /appends/ a
--- @superseded-by:@ line to a legacy record; the v1 parser ignores unknown lines,
--- so old binaries still read it.
+-- named @workspace@. The first workspace run into a directory adopts that
+-- directory's context ledger ("Keiro.Dsl.WorkspaceAdoption") and /appends/ a
+-- @superseded-by:@ line to it; readers ignore unknown rows, so the context
+-- ledger stays readable.
 --
--- The format is line-oriented like the v1 record, with a distinct header so no
--- reader can confuse the schemas:
+-- The format is line-oriented like the context ledger, with a distinct header so
+-- no reader can confuse the two:
 --
 -- @
 -- keiro-dsl workspace scaffold record v1
@@ -26,21 +26,26 @@
 -- context: demo-project
 -- module-root: Demo.Modules.Project
 -- layout: collocated
+-- naming-edition idiomatic-v2
 -- member domain/project.keiro
--- module {"kind":"generated","path":"Demo/Project/Generated/StructuralProjections.hs"}
--- module {"kind":"generated","path":"Demo/Project/Project/Generated/Domain.hs","owner":"domain/project.keiro"}
+-- source-language {…}
+-- semantic-contract {…}
+-- module {"kind":"generated","path":"Demo/Project/Generated/StructuralProjections.hs","roleFamily":"…","roleOwnerKind":"…","roleOwnerName":"…"}
+-- module {"kind":"generated","owner":"domain/project.keiro","path":"Demo/Project/Project/Generated/Domain.hs",…}
 -- mapping {…}
 -- binding {…}
--- adopted {"path":"…","evidence":"record","source":"keiro-dsl-ledger.context.demo-project.txt"}
+-- semantic-impact {…}
+-- adopted {"evidence":"record","path":"…","source":"keiro-dsl-ledger.context.demo-project.txt"}
 -- @
 --
--- @module@ rows are canonical single-line JSON, following the precedent set for
--- @mapping@ rows. An /absent/ @owner@ means the module is context-level: emitted
--- once for the whole merged graph (the structural projection facade, the
--- replay-audit assembly, or a binding skeleton shared by declarations from several
--- members). Unknown row kinds and unknown JSON keys are ignored so a later tool
--- version can extend the schema; paths that are absolute or contain @..@ are
--- rejected rather than joined to an output root.
+-- @module@ rows are canonical single-line JSON and always carry the three role
+-- keys. An /absent/ @owner@ means the module is context-level: emitted once for
+-- the whole merged graph (the structural projection facade, the replay-audit
+-- assembly, or a binding skeleton shared by declarations from several members).
+-- The reader requires every row the writer always emits and refuses known rows
+-- that are malformed, naming the line ('parseWorkspaceRecord'); unknown rows
+-- and unknown JSON keys are ignored so a later tool version can extend the
+-- schema.
 module Keiro.Dsl.WorkspaceRecord
   ( WorkspaceRecord (..),
     WorkspaceModuleRow (..),
@@ -58,7 +63,8 @@ where
 import Data.Aeson (FromJSON (..), ToJSON (..), object, withObject, (.:), (.:?), (.=))
 import Data.Aeson qualified as Aeson
 import Data.ByteString.Lazy qualified as BL
-import Data.List (nub, sort)
+import Data.List (nub)
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as Text
@@ -67,13 +73,13 @@ import Keiro.Dsl.CoordinationImpact (RouterSelectionSnapshot (..))
 import Keiro.Dsl.ExplainBindings (BindingHole (..))
 import Keiro.Dsl.HaskellName (generatedHaskellNamingEdition)
 import Keiro.Dsl.LanguageVersion (SourceLanguage, declaredSourceForm, effectiveLanguageVersion)
+import Keiro.Dsl.LedgerFailure
 import Keiro.Dsl.MappedConsumer (MappingIdentity (..))
 import Keiro.Dsl.ReadModelQueryContract (QueryContractIdentity, queryContractIdentityKey)
 import Keiro.Dsl.Scaffold (ModuleKind (..), ModuleRole (..))
 import Keiro.Dsl.SemanticContract (EffectiveLanguageContract, effectiveLanguageContract)
 import Keiro.Dsl.SemanticImpact (SemanticImpactSnapshot)
 import Keiro.Dsl.SidecarNames qualified as SidecarNames
-import System.FilePath (isAbsolute, splitDirectories)
 
 -- | One emitted module: what kind it is, where it landed relative to the output
 -- directory, and which member file produced it ('Nothing' for context-level
@@ -214,7 +220,7 @@ data WorkspaceRecord = WorkspaceRecord
     queryContracts :: ![QueryContractIdentity],
     routerSelections :: ![RouterSelectionSnapshot],
     adopted :: ![AdoptedRow],
-    semanticImpact :: !(Maybe SemanticImpactSnapshot)
+    semanticImpact :: !SemanticImpactSnapshot
   }
   deriving stock (Eq, Show)
 
@@ -246,7 +252,7 @@ renderWorkspaceRecord record =
       <> ["query-contract-baseline v1" | (.queryContractBaseline) record]
       <> ["query-contract " <> encodeRow identity | identity <- (.queryContracts) record]
       <> ["router-selection " <> encodeRow selection | selection <- (.routerSelections) record]
-      <> ["semantic-impact " <> encodeRow snapshot | Just snapshot <- [(.semanticImpact) record]]
+      <> ["semantic-impact " <> encodeRow ((.semanticImpact) record)]
       <> ["adopted " <> encodeRow adopted | adopted <- (.adopted) record]
   where
     rootLabel = if T.null ((.moduleRoot) record) then "(none)" else (.moduleRoot) record
@@ -254,144 +260,156 @@ renderWorkspaceRecord record =
 encodeRow :: (ToJSON a) => a -> Text
 encodeRow = Text.decodeUtf8 . BL.toStrict . Aeson.encode
 
--- | Parse a workspace record. The header and the five @key: value@ fields must
--- each appear exactly once; unknown lines are ignored for forward compatibility;
--- unsafe paths are rejected rather than joined to an output root.
-parseWorkspaceRecord :: Text -> Maybe WorkspaceRecord
-parseWorkspaceRecord contents = case T.lines contents of
-  header : rows
-    | header == workspaceRecordHeader -> do
-        service <- exactlyOne "service: " rows
-        manifest <- exactlyOne "manifest: " rows
-        context <- exactlyOne "context: " rows
-        rootLabel <- exactlyOne "module-root: " rows
-        layout <- exactlyOne "layout: " rows
-        members <- traverse safePath [path | row <- rows, Just path <- [T.stripPrefix "member " row]]
-        sourceLanguages <- parseSourceLanguages members rows
-        languageContract <- parseLanguageContract sourceLanguages rows
-        requireNamingEdition rows
-        modules <- traverse (decodeRow "module ") (rowsWith "module " rows)
-        checkedModules <- traverse checkedModule modules
-        ordinaryMappings <- traverse (decodeRow "mapping ") (rowsWith "mapping " rows)
-        nominalMappings <- traverse (decodeRow "nominal-mapping ") (rowsWith "nominal-mapping " rows)
-        let mappings = ordinaryMappings <> nominalMappings
-        let idDomains = [identity | row <- rows, Just identity <- [T.stripPrefix "id-domain " row]]
-        let nominalEqualities = [identity | row <- rows, Just identity <- [T.stripPrefix "nominal-equality " row]]
-        let structuralEnumEqualities = [identity | row <- rows, Just identity <- [T.stripPrefix "structural-enum-equality " row]]
-        obligations <- traverse (decodeRow "binding ") (rowsWith "binding " rows)
-        requirements <- traverse (decodeRow "behavior ") (rowsWith "behavior " rows)
-        let catalogFacts = [fact | row <- rows, Just fact <- [T.stripPrefix "projection-catalog-fact " row]]
-        queryContractBaseline <- parseQueryContractBaseline rows
-        queryContracts <- traverse (decodeRow "query-contract ") (rowsWith "query-contract " rows)
-        routerSelections <- traverse (decodeRow "router-selection ") (rowsWith "router-selection " rows)
-        semanticImpact <- parseSemanticImpact rows
-        adopted <- (traverse (decodeRow "adopted ") (rowsWith "adopted " rows) :: Maybe [AdoptedRow])
-        checkedAdopted <- traverse checkedAdoption adopted
-        if hasDuplicates members
-          || hasDuplicates (map (.path) checkedModules)
-          || hasDuplicates (map (.specName) mappings)
-          || hasDuplicates idDomains
-          || hasDuplicates nominalEqualities
-          || hasDuplicates structuralEnumEqualities
-          || hasDuplicates (map bindingKey obligations)
-          || hasDuplicates (map (.key) requirements)
-          || hasDuplicates catalogFacts
-          || hasDuplicates (map queryContractIdentityKey queryContracts)
-          || hasDuplicates (map (.router) routerSelections)
-          then Nothing
-          else
-            pure
-              WorkspaceRecord
-                { service = service,
-                  manifest = manifest,
-                  context = context,
-                  moduleRoot = if rootLabel == "(none)" then "" else rootLabel,
-                  layout = layout,
-                  members = members,
-                  sourceLanguages = sourceLanguages,
-                  languageContract = languageContract,
-                  modules = checkedModules,
-                  mappings = mappings,
-                  idDomains = idDomains,
-                  nominalEqualities = nominalEqualities,
-                  structuralEnumEqualities = structuralEnumEqualities,
-                  bindingObligations = obligations,
-                  requirements = requirements,
-                  projectionCatalogFacts = catalogFacts,
-                  queryContractBaseline = queryContractBaseline,
-                  queryContracts = queryContracts,
-                  routerSelections = routerSelections,
-                  adopted = checkedAdopted,
-                  semanticImpact = semanticImpact
-                }
-  _ -> Nothing
+-- | Parse a workspace record, naming the line and the reason when it cannot be
+-- used.
+--
+-- The header must come first. The @service: @, @manifest: @, @context: @,
+-- @module-root: @ and @layout: @ rows, @naming-edition idiomatic-v2@,
+-- @semantic-contract@ and @semantic-impact@ each appear exactly once; there is
+-- one @source-language@ row per @member@ row; every @module@ row carries its
+-- three role keys. A @query-contract@ row requires the
+-- @query-contract-baseline v1@ row. Known JSON rows that do not decode, unsafe
+-- paths and duplicate identities are refused. Unknown rows and unknown JSON
+-- keys are ignored so later tool versions can extend the format.
+parseWorkspaceRecord :: Text -> Either LedgerFailure WorkspaceRecord
+parseWorkspaceRecord contents = case ledgerRows contents of
+  (_, header) : rows
+    | header == workspaceRecordHeader -> parseRows rows
+  _ -> Left (ledgerMalformedAt 1 ("expected the header `" <> workspaceRecordHeader <> "`"))
   where
-    exactlyOne prefix rows = case [value | row <- rows, Just value <- [T.stripPrefix prefix row]] of
-      [value] -> Just value
-      _ -> Nothing
-    rowsWith prefix rows = [row | row <- rows, prefix `T.isPrefixOf` row]
-    decodeRow prefix row = do
-      payload <- T.stripPrefix prefix row
-      Aeson.decodeStrict' (Text.encodeUtf8 payload)
-    checkedModule :: WorkspaceModuleRow -> Maybe WorkspaceModuleRow
-    checkedModule row = do
-      path <- safePath (T.pack ((.path) row))
-      owner <- traverse (safePath . T.pack) ((.owner) row)
+    parseRows rows = do
+      (_, service) <- exactlyOneRow "service: " rows
+      (_, manifest) <- exactlyOneRow "manifest: " rows
+      (_, context) <- exactlyOneRow "context: " rows
+      (_, rootLabel) <- exactlyOneRow "module-root: " rows
+      (_, layout) <- exactlyOneRow "layout: " rows
+      members <- traverse (\(line, raw) -> (,) line <$> safeRowPath "member " line raw) (rowsWith "member " rows)
+      rejectDuplicate "member " id members
+      sourceLanguages <- parseSourceLanguages members rows
+      languageContract <- parseLanguageContract sourceLanguages rows
+      exactlyOneRow "naming-edition " rows >>= checkNamingEdition generatedHaskellNamingEdition
+      modules <- traverse checkedModule (rowsWith "module " rows)
+      -- Ordinary and nominal mapping rows are one list, kept in file order.
+      mappings <- traverse decodeMapping [(line, row) | (line, row) <- rows, isMappingRow row]
+      let idDomains = rowsWith "id-domain " rows
+          nominalEqualities = rowsWith "nominal-equality " rows
+          structuralEnumEqualities = rowsWith "structural-enum-equality " rows
+          catalogFacts = rowsWith "projection-catalog-fact " rows
+      obligations <- traverse (decodeNumbered "binding ") (rowsWith "binding " rows)
+      requirements <- traverse (decodeNumbered "behavior ") (rowsWith "behavior " rows)
+      queryContractBaseline <- parseQueryContractBaseline rows
+      queryContracts <- traverse (decodeNumbered "query-contract ") (rowsWith "query-contract " rows)
+      requireQueryContractBaseline queryContractBaseline queryContracts
+      routerSelections <- traverse (decodeNumbered "router-selection ") (rowsWith "router-selection " rows)
+      semanticImpact <- exactlyOneRow "semantic-impact " rows >>= decodeRowAt "semantic-impact "
+      adopted <- traverse checkedAdoption (rowsWith "adopted " rows)
+      rejectDuplicate "module " (.path) modules
+      rejectDuplicate "mapping " (.specName) mappings
+      rejectDuplicate "id-domain " id idDomains
+      rejectDuplicate "nominal-equality " id nominalEqualities
+      rejectDuplicate "structural-enum-equality " id structuralEnumEqualities
+      rejectDuplicate "binding " bindingKey obligations
+      rejectDuplicate "behavior " (.key) requirements
+      rejectDuplicate "projection-catalog-fact " id catalogFacts
+      rejectDuplicate "query-contract " queryContractIdentityKey queryContracts
+      rejectDuplicate "router-selection " (.router) routerSelections
       pure
-        WorkspaceModuleRow
-          { kind = (.kind) row,
-            path = path,
-            owner = owner,
-            role = (.role) row
+        WorkspaceRecord
+          { service = service,
+            manifest = manifest,
+            context = context,
+            moduleRoot = if rootLabel == "(none)" then "" else rootLabel,
+            layout = layout,
+            members = map snd members,
+            sourceLanguages = sourceLanguages,
+            languageContract = languageContract,
+            modules = map snd modules,
+            mappings = map snd mappings,
+            idDomains = map snd idDomains,
+            nominalEqualities = map snd nominalEqualities,
+            structuralEnumEqualities = map snd structuralEnumEqualities,
+            bindingObligations = map snd obligations,
+            requirements = map snd requirements,
+            projectionCatalogFacts = map snd catalogFacts,
+            queryContractBaseline = queryContractBaseline,
+            queryContracts = map snd queryContracts,
+            routerSelections = map snd routerSelections,
+            adopted = map snd adopted,
+            semanticImpact = semanticImpact
           }
-    checkedAdoption :: AdoptedRow -> Maybe AdoptedRow
-    checkedAdoption row = do
-      path <- safePath (T.pack ((.path) row))
+    rowsWith = rowsWithPrefix
+    decodeMapping :: LedgerRow -> Either LedgerFailure (Int, MappingIdentity)
+    decodeMapping (line, row) = case T.stripPrefix "nominal-mapping " row of
+      Just payload -> decodeNumbered "nominal-mapping " (line, payload)
+      Nothing -> decodeNumbered "mapping " (line, T.drop (T.length "mapping ") row)
+    isMappingRow row = "mapping " `T.isPrefixOf` row || "nominal-mapping " `T.isPrefixOf` row
+    decodeNumbered :: (FromJSON a) => Text -> LedgerRow -> Either LedgerFailure (Int, a)
+    decodeNumbered prefix row = (,) (fst row) <$> decodeRowAt prefix row
+    checkedModule :: LedgerRow -> Either LedgerFailure (Int, WorkspaceModuleRow)
+    checkedModule row@(line, _) = do
+      decoded <- decodeRowAt "module " row :: Either LedgerFailure WorkspaceModuleRow
+      path <- safeRowPath "module " line (T.pack ((.path) decoded))
+      owner <- traverse (safeRowPath "module " line . T.pack) ((.owner) decoded)
+      case (.role) decoded of
+        Nothing -> Left (ledgerMalformedAt line "`module ` row lacks the role keys `roleOwnerKind`, `roleOwnerName` and `roleFamily`")
+        Just _ ->
+          pure
+            ( line,
+              WorkspaceModuleRow
+                { kind = (.kind) decoded,
+                  path = path,
+                  owner = owner,
+                  role = (.role) decoded
+                }
+            )
+    checkedAdoption :: LedgerRow -> Either LedgerFailure (Int, AdoptedRow)
+    checkedAdoption row@(line, _) = do
+      decoded <- decodeRowAt "adopted " row :: Either LedgerFailure AdoptedRow
+      path <- safeRowPath "adopted " line (T.pack ((.path) decoded))
       pure
-        AdoptedRow
-          { path = path,
-            evidence = (.evidence) row,
-            source = (.source) row,
-            spec = (.spec) row
-          }
+        ( line,
+          AdoptedRow
+            { path = path,
+              evidence = (.evidence) decoded,
+              source = (.source) decoded,
+              spec = (.spec) decoded
+            }
+        )
+    -- One source-language row per member, naming exactly the member paths.
+    parseSourceLanguages :: [(Int, FilePath)] -> [LedgerRow] -> Either LedgerFailure [WorkspaceSourceLanguageRow]
     parseSourceLanguages members rows = do
-      decoded <- traverse (decodeRow "source-language ") (rowsWith "source-language " rows)
-      checked <- traverse checkedSourceLanguage decoded
-      if null checked || hasDuplicates (map (.path) checked) || sort (map (.path) checked) /= sort members
-        then Nothing
-        else Just checked
+      checked <- case rowsWith "source-language " rows of
+        [] -> Left ledgerWithoutSourceLanguage
+        sourceRows -> traverse checkedSourceLanguage sourceRows
+      rejectDuplicate "source-language " (.path) checked
+      let memberPaths = Set.fromList (map snd members)
+          sourcePaths = Set.fromList (map ((.path) . snd) checked)
+      case ( [line | (line, row) <- checked, (.path) row `Set.notMember` memberPaths],
+             [line | (line, path) <- members, path `Set.notMember` sourcePaths]
+           ) of
+        (line : _, _) -> Left (ledgerMalformedAt line "`source-language ` row names no `member ` row")
+        (_, line : _) -> Left (ledgerMalformedAt line "`member ` row has no `source-language ` row")
+        ([], []) -> Right (map snd checked)
+    checkedSourceLanguage :: LedgerRow -> Either LedgerFailure (Int, WorkspaceSourceLanguageRow)
+    checkedSourceLanguage row@(line, _) = do
+      decoded <- decodeSourceLanguageRowAt "source-language " row :: Either LedgerFailure WorkspaceSourceLanguageRow
+      path <- safeRowPath "source-language " line (T.pack ((.path) decoded))
+      pure (line, WorkspaceSourceLanguageRow {path = path, sourceLanguage = (.sourceLanguage) decoded})
     parseLanguageContract sourceLanguages rows = do
-      row <- exactlyOne "semantic-contract " rows
-      contract <- Aeson.decodeStrict' (Text.encodeUtf8 row)
+      contractRow <- exactlyOneRow "semantic-contract " rows
+      contract <- decodeRowAt "semantic-contract " contractRow
       case nub [effectiveLanguageContract ((.sourceLanguage) source) | source <- sourceLanguages] of
-        [common] | contract == common -> Just contract
-        _ -> Nothing
-    requireNamingEdition rows = do
-      edition <- exactlyOne "naming-edition " rows
-      if edition == generatedHaskellNamingEdition then Just () else Nothing
-    parseSemanticImpact rows = case rowsWith "semantic-impact " rows of
-      [] -> Just Nothing
-      [row] -> Just <$> decodeRow "semantic-impact " row
-      _ -> Nothing
+        [common] | contract == common -> Right contract
+        _ -> Left (ledgerMalformedAt (fst contractRow) "semantic contract does not match the recorded source languages")
     parseQueryContractBaseline rows = case rowsWith "query-contract-baseline " rows of
-      [] -> Just False
-      ["query-contract-baseline v1"] -> Just True
-      _ -> Nothing
-    checkedSourceLanguage :: WorkspaceSourceLanguageRow -> Maybe WorkspaceSourceLanguageRow
-    checkedSourceLanguage row = do
-      path <- safePath (T.pack ((.path) row))
-      pure
-        WorkspaceSourceLanguageRow
-          { path = path,
-            sourceLanguage = (.sourceLanguage) row
-          }
-    safePath raw =
-      let path = T.unpack raw
-       in if null path || isAbsolute path || ".." `elem` splitDirectories path
-            then Nothing
-            else Just path
-    hasDuplicates :: (Eq a) => [a] -> Bool
-    hasDuplicates values = length values /= length (nub values)
+      [] -> Right False
+      [(_, "v1")] -> Right True
+      [(line, _)] -> Left (ledgerMalformedAt line "`query-contract-baseline ` row is not `query-contract-baseline v1`")
+      found -> Left (ledgerMalformed ("expected at most one `query-contract-baseline ` row, found " <> T.pack (show (length found))))
+    requireQueryContractBaseline baseline queryContracts = case queryContracts of
+      (line, _) : _
+        | not baseline -> Left (ledgerMalformedAt line "`query-contract ` row requires the `query-contract-baseline v1` row")
+      _ -> Right ()
     bindingKey hole =
       ( (.mappedName) hole,
         (.moduleName) hole,

@@ -39,6 +39,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as Text
 import Data.Text.IO qualified as TIO
+import Keiro.Dsl.LedgerFailure (LedgerFailure (..), LedgerRow, decodeRowAt, exactlyOneRow, firstDuplicate, ledgerFailureHint, ledgerMalformedAt, ledgerRows, rowsWithPrefix)
 import Keiro.Dsl.RuntimePackage (RuntimePackageName (..), isCabalPackageName, mkRuntimePackageName)
 import Keiro.Dsl.Scaffold (ModuleKind (..), generatedBannerFor, isGeneratedBannerLine)
 import Keiro.Dsl.SemanticContract (CheckedService, checkedLanguageContract)
@@ -92,7 +93,7 @@ data ConformancePackageFailure
   | ConformancePathCollision ![FilePath]
   | PackageDuplicateFactKeys ![DuplicateFactKey]
   | ConformanceGeneratedBannerMissing ![FilePath]
-  | InvalidConformancePackageRecord !FilePath
+  | InvalidConformancePackageRecord !FilePath !LedgerFailure
   | ConformancePackageRecordMismatch !FilePath
   deriving stock (Eq, Show)
 
@@ -369,29 +370,49 @@ renderConformancePackageRecord record =
     ]
       <> ["file " <> encodeConformanceFileRow (ConformanceFileRow fileKind path) | (fileKind, path) <- (.files) record]
 
-parseConformancePackageRecord :: Text -> Maybe ConformancePackageRecord
-parseConformancePackageRecord input = case meaningfulLines input of
-  header : rows
+-- | Parse the conformance ledger, naming the line and the reason when it cannot
+-- be used. Blank lines and the generated banner are skipped; line numbers count
+-- them. The header comes first, and each of @service-key @, @runtime-package @
+-- and @facade-module @ occurs exactly once as a row and then parses.
+parseConformancePackageRecord :: Text -> Either LedgerFailure ConformancePackageRecord
+parseConformancePackageRecord input = case meaningfulRows input of
+  (_, header) : rows
     | header == conformanceLedgerHeader -> parseRows rows
-  _ -> Nothing
+  (line, _) : _ -> Left (ledgerMalformedAt line ("expected the header `" <> conformanceLedgerHeader <> "`"))
+  [] -> Left (ledgerMalformedAt 1 ("expected the header `" <> conformanceLedgerHeader <> "`"))
   where
     parseRows rows = do
-      serviceKey <- exactlyOne [value | row <- rows, Just raw <- [T.stripPrefix "service-key " row], Just value <- [parseServiceKeyText raw]]
-      runtimePackage <- exactlyOne [value | row <- rows, Just raw <- [T.stripPrefix "runtime-package " row], Right value <- [mkRuntimePackageName raw]]
-      facadeModule <- exactlyOne [value | row <- rows, Just value <- [T.stripPrefix "facade-module " row], not (T.null value), T.all (not . (`elem` [' ', '\t'])) value]
-      fileRows <- traverse decodeConformanceFileRow [row | row <- rows, "file " `T.isPrefixOf` row]
-      let files = [((.kind) row, (.path) row) | row <- fileRows]
-      if safeServiceKey serviceKey && safeConformanceFiles files
-        then
-          Just
+      serviceKey <- exactlyOneRow "service-key " rows >>= checkedServiceKey
+      runtimePackage <- exactlyOneRow "runtime-package " rows >>= checkedRuntimePackage
+      facadeModule <- exactlyOneRow "facade-module " rows >>= checkedFacadeModule
+      fileRows <- traverse checkedFileRow (rowsWithPrefix "file " rows)
+      case firstDuplicate (T.toCaseFold . T.pack . (.path) . snd) fileRows of
+        Just (line, _) -> Left (ledgerMalformedAt line "`file ` row repeats an earlier path, ignoring case")
+        Nothing ->
+          Right
             ConformancePackageRecord
               { schema = 1,
                 serviceKey = serviceKey,
                 runtimePackage = runtimePackage,
                 facadeModule = facadeModule,
-                files = files
+                files = [((.kind) row, (.path) row) | (_, row) <- fileRows]
               }
-        else Nothing
+    checkedServiceKey (line, raw) = case parseServiceKeyText raw of
+      Nothing -> Left (ledgerMalformedAt line "`service-key ` row is not `workspace <name>` or `standalone <name>`")
+      Just key
+        | safeServiceKey key -> Right key
+        | otherwise -> Left (ledgerMalformedAt line ("`service-key ` row names an unsafe service `" <> serviceKeyText key <> "`"))
+    checkedRuntimePackage (line, raw) = case mkRuntimePackageName raw of
+      Left failure -> Left (ledgerMalformedAt line ("`runtime-package ` row: " <> failure))
+      Right name -> Right name
+    checkedFacadeModule (line, value)
+      | T.null value || T.any (`elem` [' ', '\t']) value = Left (ledgerMalformedAt line "`facade-module ` row is not one module name")
+      | otherwise = Right value
+    checkedFileRow row@(line, _) = do
+      decoded <- decodeRowAt "file " row :: Either LedgerFailure ConformanceFileRow
+      if safeRelativePath ((.path) decoded)
+        then Right (line, decoded)
+        else Left (ledgerMalformedAt line ("`file ` row has an unsafe path `" <> T.pack ((.path) decoded) <> "`"))
 
 conformanceLedgerHeader :: Text
 conformanceLedgerHeader = "keiro-dsl conformance ledger v1"
@@ -421,16 +442,12 @@ instance FromJSON ConformanceFileRow where
 encodeConformanceFileRow :: ConformanceFileRow -> Text
 encodeConformanceFileRow = Text.decodeUtf8 . BL.toStrict . Aeson.encode
 
-decodeConformanceFileRow :: Text -> Maybe ConformanceFileRow
-decodeConformanceFileRow row = do
-  payload <- T.stripPrefix "file " row
-  Aeson.decodeStrict' (Text.encodeUtf8 payload)
-
-meaningfulLines :: Text -> [Text]
-meaningfulLines input =
-  [ stripped
-  | line <- T.lines input,
-    let stripped = T.strip line,
+-- | Non-blank, non-banner lines, stripped, each with its 1-based line number.
+meaningfulRows :: Text -> [LedgerRow]
+meaningfulRows input =
+  [ (line, stripped)
+  | (line, raw) <- ledgerRows input,
+    let stripped = T.strip raw,
     not (T.null stripped),
     not (isGeneratedBannerLine stripped)
   ]
@@ -442,11 +459,6 @@ parseServiceKeyWords :: [Text] -> Maybe ConformanceServiceKey
 parseServiceKeyWords ["workspace", value] = Just (WorkspaceConformanceService value)
 parseServiceKeyWords ["standalone", value] = Just (StandaloneConformanceService value)
 parseServiceKeyWords _ = Nothing
-
-safeConformanceFiles :: [(ModuleKind, FilePath)] -> Bool
-safeConformanceFiles files =
-  all (safeRelativePath . snd) files
-    && length files == Set.size (Set.fromList (map (T.toCaseFold . T.pack . snd) files))
 
 preflightConformancePackage :: FilePath -> Bool -> ConformancePackagePlan -> IO (Either [ConformancePackageFailure] PreparedConformancePackage)
 preflightConformancePackage out forceGeneratedOverwrite plan = do
@@ -470,8 +482,8 @@ readPreviousRecord root forceGeneratedOverwrite bannerless plan = do
     else do
       parsed <- parseConformancePackageRecord <$> TIO.readFile path
       pure $ case parsed of
-        Nothing -> Left [InvalidConformancePackageRecord ((.directory) plan </> conformanceRecordFileName)]
-        Just record
+        Left failure -> Left [InvalidConformancePackageRecord ((.directory) plan </> conformanceRecordFileName) failure]
+        Right record
           | (.serviceKey) record == (.serviceKey) plan -> Right (Just record)
           | otherwise -> Left [ConformancePackageRecordMismatch ((.directory) plan </> conformanceRecordFileName)]
 
@@ -573,7 +585,12 @@ renderConformancePackageFailure = \case
     ["error: refusing to overwrite generated conformance package files without a recognized '-- @generated' banner"]
       <> map ("  " <>) (map T.pack paths)
       <> ["nothing was written"]
-  InvalidConformancePackageRecord path -> ["error: invalid generated conformance package record -- refusing to scaffold; nothing was written", "  " <> T.pack path]
+  InvalidConformancePackageRecord path failure ->
+    [ "error: invalid generated conformance package record -- refusing to scaffold; nothing was written",
+      "  " <> T.pack path,
+      "  " <> (.reason) failure,
+      "  " <> ledgerFailureHint ((.failureClass) failure)
+    ]
   ConformancePackageRecordMismatch path -> ["error: conformance package record belongs to a different service -- refusing to scaffold; nothing was written", "  " <> T.pack path]
   where
     sideLabel ExpectedFact = "expected"
@@ -634,10 +651,6 @@ serviceKeyText (StandaloneConformanceService context) = context
 renderServiceKey :: ConformanceServiceKey -> Text
 renderServiceKey (WorkspaceConformanceService service) = "workspace " <> service
 renderServiceKey (StandaloneConformanceService context) = "standalone " <> context
-
-exactlyOne :: [a] -> Maybe a
-exactlyOne [value] = Just value
-exactlyOne _ = Nothing
 
 tshow :: (Show a) => a -> Text
 tshow = T.pack . show

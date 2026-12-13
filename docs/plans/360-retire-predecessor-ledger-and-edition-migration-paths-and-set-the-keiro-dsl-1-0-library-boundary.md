@@ -69,9 +69,15 @@ the committed Language 6 corpus is rewritten to the same bytes.
     each comparing tree snapshots.
   - `corpus-regen` changes only the hand-built golden line. The sidecar transcript matches
     Concrete Steps, and both flags are refused by the option parser with exit 1.
-- [ ] Milestone 2: the three ledger readers return a located, specific reason; every row the
+- [x] Milestone 2: the three ledger readers return a located, specific reason; every row the
   writer always emits is required; the conformance ledger no longer tolerates a malformed
   duplicate row; ledger bytes for the corpus are unchanged.
+  Done 2026-12-13:
+  - The three readers return `Either LedgerFailure` with a line and a reason. The
+    edition and duplicate-row transcripts match Concrete Steps.
+  - Render-of-parse holds for all 50 committed scaffold ledgers and the conformance
+    ledger.
+  - `keiro-dsl-test` passes 1,034 examples. Corpus regeneration leaves no diff.
 - [ ] Milestone 3: the public `keiro-dsl` library offers exactly the modules in the
   boundary list, proven by a suite that compiles against the public library alone and by the
   rewritten `dsl-api-boundaries` gate; the stale `-Wno-deprecations` allowance is resolved.
@@ -83,6 +89,18 @@ the committed Language 6 corpus is rewritten to the same bytes.
 
 
 ## Surprises & Discoveries
+
+- Milestone 2 (2026-12-13):
+  - **Row order.** The readers keep `mapping` and `nominal-mapping` rows in file order.
+    Before, ordinary rows came first, and render-of-parse failed on
+    `structural-nominal-leaves`. Mapping drift is keyed by spec name, so the order
+    changes no report.
+  - **Retired source language.** It is detected by the text of the
+    `LanguageVersion` error, since that module is not this plan's to edit. A ledger with
+    no `source-language` row is classed as a retired format and gets the 0.27.0.0
+    pointer.
+  - **Ledger reads.** Workspace runs now decode each ledger once; before, they read the
+    workspace and context ledgers twice each.
 
 - Milestone 1 (2026-12-13), two deviations from the plan:
   - `WorkspaceSidecars` also takes the context name, so the retired-context-ledger check

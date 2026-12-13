@@ -200,8 +200,8 @@ mappedRegisterConstructionSpec = describe "mapped register construction" $ do
   it "round-trips current records without mapped write lifts" $ do
     ledger <- TIO.readFile "test/conformance-aggregates-language6/structural/keiro-dsl-ledger.context.structural-conformance.txt"
     case parseRecord ledger of
-      Nothing -> expectationFailure "current structural scaffold record did not parse"
-      Just record -> do
+      Left failure -> expectationFailure ("current structural scaffold record did not parse: " <> show failure)
+      Right record -> do
         record.mappings `shouldSatisfy` (not . null)
         forM_ record.mappings $ \case
           StructuralMapping {writeLift} -> writeLift `shouldBe` Nothing
