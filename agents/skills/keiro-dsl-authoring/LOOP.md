@@ -164,36 +164,34 @@ same context and `--out` (and therefore the same Cabal fragment and ledger); sep
 directories unless that sharing is intentional. The manual firewall `grep` is no longer
 needed.
 
-Two kinds of migration refuse before writing and are applied by the same explicit flag.
+This release does not migrate old output trees; `keiro-dsl` 0.27.0.0 is the release that does.
+Two refusals stop `scaffold` before it writes anything.
 
-An output tree still holding pre-0.11 sidecar names needs a rename. The current names are the
-scaffold ledger `keiro-dsl-ledger.context.<context>.txt` (workspace form
-`keiro-dsl-ledger.workspace.<service>.txt`), the conformance ledger
+An output tree still holding pre-0.11 sidecar names is refused, even when the current file also
+exists. The current names are the scaffold ledger `keiro-dsl-ledger.context.<context>.txt`
+(workspace form `keiro-dsl-ledger.workspace.<service>.txt`), the conformance ledger
 `keiro-dsl-conformance-ledger.txt`, and the build inventory
 `keiro-dsl-cabal-fragment.context.<context>.<ext>` (workspace form
-`keiro-dsl-cabal-fragment.workspace.<service>.<ext>`). Scaffold refuses with
-`sidecar migration required` and lists every rename; nothing is written.
+`keiro-dsl-cabal-fragment.workspace.<service>.<ext>`):
 
-A ledger created by the legacy generated-Haskell naming edition may instead require exact source
-moves such as `Service_oncall` → `ServiceOncall`. The first run refuses before writing and prints
-the complete move/backup plan. Review either plan, then opt in explicitly:
-
-```bash
-cabal run keiro-dsl -- scaffold service.keiro --out gen/ --apply-name-migrations
+```text
+error: retired sidecar name present -- refusing to scaffold; nothing was written
+  o/keiro-dsl-scaffold-record.my-service.txt (current name: keiro-dsl-ledger.context.my-service.txt)
+  use keiro-dsl 0.27.0.0 to migrate this output tree; if the current file already exists, remove the retired one
 ```
 
-Keiro rewrites exact module references in Haskell code, not comments or string/character
-literals; moves every original generated and create-once source under
-`.keiro-dsl-name-migrations/legacy-v1-to-idiomatic-v1/`; and installs prepared files by
-same-filesystem rename. It journals source/transformed digests so an exact interrupted state can
-resume and a conflicting state refuses with recovery evidence. Backups are never deleted. This is
-the sole explicit exception to ordinary stale handling: unrelated module-root/layout changes and
-ordinary stale hole paths remain preserve-and-review operations.
+A ledger that cannot be used is refused with its line and reason. A retired format, such as a
+predecessor naming edition, points to 0.27.0.0; anything else means the ledger was edited or
+damaged, so restore it from version control:
 
-Sidecar renames are applied before the later scaffold gates run. If one of those gates then
-refuses, the refusal says so explicitly: the renames are already on disk, they are idempotent
-and carry no spec content, and re-running after fixing the refusal is correct. Nothing needs
-to be undone.
+```text
+error: scaffold ledger o/keiro-dsl-ledger.context.my-service.txt cannot be used; nothing was written
+  line 7: naming edition `idiomatic-v1` is retired
+  use keiro-dsl 0.27.0.0 to migrate the ledger before regenerating
+```
+
+Never hand-edit a ledger to get past a refusal. Backups that older releases left under
+`.keiro-dsl-name-migrations/` are never read, written or deleted.
 
 To place the generated layer next to your domain code instead of a parallel `Generated.*`
 tree, pass `--module-root <Prefix>` and/or `--collocate` (or set `module <Prefix>` / `layout

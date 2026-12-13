@@ -135,5 +135,7 @@ when their text is identical, so resolve a conflict by moving the declaration to
 never by copying it. Workspace scaffold history uses
 `keiro-dsl-ledger.workspace.<service>.txt`; a first run over legacy same-context
 output adopts only ledger- or banner-attributable files and deletes nothing. An output tree
-holding pre-0.11 sidecar names refuses with `sidecar migration required` and lists every
-rename; rerun with `--apply-name-migrations` to apply them losslessly.
+holding pre-0.11 sidecar names refuses with `retired sidecar name present` and lists each file
+with its current name; a ledger in a retired format (for example naming edition `idiomatic-v1`)
+refuses with its line and reason. Nothing is written, and this release cannot migrate either:
+use `keiro-dsl` 0.27.0.0 on that tree, commit, then upgrade.

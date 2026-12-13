@@ -23,6 +23,11 @@ provenance:
       at: 2026-12-10T01:25:51Z
       mode: "update"
       note: "Applied review corrections; paired corpus-check timing; keep EP-2 bench stanza building"
+    - model: "claude-opus-5-5"
+      harness: "claude-code"
+      at: 2026-12-13T04:50:33Z
+      mode: "implement"
+      note: "Implemented M1-M4 with the M3 single-library fallback; owner acceptance pending"
 ---
 
 # Retire predecessor ledger and edition migration paths and set the keiro-dsl 1.0 library boundary
@@ -91,11 +96,18 @@ the committed Language 6 corpus is rewritten to the same bytes.
   - `-Wno-deprecations` is removed.
   - `keiro-dsl-test` passes 1,033 examples, and `keiro-dsl-public-api-test` passes.
     Corpus regeneration leaves no diff.
-- [ ] Milestone 4: the decision record, both changelogs and the user pages agree with the
+- [x] Milestone 4: the decision record, both changelogs and the user pages agree with the
   code, and `nix develop -c just verify` passes.
-- [ ] Performance evidence: corpus-check baseline recorded before Milestone 1; candidate
+  Done 2026-12-13:
+  - ADR-72 is accepted, with the owner's acceptance of the fallback recorded as pending.
+    ADR-15, ADR-19, ADR-22 and the `scaffold record` term are amended.
+  - Changelogs, user pages and the authoring skill are updated, and `just verify`
+    passes.
+- [x] Performance evidence: corpus-check baseline recorded before Milestone 1; candidate
   medians after Milestones 2 and 3 are each at most 1.10 times it, with raw numbers
   recorded (Validation and Acceptance, Performance).
+  Done 2026-12-13: the baseline median is 5.10. Paired ratios against the baseline
+  worktree are 0.958 after Milestone 2 and 1.004 after Milestone 3.
 
 
 ## Surprises & Discoveries
@@ -162,6 +174,11 @@ the committed Language 6 corpus is rewritten to the same bytes.
   - Candidate: 5.311, 5.254, 5.542, 5.504, 5.198, a median of 5.311.
   - The paired ratio is 0.958. The sequential gap was drift between sessions, not a
     cost of the change.
+- Performance after Milestone 3 (2026-12-13, candidate `1678dedc`), five alternating pairs
+  against the same baseline worktree:
+  - Baseline: 5.565, 5.217, 5.244, 5.221, 5.220, a median of 5.221.
+  - Candidate: 5.420, 5.182, 5.221, 5.253, 5.240, a median of 5.240.
+  - The ratio is 1.004.
 
 Findings from reading the code at `43edc0f6` while drafting, where it differs from or adds to
 REV-21 (`docs/reviews/keiro-0-22-to-0-28-candidate-review.md`).
@@ -369,7 +386,50 @@ Compare the result against the original purpose. Before marking the plan complet
 distill durable project context from the Decision Log, Surprises & Discoveries, and
 this section into docs/adr/. Keep task-local execution details here.
 
-(To be filled during and after implementation.)
+Implementation finished 2026-12-13. The plan is not complete until the owner accepts the
+Milestone 3 fallback.
+
+Commits:
+- `0489f221` (M1): retired editions and sidecar names are refused.
+- `71cb9ef4` (M2): exact ledger readers.
+- `1678dedc` (M3): the boundary as a checked contract.
+- The M4 documentation commit.
+
+What changed:
+- `keiro-dsl scaffold` no longer renames, backs up or rewrites a user's files. A tree with
+  a retired edition, sidecar name or null process-reaction version is refused before any
+  write, naming the file or row and pointing to 0.27.0.0.
+- The three ledger readers require every row the writer always emits, and report a line
+  and a reason.
+- The library boundary is the 20-module documented contract. It is checked by
+  `dsl-api-boundaries` and `keiro-dsl-public-api-test`.
+
+Guarantees:
+- **Generated and ledger bytes.** After each milestone, corpus regeneration on the
+  committed tree left no diff, and `conformance-corpus-policy`, `generated-name-policy`
+  and `release-static` passed. Render-of-parse holds for all 50 committed scaffold
+  ledgers and the conformance ledger. The only committed test byte that changed is
+  line 7 of the hand-built workspace golden.
+- **Refusal before write.** Every refusal test compares tree snapshots.
+- **Fold, replay and wire identity.** No generator, fingerprint, codec or runtime module
+  was edited.
+- **Performance.** The corpus check's paired ratios against a baseline worktree at
+  `29d350d3` are 0.958 after M2 and 1.004 after M3 (ceiling 1.10). An apparent 1.067 in a
+  sequential run after M2 was drift between sessions.
+- **Tests.** `keiro-dsl-test` passes 1,033 examples, `keiro-dsl-public-api-test` passes,
+  and `just verify` passes.
+
+Differs from the plan:
+- **The fallback library boundary.** In the prototype, Hackage docs covered only the
+  private library (Surprises). It needs the owner's acceptance.
+- **`CodecCompare` is public,** because generated code imports it.
+- **The corpus-regen move into the package was reverted,** because it served only the
+  split.
+- **The six internally exported types** in boundary signatures remain a 1.0 follow-up.
+
+Lesson: the plan's bounded prototype, with a stated fallback, turned an unknowable fact
+into a cheap check. Keeping the corpus-check timing paired against a built baseline
+worktree kept drift between sessions from looking like a regression.
 
 
 ## Context and Orientation

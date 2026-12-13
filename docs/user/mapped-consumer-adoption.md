@@ -65,8 +65,8 @@ Adopt one service at a time:
    bindings and holes, and review the generated tree. Do not edit
    generated files to make the corpus check pass.
 5. Compile and run the generated service conformance target. Persist the new
-   semantic-impact ledger as the baseline; a legacy ledger correctly reports
-   prior consumer evidence as unavailable.
+   semantic-impact ledger as the baseline. A first scaffold, with no previous
+   ledger, reports `baseline: none (no previous ledger)`.
 6. Run `diff` against the deployed revision and assign each reported consequence
    to an owner before rollout.
 

@@ -173,7 +173,7 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
   `hole` rows, in order; in the workspace ledger every `module` row carries
   its three role keys. In the conformance ledger each of `service-key`,
   `runtime-package` and `facade-module` occurs exactly once as a row and then
-  parses; one valid row beside a malformed one is no longer accepted. Unknown
+  parses. Unknown
   rows, including adoption's `superseded-by:` line, are still ignored.
   A ledger with no `source-language` row (an unversioned ledger) or with a
   retired language is refused as a ledger from a retired format.
@@ -238,7 +238,7 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
   command without that name, so a CI command written for 0.28.0.0 keeps
   working. An unknown name is still refused with "unknown diagnostic code".
 
-### Other Changes
+### Bug Fixes
 
 - A refused scaffold ledger is reported with its line and reason and with
   what to do, in place of "exists but could not be used":
@@ -252,6 +252,13 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
   A ledger from a retired format points to `keiro-dsl` 0.27.0.0; any other
   failure says "restore the ledger from version control before scaffolding
   again". An invalid conformance ledger refusal adds the same two lines.
+- The conformance ledger reader accepted a `service-key`, `runtime-package` or
+  `facade-module` row that occurred twice when one copy parsed and the other
+  did not. It now refuses the ledger and names the count, for example
+  ``expected exactly one `runtime-package ` row, found 2``.
+
+### Other Changes
+
 - The semantic-impact report says "baseline: none (no previous ledger)" where
   it said "baseline: unavailable (legacy ledger)". A ledger without its
   `semantic-impact` row is now refused, so the line can only mean there was
@@ -267,6 +274,15 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
   `keiro-dsl/syntax-profile/5` and `keiro-dsl/runtime-semantics/5`. The suffix
   numbers the profile generation, not the language, so existing ledgers stay
   valid. See ADR-71.
+- The `-Wno-deprecations` allowance is removed from the `generated-output`
+  common stanza. The committed generated conformance output still builds with
+  `werror-generated` on, so it uses no deprecated symbol.
+- The new test suite `keiro-dsl-public-api-test` imports only the twenty
+  supported modules and types one path through parse, check, check report,
+  diff, workspace composition and topology. `just dsl-api-boundaries` checks
+  the supported list, the package description and the internal-module
+  headers against each other. See ADR-72.
+
 
 ## 0.28.0.0 — 2026-12-12
 

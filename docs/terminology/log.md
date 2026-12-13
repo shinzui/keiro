@@ -1,5 +1,8 @@
 # Keiro Terminology Log
 
+## 2026-12-13
+* **Update**: [scaffold record](scaffold-record.md) says scaffold refuses a tree with the deprecated name and that 0.27.0.0 migrates it, replacing the removed `--apply-name-migrations` route (plan 360).
+
 ## 2026-10-02
 * **Update**: Rewrite all 64 definitions and explanations with short technical sentences. Preserve term identifiers, aliases, relationships, source anchors, and deprecated replacements. Adopt an ASD-STE100 Issue 9 writing policy; official dictionary and grammar review remain pending.
 

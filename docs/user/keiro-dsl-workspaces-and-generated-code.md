@@ -7,7 +7,7 @@ tags: [keiro, dsl, workspaces, scaffold, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5
   at: 2026-10-13T23:30:33Z
-timestamp: 2026-12-12T05:00:00Z
+timestamp: 2026-12-13T04:10:00Z
 ---
 
 # Keiro DSL Workspaces and Generated Code
@@ -250,25 +250,38 @@ Every sidecar name states who owns the file and what it does:
   review report produced when a workspace adopts attributable standalone
   history.
 
-The breaking rename glossary is:
+Releases after 0.28.0.0 do not migrate an output tree in a retired format.
+`scaffold` refuses such a tree before it writes anything, and exits 1. A
+sidecar under a name retired in 0.11.0.0 is refused before any ledger is
+read, even when the current file also exists:
 
-| Before | Current |
+| Retired name | Current name |
 | --- | --- |
 | `keiro-dsl-scaffold-record.<context>.txt` | `keiro-dsl-ledger.context.<context>.txt` |
 | `keiro-dsl-scaffold-record.workspace.<service>.txt` | `keiro-dsl-ledger.workspace.<service>.txt` |
-| `keiro-dsl-conformance-record.txt` | `keiro-dsl-conformance-ledger.txt` |
+| `keiro-dsl-conformance-record.txt` (up to three directories below `--out`) | `keiro-dsl-conformance-ledger.txt` |
 | `keiro-dsl-manifest.<context>.txt` | `keiro-dsl-cabal-fragment.context.<context>.txt` |
 | `keiro-dsl-manifest.workspace.<service>.txt` | `keiro-dsl-cabal-fragment.workspace.<service>.txt` |
 
-If any old-name sidecar remains, ordinary scaffolding refuses before reading
-history or writing output and lists every required move. Review the list and
-rerun with `--apply-name-migrations`. A lone old file is renamed losslessly; if
-both names exist, the new file stays authoritative and the old bytes move under
-`.keiro-dsl-name-migrations/sidecar-v1/`. Use Keiro 0.27.0.0 to convert a
-historical conformance record if the package has no current ledger. A further
-run plans no sidecar moves. The `superseded-by:`
-marker remains exclusive to workspace adoption and is never written by a
-sidecar rename.
+```text
+error: retired sidecar name present -- refusing to scaffold; nothing was written
+  o/keiro-dsl-scaffold-record.my-service.txt (current name: keiro-dsl-ledger.context.my-service.txt)
+  use keiro-dsl 0.27.0.0 to migrate this output tree; if the current file already exists, remove the retired one
+```
+
+A ledger that records the `legacy-v1` or `idiomatic-v1` naming edition, has no
+`source-language` row, or has a `process-reaction` row with no version or
+fingerprint (written by 0.17.0.0 to 0.27.0.0 for a process without a reaction
+body) is refused the same way, with its line and reason. The
+[command reference](keiro-dsl-cli.md#ledger-refusals) lists the messages.
+
+The route for such a tree is `keiro-dsl` 0.27.0.0. Scaffold the tree with that
+release, adding the migration flags it asks for (`--apply-name-migrations`,
+`--apply-generated-haskell-edition`), review the moves, commit, and then upgrade.
+The [idiomatic-v2 adoption guide](../guides/adopting-keiro-dsl-idiomatic-v2.md)
+describes those 0.27.0.0 commands. Backups that earlier releases left under
+`.keiro-dsl-name-migrations/` and `.keiro-dsl-generated-haskell-migrations/`
+are never read, written or deleted.
 
 Workspace adoption requires the current standalone ledger name and explicit
 source-language, semantic-contract and naming-edition rows. Use Keiro 0.27.0.0
@@ -286,30 +299,6 @@ Stale paths are informational and are never deleted. Review them against
 version control or a fresh disposable scaffold. A stale generated file with an
 exact banner is a deletion candidate; a missing banner or any create-once path
 must be preserved for review.
-
-The two explicit migration exceptions begin with an upgrade from a recorded legacy generated-name
-edition. Ordinary scaffolding first refuses without mutation and prints every exact
-old/new/backup path. After review, rerun with `--apply-name-migrations`. Keiro preserves
-the original bytes below
-`.keiro-dsl-name-migrations/legacy-v1-to-idiomatic-v1/`, rewrites only exact module
-references in Haskell code (never comments or literals), and writes current-only
-Cabal-fragment and ledger paths. Source and transformed digests plus same-directory prepared
-files make an interrupted source move resumable; changed backup, prepared, or destination
-bytes refuse with conflict evidence. The flag does not authorize unrelated stale,
-module-root, or layout moves, and `--force-generated-overwrite` cannot bypass it.
-
-The second exception adopts a recorded Generated Haskell presentation edition older
-than the current `idiomatic-v2` edition. Ordinary scaffolding refuses without changing
-the module tree and prints every recorded Generated path, both current sidecars, and
-lexically attributable uses in recorded Hole paths. Review the list, migrate hand-owned
-code, and rerun with `--apply-generated-haskell-edition`. Exact old bytes are retained
-under `.keiro-dsl-generated-haskell-migrations/<from>-to-idiomatic-v2/`, and the
-remediation report states that compile errors after adoption remain authoritative. A
-`legacy-v1` tree that also has old sidecar or module names requires both
-`--apply-name-migrations` and `--apply-generated-haskell-edition` in one run; the
-edition backup is taken before source moves and the report lists those moves. Backup
-conflict detection runs while the ledger still records the older edition. An existing
-ledger that cannot be parsed refuses before either migration or ordinary generation.
 
 ### Aggregate behavior evidence
 

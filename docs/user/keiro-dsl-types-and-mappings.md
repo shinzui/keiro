@@ -673,9 +673,9 @@ current map and report the exact file, line, and column.
 
 Review scaffold and diff output as two independent projections: `semantic
 impact` names checked consumers and service conformance, while
-`generated-artifact impact` names bytes that changed. A legacy ledger has no
-historic semantic snapshot, so its first report says `baseline: unavailable
-(legacy ledger)` rather than guessing an empty old consumer set.
+`generated-artifact impact` names bytes that changed. The first scaffold into
+an output directory has no previous ledger, so its report says `baseline: none
+(no previous ledger)` rather than guessing an empty old consumer set.
 
 ## Mapped write lifts
 

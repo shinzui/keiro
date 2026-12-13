@@ -1009,7 +1009,9 @@ ids across units; `diff` reads the manifest and units at the earlier revision.
   single-file names remain unchanged. A generated conformance package additionally carries a
   `keiro-dsl-conformance-ledger.txt`. An output tree holding the pre-0.11 names
   (`keiro-dsl-scaffold-record.*`, `keiro-dsl-manifest.*`, `keiro-dsl-conformance-record.txt`)
-  refuses without writing and lists every rename; rerun with `--apply-name-migrations`.
+  refuses without writing (`retired sidecar name present`) and names each file with its current
+  name; a ledger that cannot be used refuses with its line and reason. Migrate such a tree with
+  `keiro-dsl` 0.27.0.0; this release has no migration flag.
 - Exit codes gate CI: a non-zero `check`/`scaffold`/`diff` is the signal — fix the **spec**, not the
   generated code. Use `/dev/stdin` as the file to read from stdin.
 

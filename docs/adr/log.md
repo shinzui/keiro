@@ -2,6 +2,10 @@
 
 ## 2026-12-13
 
+* **Update**: [ADR-15](0015-workspace-scaffold-history-is-workspace-keyed-with-attributable-adoption.md) notes that its name- and edition-migration flags were removed after 0.28.0.0, per ADR-72 (plan 360).
+* **Update**: [ADR-22](0022-generated-sidecars-use-role-bearing-names-and-forward-compatible-ledgers.md) notes, per ADR-72, that retired sidecar names are refused rather than renamed and that the `semantic-impact` row is required (plan 360).
+* **Update**: [ADR-19](0019-generated-haskell-has-an-explicit-edition-and-local-extension-contract.md) notes, per ADR-72, that only `idiomatic-v2` is read and that a predecessor edition is refused with a pointer to 0.27.0.0; both apply flags are removed (plan 360).
+* **Create**: [ADR-72](0072-the-keiro-dsl-library-is-a-named-module-list-and-scaffold-ledgers-are-a-frozen-row-contract.md) names the twenty supported keiro-dsl library modules as a documented, checked contract with the command line as the generation interface, freezes the three ledgers as required, optional and ignored rows, and refuses retired ledger formats and sidecar names with a pointer to 0.27.0.0 instead of migrating them (plan 360, F13–F15).
 * **Update**: [ADR-18](0018-runtime-semantics-use-capability-profiles-and-frozen-fold-identity.md) states that registration refuses a profile below the Language 6 capability floor, per ADR-71 (plan 359).
 * **Update**: [ADR-16](0016-source-language-provenance-wraps-the-semantic-keiro-dsl-graph.md) marks its support and maturity paragraph superseded in part by ADR-71: maturity, lifecycle and the non-stable support labels are removed (plan 359).
 * **Create**: [ADR-71](0071-the-language-6-surface-is-frozen-and-its-capabilities-are-the-profile-floor.md) freezes the Language 6 surface: its fifteen runtime capabilities are a floor every registered profile must contain, and the capability-absent arms, predecessor parser branches, unproducible grammar types and emitter-less diagnostic codes are deleted, with profile identifiers and serialized labels unchanged (plan 359, F10–F12).

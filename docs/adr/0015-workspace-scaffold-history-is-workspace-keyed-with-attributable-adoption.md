@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Workspace scaffold history is workspace-keyed with attributable adoption
 description: Workspace scaffold history is service-keyed and attributable, while every recorded pre-current generated presentation edition requires explicit preflighted adoption with durable backups and never rewrites create-once record consumers.
-timestamp: 2026-08-29T14:20:27Z
+timestamp: 2026-12-13T04:49:00Z
 docId: ADR-15
 status: Accepted
 date: 2026-07-29
@@ -145,6 +145,11 @@ result. Hole paths are always preserved for review. When no earlier record exist
 there is no stale report: operators reconcile the regenerated Cabal fragment with
 the old module tree and Cabal stanza manually. Ordinary stale reconciliation
 deletes no files and edits no Cabal stanza.
+
+*Amended 2026-12-13 by [ADR-72](0072-the-keiro-dsl-library-is-a-named-module-list-and-scaffold-ledgers-are-a-frozen-row-contract.md):* the
+`--apply-name-migrations` and `--apply-generated-haskell-edition` flags described below were
+removed after 0.28.0.0. Scaffold now refuses a retired edition or sidecar name and points to
+0.27.0.0, which still performs these migrations. The text below records the 0.27.0.0 behaviour.
 
 **A recorded generated-name edition permits one explicit, backup-backed source-move
 exception.** When a legacy record's stable module role pairs an old path with a current path and

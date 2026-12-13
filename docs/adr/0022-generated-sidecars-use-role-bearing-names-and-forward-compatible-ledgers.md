@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Generated sidecars use role-bearing names and forward-compatible ledgers
 description: Keiro DSL names machine history as explicit-slot ledgers, names pasted build metadata as Cabal fragments, and migrates old names only through an explicit lossless apply step.
-timestamp: 2026-12-06T21:36:15Z
+timestamp: 2026-12-13T04:10:00Z
 docId: ADR-22
 status: Accepted
 date: 2026-08-05
@@ -47,6 +47,16 @@ The explicit `context` and `workspace` segments make the current ledger and Caba
 fragment namespaces disjoint by construction. `Ledger` also communicates the
 operational contract: the file is machine-owned, committed when it represents a
 committed scaffold history, not hand-edited, and never casually discarded.
+
+*Amended 2026-12-13 by [ADR-72](0072-the-keiro-dsl-library-is-a-named-module-list-and-scaffold-ledgers-are-a-frozen-row-contract.md):*
+releases after 0.28.0.0 do not rename sidecars. An output tree holding a name retired in 0.11.0.0
+is refused before any write, even when the current file also exists, and the refusal names each
+file with its current name and points to `keiro-dsl` 0.27.0.0. `--apply-name-migrations` is
+removed, and `.keiro-dsl-name-migrations/` is never read, written or deleted. The ledgers keep
+the forward-compatible rule below, and ADR-72 lists the rows each reader requires, the rows it
+treats as optional, and the rows it ignores. The `semantic-impact` row is now required, so a
+ledger without it is refused rather than read as legacy evidence. Where the paragraphs below
+describe migration or legacy evidence, they describe 0.28.0.0 and earlier.
 
 **Old names migrate through a refusal and an explicit apply step.** If any old
 sidecar is present, ordinary scaffolding lists the required moves and writes

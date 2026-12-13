@@ -7,7 +7,7 @@ tags: [keiro, dsl, language-6, migration]
 generated:
   by: openai-codex/gpt-6.2-sol
   at: 2026-12-06T14:19:05Z
-timestamp: 2026-12-12T06:00:00Z
+timestamp: 2026-12-13T04:10:00Z
 ---
 
 # Migrate to Keiro Language 6 before 1.0
@@ -52,6 +52,13 @@ projection ownership, then derive your read-model query policy from that
 catalog. Use D to reconcile old scaffold or workspace ledgers. Record Hole
 hashes before and after regeneration, and verify the second scaffold is
 idempotent.
+
+Reconcile every output tree on D. Releases after 0.28.0.0 do not migrate
+one: their `scaffold` has no `--apply-name-migrations` or
+`--apply-generated-haskell-edition`, and it refuses, before writing anything,
+a sidecar under a name retired in 0.11.0.0, a ledger whose naming edition is
+`legacy-v1` or `idiomatic-v1`, and a `process-reaction` row with no version.
+0.27.0.0 is the migration tool for these trees.
 
 ## Move hand-written code to current APIs
 

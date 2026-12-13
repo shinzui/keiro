@@ -7,10 +7,14 @@ tags: [keiro, dsl, generated-code, migration]
 generated:
   by: human:nadeem
   at: 2026-08-23T19:54:01Z
-timestamp: 2026-12-12T03:10:00Z
+timestamp: 2026-12-13T04:10:00Z
 ---
 
 # Adopting keiro-dsl generated Haskell idiomatic-v2
+
+The commands in this guide exist in `keiro-dsl` 0.28.0.0 and earlier, and
+0.27.0.0 is the release to run them with. Releases after 0.28.0.0 refuse a
+`legacy-v1` or `idiomatic-v1` ledger and have no migration flags.
 
 `idiomatic-v2` is the generated Haskell presentation edition introduced with
 0.15 and retained in the current toolchain. This guide applies to existing

@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Generated Haskell has an explicit edition and local-extension contract
 description: The generated manifest owns a versioned presentation and compilation contract; idiomatic-v2 defaults DuplicateRecordFields, NoFieldSelectors, and OverloadedRecordDot while every recorded pre-v2 edition requires explicit adoption.
-timestamp: 2026-08-29T14:20:27Z
+timestamp: 2026-12-13T04:10:00Z
 docId: ADR-19
 status: Accepted
 date: 2026-08-03
@@ -86,6 +86,13 @@ lowerCamelCase. Leading, trailing, and repeated underscores, generated keywords,
 collisions are check-time errors. A final lexical declaration inventory checks emitted generated
 modules and newly created hole stubs before writes, independently of external snake-case strings
 in their bodies.
+
+*Amended 2026-12-13 by [ADR-72](0072-the-keiro-dsl-library-is-a-named-module-list-and-scaffold-ledgers-are-a-frozen-row-contract.md):*
+releases after 0.28.0.0 read only `naming-edition idiomatic-v2`. A ledger that records `legacy-v1`
+or `idiomatic-v1` is refused before any write, with a pointer to `keiro-dsl` 0.27.0.0, and a
+ledger with no `naming-edition` row is refused as malformed rather than read as `legacy-v1`. The
+flags `--apply-name-migrations` and `--apply-generated-haskell-edition` are removed. The adoption
+rail in the next paragraph describes 0.28.0.0 and earlier.
 
 Moving from any recorded pre-v2 edition to `idiomatic-v2` is explicit adoption, not ordinary
 regeneration. This includes `idiomatic-v1` and historical `legacy-v1` ledgers whose missing edition

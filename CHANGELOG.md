@@ -17,6 +17,12 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
 
   See the [keiro-dsl changelog](keiro-dsl/CHANGELOG.md) and
   [ADR-71](docs/adr/0071-the-language-6-surface-is-frozen-and-its-capabilities-are-the-profile-floor.md).
+- **keiro-dsl** `scaffold` no longer migrates output trees from before
+  0.15.0.0. `--apply-name-migrations` and `--apply-generated-haskell-edition`
+  are removed. A retired ledger format or sidecar name is refused before
+  anything is written, with its line and reason and a pointer to 0.27.0.0.
+  Twenty named modules form the supported library interface. See
+  [ADR-72](docs/adr/0072-the-keiro-dsl-library-is-a-named-module-list-and-scaffold-ledgers-are-a-frozen-row-contract.md).
 
 ## 0.28.0.0 — 2026-12-12
 
