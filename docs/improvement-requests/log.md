@@ -1,5 +1,8 @@
 # Bundle Update Log
 
+## 2026-12-16
+* **Addition**: IR-72 requests an intake whose topics and accepted event types are bound at run time, after Kawa moved its Kafka topics into a table and had to remove its intake from the checked workspace and keep the inbox policy by hand.
+
 ## 2026-12-12
 
 * **Completion**: Complete IR-40 and IR-34; both shipped with stable Language 6 in keiro-dsl 0.27.0.0, and the request-metadata validation that held IR-34 open now passes. IR-5 is superseded by ADR-49, because one language leaves no upgrade edge; plan 296 is superseded with it.
