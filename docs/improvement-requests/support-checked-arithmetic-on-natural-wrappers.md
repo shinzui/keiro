@@ -2,13 +2,14 @@
 type: Improvement Request
 title: Support checked arithmetic on Natural wrappers in aggregate writes
 description: Let aggregate authors increment typed counts and compute nonnegative gaps directly while preserving declared operand and result types through code generation.
-timestamp: 2026-12-18T04:06:12Z
+timestamp: 2026-12-18T15:28:33Z
 generated:
   by: codex-cli/gpt-6.3-astra
   at: 2026-12-18T04:06:12Z
 requestId: IR-73
 status: proposed
 origin: mori://shinzui/keiei
+plan: docs/plans/367-support-checked-arithmetic-on-natural-wrappers-in-aggregate-writes.md
 acceptanceCriteria:
   - id: AC-1
     statement: >-
@@ -47,6 +48,22 @@ reviews:
       Author review against the 0.28.0.0 consumer probes and arithmeticEvidence.
       Reproduced the plain, projected and direct wrapper cases. Checked the scope
       against IR-34 and BUG-16.
+  - kind: model
+    reviewer: codex-cli
+    reviewed_at: 2026-12-18T15:28:33Z
+    document_timestamp: 2026-12-18T04:06:12Z
+    scope: technical-accuracy
+    outcome: commented
+    provider: openai
+    model: gpt-6.3-astra
+    effort: unspecified
+    context: >-
+      Reproduced both wrapper errors and both projection refusals at 4b9fe36c.
+      A disposable consumer of mori://shinzui/keiki/packages/keiki 0.10.0.0
+      passed default validation, replayed gaps 2, 0 and 0, and proved both
+      branches against the actual update. Plan 367 proposes a successor to
+      frozen Language 6, binding agreement checks and replay identity for
+      used witnesses. Generated consumer qualification remains open.
 ---
 
 # Support checked arithmetic on Natural wrappers in aggregate writes

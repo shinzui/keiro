@@ -1,6 +1,9 @@
 # Bundle Update Log
 
 ## 2026-12-18
+
+* **Review**: Reviewed IR-73 and linked Plan 367 for checked Natural wrapper writes. The request remains proposed.
+
 * **Addition**: IR-73 requests direct, type-checked arithmetic on Natural wrappers in aggregate writes, with generated execution and replay checks.
 
 ## 2026-12-16
