@@ -1,5 +1,8 @@
 # Bundle Update Log
 
+## 2026-12-18
+* **Addition**: IR-73 requests direct, type-checked arithmetic on Natural wrappers in aggregate writes, with generated execution and replay checks.
+
 ## 2026-12-16
 * **Addition**: IR-72 requests an intake whose topics and accepted event types are bound at run time, after Kawa moved its Kafka topics into a table and had to remove its intake from the checked workspace and keep the inbox policy by hand.
 
