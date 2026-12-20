@@ -10,6 +10,18 @@ provenance:
     model: "gpt-6.3-astra"
     harness: "codex-cli"
     at: 2026-12-18T15:24:03Z
+  reviews:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-19T16:29:28Z
+      verdict: "changes-requested"
+      note: "Repository and keiki 0.10 claims verified; milestone 2 lacks the owner gate for Language 7, the ADR-16 sentinel rule for the existing 'language keiro-dsl 7' refusal, and candidate classification in the retirement policy"
+  revisions:
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-19T16:31:32Z
+      mode: "update"
+      note: "Applied review findings: explicit owner gate for Language 7, existing checks a registered 7 contradicts, fold equality between 6 and 7, wider milestone 1 verification, defined terms"
 ---
 
 # Support checked arithmetic on Natural wrappers in aggregate writes
@@ -52,6 +64,9 @@ that checks whether any assignment of numbers can violate a claim.
 - [ ] 3. A declared count passes strict checking, compiles and increments through a generated register write with binding agreement checked.
 - [ ] 4. Same-domain subtraction and explicit gap construction compile, unsafe cases fail early and changes to used arithmetic affect replay identity.
 - [ ] 5. Generated execution, persisted replay and solver results agree across the acceptance cases, with documented authoring and passing regression checks.
+
+Milestones 2 to 5 are gated on the owner's Language 7 decision described at
+the start of milestone 2. Milestone 1 can proceed without it.
 
 
 ## Surprises & Discoveries
@@ -100,6 +115,19 @@ both branches        ExactTranslation, VerifiedSatisfiable
 both violations      ExactTranslation, VerifiedUnsatisfiable
 ```
 
+On 2026-12-19 a review at `31145ac5` reproduced the registry, tag and Z3
+results above and found four facts the milestones had not accounted for.
+The tag `keiro-dsl-0.28.0.0` exists, and the `[Unreleased]` section of
+`keiro-dsl/CHANGELOG.md` already announces the removal of the `Candidate`
+constructor. The command-line refusal table in `keiro-dsl/test/Main.hs`
+uses `language keiro-dsl 7` as its example of `UnsupportedLanguageVersion`,
+and `docs/maintenance/pre-1.0-compatibility-retirement.json` counts that
+literal as a negative input. `scripts/check-compatibility-retirement.py`
+reports every positive input that does not select 6, whether a fixture or
+a source embedded in a test. `validateSuiteLanguageOwnership` in
+`keiro-dsl/test/Keiro/Dsl/ConformanceBaseline.hs` accepts the role name
+`candidate-primary` and then fails it because no ownership rule matches.
+
 
 ## Decision Log
 
@@ -122,6 +150,13 @@ casts, multiplication and arbitrary projected writes are outside this request.
 between two roots of one eligible type. Require the written type name to match
 the destination exactly. This makes the intended change of domain visible and
 keeps `mapped(...)` solely under its existing scalar construction contract.
+
+2026-12-19. Treat the opening of Language 7 as a gate owned by the project
+owner. Milestone 1 does not depend on it. Milestones 2 to 5 do, and this
+plan still does not make that decision. Follow ADR-16 for the existing
+`language keiro-dsl 7` refusal case by retiring it instead of moving it to
+8. Keep the baseline's stable and authoring versions at 6 and list 7 only
+as a primary candidate version, because the default language is unchanged.
 
 
 ## Outcomes & Retrospective
@@ -170,6 +205,27 @@ requires cached state to match codec version, register layout and state/fold
 identity. A change to arithmetic may invalidate a snapshot while preserving
 the event format.
 
+Several working terms recur below. Strict checking is `keiro-dsl check`
+with `--deny-warnings`, which exits nonzero on any warning. Scaffolding is
+`keiro-dsl scaffold FILE --out DIR`. It writes the generated Haskell modules
+and two sidecar files beside them. The ledger
+(`keiro-dsl-ledger.context.<name>.txt`) records what was generated and
+under which language contract. The Cabal fragment
+(`keiro-dsl-cabal-fragment.context.<name>.txt`) is the build manifest to
+paste into the consuming Cabal stanza. The corpus is the committed
+generated output of the compiled conformance suites, which
+`just conformance-corpus-policy` regenerates and compares. The firewall is
+the scaffolder's scan of generated modules for Keiki builder operators and
+symbolic imports, reported as `firewall: OK`. It exempts the generated
+`Transducer.hs`, so the new terms may appear only in that module. In
+`keiro-dsl/src/Keiro/Dsl/LanguageVersion.hs` a syntax profile is a named
+set of `LanguageFeature` gates, a runtime profile is a named set of
+`RuntimeCapability` values, and a language definition pairs one of each.
+A candidate is a registered language that no release contains yet. ADR-16
+separates registration from release and lets a candidate be corrected in
+place until it is published. A `MappedKey` is the declaration name under
+which the type graph stores a mapped type.
+
 
 ## Plan of Work
 
@@ -190,19 +246,42 @@ actual dependency solution as well. Preserve historical benchmark records.
 
 Build all components. Audit exhaustive term matches and any symbolic
 environment construction for the two new term constructors and changed
-slot identity. Run the existing scalar and construction consumers. In
-`keiro-dsl/test/Main.hs` add a small public API proof with separate owner
+slot identity. Run the existing scalar and construction consumers. Add a
+small public API proof to the `keiro-dsl-test` suite with separate owner
 types, a private constructor, a register read and a command field from a
-generic record constructor. Require exact translation and zero for 2 minus 3
-even with a derived `Num` instance. Include one wrapper without `Num`.
+generic record constructor. Define the owner types in a new module under
+`keiro-dsl/test/Keiro/Dsl/` and list it in that suite's `other-modules`,
+because a constructor declared in `keiro-dsl/test/Main.hs` is visible to
+the proof. Require exact translation and zero for 2 minus 3 even with a
+derived `Num` instance. Include one wrapper without `Num`.
+
+The 0.10 series keys solver variables by slot position and type where 0.9
+keyed them by label, and that reaches every existing Language 6 suite. End
+this milestone with the whole `keiro-dsl:tests` group and `just verify`,
+not only the two named suites. A verdict that changes in an existing suite
+is a discovery to record in this plan. Do not edit the assertion to match.
+`just verify` measures no runtime cost. `just bench-regression command` is
+the manual guard whose workload steps a Keiki machine, so run it on a quiet
+machine before and after the bounds change and record both results here.
 Proceed when the dependency solution, existing consumers and proof pass.
 A failed or conservative proof blocks admission.
 
 
 ### 2. Select a successor without changing Language 6
 
-Record the successor decision in the language ADRs when the breaking window
-opens, including the limited exception to the Language 6 coverage policy.
+Milestones 2 to 5 wait on one decision that belongs to the project owner,
+namely whether Language 7 may be registered as a candidate in the unreleased
+line that follows the `keiro-dsl-0.28.0.0` tag. No ADR records that decision
+as of 2026-12-19. Its evidence is an accepted amendment to ADR-49 and ADR-71
+that names Language 7. Until that exists, stop after milestone 1 and say so
+in Progress. Once it exists, the candidate may be built and corrected in
+place across milestones 2 to 5, provided no release is cut between them.
+
+Record the successor decision in those ADRs first, including the limited
+exception to the Language 6 coverage policy. The `[Unreleased]` section of
+`keiro-dsl/CHANGELOG.md` already announces that `LanguageSupport` lost
+`Candidate`. Amend that entry when the constructor returns instead of
+adding a second entry that contradicts it.
 In `keiro-dsl/src/Keiro/Dsl/LanguageVersion.hs` retain the selected version
 in `SourceLanguage`, restore candidate support and register 7 with syntax
 profile `keiro-dsl/syntax-profile/6` and runtime profile
@@ -227,9 +306,42 @@ Extend `keiro-dsl/test/Keiro/Dsl/FrontendProfiles.hs` and
 `scripts/check-compatibility-retirement.py`, preserving the Language 6
 replacement obligations in `docs/maintenance/pre-1.0-compatibility-retirement.json`.
 Exercise the policy in `scripts/tests/test_compatibility_retirement.py`.
+
+Three existing checks contradict a registered 7 and must change with it.
+`validateSuiteLanguageOwnership` in `ConformanceBaseline.hs` has ownership
+rules only for `stable-primary`, `compatibility-proof` and
+`version-independent`. Add one for `candidate-primary` that requires the
+registry's candidate version and support. The same module requires
+`primaryLanguageVersions` to equal the registry's supported versions, so
+that list becomes 6 and 7 in the change that registers 7.
+`stableLanguageVersion` and `authoringLanguageVersion` stay 6.
+
+`inventory_sources` in `scripts/check-compatibility-retirement.py` collects
+every `.keiro` fixture that does not select 6 and every embedded
+`language keiro-dsl N` literal with N other than 6 under `keiro-dsl/test`,
+`scripts` and `keiro/test`. The removal-phase check then accepts only the
+classification `negative` for such a fixture and has no positive class for
+a versioned embedded literal. The new fixture and any Language 7 source
+embedded in a test therefore fail today. Add one candidate classification
+to each inventory, valid only for the registry's candidate version, and
+keep every other input that does not select 6 negative.
+
+The command-line refusal table in `keiro-dsl/test/Main.hs` pairs
+`UnsupportedLanguageVersion` with `language keiro-dsl 7`, and the manifest
+counts that literal as negative. ADR-16 says a sentinel whose number
+becomes the candidate is retired or repurposed, not moved to the next
+number. Remove that row, since the `999999` cases already prove refusal of
+an unregistered version, and update the manifest's literal counts in the
+same change.
+
 Pass the frontend, public API and corpus checks below. An unchanged source
 under 7 must report candidate 7 and round-trip through pretty printing and
 ledger decoding. The same source under 6 retains its fold and stable output.
+Assert that the fold fingerprint of that source under 7 equals the one
+under 6, which is the observable form of giving the capability no global
+fold segment. Its banners, ledger and reports may differ only in the
+recorded language version, profile identifiers and support label. Explain
+any other difference before proceeding.
 
 
 ### 3. Take one count through generation
@@ -497,8 +609,12 @@ Use fresh temporary directories for refusals and mutation tests. Run
 scaffolding twice against the positive suite and compare generated files
 and ledger bytes. Preserve all hand-owned modules. Avoid forced overwrites.
 If regeneration drifts, isolate the changed declaration or generator and
-rerun the focused proof before accepting any new baseline. Keep dependency,
-language and feature work in separate reviewable changes. If 0.10 cannot be
+rerun the focused proof before accepting any new baseline. One drift is
+expected. Milestone 4 adds fold evidence for arithmetic writes, so the fold
+fingerprint in the ledger committed for the new suite in milestone 3
+changes once. No Language 6 ledger or generated file may change with it.
+Keep dependency, language and feature work in separate reviewable changes.
+If 0.10 cannot be
 resolved, refresh the Cabal index inside the Nix shell and verify the registry
 again. Do not relax bounds globally, implement partial subtraction or bypass
 validation. Before changing an assertion for a solver failure, check Z3 in
@@ -533,3 +649,20 @@ K.buildNatural gapWitness
 Apply each witness to its own domain only. The intermediate operation is
 exact Natural arithmetic. Keep wrappers out of generic numeric operators,
 opaque calls, untyped conversions and guard-only field projections in writes.
+
+
+## Revision Notes
+
+2026-12-19: Review against the working tree and the keiki 0.10.0.0 source.
+Made the owner's Language 7 decision an explicit gate before milestone 2,
+because the plan deferred it without saying how an implementer would know it
+had been made. Added the three existing checks that a registered 7
+contradicts, which are the baseline ownership rule, the retirement policy's
+negative-only rule for inputs that do not select 6, and the
+`language keiro-dsl 7` refusal case that ADR-16 says to retire. Made the
+claim of no global fold segment observable as a fold equality between 6 and
+7. Widened the milestone 1 check to all existing suites and the command
+benchmark guard, since the dependency change reaches every package. Defined
+the working terms and noted the one expected ledger drift. Progress,
+Surprises & Discoveries, Decision Log, Context and Orientation, milestones 1
+and 2 and Idempotence and Recovery were updated to match.
