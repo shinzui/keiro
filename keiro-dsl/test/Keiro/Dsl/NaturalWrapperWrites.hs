@@ -278,11 +278,9 @@ naturalWrapperWritesSpec = describe "natural wrapper writes" $ do
     let othersWitness = T.replace "Wrapper.Domain.countWitness" "Wrapper.Domain.otherWitness"
         affected = ReplayAffected (Map.singleton "Box" (AggregateImpact (Set.singleton "Moved") True))
         ordinary = machine [count] ["count Count = initial"] "more:Count" ["write count := reg.count + 1"]
-        -- A command operand whose type no register has cannot reach the fold
-        -- through a register segment, so only the write evidence can select it.
         commandOnly = machine [count] ["count Count = initial"] "more:Count" ["write count := cmd.more + 1"]
-        -- An initial write selects the separate whole-surface comparison.
         differenceOnly = machine [count] ["count Count = initial"] "more:Count" ["write count := cmd.more - 1"]
+        -- An initial write selects the separate whole-surface comparison.
         construction = machine [count] ["count Count = initial", "again Count = initial"] "more:Count" ["write count := reg.count + 1", "write again := initial"]
         copied = machine [count] ["count Count = initial"] "more:Count" ["write count := cmd.more"]
         impact source change = do
@@ -294,6 +292,21 @@ naturalWrapperWritesSpec = describe "natural wrapper writes" $ do
       impact source othersWitness `shouldReturn` Right affected
       impact source id `shouldReturn` Right ReplayNeutral
     impact copied othersWitness `shouldReturn` Right ReplayNeutral
+    -- No register has the operands' type here, so no register segment can carry
+    -- it to the fold: only the evidence of the write itself selects the change.
+    let commandLevels = machine [wrapper "Level" "level", wrapper "Gap" "gap"] ["gap Gap = initial"] "target:Level high:Level" ["write gap := as Gap(cmd.target - cmd.high)"]
+        levelWitness = T.replace "Wrapper.Domain.levelWitness" "Wrapper.Domain.otherWitness"
+    impact commandLevels levelWitness `shouldReturn` Right affected
+    impact commandLevels id `shouldReturn` Right ReplayNeutral
+
+  it "leaves the generated codec and shapes unchanged when a witness changes" $ do
+    let source = machine [count] ["count Count = initial"] "more:Count" ["write count := reg.count + cmd.more"]
+    old <- parseChecked source
+    new <- parseChecked (T.replace "Wrapper.Domain.countWitness" "Wrapper.Domain.otherWitness" source)
+    moduleText "Box/Transducer.hs" new `shouldNotBe` moduleText "Box/Transducer.hs" old
+    forM_ ["Box/Codec.hs", "Shape/Count.hs"] $ \suffix -> do
+      moduleText suffix old `shouldSatisfy` (not . T.null)
+      moduleText suffix new `shouldBe` moduleText suffix old
 
   it "reports a witness change as a consumer build with its own fold finding" $ do
     let othersWitness = T.replace "Wrapper.Domain.countWitness" "Wrapper.Domain.otherWitness"

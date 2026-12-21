@@ -1,5 +1,9 @@
 # Bundle Update Log
 
+## 2026-12-21
+
+* **Completion**: IR-73 completed on master under ExecPlan 367: a `natural-arithmetic` clause, checked `+` and `-` on opted-in wrappers, and `as Type(...)`, with generated execution, replay and solver checks. Unreleased.
+
 ## 2026-12-18
 
 * **Review**: Reviewed IR-73 and linked Plan 367 for checked Natural wrapper writes. The request remains proposed.

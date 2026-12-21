@@ -78,8 +78,10 @@ that checks whether any assignment of numbers can violate a claim.
   Completed 2026-12-21. ADR-16 and ADR-71 carry the exception and validate. The baseline binary was built at `e4e32a1c`, and two captures of 472 inputs were identical, with 259 scaffolded.
 - [x] 3. A declared count passes strict checking, compiles and increments through a generated register write with binding agreement and replay identity checked.
   Completed 2026-12-21 at `9f4d6fe9`. The generated suite passes, four negative controls fail at their named checks, 1,044 fast and 13 package-compiling examples pass, the conformance corpus regenerates unchanged, and the capture of 474 inputs prints `ONLY_NEW_INPUTS_DIFFER`.
-- [ ] 4. Same-domain subtraction and explicit gap construction compile, unsafe cases fail early and a change to a used witness shows in diff, replay impact and snapshot checks.
-- [ ] 5. Generated execution, persisted replay and solver results agree across the acceptance cases, with documented authoring and passing regression checks.
+- [x] 4. Same-domain subtraction and explicit gap construction compile, unsafe cases fail early and a change to a used witness shows in diff, replay impact and snapshot checks.
+  Completed 2026-12-21 in three changes: `f12b87f3` (witness changes in diff and replay impact), `2245d667` (subtraction) and `e91061c4` (`as Type(...)`). 1,056 fast examples pass and the capture of 474 inputs prints `ONLY_NEW_INPUTS_DIFFER`.
+- [x] 5. Generated execution, persisted replay and solver results agree across the acceptance cases, with documented authoring and passing regression checks.
+  Completed 2026-12-21. At `08ded7de` every recipe of `just _verify` passed, in three parts run side by side. The 13 package-compiling examples, the corpus policy and the capture comparison passed there too. The baseline binary refuses the new fixture with a parse error at line 11. The paired timing of the binary built at `e91061c4`, whose DSL sources are unchanged since, printed a median ratio of 1.015 and `PAIRED_TIMING=PASSED`.
 
 On 2026-12-20 the owner decided to admit the surface into Language 6
 without a successor language, so no milestone waits on a language decision.
@@ -229,6 +231,10 @@ projection conservatively. That is today's result for such a guard. The
 suite pins it for the publication edge, which updates no register, and
 requires `VerifiedSatisfiable` for every edge that does.
 
+On 2026-12-21 the generated harness planned the module of an `initial`
+symbol for a mapped type it only samples, which left another unused import.
+As before, only declarations with the new clause are corrected.
+
 
 ## Decision Log
 
@@ -304,6 +310,49 @@ crash. Consumer nominals crashed the same way and are fixed with it.
 
 
 ## Outcomes & Retrospective
+
+Completed 2026-12-21. An author can write the three expressions from Purpose
+under Language 6. The compiled suite
+`keiro-dsl-conformance-natural-wrapper-writes` meets the three criteria:
+
+- **AC-1.** The example checks and scaffolds, and its generated registers and
+  command field compile only at their declared types. Removing the clause from
+  Count, Level or Gap gives a located refusal.
+- **AC-2.** 41 refused right-hand sides are checked for code and line, a
+  refused scaffold exits nonzero and writes nothing, and two declarations over
+  one Haskell type do not mix. A witness of the wrong type and a Gap built as a
+  Level both fail to compile.
+- **AC-3.** Forward execution, codec replay, full reconstruction and a snapshot
+  round trip agree after every command for all five pairs, including one above
+  a machine word. Z3 proves the increment and both difference rules on terms
+  taken from the generated edges, with exact translation throughout. Seven
+  mutations of the suite each fail at their named check.
+
+Each guarantee that had to hold, and the check that measures it:
+
+| Guarantee | Evidence |
+| --- | --- |
+| Other sources keep their output and refusals | capture of 474 inputs, `ONLY_NEW_INPUTS_DIFFER` |
+| An earlier binary fails closed | baseline capture refuses the new fixture |
+| No profile, capability, fold segment or label change | unedited pins in `FrontendProfiles.hs` |
+| Fold identity moves only for used witnesses | unit tests for used, unused and command-only operands |
+| Event bytes do not change with a witness | golden round trips; the generated codec is identical under another witness |
+| Snapshots follow the fold | the generated state identity ends in the fold fingerprint |
+| No slower parsing or checking | paired timing, median 1.015 against a limit of 1.10 |
+
+Open items:
+
+- The command benchmark guard has not passed on this shared machine. The
+  paired comparison above stands in for it. Run the guard on a quiet machine
+  before a release.
+- Two older generator defects remain. A command or event with no fields
+  produces a `Domain` module that does not compile. A structural type used only
+  by a register leaves unused imports in the harness.
+- Nothing is released. The consumer needs the first keiro-dsl after 0.28.0.0.
+
+Extracting the update from the generated edge was worth its cost: a rebuilt
+expression would have passed the swapped-operand mutations. Admitting each
+write form together with its fold evidence kept every commit releasable.
 
 
 ## Context and Orientation
@@ -998,3 +1047,7 @@ when an owner symbol lives in the mapped type's own module, so milestone 3
 now starts by fixing that. Purpose, Progress, Surprises & Discoveries,
 Decision Log, Context and Orientation, milestones 2 to 5, Concrete Steps,
 AC-1 and Idempotence and Recovery were updated to match.
+
+2026-12-21: Implementation finished. Progress, Surprises & Discoveries and
+Outcomes & Retrospective record the evidence. ADR-12, ADR-16, ADR-18 and
+ADR-71 hold the durable decisions.
