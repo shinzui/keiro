@@ -22,6 +22,11 @@ provenance:
       at: 2026-12-19T16:31:32Z
       mode: "update"
       note: "Applied review findings: explicit owner gate for Language 7, existing checks a registered 7 contradicts, fold equality between 6 and 7, wider milestone 1 verification, defined terms"
+    - model: "claude-fable-5-2"
+      harness: "claude-code"
+      at: 2026-12-20T23:11:45Z
+      mode: "update"
+      note: "Owner decision: admit the surface into Language 6 with no Language 7; milestone 2 now records the ADR exception and a baseline capture, fold evidence for addition moves to milestone 3, and milestone 3 first fixes a check crash on owner symbols in the type's own module"
 ---
 
 # Support checked arithmetic on Natural wrappers in aggregate writes
@@ -43,8 +48,11 @@ mean different things.
 
 After this change an author can opt a lossless wrapper into checked writes,
 run strict checking, generate Haskell and replay the stored events to recover
-the same typed values. These are the proposed Language 7 examples. The two
-difference writes illustrate alternative destinations.
+the same typed values. The surface joins Language 6, the only registered
+language, so a source needs no new language number. It does need the first
+keiro-dsl release that contains the surface, because an earlier binary
+refuses it. These are the examples. The two difference writes illustrate
+alternative destinations.
 
 ```text
 write criterionCount := reg.criterionCount + 1
@@ -60,13 +68,13 @@ that checks whether any assignment of numbers can violate a claim.
 ## Progress
 
 - [ ] 1. The released runtime builds with Keiro and a typed consumer demonstrates exact addition and floored subtraction.
-- [ ] 2. A successor language selects the new contract explicitly while Language 6 source, output and retained history keep their meaning.
-- [ ] 3. A declared count passes strict checking, compiles and increments through a generated register write with binding agreement checked.
-- [ ] 4. Same-domain subtraction and explicit gap construction compile, unsafe cases fail early and changes to used arithmetic affect replay identity.
+- [ ] 2. The exception that admits the surface into Language 6 is recorded, and a saved baseline binary reproduces today's result for every fixture.
+- [ ] 3. A declared count passes strict checking, compiles and increments through a generated register write with binding agreement and replay identity checked.
+- [ ] 4. Same-domain subtraction and explicit gap construction compile, unsafe cases fail early and a change to a used witness shows in diff, replay impact and snapshot checks.
 - [ ] 5. Generated execution, persisted replay and solver results agree across the acceptance cases, with documented authoring and passing regression checks.
 
-Milestones 2 to 5 are gated on the owner's Language 7 decision described at
-the start of milestone 2. Milestone 1 can proceed without it.
+On 2026-12-20 the owner decided to admit the surface into Language 6
+without a successor language, so no milestone waits on a language decision.
 
 
 ## Surprises & Discoveries
@@ -128,6 +136,46 @@ a source embedded in a test. `validateSuiteLanguageOwnership` in
 `keiro-dsl/test/Keiro/Dsl/ConformanceBaseline.hs` accepts the role name
 `candidate-primary` and then fails it because no ownership rule matches.
 
+On 2026-12-20 the owner's decision to stay on Language 6 made those four
+facts moot, because no second language is registered. Probes at `f003d515`
+used the binary built from the current DSL sources, last changed in
+`1678dedc`, on temporary single-aggregate sources.
+
+```text
+all owner symbols in Wrapper.Bindings             OK
+natural-arithmetic clause on the declaration      parse error at the clause
+write criterionCount := as Count(a - b)           parse error on the transition
+write criterionCount := reg.criterionCount + 1    AggregateExpressionWriteTypeMismatch
+write automatic := reg.as                         AggregateExpressionRootUnknown
+initial or fixtures in the type's own module      uncaught HaskellSelfImport
+```
+
+Rows two to four show that today's binary refuses the new clause, the new
+result form and the wrapper increment. Row five shows that `as` is an
+ordinary identifier in a write, so the new form must not reserve it. The
+last row is a defect. A declaration whose `initial` or
+`fixtures` symbol is qualified by the mapped type's own module ends `check`
+with an uncaught error and no located diagnostic.
+`bindingSkeletonOwnersWithObligations` in
+`keiro-dsl/src/Keiro/Dsl/Scaffold.hs` plans a hand-owned skeleton for every
+owner module. The skeleton imports the mapped type, and `validateReference`
+in `keiro-dsl/src/Keiro/Dsl/HaskellImport.hs` rejects a module that imports
+itself. No bug report covers it, and none of the 472 committed inputs
+triggers it. The milestone 3 declaration as first written named
+`Wrapper.Domain` for the type, its `initial` and its witness, so it could
+not be checked. The witness cannot move to another module, because
+`naturalWitness` needs the newtype's constructor in scope.
+
+Three more facts bear on the decision. ADR-16 says that once a language is
+released, its parser and rejection fixtures are not widened. The decision
+overrides that rule once, together with ADR-71's freeze. ADR-18 records
+that mapped register construction joined profile 5 with a syntax feature
+and no global runtime capability or fold segment, which is the shape used
+here. The capture script with which
+[plan 359](359-remove-unreachable-predecessor-language-machinery-from-the-keiro-dsl-front-end.md)
+proved unchanged output is not committed. Rerun at `f003d515`, it covered
+472 inputs in 76 seconds, and 259 of them scaffolded.
+
 
 ## Decision Log
 
@@ -157,6 +205,39 @@ plan still does not make that decision. Follow ADR-16 for the existing
 `language keiro-dsl 7` refusal case by retiring it instead of moving it to
 8. Keep the baseline's stable and authoring versions at 6 and list 7 only
 as a primary candidate version, because the default language is unchanged.
+
+2026-12-20. The project owner decided to admit the surface into Language 6
+and not to open Language 7. This supersedes the first entry of 2026-12-18
+and the entry of 2026-12-19. It is one exception to ADR-16's rule that a
+released language is not widened and to ADR-71's freeze. Neither rule is
+repealed. The exception rests on four properties that milestone 2 lists
+and that this plan must prove. The accepted cost is that
+`language keiro-dsl 6` and `keiro-dsl/syntax-profile/5` no longer name one
+grammar across releases, so a source using the surface needs the first
+release that contains it.
+
+2026-12-20. Add one `LanguageFeature`, `NaturalWrapperSyntax`, to the
+Language 6 syntax profile and no `RuntimeCapability`. Every spelling added
+since version 1 has a feature gate, and ADR-18 records that mapped register
+construction joined profile 5 the same way. A capability would select
+nothing, because ADR-71 deleted every arm taken when a Language 6
+capability is absent, and a sixteenth would move the pinned floor. Replay
+identity comes only from fold evidence at each use.
+
+2026-12-20. Admit each write form in the change that gives it fold
+evidence. A candidate is a registered language that no release contains
+yet, and it could have held unfinished work. Without one, every commit on
+the main branch is a Language 6 that a release could ship. A form admitted
+before a witness change can alter its fold fingerprint would let a stale
+snapshot through.
+The fold evidence for addition therefore moves from milestone 4 to
+milestone 3.
+
+2026-12-20. Support an owner symbol in the mapped type's own module and
+plan no skeleton for that module. A witness has to live where the
+constructor is visible, which for a private newtype is its defining module.
+That module is consumer-owned and must already exist to supply the type, so
+a generated skeleton could only collide with it.
 
 
 ## Outcomes & Retrospective
@@ -189,10 +270,17 @@ and runtime agreement in executable tests.
 
 [ADR-16](../adr/0016-source-language-provenance-wraps-the-semantic-keiro-dsl-graph.md)
 selects the language before parsing the body and requires one effective
-language per workspace. [ADR-49](../adr/0049-language-6-is-the-sole-pre-1-0-coverage-and-data-support-baseline.md)
-and [ADR-71](../adr/0071-the-language-6-surface-is-frozen-and-its-capabilities-are-the-profile-floor.md)
-keep 6 as the supported baseline and its fifteen runtime capabilities as
-the minimum for a successor. [ADR-69](../adr/0069-language-6-source-meaning-is-independent-of-declaration-order-and-formatting.md)
+language per workspace. It also says that a released language is not
+widened and that new syntax uses contextual keywords, never a new reserved
+word. [ADR-49](../adr/0049-language-6-is-the-sole-pre-1-0-coverage-and-data-support-baseline.md)
+makes 6 the only supported language.
+[ADR-71](../adr/0071-the-language-6-surface-is-frozen-and-its-capabilities-are-the-profile-floor.md)
+freezes its surface, keeps its two profile identifiers byte for byte and
+fixes its fifteen runtime capabilities as a floor. The released keiro-dsl
+0.28.0.0 accepts only Language 6. This plan adds to that language under the
+exception recorded in the Decision Log on 2026-12-20, and milestone 2
+writes the exception into ADR-16 and ADR-71.
+[ADR-69](../adr/0069-language-6-source-meaning-is-independent-of-declaration-order-and-formatting.md)
 requires order-independent parsing and faithful printing.
 [ADR-72](../adr/0072-the-keiro-dsl-library-is-a-named-module-list-and-scaffold-ledgers-are-a-frozen-row-contract.md)
 protects library users and the file format recording prior scaffolds.
@@ -221,10 +309,17 @@ symbolic imports, reported as `firewall: OK`. It exempts the generated
 `keiro-dsl/src/Keiro/Dsl/LanguageVersion.hs` a syntax profile is a named
 set of `LanguageFeature` gates, a runtime profile is a named set of
 `RuntimeCapability` values, and a language definition pairs one of each.
-A candidate is a registered language that no release contains yet. ADR-16
-separates registration from release and lets a candidate be corrected in
-place until it is published. A `MappedKey` is the declaration name under
-which the type graph stores a mapped type.
+A feature gate is a parser check that a spelling's `LanguageFeature` is in
+the selected profile. Every spelling added since version 1 has one. An
+owner symbol is a qualified Haskell name that a declaration assigns to the
+consumer, such as its `binding`, `fixtures`, `initial` or witness. A
+skeleton is the hand-owned module that the scaffolder writes once for an
+owner module whose symbols are still missing. The baseline binary is the
+`keiro-dsl` executable built before milestone 2 changes any source. A
+capture is the recorded output, exit status and written files of five
+commands over every fixture, and comparing two captures shows exactly which
+inputs a change affects. A `MappedKey` is the declaration name under which
+the type graph stores a mapped type.
 
 
 ## Plan of Work
@@ -267,84 +362,68 @@ Proceed when the dependency solution, existing consumers and proof pass.
 A failed or conservative proof blocks admission.
 
 
-### 2. Select a successor without changing Language 6
+### 2. Record the exception and capture the baseline
 
-Milestones 2 to 5 wait on one decision that belongs to the project owner,
-namely whether Language 7 may be registered as a candidate in the unreleased
-line that follows the `keiro-dsl-0.28.0.0` tag. No ADR records that decision
-as of 2026-12-19. Its evidence is an accepted amendment to ADR-49 and ADR-71
-that names Language 7. Until that exists, stop after milestone 1 and say so
-in Progress. Once it exists, the candidate may be built and corrected in
-place across milestones 2 to 5, provided no release is cut between them.
+The owner decided on 2026-12-20 that the surface joins Language 6. ADR-16
+says a released language is not widened, and ADR-71 freezes the Language 6
+surface. Amend both in place before any source changes, so the exception is
+on record when the first grammar edit lands. State that Language 6 gains
+one syntax feature, `NaturalWrapperSyntax`, after its release, that this is
+one exception and both rules otherwise stand, and that it rests on the four
+properties below. State the cost as well. The language number and
+`keiro-dsl/syntax-profile/5` no longer name one grammar across releases, so
+a source that uses the feature needs the first release containing it.
+Advance each ADR's `timestamp`, add a `docs/adr/log.md` entry with
+`okf log add`, and pass `just adr-validate`.
 
-Record the successor decision in those ADRs first, including the limited
-exception to the Language 6 coverage policy. The `[Unreleased]` section of
-`keiro-dsl/CHANGELOG.md` already announces that `LanguageSupport` lost
-`Candidate`. Amend that entry when the constructor returns instead of
-adding a second entry that contradicts it.
-In `keiro-dsl/src/Keiro/Dsl/LanguageVersion.hs` retain the selected version
-in `SourceLanguage`, restore candidate support and register 7 with syntax
-profile `keiro-dsl/syntax-profile/6` and runtime profile
-`keiro-dsl/runtime-semantics/6`. Extend the 6 sets explicitly with
-`NaturalWrapperSyntax` and `NaturalWrapperArithmetic`. Give the capability
-no global fold segment. Only actual arithmetic uses contribute new bytes.
-Keep 6 stable, including its two `/5` identifiers, skeletons and serialized
-labels. Keep 1–5 retired and the unregistered sentinel unsupported.
+1. Every source the baseline binary accepts produces the same output,
+   reports and generated files. Every source it refuses is refused with the
+   same diagnostic, unless the source contains a new marker.
+2. The new behaviour is reachable only through a `natural-arithmetic`
+   clause, which no source accepted today can contain.
+3. No profile identifier, runtime capability, global fold segment,
+   serialized label or ledger header changes.
+4. A binary without the feature refuses a source that uses it.
 
-Fix the stable-only selection in `keiro-dsl/src/Keiro/Dsl/Parser/Preamble.hs`
-and `keiro-dsl/src/Keiro/Dsl/Parser/Document.hs`. Follow `DeclaredLanguage`
-through all callers and JSON readers. Carry the selected contract through
-`keiro-dsl/src/Keiro/Dsl/SemanticContract.hs`, `keiro-dsl/src/Keiro/Dsl/Workspace.hs`,
-CLI reports, topology, diff and both ledger readers. Reject mixed workspaces
-and mismatched version/profile pairs. Guard both parsing and semantic
-admission, including programmatically assembled services. Keep the new
-feature inaccessible until its complete lowering is in place.
+Leave the shape of the language registry alone. `SourceLanguage`,
+`LanguageSupport`, the preamble parser,
+`keiro-dsl/src/Keiro/Dsl/SemanticContract.hs`,
+`keiro-dsl/src/Keiro/Dsl/Workspace.hs` and the ledger readers need no
+change, and the `[Unreleased]` entry in `keiro-dsl/CHANGELOG.md` that
+removes `Candidate` stays correct.
+`keiro-dsl/test/Keiro/Dsl/FrontendProfiles.hs` pins the registry row for
+Language 6 with both `/5` identifiers, fifteen capabilities, two fold
+segments and both serialized JSON labels. Those assertions must pass
+unedited through milestone 5. The conformance baseline keeps one primary
+language. The retirement policy keeps its rule that every positive input
+selects 6. The `language keiro-dsl 7` refusal case in
+`keiro-dsl/test/Main.hs` stays as it is.
 
-Extend `keiro-dsl/test/Keiro/Dsl/FrontendProfiles.hs` and
-`keiro-dsl/test/Keiro/Dsl/ConformanceBaseline.hs`. Allow a named
-`candidate-primary` suite in `keiro-dsl/test/conformance-baseline.json` and
-`scripts/check-compatibility-retirement.py`, preserving the Language 6
-replacement obligations in `docs/maintenance/pre-1.0-compatibility-retirement.json`.
-Exercise the policy in `scripts/tests/test_compatibility_retirement.py`.
-
-Three existing checks contradict a registered 7 and must change with it.
-`validateSuiteLanguageOwnership` in `ConformanceBaseline.hs` has ownership
-rules only for `stable-primary`, `compatibility-proof` and
-`version-independent`. Add one for `candidate-primary` that requires the
-registry's candidate version and support. The same module requires
-`primaryLanguageVersions` to equal the registry's supported versions, so
-that list becomes 6 and 7 in the change that registers 7.
-`stableLanguageVersion` and `authoringLanguageVersion` stay 6.
-
-`inventory_sources` in `scripts/check-compatibility-retirement.py` collects
-every `.keiro` fixture that does not select 6 and every embedded
-`language keiro-dsl N` literal with N other than 6 under `keiro-dsl/test`,
-`scripts` and `keiro/test`. The removal-phase check then accepts only the
-classification `negative` for such a fixture and has no positive class for
-a versioned embedded literal. The new fixture and any Language 7 source
-embedded in a test therefore fail today. Add one candidate classification
-to each inventory, valid only for the registry's candidate version, and
-keep every other input that does not select 6 negative.
-
-The command-line refusal table in `keiro-dsl/test/Main.hs` pairs
-`UnsupportedLanguageVersion` with `language keiro-dsl 7`, and the manifest
-counts that literal as negative. ADR-16 says a sentinel whose number
-becomes the candidate is retired or repurposed, not moved to the next
-number. Remove that row, since the `999999` cases already prove refusal of
-an unregistered version, and update the manifest's literal counts in the
-same change.
-
-Pass the frontend, public API and corpus checks below. An unchanged source
-under 7 must report candidate 7 and round-trip through pretty printing and
-ledger decoding. The same source under 6 retains its fold and stable output.
-Assert that the fold fingerprint of that source under 7 equals the one
-under 6, which is the observable form of giving the capability no global
-fold segment. Its banners, ledger and reports may differ only in the
-recorded language version, profile identifiers and support label. Explain
-any other difference before proceeding.
+Build the executable at the commit that ends milestone 1 and save it
+outside the tree as the baseline binary. Record that commit in Progress.
+Save the capture script from Concrete Steps and run it twice with the
+baseline binary. The two captures must be identical, which shows that the
+script is deterministic. Keep the binary for the rest of the plan. Accept
+this milestone when the amended ADRs validate and the baseline capture is
+reproducible.
 
 
 ### 3. Take one count through generation
+
+Remove the self-import crash first, because the declaration below depends
+on it. File it under `docs/bug-reports/` in the form of BUG-16, taking the
+handle from
+`okf id next docs/bug-reports --profile mori/bug-reports-profile.dhall BUG`.
+In `bindingSkeletonOwnersWithObligations` plan no skeleton for an owner
+module that is the `haskell module=` of a mapped declaration. That module
+is consumer-owned and must already exist to supply the type. Keep its
+obligations in the output of `keiro-dsl check --explain-bindings` and in
+the ledger's `binding` rows. Add the regression fixture
+`keiro-dsl/test/fixtures/mapped-owner-symbol-in-type-module.keiro`, a
+Language 6 source with `initial` in the type's own module and no new
+syntax. It must print `OK` under strict checking and scaffold without
+writing that module. Land this as its own change. It alters the result for
+inputs that crash today and for no other input.
 
 Start `keiro-dsl/test/fixtures/natural-wrapper-writes.keiro` with this
 declaration. Use `keiro-dsl/test/fixtures/mapped-register-construction.keiro`
@@ -354,7 +433,7 @@ by `reg.criterionCount.value >= 1`. Use distinct events with `fields(Command)`
 so replay recovers each input from the first emitted event.
 
 ```text
-language keiro-dsl 7
+language keiro-dsl 6
 context natural-wrapper-writes
 
 mapped structural record Count {
@@ -371,9 +450,19 @@ mapped structural record Count {
 }
 ```
 
+Add `NaturalWrapperSyntax` to `LanguageFeature` and to the feature set of
+`currentSyntaxProfile` in `keiro-dsl/src/Keiro/Dsl/LanguageVersion.hs`.
+Leave the profile identifier alone and add no `RuntimeCapability`. In
+`keiro-dsl/test/Keiro/Dsl/FrontendProfiles.hs` add the feature to
+`allFeatures` and give each new marker a `featureCases` row in the change
+that introduces it. Extend
+`keiro-dsl/test/fixtures/language-identifier-language6.keiro` so the new
+spellings stay inert in comments, strings, wire keys and identifiers.
+
 Add an optional, located clause to `keiro-dsl/src/Keiro/Dsl/Grammar.hs`
-and `keiro-dsl/src/Keiro/Dsl/Parser/Mapped.hs`. Use the contextual feature
-parser and `oneClause`. Preserve it in `keiro-dsl/src/Keiro/Dsl/PrettyPrint.hs`
+and `keiro-dsl/src/Keiro/Dsl/Parser/Mapped.hs`. Gate its keyword on the
+feature with `languageFeatureKeyword` and collect it with `oneClause`.
+Preserve it in `keiro-dsl/src/Keiro/Dsl/PrettyPrint.hs`
 and workspace location remapping. In `keiro-dsl/src/Keiro/Dsl/TypeGraph.hs`
 validate the qualified symbol and admit evidence only for a
 `ResolvedStructural` declaration whose resolved `RRecord` has exactly one
@@ -402,14 +491,32 @@ obligations in `keiro-dsl/src/Keiro/Dsl/ExplainBindings.hs` and
 `keiro-dsl/src/Keiro/Dsl/ScaffoldRun.hs`. The consumer owns the witness
 where the constructor is visible. Never generate an implementation in a
 module that lacks representation access or overwrite a consumer file.
+Record the obligation as a `binding` ledger row with a new `kind`, written
+only for a declaration that carries the clause. ADR-72 lets a release add
+optional rows under the `v1` header, so no existing ledger changes.
+
+Give addition its fold evidence in the change that lets `resolveWriteExpr`
+accept it. In `keiro-dsl/src/Keiro/Dsl/FoldEvidence.hs`, `transitionSegment`
+resolves only `EWriteInitial` and `EWriteMapped` writes today. Resolve
+arithmetic writes on wrappers too, and append one field for the transition
+that carries the register, operator, ordered operand and result identities,
+witness symbols, binding versions and the fixed policy token
+`keiro-dsl/natural-wrapper-arithmetic/1`. Append nothing when a transition
+has no such write, so every existing fold fingerprint keeps its bytes. Test
+that changing only the witness symbol or the binding version of a used
+declaration changes the fingerprint, and that the same change to an unused
+declaration does not.
 
 Create `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs`
 and `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs`
 for private newtypes, canonical type names, initial values, bindings and
 wire cases. Register `keiro-dsl-conformance-natural-wrapper-writes` in
 `keiro-dsl/keiro-dsl.cabal` using the mapped register construction stanza
-with generated warnings treated as errors. Scaffold into that suite, fill
-only the hand-owned obligations and add
+with generated warnings treated as errors. List it in
+`keiro-dsl/test/conformance-baseline.json` as a `stable-primary` suite with
+`languageVersion` 6, following the entry for
+`keiro-dsl-conformance-mapped-register-construction`. Scaffold into that
+suite, fill only the hand-owned obligations and add
 `keiro-dsl/test/conformance-natural-wrapper-writes/Main.hs` using
 `keiro-dsl/test/conformance-mapped-register-construction/Main.hs` as the
 runner model. Track the generated files, fragment and ledger in the
@@ -423,9 +530,11 @@ shape. Run both round trips and include zero, one and a value above a
 machine word. A deliberately permuted binding must fail even if it is
 invertible. A witness of the wrong Haskell type must fail compilation.
 Accept this slice when the generated suite observes a typed Count of
-one after increment, the binding checks pass and the negative controls
-fail for the intended reasons. Keep the feature in development until
-the replay identity work below passes.
+one after increment, the binding checks pass, the negative controls
+fail for the intended reasons, the fold tests above pass and the capture
+comparison in Concrete Steps prints `ONLY_NEW_INPUTS_DIFFER`. From this
+point the main branch accepts addition, which is why its fold evidence
+cannot wait for milestone 4.
 
 
 ### 4. Complete subtraction and protect replay
@@ -434,8 +543,10 @@ Add `Level`, `Gap` and a distinct `Revision` to the fixture. Give an
 assessment command a Level target, retain the accepted Level in a register
 and write both the Level delta and the explicit Gap. In
 `keiro-dsl/src/Keiro/Dsl/Parser/Expression.hs` recognize `as Type(...)`
-only at a complete write with lookahead for that form. Preserve existing
-identifiers. Add a located syntax node and update all consumers found by
+only at a complete write with lookahead for that form, and gate the marker
+on `NaturalWrapperSyntax` with `requireLanguageFeatureAt`. Preserve existing
+identifiers. `as` stays an ordinary name everywhere else, including
+`reg.as`. Add a located syntax node and update all consumers found by
 the `EWriteMapped` search below, including expression names, precedence,
 coverage and non-write refusals. Add the corresponding typed result node.
 Use the same domain checks as addition for ordinary subtraction. For the
@@ -447,13 +558,10 @@ Retain the two existing projection diagnostic paths recursively.
 
 Emit the distinct result directly from the floored Natural difference.
 In `keiro-dsl/src/Keiro/Dsl/CanonicalEncoding.hs` give the explicit form
-unambiguous bytes including its type and child. In
-`keiro-dsl/src/Keiro/Dsl/FoldEvidence.hs`, `transitionSegment` currently
-filters to `EWriteInitial` and `EWriteMapped`. Resolve ordinary arithmetic
-writes too. Share one checked encoding across the canonical surface and
-`BodyEvidence`, including register, operator, ordered operand and result
-identities, witness symbols, binding versions and a fixed policy token
-`keiro-dsl/natural-wrapper-arithmetic/1`. Preserve the old bytes whenever
+unambiguous bytes including its type and child. Extend the fold evidence
+from milestone 3 to subtraction and to the explicit form, each in the
+change that admits it. Share one checked encoding across the canonical
+surface and `BodyEvidence`. Preserve the old bytes whenever
 there are no such uses. Propagate resolution failures. Include this evidence
 in body merging and comparison in `keiro-dsl/src/Keiro/Dsl/ReplayImpact.hs`
 and `keiro-dsl/src/Keiro/Dsl/Diff.hs`. Test both ordinary replay analysis
@@ -469,7 +577,8 @@ invalidate stale snapshots, including a command-only operand whose type
 is absent from the destination. Test witness-only drift with unchanged
 source expressions and stable event bytes. No new event codec is needed.
 Accept when both result types compile, the negative matrix below passes,
-and these changes are visible in diff, replay impact and snapshot tests.
+these changes are visible in diff, replay impact and snapshot tests, and
+the capture comparison still prints `ONLY_NEW_INPUTS_DIFFER`.
 
 
 ### 5. Prove the generated behavior and publish authoring guidance
@@ -490,16 +599,31 @@ hidden input type stays local. Use the generated command constructor and
 edge guard. Testing a separately rebuilt expression or just the generated
 guard report would miss an incorrect write. Run the full acceptance group.
 
-Document the opt-in, binding laws, supported forms, rejected cases, version
-requirements and reset/guard example in `docs/user/keiro-dsl-aggregates.md`,
+Close with the comparison against the baseline binary. Capture with both
+binaries over the final tree. The captures may differ only in files named
+for the new fixture or the self-import regression fixture, and on the
+baseline side each of those files must show a refusal or, for the
+regression fixture, the crash. That is the evidence that an earlier binary
+fails closed. Then run the paired timing in Concrete Steps on a quiet
+machine. It is the only check that measures the parser and resolver paths
+this plan widens, and it must print `PAIRED_TIMING=PASSED`.
+
+Document the opt-in, binding laws, supported forms, rejected cases, the
+required keiro-dsl release and Keiki series, and the reset/guard example in
+`docs/user/keiro-dsl-aggregates.md`,
 `docs/user/keiro-dsl-types-and-mappings.md` and
-`docs/user/keiro-dsl-reference.md`. Explain that changing an existing
-event field from a scalar to a record can change its JSON format and
-requires independent compatibility review. Record the public API and
-dependency changes in `keiro-dsl/CHANGELOG.md` and `CHANGELOG.md`.
-Distill durable mapping, language and fold decisions using
-`agents/skills/exec-plan/ADR.md`, maintain `docs/adr/log.md`, and update
-the request with evidence only after all three criteria pass.
+`docs/user/keiro-dsl-reference.md`.
+`docs/user/keiro-dsl-validation-and-evolution.md` describes Language 6 and
+its profiles. Say there that Language 6 gained this surface after 0.28.0.0
+and that an earlier binary refuses a source using it. Explain that changing
+an existing event field from a scalar to a record can change its JSON
+format and requires independent compatibility review. Record the dependency
+change and the public API changes, including the new `LanguageFeature`
+constructor and any new diagnostic code, in `keiro-dsl/CHANGELOG.md` and
+`CHANGELOG.md`. Distill durable mapping, language and fold decisions using
+`agents/skills/exec-plan/ADR.md`, including the fold field for each use in
+ADR-18. Maintain `docs/adr/log.md`, and update the request with evidence
+only after all three criteria pass.
 
 
 ## Concrete Steps
@@ -516,17 +640,97 @@ mori registry docs shinzui/keiki
 curl -fsSL https://hackage.haskell.org/package/keiki.json
 curl -fsSL https://hackage.haskell.org/package/keiki-codec-json.json
 git ls-remote --tags https://github.com/shinzui/keiki.git 'refs/tags/v0.10.0.0*'
-rg -n 'DeclaredLanguage|EWriteMapped|TypedMappedLift|TypedSubtract|msWriteLift' keiro-dsl/src keiro-dsl/app
+rg -n 'languageFeatureKeyword|EWriteMapped|TypedMappedLift|TypedSubtract|msWriteLift' keiro-dsl/src keiro-dsl/app
 nix develop -c z3 --version
 ```
 
 Expect a Z3 version line. After the dependency changes, run the first
-group. Repeat the frontend suite after each language or validation change.
+group. Repeat the frontend suite after each grammar or validation change.
 
 ```bash
 nix develop -c cabal build all --enable-tests --enable-benchmarks
 nix develop -c cabal test keiro-dsl:keiro-dsl-conformance-aggregates-language6 keiro-dsl:keiro-dsl-conformance-mapped-register-construction --test-show-details=direct
 nix develop -c cabal test keiro-dsl:keiro-dsl-test keiro-dsl:keiro-dsl-public-api-test --test-show-details=direct
+```
+
+At the start of milestone 2, save the baseline binary and its commit in a
+directory that survives a reboot.
+
+```bash
+work="${XDG_CACHE_HOME:-$HOME/.cache}/keiro-plan-367"; mkdir -p "$work"
+nix develop -c cabal build exe:keiro-dsl
+cp "$(nix develop -c cabal list-bin exe:keiro-dsl)" "$work/keiro-dsl-baseline"
+git rev-parse HEAD >"$work/baseline-commit"
+```
+
+Save the following as `$work/capture.sh`. It runs four read-only commands
+and `scaffold` over every tracked fixture and workspace under
+`keiro-dsl/test`, and records output, exit status and written files. It
+masks its output directory because the `scaffold` log prints the `--out`
+path. A new fixture must be added to the index with `git add` before the
+script sees it. Start the name of every fixture for this surface with
+`natural-wrapper-writes`, so that the comparison below recognizes it.
+
+```bash
+#!/usr/bin/env bash
+# usage: capture.sh <keiro-dsl binary> <empty output directory>   (run from the repository root)
+set -uo pipefail
+bin="$1"; out="$2"; mkdir -p "$out"
+run() { # run <result file> <command...>
+  local result="$1"; shift
+  "$@" 2>&1 | sed "s|$out|OUT|g" >"$result"; echo "exit=${PIPESTATUS[0]}" >>"$result"
+}
+git ls-files keiro-dsl/test | grep -E '\.keiro(-workspace)?$' | while IFS= read -r f; do
+  key="$out/$(printf '%s' "$f" | tr '/' '_')"
+  run "$key.check" "$bin" check "$f" --min-language 6 --report-out "$key.report.json"
+  run "$key.pretty" "$bin" pretty "$f"
+  run "$key.topology" "$bin" topology "$f"
+  run "$key.inspect" "$bin" inspect "$f" --format json
+  run "$key.scaffold.log" "$bin" scaffold "$f" --out "$key.scaffold"
+done
+```
+
+Show that the script is deterministic. One capture takes a little over a
+minute.
+
+```bash
+rm -rf "$work/base" "$work/base2"
+nix develop -c bash "$work/capture.sh" "$work/keiro-dsl-baseline" "$work/base"
+nix develop -c bash "$work/capture.sh" "$work/keiro-dsl-baseline" "$work/base2"
+diff -r "$work/base" "$work/base2" && echo DETERMINISTIC
+```
+
+After the crash fix and at the end of milestones 3, 4 and 5, capture the
+current tree with both binaries. The baseline is captured again each time,
+because the set of fixtures grows.
+
+```bash
+nix develop -c cabal build exe:keiro-dsl
+rm -rf "$work/base" "$work/after"
+nix develop -c bash "$work/capture.sh" "$work/keiro-dsl-baseline" "$work/base"
+nix develop -c bash "$work/capture.sh" "$(nix develop -c cabal list-bin exe:keiro-dsl)" "$work/after"
+diff -rq "$work/base" "$work/after" \
+  | grep -v -e natural-wrapper-writes -e mapped-owner-symbol-in-type-module \
+  || echo ONLY_NEW_INPUTS_DIFFER
+cat "$work/base/keiro-dsl_test_fixtures_natural-wrapper-writes.keiro.check"
+```
+
+Expect the lines below. Any other line that `diff` prints names an existing
+input whose result changed, which breaks the first property of the
+exception. Stop and record it. The last command applies once the new
+fixture exists. It shows the baseline binary refusing that fixture at its
+`natural-arithmetic` clause.
+
+```text
+ONLY_NEW_INPUTS_DIFFER
+keiro-dsl/test/fixtures/natural-wrapper-writes.keiro:11:3:
+   |
+11 |   natural-arithmetic = "Wrapper.Domain.countWitness"
+   |   ^
+unexpected 'n'
+expecting "binding", "binding-version", "canonical-type", "fixtures", "haskell", "initial", "wire", "write-lift", or '}'
+
+exit=1
 ```
 
 For the first generated slice and again after adding subtraction, run these
@@ -538,16 +742,15 @@ declarations and aggregate in separate members.
 
 ```bash
 fixture=keiro-dsl/test/fixtures/natural-wrapper-writes.keiro
-nix develop -c cabal run -v0 exe:keiro-dsl -- check "$fixture" --min-language 7 --deny-warnings
+nix develop -c cabal run -v0 exe:keiro-dsl -- check "$fixture" --min-language 6 --deny-warnings
 nix develop -c cabal run -v0 exe:keiro-dsl -- pretty "$fixture"
 nix develop -c cabal run -v0 exe:keiro-dsl -- scaffold "$fixture" --out keiro-dsl/test/conformance-natural-wrapper-writes
 nix develop -c cabal test keiro-dsl:keiro-dsl-conformance-natural-wrapper-writes --test-show-details=direct
 ```
 
-Run the corpus and retirement checks after the registry change and again
-with the new suite registered. Finish with the remaining checks. Expect
-zero exits, no unexplained changes in committed Language 6 output, and
-no skipped solver assertions.
+Run the corpus and retirement checks once the new suite is registered.
+Finish with the remaining checks. Expect zero exits, no change in the
+committed output of any existing suite, and no skipped solver assertions.
 
 ```bash
 nix develop -c just conformance-corpus-policy
@@ -555,20 +758,67 @@ nix develop -c just compatibility-retirement-policy
 nix develop -c just mapped-register-construction-proof
 nix develop -c cabal test keiro-dsl:tests --test-show-details=direct
 nix develop -c just adr-validate
+nix develop -c just bug-reports-validate
 nix develop -c just verify
 git diff --check
+```
+
+For milestone 5, time the two binaries against each other. Enter the shell
+once with `nix develop` and run the block inside it, so that shell start-up
+is not timed. Run nothing else on the machine. The order alternates so that
+drift and cache warmth favour neither side.
+
+```bash
+work="${XDG_CACHE_HOME:-$HOME/.cache}/keiro-plan-367"
+candidate="$(cabal list-bin exe:keiro-dsl)"
+: >"$work/timing.txt"
+for pair in 1 2 3; do
+  if [ $((pair % 2)) -eq 1 ]; then order="before after"; else order="after before"; fi
+  for side in $order; do
+    if [ "$side" = before ]; then bin="$work/keiro-dsl-baseline"; else bin="$candidate"; fi
+    rm -rf "$work/timed"; start="$(date +%s)"
+    bash "$work/capture.sh" "$bin" "$work/timed" >/dev/null 2>&1
+    echo "$pair $side $(( $(date +%s) - start ))" | tee -a "$work/timing.txt"
+  done
+done
+python3 - "$work/timing.txt" <<'PY'
+import statistics, sys
+rows = [line.split() for line in open(sys.argv[1])]
+ratios = []
+for pair in sorted({r[0] for r in rows}):
+    t = {r[1]: int(r[2]) for r in rows if r[0] == pair}
+    ratios.append(t["after"] / t["before"])
+print("ratios", " ".join(f"{x:.3f}" for x in ratios), "median", f"{statistics.median(ratios):.3f}")
+print("PAIRED_TIMING=" + ("PASSED" if statistics.median(ratios) <= 1.10 else "FAILED"))
+PY
+```
+
+Expect ratios near 1.0. The median must not exceed 1.10.
+
+```text
+ratios 0.990 1.010 1.000 median 1.000
+PAIRED_TIMING=PASSED
 ```
 
 
 ## Validation and Acceptance
 
-**AC-1.** Strict checking and scaffolding accept the three example writes.
-Compile explicit type annotations on the generated command field and
-register reads for Count, Level and Gap. Confirm the same-wrapper difference
-and the distinct Gap have equal magnitudes. Lowering a wrapper to a plain
-Natural register would fail these annotations. Require a located
-`LanguageFeatureRequiresVersion` on each new marker under 6, including an
-isolated result marker, and a clean round trip under 7.
+**AC-1.** Strict checking and scaffolding accept the three example writes
+under Language 6. Compile explicit type annotations on the generated command
+field and register reads for Count, Level and Gap. Confirm the same-wrapper
+difference and the distinct Gap have equal magnitudes. Lowering a wrapper to
+a plain Natural register would fail these annotations. Require a clean
+round trip through pretty printing. The clause is the only opt-in, so prove
+that it gates the behaviour. Remove it from Count and require
+`AggregateExpressionWriteTypeMismatch` on the increment. Remove it from
+Level and require `AggregateExpressionOperatorUnsupported` on the
+difference. Those are the codes the same writes get today. Remove it from
+Gap and require a located refusal of the explicit result form. Require the
+capture comparison to print `ONLY_NEW_INPUTS_DIFFER`, the baseline capture
+to show a refusal of the new fixture, and the assertions in
+`keiro-dsl/test/Keiro/Dsl/FrontendProfiles.hs` that pin the Language 6
+identifiers, capability count, fold segments and JSON labels to pass
+unedited.
 
 **AC-2.** Make one change at a time in `keiro-dsl/test/Main.hs`. Reject
 Count plus Revision, Level minus Count, wrapper plus a Natural variable,
@@ -609,16 +859,20 @@ Use fresh temporary directories for refusals and mutation tests. Run
 scaffolding twice against the positive suite and compare generated files
 and ledger bytes. Preserve all hand-owned modules. Avoid forced overwrites.
 If regeneration drifts, isolate the changed declaration or generator and
-rerun the focused proof before accepting any new baseline. One drift is
-expected. Milestone 4 adds fold evidence for arithmetic writes, so the fold
-fingerprint in the ledger committed for the new suite in milestone 3
-changes once. No Language 6 ledger or generated file may change with it.
-Keep dependency, language and feature work in separate reviewable changes.
-If 0.10 cannot be
-resolved, refresh the Cabal index inside the Nix shell and verify the registry
-again. Do not relax bounds globally, implement partial subtraction or bypass
-validation. Before changing an assertion for a solver failure, check Z3 in
-that shell. No live data writes or production migrations are part of this plan.
+rerun the focused proof before accepting any new baseline. Only the new
+suite's own ledger and generated files may change. No ledger or generated
+file of an existing suite may change at any milestone. Keep the dependency
+upgrade, the crash fix and each admitted write form in separate reviewable
+changes. Do not change what an existing assertion expects or what an
+existing rejection fixture rejects. A check that needs either contradicts
+the exception, so stop and record it. If the baseline binary is lost, check
+out the commit saved in `$work/baseline-commit` in a separate worktree with
+`git worktree add`, build `exe:keiro-dsl` there and copy it back. If 0.10
+cannot be resolved, refresh the Cabal index inside the Nix shell and verify
+the registry again. Do not relax bounds globally, implement partial
+subtraction or bypass validation. Before changing an assertion for a solver
+failure, check Z3 in that shell. No live data writes or production
+migrations are part of this plan.
 
 
 ## Interfaces and Dependencies
@@ -666,3 +920,18 @@ benchmark guard, since the dependency change reaches every package. Defined
 the working terms and noted the one expected ledger drift. Progress,
 Surprises & Discoveries, Decision Log, Context and Orientation, milestones 1
 and 2 and Idempotence and Recovery were updated to match.
+
+2026-12-20: The owner decided to admit the surface into Language 6 and not
+to open Language 7. Milestone 2 changed from registering a candidate to
+recording the exception in ADR-16 and ADR-71 and saving a baseline binary.
+The three checks that a registered 7 contradicted no longer apply. Version
+gating is replaced by a comparison of captures between the baseline and
+current binaries, which also shows that an earlier binary refuses the new
+source, and by a paired timing of the two. Fold evidence for addition moved
+from milestone 4 to milestone 3, because the main branch's Language 6
+accepts each form as soon as it lands, and the expected ledger drift went
+with it. Probing the milestone 3 declaration found that `check` crashes
+when an owner symbol lives in the mapped type's own module, so milestone 3
+now starts by fixing that. Purpose, Progress, Surprises & Discoveries,
+Decision Log, Context and Orientation, milestones 2 to 5, Concrete Steps,
+AC-1 and Idempotence and Recovery were updated to match.
