@@ -363,6 +363,9 @@ firewallSurface =
               "exactFieldWitness",
               "fieldWitnessGet",
               "fieldWitnessAgrees",
+              "checkNaturalWitnessNatural",
+              "checkNaturalWitnessValue",
+              "naturalWitnessToNatural",
               "checkFieldProjectionOwner",
               "checkFieldProjectionKey",
               "applyEventsEither",
@@ -1110,6 +1113,11 @@ emitBindingSkeleton ctx spec graph owner obligations =
             renderStructuralObligationSignature importPlan declaration obligation,
             (.symbol) obligation <> " = error " <> tshow ("HOLE: fill " <> (.name) declaration <> " initial value")
           ]
+        NaturalWitnessValue ->
+          [ "-- HOLE: supply Keiki.Core.naturalWitness for " <> (.name) declaration <> ". It needs the newtype constructor in scope.",
+            renderStructuralObligationSignature importPlan declaration obligation,
+            (.symbol) obligation <> " = error " <> tshow ("HOLE: fill " <> (.name) declaration <> " natural witness")
+          ]
     structuralFor obligation = case Map.lookup (MappedKey ((.mappedName) obligation)) ((.declarations) graph) of
       Just (ResolvedStructural declaration shape) -> Just (declaration, shape)
       _ -> Nothing
@@ -1123,6 +1131,7 @@ emitBindingSkeleton ctx spec graph owner obligations =
     renderNominalObligation nominal binding obligation = case (.kind) obligation of
       WriteLiftFunction -> error "mapped lift on nominal obligation"
       WriteLiftCases -> error "mapped lift on nominal obligation"
+      NaturalWitnessValue -> error "natural witness on nominal obligation"
       BindingValue ->
         [ "-- HOLE: complete both total directions; the generated codec remains wire authority.",
           renderNominalObligationSignature importPlan ctx nominal binding obligation,
@@ -1170,6 +1179,7 @@ renderLiftSignature importPlan source lift obligation = obligation.symbol <> " :
     signature = case obligation.kind of
       WriteLiftFunction -> scalar <> " -> " <> target
       WriteLiftCases -> nonEmpty <> " (" <> textType <> ", " <> scalar <> ", " <> target <> ")"
+      NaturalWitnessValue -> error "write-lift signature requested for a natural witness"
       BindingValue -> error "binding obligation is not a lift"
       FixtureValue -> error "fixture obligation is not a lift"
       InitialValue -> error "initial obligation is not a lift"
@@ -1259,6 +1269,7 @@ bindingSkeletonImportPlan ctx spec graph owner obligations =
           : [ qualifiedTypeReference shapeModuleName ((.name) declaration <> "Shape")
             | (.kind) obligation == BindingValue
             ]
+            <> [naturalWitnessReference | (.kind) obligation == NaturalWitnessValue]
             <> [ reference
                | (.kind) obligation == BindingValue,
                  constructor <- structuralConstructorNames shape,
@@ -1348,8 +1359,12 @@ renderStructuralObligationSignature importPlan declaration obligation =
       WriteLiftFunction -> error "lift signatures use renderLiftSignature"
       WriteLiftCases -> error "lift signatures use renderLiftSignature"
       InitialValue -> domainType
+      NaturalWitnessValue -> renderReferenceOrDie importPlan naturalWitnessReference <> " " <> domainType
   where
     domainType = renderReferenceOrDie importPlan (haskellTypeReference ((.haskell) declaration))
+
+naturalWitnessReference :: HaskellReference
+naturalWitnessReference = HaskellReference "Keiki.Core" "NaturalWitness" TypeNamespace PreferUnqualified
 
 renderNominalObligationSignature :: HaskellImportPlan -> Context -> ResolvedNominalType -> ConsumerNominalBinding -> BindingObligation -> Text
 renderNominalObligationSignature importPlan ctx nominal binding obligation =
@@ -1361,6 +1376,7 @@ renderNominalObligationSignature importPlan ctx nominal binding obligation =
       WriteLiftFunction -> error "lift signatures use renderLiftSignature"
       WriteLiftCases -> error "lift signatures use renderLiftSignature"
       InitialValue -> domainType
+      NaturalWitnessValue -> error "natural witness on nominal obligation"
   where
     domainType = renderReferenceOrDie importPlan (haskellTypeReference ((.haskell) binding))
     representationType = case (.representation) nominal of
@@ -8551,6 +8567,8 @@ typedExpressionChildren :: TypedScalarExpr -> [TypedScalarExpr]
 typedExpressionChildren expression = case (.node) expression of
   TypedMappedLift _ _ child -> [child]
   TypedMappedInitial {} -> []
+  TypedWrapperLiteral {} -> []
+  TypedWrapperAdd _ left right -> [left, right]
   TypedLiteral {} -> []
   TypedRoot {} -> []
   TypedProject {} -> []
@@ -8850,6 +8868,8 @@ renderKeikiTerm :: HaskellImportPlan -> [ProjectionAlias] -> Agg -> Transition -
 renderKeikiTerm importPlan aliases aggregate transition expression = case (.node) expression of
   TypedMappedLift _ lift child -> renderedAtom ("K.TApp1 " <> renderReferenceOrDie importPlan (qualifiedValueReference lift.function) <> " (" <> (.text) (renderKeikiTerm importPlan aliases aggregate transition child) <> ")")
   TypedMappedInitial _ value -> renderedAtom ("K.opaqueLit " <> renderReferenceOrDie importPlan (qualifiedValueReference value))
+  TypedWrapperLiteral wrapper value -> renderedAtom ("K.buildNatural " <> witnessFor wrapper <> " (K.lit " <> T.pack (show value) <> ")")
+  TypedWrapperAdd wrapper left right -> renderedAtom (T.unwords ["K.addNatural", witnessFor wrapper, argument left, argument right])
   TypedLiteral value -> renderedAtom (renderKeikiLiteral importPlan aggregate ((.valueType) expression) value)
   TypedRoot (ScalarRegisterRoot registerName _) -> renderedAtom ("B.reg @" <> tshow registerName)
   TypedRoot (ScalarCommandRoot name _) ->
@@ -8865,6 +8885,11 @@ renderKeikiTerm importPlan aliases aggregate transition expression = case (.node
   TypedAnd {} -> impossiblePredicate
   TypedOr {} -> impossiblePredicate
   where
+    witnessFor wrapper = renderReferenceOrDie importPlan (qualifiedValueReference wrapper.witness)
+    -- A function argument: applications need parentheses, a payload field does not.
+    argument child =
+      let text = (renderKeikiTerm importPlan aliases aggregate transition child).text
+       in if T.any (== ' ') text then "(" <> text <> ")" else text
     arithmetic precedence operator left right =
       renderedInfix
         precedence
@@ -8929,6 +8954,8 @@ renderOutcomeComparisonTerm importPlan aggregate transition expression = case ((
 renderOutcomeKeikiTerm :: HaskellImportPlan -> Agg -> Transition -> TypedScalarExpr -> RenderedKeikiExpr
 renderOutcomeKeikiTerm importPlan aggregate transition expression = case (.node) expression of
   TypedMappedLift {} -> error "write-only mapped construction in outcome"
+  TypedWrapperLiteral {} -> error "write-only wrapper arithmetic in outcome"
+  TypedWrapperAdd {} -> error "write-only wrapper arithmetic in outcome"
   TypedMappedInitial _ value -> renderedAtom ("K.opaqueLit " <> renderReferenceOrDie importPlan (qualifiedValueReference value))
   TypedLiteral value -> renderedAtom (renderKeikiLiteral importPlan aggregate ((.valueType) expression) value)
   TypedRoot (ScalarRegisterRoot registerName _) -> renderedAtom ("B.reg @" <> tshow registerName)
@@ -9228,6 +9255,8 @@ typedWriteValueReferences expression = own <> concatMap typedWriteValueReference
     own = case (.node) expression of
       TypedMappedLift _ lift _ -> [qualifiedValueReference lift.function]
       TypedMappedInitial _ value -> [qualifiedValueReference value]
+      TypedWrapperLiteral wrapper _ -> [qualifiedValueReference wrapper.witness]
+      TypedWrapperAdd wrapper _ _ -> [qualifiedValueReference wrapper.witness]
       _ -> []
 
 typedExpressionImportTypes :: TypedScalarExpr -> [ResolvedAggregateType]

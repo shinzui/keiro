@@ -658,6 +658,8 @@ data DiagnosticCode
   | CompositionMembershipChanged
   | WorkflowStableNameChanged
   | WorkflowPatchRemoved
+  | -- ExecPlan 367: a natural-arithmetic clause on an ineligible declaration.
+    MappedNaturalArithmeticInvalid
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | Which command pipeline can actually produce a given 'DiagnosticCode'.
@@ -1138,7 +1140,7 @@ validateMapped typeGraphResult spec =
 typeGraphDiagnostic :: Spec -> TypeGraphError -> [Diagnostic]
 typeGraphDiagnostic spec = \case
   TGDeclError name declarationError ->
-    [ mkErr (case declarationError of InvalidMappedWriteLift loc _ -> locLine loc; _ -> mappedLine spec name) diagnosticCode $
+    [ mkErr (case declarationError of InvalidMappedWriteLift loc _ -> locLine loc; InvalidNaturalArithmetic loc _ -> locLine loc; _ -> mappedLine spec name) diagnosticCode $
         "mapped declaration '" <> name <> "': " <> declarationErrorMessage declarationError
     ]
     where
@@ -1156,6 +1158,7 @@ typeGraphDiagnostic spec = \case
         EmptyCodecIdentity {} -> MappedInvalidIdentity
         EmptyCodecVersion {} -> MappedInvalidIdentity
         InvalidMappedWriteLift {} -> MappedWriteLiftInvalid
+        InvalidNaturalArithmetic {} -> MappedNaturalArithmeticInvalid
   TGAmbiguousName name origins ->
     [ mkErr (mappedLine spec name) MappedAmbiguousName $
         "type name '" <> name <> "' is ambiguous across " <> T.intercalate ", " origins
@@ -1219,6 +1222,7 @@ declarationErrorMessage = \case
   EmptyCodecIdentity _ -> "opaque codec identity must be non-empty"
   EmptyCodecVersion _ -> "opaque codec version must be non-empty"
   InvalidMappedWriteLift _ message -> message
+  InvalidNaturalArithmetic _ message -> message
 
 mappedLine :: Spec -> Name -> Int
 mappedLine spec name =
@@ -1264,8 +1268,8 @@ mappedLexicalRules spec = concatMap declarationRules ((.mapped) spec)
            | not (constructorSafe ((.valueType) source))
            ]
 
-    qualifiedFacts MappedStructural {msBinding = binding, msFixtures = fixtures, msInitial = initial, msWriteLift = writeLift, msLoc = loc} =
-      liftFacts writeLift ++ concatMap (qualifiedRule loc) [("binding", binding), ("fixtures", fixtures), ("initial", initial)]
+    qualifiedFacts MappedStructural {msBinding = binding, msFixtures = fixtures, msInitial = initial, msWriteLift = writeLift, msNaturalArithmetic = naturalArithmetic, msLoc = loc} =
+      liftFacts writeLift ++ maybe [] (\claim -> qualifiedRule claim.loc ("natural-arithmetic witness", Just claim.witness)) naturalArithmetic ++ concatMap (qualifiedRule loc) [("binding", binding), ("fixtures", fixtures), ("initial", initial)]
     qualifiedFacts MappedRefined {mrBinding = binding, mrFixtures = fixtures, mrInitial = initial, mrLoc = loc} =
       concatMap (qualifiedRule loc) [("binding", binding), ("fixtures", fixtures), ("initial", initial)]
     qualifiedFacts MappedOpaque {moFixtures = fixtures, moInitial = initial, moWriteLift = writeLift, moLoc = loc} =

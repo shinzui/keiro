@@ -135,7 +135,7 @@ docRule d =
     cas (c, e) = pretty c <+> "=>" <+> docExpr 0 e
 
 docMapped :: MappedDecl -> Doc ann
-docMapped MappedStructural {msName = name, msHaskell = haskell, msBinding = binding, msBindingVersion = bindingVersion, msCanonical = canonical, msFixtures = fixtures, msInitial = initial, msShape = shape, msWriteLift = writeLift} =
+docMapped MappedStructural {msName = name, msHaskell = haskell, msBinding = binding, msBindingVersion = bindingVersion, msCanonical = canonical, msFixtures = fixtures, msInitial = initial, msShape = shape, msWriteLift = writeLift, msNaturalArithmetic = naturalArithmetic} =
   vsep $
     ["mapped structural" <+> docShapeKind shape <+> pretty name <+> "{"]
       ++ maybe [] (pure . indent 2 . docHaskellSource) haskell
@@ -145,6 +145,7 @@ docMapped MappedStructural {msName = name, msHaskell = haskell, msBinding = bind
       ++ maybe [] (pure . indent 2 . docQuotedFact "fixtures") fixtures
       ++ maybe [] (pure . indent 2 . docQuotedFact "initial") initial
       ++ maybe [] (pure . indent 2 . docWriteLift) writeLift
+      ++ maybe [] (pure . indent 2 . docQuotedFact "natural-arithmetic" . (.witness)) naturalArithmetic
       ++ [indent 2 (docMappedShape shape), "}"]
 docMapped MappedRefined {mrName = name, mrHaskell = haskell, mrBinding = binding, mrBindingVersion = bindingVersion, mrCanonical = canonical, mrFixtures = fixtures, mrInitial = initial, mrPolicy = policy} =
   vsep $

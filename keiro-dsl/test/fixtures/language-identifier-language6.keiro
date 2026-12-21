@@ -1,5 +1,6 @@
 language keiro-dsl 6
 # `using Integer implementation hole reg. cmd.` are inert in comments.
+# `natural-arithmetic = "A.b"` and `(reg.a - reg.b) as Gap` are inert in comments.
 context language-collisions
 
 id UsingId prefix=use
@@ -20,15 +21,19 @@ mapped structural record LanguageEnvelope {
     implementation as "implementation hole"                     : Text required
     reg             as "reg."                                    : Text required
     cmd             as "cmd. using Integer implementation hole" : Text required
+    naturalArithmetic as "natural-arithmetic" : Text required
+    as             as "as" : Text required
   }
 }
 
 aggregate LanguageAggregate
   regs
     language Text = "using Integer implementation hole reg. cmd."
+    naturalArithmetic Text = "natural-arithmetic = as Gap(1)"
+    as Text = "as"
   states Open
 
-  command Implementation { language:Text using:Text integer:Text implementation:Text reg:Text cmd:Text }
+  command Implementation { language:Text using:Text integer:Text implementation:Text reg:Text cmd:Text as:Text naturalArithmetic:Text }
   event LanguageObserved = fields(Implementation)
 
-  Open -- Implementation --> emit LanguageObserved ; goto Open
+  Open -- Implementation --> write as := reg.as ; write naturalArithmetic := cmd.as ; emit LanguageObserved ; goto Open

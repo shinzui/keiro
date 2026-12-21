@@ -1494,6 +1494,8 @@ instance HasLocs IntakeNode
 
 instance HasLocs MappedWriteLiftDecl
 
+instance HasLocs MappedNaturalArithmeticDecl
+
 instance HasLocs MappedDecl
 
 instance HasLocs MappedShape

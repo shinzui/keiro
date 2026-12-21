@@ -44,6 +44,7 @@ The complete fixture set has 435 source files as of 2026-12-11.
 | Fixture | Role / primary coverage |
 | --- | --- |
 | `test/fixtures/mapped-register-construction.keiro` | target initial and versioned unary mapped writes under generated guard ownership |
+| `test/fixtures/natural-wrapper-writes.keiro` | checked arithmetic on consumer-owned Natural wrappers in aggregate writes |
 | `test/fixtures/aggregate-bad-refs.keiro` | negative aggregate register, command, and write references |
 | `test/fixtures/behavior-complete.keiro` | complete finite behavior inventory: later/terminal cells, guarded siblings, no-op, generated command identity, and replay-only twin |
 | `test/fixtures/behavior-complete-workspace/service.keiro-workspace` | the same behavior inventory split across attributable workspace members |
@@ -183,6 +184,7 @@ The complete fixture set has 435 source files as of 2026-12-11.
 | `test/conformance-initial-guarded-pair/` (`keiro-dsl-conformance-initial-guarded-pair`) | guarded transitions for one command out of the initial state share one probe, and register-only guards compile without unused names (BUG-17, BUG-18, BUG-19) |
 | `test/conformance-replay-disjointness/` (`keiro-dsl-conformance-replay-disjointness`) | characterizes which same-event guarded pairs Keiki default validation reports as ambiguous (IR-68) |
 | `test/conformance-mapped-register-construction/` (`keiro-dsl-conformance-mapped-register-construction`) | guarded target initial and mapped lift construction with complete register replay |
+| `test/conformance-natural-wrapper-writes/` (`keiro-dsl-conformance-natural-wrapper-writes`) | checked Natural wrapper writes with binding agreement, complete register replay and solver evidence |
 | `test/conformance-keyword-segments/` (`keiro-dsl-conformance-keyword-segments`) | keyword-segment naming, catalog-aware query and rebuild, and reservation queue runtime and wire proof |
 | `test/conformance-history-dependent-holes/` (`keiro-dsl-conformance-history-dependent-holes`) | history-backed initial-hole acceptance, exact live/replay-only attribution, and persisted-codec replay proof for BUG-10 |
 | `test/conformance-workspace-nominals/` (`keiro-dsl-conformance-workspace-nominals`) | cross-member structural nominal ownership proof |
@@ -226,6 +228,7 @@ under `release-falsification-proofs`, which only the release gate's correctness 
 | `test/mapped-queue-mutation-test.sh` | reversing an ordered-list binding or removing a nested queue field encoder or decoder turns the mapped queue gate red | `dsl-falsification-proofs` |
 | `test/mapped-readmodel-mutation-test.sh` | changing the query input type, deleting the result alias, altering a nested binding or restoring a stale alias turns the mapped read-model gate red | `dsl-falsification-proofs` |
 | `test/mapped-register-construction-mutation-test.sh` | nine named negative gates for cases, lift identity, recovery, generated guards and slots, write-only placement, recursive projections and exclusive ownership; restores bytes and reruns green | `mapped-register-construction-proof` |
+| `test/natural-wrapper-writes-mutation-test.sh` | named negative gates for a dishonest binding, a bounded wrapper, a wrong witness type and generated arithmetic; works on a copy | `natural-wrapper-writes-proof` |
 | `test/mapped-structural-enum-equality-mutation-test.sh` | each dishonest binding or under-declared key reaches its specific runtime assertion | `mapped-structural-enum-equality-proof` |
 | `test/mapped-surface-mutation-test.sh` | transposing the structural binding authority or removing a queue encoder arm turns its named integrated gate red | `release-falsification-proofs` |
 | `test/process-hydration-test.sh` | opt-in probes distinguish saga hydration, acceptance witnesses and target hydration for fan-out, replay, no-advance and conflict retries | `process-reaction-proof` |

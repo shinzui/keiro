@@ -1,0 +1,43 @@
+-- keiro-dsl build manifest for keiro-dsl/test/fixtures/natural-wrapper-writes.keiro
+-- Paste the complete fragment below into the consuming Cabal stanza.
+-- The generated layer is overwritten on every scaffold; hole modules are
+-- create-if-absent (filled by hand).
+
+default-language: GHC2024
+default-extensions:
+    DuplicateRecordFields
+    NoFieldSelectors
+    OverloadedRecordDot
+    OverloadedStrings
+
+other-modules:
+    Generated.NaturalWrapperWrites.BehaviorSourceMap
+    Generated.NaturalWrapperWrites.Criteria.BehaviorContract
+    Generated.NaturalWrapperWrites.Criteria.Codec
+    Generated.NaturalWrapperWrites.Criteria.Domain
+    Generated.NaturalWrapperWrites.Criteria.EventStream
+    Generated.NaturalWrapperWrites.Criteria.Harness
+    Generated.NaturalWrapperWrites.Criteria.Projection
+    Generated.NaturalWrapperWrites.Criteria.Transducer
+    Generated.NaturalWrapperWrites.Inspection
+    Generated.NaturalWrapperWrites.ReplayAudit
+    Generated.NaturalWrapperWrites.Structural.Shape.Count
+    Generated.NaturalWrapperWrites.StructuralConformance
+    Generated.NaturalWrapperWrites.StructuralProjections
+    NaturalWrapperWrites.Criteria.BehaviorHoles
+    Wrapper.Bindings
+
+build-depends:
+    , aeson
+    , base
+    , keiki
+    , keiro
+    , keiro-dsl
+    , text
+
+consumer-packages:
+    keiro-dsl
+
+consumer-modules:
+    Wrapper.Bindings
+    Wrapper.Domain

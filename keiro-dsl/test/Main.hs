@@ -93,6 +93,7 @@ import Keiro.Dsl.MappedDiff (MappedFinding (..), diffMapped)
 import Keiro.Dsl.MappedRegisterConstruction (mappedRegisterConstructionSpec)
 import Keiro.Dsl.MappedStructuralEnumEquality (mappedStructuralEnumEqualitySpec)
 import Keiro.Dsl.NaturalWrapperRuntime (naturalWrapperRuntimeSpec)
+import Keiro.Dsl.NaturalWrapperWrites (naturalWrapperWritesSpec)
 import Keiro.Dsl.NominalType hiding (NominalInvalidHaskellSource, NominalInvalidIdPrefix, NominalInvalidIdentity, NominalMissingIngredient)
 import Keiro.Dsl.Parser (parseSource, parseSourceDocument, parseSpec)
 import Keiro.Dsl.PrettyPrint (renderSource, renderSpec, renderTransition)
@@ -241,6 +242,7 @@ main = hspec $ do
   mappedRegisterConstructionSpec
   mappedStructuralEnumEqualitySpec
   naturalWrapperRuntimeSpec
+  naturalWrapperWritesSpec
   consumerEnumLiteralsSpec
   frontendProfilesSpec
   topologySpec
@@ -15540,6 +15542,7 @@ completeStructural name shape =
       msFixtures = Just ("Example.Mapped." <> T.toLower name <> "Cases"),
       msInitial = Nothing,
       msWriteLift = Nothing,
+      msNaturalArithmetic = Nothing,
       msShape = shape,
       msLoc = noLoc
     }
@@ -16650,6 +16653,7 @@ genMappedDecl names name =
         <*> genMaybe genAdversarialText
         <*> genMaybe genAdversarialText
         <*> pure Nothing
+        <*> genMaybe (MappedNaturalArithmeticDecl <$> genAdversarialText <*> pure noLoc)
         <*> genMappedShape names
         <*> pure noLoc,
       MappedOpaque name

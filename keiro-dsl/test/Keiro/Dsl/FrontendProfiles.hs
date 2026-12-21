@@ -203,7 +203,8 @@ featureCases =
     FeatureCase BareStructuralMappingSyntax "value" (featureBody BareStructuralMappingSyntax),
     FeatureCase CalendarDaySyntax "Day" (featureBody CalendarDaySyntax),
     FeatureCase TextSetSyntax "Set" (featureBody TextSetSyntax),
-    FeatureCase RefinedBase16Syntax "refined" (featureBody RefinedBase16Syntax)
+    FeatureCase RefinedBase16Syntax "refined" (featureBody RefinedBase16Syntax),
+    FeatureCase NaturalWrapperSyntax "natural-arithmetic" (featureBody NaturalWrapperSyntax)
   ]
 
 extensionFeatureBody :: Text
@@ -223,6 +224,21 @@ featureBody :: LanguageFeature -> Text
 featureBody = \case
   GroupedReadModelSyntax -> featureBody SeparatedProjectionQueryPolicySyntax
   MappedRegisterConstructionSyntax -> T.unlines ["context profile", "aggregate Counter", "  regs count Int = 0", "  states Open", "  command Add { amount:Int }", "  event Added = fields(Add)", "  Open -- Add --> write count := mapped(cmd.amount) ; emit Added ; goto Open"]
+  NaturalWrapperSyntax ->
+    T.unlines
+      [ "context profile",
+        "mapped structural record Count {",
+        "  haskell package=profile module=Profile.Domain type=Count",
+        "  binding = \"Profile.Bindings.countBinding\"",
+        "  binding-version = \"1\"",
+        "  canonical-type = \"profile.Count.v1\"",
+        "  fixtures = \"Profile.Bindings.countCases\"",
+        "  natural-arithmetic = \"Profile.Domain.countWitness\"",
+        "  wire object constructor=Count unknown-fields=reject {",
+        "    value as \"value\" : Natural required",
+        "  }",
+        "}"
+      ]
   ExplicitIdAdmissionDomainSyntax -> T.unlines ["context profile", "id ProfileId prefix=profile domain=typeid-v5-or-v7"]
   NominalBindingSyntax -> T.unlines ["context profile", "id ProfileId prefix=profile using {}"]
   IntegerScalarSyntax -> T.unlines ["context profile", "aggregate Counter", "  regs", "    count Integer = 0", "  states Open"]
@@ -385,7 +401,7 @@ featureBody = \case
       ]
 
 allFeatures :: [LanguageFeature]
-allFeatures = [GroupedReadModelSyntax, InputSourceSyntax, WorkflowFragmentSyntax, MappedRegisterConstructionSyntax, ContractListFieldSyntax, ContractOptionalFieldSyntax, ContractEnvelopeDiscriminatorSyntax, ExplicitIdAdmissionDomainSyntax, NominalBindingSyntax, IntegerScalarSyntax, TypedAggregateExpressionSyntax, ExplicitTransitionImplementationSyntax, FieldAliasSyntax, ProjectionCatalogSyntax, ExternalReadContractSyntax, MappedConsumerSurfaceSyntax, DomainCommandOutcomeSyntax, DeclarativeRouterSelectionSyntax, SeparatedProjectionQueryPolicySyntax, DelegatedInboxSyntax, ProcessReactionSyntax, WorkqueueFifoHeadsSyntax, ContractDeclaredIdSyntax, KeyedMapSyntax, BareStructuralMappingSyntax, CalendarDaySyntax, TextSetSyntax, RefinedBase16Syntax]
+allFeatures = [GroupedReadModelSyntax, InputSourceSyntax, WorkflowFragmentSyntax, MappedRegisterConstructionSyntax, ContractListFieldSyntax, ContractOptionalFieldSyntax, ContractEnvelopeDiscriminatorSyntax, ExplicitIdAdmissionDomainSyntax, NominalBindingSyntax, IntegerScalarSyntax, TypedAggregateExpressionSyntax, ExplicitTransitionImplementationSyntax, FieldAliasSyntax, ProjectionCatalogSyntax, ExternalReadContractSyntax, MappedConsumerSurfaceSyntax, DomainCommandOutcomeSyntax, DeclarativeRouterSelectionSyntax, SeparatedProjectionQueryPolicySyntax, DelegatedInboxSyntax, ProcessReactionSyntax, WorkqueueFifoHeadsSyntax, ContractDeclaredIdSyntax, KeyedMapSyntax, BareStructuralMappingSyntax, CalendarDaySyntax, TextSetSyntax, RefinedBase16Syntax, NaturalWrapperSyntax]
 
 processReactionFeatureBody :: Text
 processReactionFeatureBody =

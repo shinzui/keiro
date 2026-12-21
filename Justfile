@@ -19,7 +19,7 @@ verify:
 # so a stale inventory or an invalid document fails before the long Haskell
 # build and test run instead of after it.
 [private]
-_verify: release-static dsl-falsification-proofs mapped-structural-enum-equality-proof consumer-enum-literal-proof mapped-register-construction-proof process-compose-check jitsurei-verify haskell-verify doc-keiro-examples adr-validate research-validate capabilities-validate reviews-validate bug-reports-validate user-documentation-validate terminology-validate extension-policy dsl-api-boundaries topology-schema-validate keiro-reexports record-migration-policy generated-name-policy conformance-corpus-policy compatibility-retirement-policy process-reaction-proof service-package-proof initial-hole-proof checked-mapping-adoption
+_verify: release-static dsl-falsification-proofs mapped-structural-enum-equality-proof consumer-enum-literal-proof mapped-register-construction-proof natural-wrapper-writes-proof process-compose-check jitsurei-verify haskell-verify doc-keiro-examples adr-validate research-validate capabilities-validate reviews-validate bug-reports-validate user-documentation-validate terminology-validate extension-policy dsl-api-boundaries topology-schema-validate keiro-reexports record-migration-policy generated-name-policy conformance-corpus-policy compatibility-retirement-policy process-reaction-proof service-package-proof initial-hole-proof checked-mapping-adoption
     cabal test keiro-migrations-test
 
 # Run before compilation. Registry reachability and generated inventories must
@@ -370,6 +370,11 @@ jitsurei-verify:
 [group('haskell')]
 mapped-register-construction-proof:
     bash keiro-dsl/test/mapped-register-construction-mutation-test.sh
+
+# A dishonest binding or witness must fail its named check, in a private copy.
+[group('haskell')]
+natural-wrapper-writes-proof:
+    bash keiro-dsl/test/natural-wrapper-writes-mutation-test.sh
 
 # Exact domains must reject dishonest bindings and under-declared keys.
 [group('meta')]

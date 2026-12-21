@@ -284,6 +284,7 @@ currentSyntaxProfile =
           ContractOptionalFieldSyntax,
           InputSourceSyntax,
           MappedRegisterConstructionSyntax,
+          NaturalWrapperSyntax,
           ContractListFieldSyntax,
           ExplicitIdAdmissionDomainSyntax,
           RefinedBase16Syntax,
@@ -371,6 +372,7 @@ data LanguageFeature
   | ContractOptionalFieldSyntax
   | ContractEnvelopeDiscriminatorSyntax
   | GroupedReadModelSyntax
+  | NaturalWrapperSyntax
   deriving stock (Eq, Ord, Show)
 
 languageVersionsSupportingFeature :: LanguageFeature -> [LanguageVersion]

@@ -200,7 +200,10 @@ mappedModules (ResolvedStructural declaration _) =
   (.moduleName) ((.haskell) declaration)
     : qualifiedModule ((.binding) declaration)
     : qualifiedModule ((.fixtures) declaration)
-    : (maybe [] (pure . qualifiedModule) ((.initial) declaration) <> liftModules declaration.writeLift)
+    : ( maybe [] (pure . qualifiedModule) ((.initial) declaration)
+          <> liftModules declaration.writeLift
+          <> maybe [] (pure . qualifiedModule . (.witness)) declaration.naturalArithmetic
+      )
 mappedModules (ResolvedOpaque declaration) =
   (.moduleName) ((.haskell) declaration)
     : qualifiedModule ((.fixtures) declaration)

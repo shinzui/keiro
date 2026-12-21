@@ -37,6 +37,7 @@ module Keiro.Dsl.TypeGraph
     LiftVersion (..),
     unLiftVersion,
     MappedWriteLift (..),
+    NaturalArithmetic (..),
     mappedWriteLift,
     StructuralDecl (..),
     OpaqueDecl (..),
@@ -145,6 +146,7 @@ data MappedDeclError
   | EmptyBindingVersion !Text
   | EmptyCodecIdentity !Text
   | InvalidMappedWriteLift !Loc !Text
+  | InvalidNaturalArithmetic !Loc !Text
   | EmptyCodecVersion !Text
   deriving stock (Eq, Show, Generic)
 
@@ -384,6 +386,25 @@ checkWriteLift declaration = do
       Just value | not (T.null (T.strip value)) -> pure (QualifiedValueName value)
       _ -> invalid ("write-lift requires a qualified " <> key <> " symbol")
 
+-- | Checked evidence that an owner opted a one-field Natural record into
+-- checked arithmetic. The checker proves the shape. The named witness and the
+-- generated conformance laws prove the Haskell side.
+data NaturalArithmetic = NaturalArithmetic
+  { witness :: !QualifiedValueName,
+    loc :: !Loc
+  }
+  deriving stock (Eq, Show, Generic)
+
+checkNaturalArithmetic :: MappedShape -> MappedNaturalArithmeticDecl -> Either (NonEmpty MappedDeclError) NaturalArithmetic
+checkNaturalArithmetic shape declaration
+  | T.null (T.strip declaration.witness) = invalid "natural-arithmetic requires a qualified witness symbol"
+  | otherwise = case shape of
+      ShapeRecord _ _ [WireField {valueType = TNatural, presence = PRequired, onMissing = Nothing}] ->
+        Right NaturalArithmetic {witness = QualifiedValueName declaration.witness, loc = declaration.loc}
+      _ -> invalid "natural-arithmetic requires a record with exactly one required Natural field and no on-missing default"
+  where
+    invalid message = Left (InvalidNaturalArithmetic declaration.loc message :| [])
+
 data StructuralDecl = StructuralDecl
   { name :: !Name,
     haskell :: !HaskellSource,
@@ -393,6 +414,7 @@ data StructuralDecl = StructuralDecl
     fixtures :: !QualifiedValueName,
     initial :: !(Maybe QualifiedValueName),
     writeLift :: !(Maybe MappedWriteLift),
+    naturalArithmetic :: !(Maybe NaturalArithmetic),
     loc :: !Loc
   }
   deriving stock (Eq, Show, Generic)
@@ -415,7 +437,7 @@ data CheckedMappedDecl
   deriving stock (Eq, Show, Generic)
 
 checkMappedDecl :: MappedDecl -> Either (NonEmpty MappedDeclError) CheckedMappedDecl
-checkMappedDecl MappedStructural {msName = name, msHaskell = haskell, msBinding = binding, msBindingVersion = bindingVersion, msCanonical = canonical, msFixtures = fixtures, msInitial = initial, msShape = shape, msWriteLift = writeLift, msLoc = loc} = do
+checkMappedDecl MappedStructural {msName = name, msHaskell = haskell, msBinding = binding, msBindingVersion = bindingVersion, msCanonical = canonical, msFixtures = fixtures, msInitial = initial, msShape = shape, msWriteLift = writeLift, msNaturalArithmetic = naturalArithmetic, msLoc = loc} = do
   checkedHaskell <- require (MissingHaskellSource name) haskell
   checkedBinding <- require (MissingStructuralBinding name) binding >>= liftOne . mkQualifiedValueName
   checkedBindingVersion <- require (MissingStructuralBindingVersion name) bindingVersion >>= liftOne . mkBindingVersion
@@ -423,6 +445,7 @@ checkMappedDecl MappedStructural {msName = name, msHaskell = haskell, msBinding 
   checkedFixtures <- require (MissingFixtureCases name) fixtures >>= liftOne . mkQualifiedValueName
   checkedInitial <- traverse (liftOne . mkQualifiedValueName) initial
   checkedLift <- traverse checkWriteLift writeLift
+  checkedNaturalArithmetic <- traverse (checkNaturalArithmetic shape) naturalArithmetic
   pure
     ( CheckedStructural
         StructuralDecl
@@ -434,6 +457,7 @@ checkMappedDecl MappedStructural {msName = name, msHaskell = haskell, msBinding 
             fixtures = checkedFixtures,
             initial = checkedInitial,
             writeLift = checkedLift,
+            naturalArithmetic = checkedNaturalArithmetic,
             loc = loc
           }
         shape
@@ -456,6 +480,7 @@ checkMappedDecl MappedRefined {mrName = name, mrHaskell = haskell, mrBinding = b
             fixtures = checkedFixtures,
             initial = checkedInitial,
             writeLift = Nothing,
+            naturalArithmetic = Nothing,
             loc = loc
           }
         (ShapeRefined policy)

@@ -33,6 +33,7 @@ module Keiro.Dsl.Grammar
     NominalScalarDecl (..),
     MappedDecl (..),
     MappedWriteLiftDecl (..),
+    MappedNaturalArithmeticDecl (..),
 
     -- * Shared mapping type
     Mapping (..),
@@ -381,6 +382,14 @@ data MappedWriteLiftDecl = MappedWriteLiftDecl
   }
   deriving stock (Eq, Show, Generic)
 
+-- | An owner's claim that a structural record is a lossless wrapper around
+-- 'Natural', naming the @Keiki.Core.NaturalWitness@ that proves it.
+data MappedNaturalArithmeticDecl = MappedNaturalArithmeticDecl
+  { witness :: !Text,
+    loc :: !Loc
+  }
+  deriving stock (Eq, Show, Generic)
+
 data MappedDecl
   = MappedStructural
       { msName :: !Name,
@@ -391,6 +400,7 @@ data MappedDecl
         msFixtures :: !(Maybe Text),
         msInitial :: !(Maybe Text),
         msWriteLift :: !(Maybe MappedWriteLiftDecl),
+        msNaturalArithmetic :: !(Maybe MappedNaturalArithmeticDecl),
         msShape :: !MappedShape,
         msLoc :: !Loc
       }

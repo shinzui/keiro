@@ -163,6 +163,7 @@ renderStructuralConformance rendering =
       <> concatMap (nominalAssertionDecl rendering) consumerNominals
       <> concatMap (opaqueAssertionDecl rendering) opaque
       <> concatMap (writeLiftAssertionDecl rendering) lifts
+      <> concatMap (naturalWitnessAssertionDecl rendering) wrappers
       <> concatMap (coverageDecl rendering) structural
       <> projectionAssertionDecls rendering structural
   where
@@ -171,11 +172,13 @@ renderStructuralConformance rendering =
     consumerNominals = [leaf | leaf@NominalLeaf {ownership = ConsumerLeaf {}} <- (.nominals) rendering]
     generatedIdAssertions = structuralGeneratedIdAssertions rendering structural
     lifts = writeLifts ((.declarations) rendering)
+    wrappers = naturalWrappers ((.declarations) rendering)
     assertionLists =
       [lowerFirst ((.name) declaration) <> "BindingAssertions" | (declaration, _) <- structural]
         <> [lowerFirst ((.name) declaration) <> "OpaqueAssertions" | declaration <- opaque]
         <> [lowerFirst ((.name) leaf) <> "NominalAssertions" | leaf <- consumerNominals]
         <> [lowerFirst name <> "WriteLiftAssertions" | (name, _, _) <- lifts]
+        <> [lowerFirst declaration.name <> "NaturalWitnessAssertions" | (declaration, _, _) <- wrappers]
         <> map (generatedIdAssertionList rendering) generatedIdAssertions
         <> [ "[(\"fixture coverage: "
                <> unCanonicalTypeId ((.canonical) declaration)
@@ -197,7 +200,7 @@ conformanceImports rendering =
     <> ["import Data.Maybe (isJust, isNothing)" | any shapeUsesMaybe structural]
     <> ["import Data.Proxy (Proxy (..))" | not (null structural) || not (null consumerNominals)]
     <> ["import Data.Text qualified as T" | not (null structural) || not (null opaque)]
-    <> ["import Keiki.Core (" <> T.intercalate ", " (["fieldWitnessAgrees" | any (\spec -> spec.rootEnum == Nothing) projections] <> ["checkFieldProjectionOwner, checkFieldProjectionKey" | any (\spec -> spec.rootEnum /= Nothing) projections]) <> ")" | not (null projections)]
+    <> ["import Keiki.Core (" <> T.intercalate ", " keikiCoreImports <> ")" | not (null keikiCoreImports)]
     <> ["import Keiki.Shape (CanonicalTypeName (..))" | not (null structural) || not (null consumerNominals)]
     <> ["import Keiro.Codec.Nominal (nominalDomainRoundTrip, nominalFixtureCases, nominalFixtureDomain, nominalRepresentationRoundTrip, nominalToRepresentation)" | not (null consumerNominals)]
     <> ["import Keiro.Codec.Structural (" <> T.intercalate ", " structuralCodecImports <> ")" | not (null structural) || not (null opaque)]
@@ -213,6 +216,11 @@ conformanceImports rendering =
     consumerNominals = [leaf | leaf@NominalLeaf {ownership = ConsumerLeaf {}} <- (.nominals) rendering]
     generatedIdAssertions = structuralGeneratedIdAssertions rendering structural
     projections = (.projections) rendering
+    wrappers = naturalWrappers declarations
+    keikiCoreImports =
+      ["fieldWitnessAgrees" | any (\spec -> spec.rootEnum == Nothing) projections]
+        <> ["checkFieldProjectionOwner, checkFieldProjectionKey" | any (\spec -> spec.rootEnum /= Nothing) projections]
+        <> ["checkNaturalWitnessNatural, checkNaturalWitnessValue, naturalWitnessToNatural" | not (null wrappers)]
     fieldScopeImports =
       [ "import " <> shapeModule <> " (" <> lastSegment shapeModule <> "Shape(" <> T.intercalate ", " (Set.toAscList selectors) <> "))"
       | (shapeModule, selectors) <- Map.toAscList selectorsByModule
@@ -227,7 +235,11 @@ conformanceImports rendering =
         ]
     structuralCodecImports =
       ["FixtureCases (..)"]
-        <> if null structural then [] else ["bindingDomainRoundTrip", "bindingShapeRoundTrip", "bindingToShape"]
+        <> if null structural
+          then []
+          else
+            ["bindingDomainRoundTrip", "bindingShapeRoundTrip", "bindingToShape"]
+              <> ["bindingFromShape" | not (null wrappers)]
     shapeUsesMaybe (_, shape) = case shape of
       RRecord _ _ fields -> any (isOptional . (.valueType)) fields
       RUnion _ arms -> any (maybe False isOptional . (.payload)) arms
@@ -329,7 +341,15 @@ conformanceImportPlan ctx graph declarations nominals _projections =
         [ (.name) leaf
         | leaf@NominalLeaf {kind = NominalIdLeaf {}, ownership = GeneratedLeaf} <- nominals
         ]
-    references = Set.fromList [reference | (_, _, lift) <- writeLifts declarations, reference <- maybe [] pure (writeLiftScalarReference lift.source)] <> Set.fromList [reference | (_, source, lift) <- writeLifts declarations, reference <- [conformanceTypeReference source, conformanceQualifiedValueReference lift.function, conformanceQualifiedValueReference lift.fixtures]] <> declarationReferences <> shapeReferences <> generatedShapeReferences <> nominalReferences <> generatedNominalReferences
+    naturalWrapperReferences =
+      Set.fromList
+        [ reference
+        | (declaration, claim, constructor) <- naturalWrappers declarations,
+          reference <-
+            HaskellReference (structuralShapeModuleName ctx declaration.name) constructor ConstructorNamespace RequireQualified
+              : map conformanceQualifiedValueReference (claim.witness : maybe [] pure (naturalWrapperInitial graph declaration))
+        ]
+    references = Set.fromList [reference | (_, _, lift) <- writeLifts declarations, reference <- maybe [] pure (writeLiftScalarReference lift.source)] <> Set.fromList [reference | (_, source, lift) <- writeLifts declarations, reference <- [conformanceTypeReference source, conformanceQualifiedValueReference lift.function, conformanceQualifiedValueReference lift.fixtures]] <> declarationReferences <> shapeReferences <> generatedShapeReferences <> nominalReferences <> generatedNominalReferences <> naturalWrapperReferences
 
 conformanceTypeReference :: HaskellSource -> HaskellReference
 conformanceTypeReference source =
@@ -571,6 +591,55 @@ writeLifts =
         ResolvedStructural declaration _ -> [(declaration.name, declaration.haskell, lift) | lift <- maybe [] pure declaration.writeLift]
         ResolvedOpaque declaration -> [(declaration.name, declaration.haskell, lift) | lift <- maybe [] pure declaration.writeLift]
     )
+
+-- | Opted-in declarations with their record constructor and their initial
+-- value. The initial value is an owner obligation only when a register uses
+-- the type, so an unused declaration is checked on its fixtures alone.
+naturalWrappers :: [ResolvedMappedDecl] -> [(StructuralDecl, NaturalArithmetic, Name)]
+naturalWrappers declarations =
+  [ (declaration, claim, constructor)
+  | ResolvedStructural declaration (RRecord constructor _ _) <- declarations,
+    Just claim <- [declaration.naturalArithmetic]
+  ]
+
+naturalWrapperInitial :: TypeGraph -> StructuralDecl -> Maybe QualifiedValueName
+naturalWrapperInitial graph declaration
+  | null [() | UsePath {root = RootRegister {}} <- usePaths graph declaration.name] = Nothing
+  | otherwise = declaration.initial
+
+-- | The binding decides the wire format and the witness decides arithmetic.
+-- Check that they read and build the same number, not only that each is
+-- invertible: a permuted but invertible binding must fail here.
+naturalWitnessAssertionDecl :: ConformanceRendering -> (StructuralDecl, NaturalArithmetic, Name) -> [Text]
+naturalWitnessAssertionDecl rendering (declaration, claim, constructor) =
+  [ "",
+    valueName <> " :: [(String, Bool)]",
+    valueName <> " =",
+    "  concat",
+    "    [ [ (\"natural witness value round-trip: " <> canonical <> "/\" <> label, checkNaturalWitnessValue " <> witness <> " value == Right ())",
+    "      , (\"natural witness agrees with bindingToShape: " <> canonical <> "/\" <> label, bindingToShape " <> binding <> " value == " <> shape <> " (naturalWitnessToNatural " <> witness <> " value))",
+    "      ]",
+    "    | (label, value) <- values",
+    "    ]",
+    "    <> concat",
+    "      [ [ (\"natural witness builds every Natural: " <> canonical <> "/\" <> show number, either (const False) (const True) built)",
+    "        , (\"natural witness agrees with bindingFromShape: " <> canonical <> "/\" <> show number, built == Right (bindingFromShape " <> binding <> " (" <> shape <> " number)))",
+    "        ]",
+    "      | number <- [0, 1, 2 ^ (64 :: Int) + 1]",
+    "      , let built = checkNaturalWitnessNatural " <> witness <> " (const True) number",
+    "      ]",
+    "  where",
+    "    values = " <> initialValue <> "[(T.unpack label, value) | (label, value) <- NonEmpty.toList (fixtureCases " <> fixtures <> ")]"
+  ]
+  where
+    valueName = lowerFirst declaration.name <> "NaturalWitnessAssertions"
+    canonical = unCanonicalTypeId declaration.canonical
+    shape = shapeConstructor rendering declaration.name constructor
+    binding = value declaration.binding
+    fixtures = value declaration.fixtures
+    witness = value claim.witness
+    initialValue = maybe "" (\symbol -> "(\"(initial)\", " <> value symbol <> ") : ") (naturalWrapperInitial rendering.graph declaration)
+    value = renderReference rendering . conformanceQualifiedValueReference
 
 writeLiftScalarReference :: LiftSource -> Maybe HaskellReference
 writeLiftScalarReference = \case

@@ -210,6 +210,24 @@ The controls, warm-up and larger fan-out cases were not paired. The guard
 still has to pass on a quiet machine before a release.
 
 
+On 2026-12-21 the first compiled slice exposed two generator behaviours
+that exist without this plan. A command or event with no fields checks and
+scaffolds, but the generated `Domain` module does not compile: Keiki's
+Template Haskell derivation refuses a constructor without record fields.
+A mapped structural type that only a register uses leaves four unused
+imports in the generated harness, which fails a build with
+`-Werror=unused-imports`. Correcting the second for every structural type
+would change the output of accepted sources. The precise import test
+therefore applies only to declarations that carry the new clause. Neither
+older case is fixed here.
+
+A publication guard on `reg.criterionCount.value` verifies as
+`UnverifiedOpaque`, because Keiki translates an ordinary structural
+projection conservatively. That is today's result for such a guard. The
+suite pins it for the publication edge, which updates no register, and
+requires `VerifiedSatisfiable` for every edge that does.
+
+
 ## Decision Log
 
 2026-12-18. Propose an opt-in Language 7 candidate for the next breaking

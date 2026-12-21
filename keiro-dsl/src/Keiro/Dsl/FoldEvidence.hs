@@ -20,6 +20,7 @@ import Data.ByteString.Lazy qualified as LazyBytes
 import Data.List (find)
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -275,6 +276,8 @@ equalityIdentities expression =
     children = case (.node) expression of
       TypedMappedLift _ _ child -> equalityIdentities child
       TypedMappedInitial {} -> []
+      TypedWrapperLiteral {} -> []
+      TypedWrapperAdd _ left right -> recurse left right
       TypedLiteral {} -> []
       TypedRoot {} -> []
       TypedProject {} -> []
@@ -319,6 +322,7 @@ equalitySites syntax expression =
       TypedAdd _ left right -> [left, right]
       TypedSubtract _ left right -> [left, right]
       TypedMultiply _ left right -> [left, right]
+      TypedWrapperAdd _ left right -> [left, right]
       _ -> []
 
 nominalUseNames :: Aggregate -> [(Maybe Name, Text, Name)]
@@ -440,10 +444,16 @@ transitionSegment graph spec aggregate transition = do
             (register,)
             ( mapLeft
                 (FoldWriteResolutionFailed aggregate.name register . showText)
-                (resolveWriteExpr (expressionEnvironmentFromGraph graph spec aggregate transition) register expression)
+                (resolveWriteExpr environment register expression)
             )
       )
-      [(register, expression) | (register, expression) <- transition.writes, case expression of EWriteInitial {} -> True; EWriteMapped {} -> True; _ -> False]
+      [ (register, expression)
+      | (register, expression) <- transition.writes,
+        case expression of
+          EWriteInitial {} -> True
+          EWriteMapped {} -> True
+          _ -> isJust (naturalWrapperWrite environment register expression)
+      ]
   let lifts =
         [ [register, name, liftSourceName lift.source, unQualifiedValueName lift.function, unLiftVersion lift.version]
         | (register, TypedScalarExpr {node = TypedMappedLift name lift _}) <- resolvedWrites
@@ -464,13 +474,50 @@ transitionSegment graph spec aggregate transition = do
             ++ outputOwnershipSegment
             ++ ["goto=" <> (.goto) transition]
             ++ liftSegment
+            ++ naturalWrapperSegments resolvedWrites
         )
     )
   where
+    environment = expressionEnvironmentFromGraph graph spec aggregate transition
     renderWrite (registerName, expression) = registerName <> ":=" <> canonicalExpr expression
     implementationSegment = case (.implementation) transition of
       GeneratedImplementation -> ["implementation=generated"]
       HoleImplementation -> ["implementation=hole"]
+
+-- | The replay meaning of checked wrapper arithmetic in one transition. Empty
+-- when there is none, so a fold surface without the feature keeps its bytes.
+-- Each use carries the declaration identities and the witness that decide the
+-- result, including those of operands whose type no register has.
+naturalWrapperSegments :: [(Name, TypedScalarExpr)] -> [Text]
+naturalWrapperSegments writes =
+  [ "natural-wrapper-writes=" <> TextEncoding.decodeUtf8 (LazyBytes.toStrict (Aeson.encode (naturalWrapperPolicy, uses)))
+  | not (null uses)
+  ]
+  where
+    uses = [(register, term expression) | (register, expression) <- writes, usesWrapper expression]
+    usesWrapper expression = case expression.node of
+      TypedWrapperLiteral {} -> True
+      TypedWrapperAdd {} -> True
+      _ -> False
+    term :: TypedScalarExpr -> Aeson.Value
+    term expression = case expression.node of
+      TypedRoot (ScalarRegisterRoot name valueType) -> Aeson.toJSON ["register", name, aggregateCanonicalName valueType]
+      TypedRoot (ScalarCommandRoot name valueType) -> Aeson.toJSON ["command", name, aggregateCanonicalName valueType]
+      TypedWrapperLiteral wrapper value -> Aeson.toJSON ("literal" :: Text, identity wrapper, showText value)
+      TypedWrapperAdd wrapper left right -> Aeson.toJSON ("add" :: Text, identity wrapper, term left, term right)
+      _ -> error "checked wrapper arithmetic holds only roots, literals and wrapper operators"
+    identity wrapper =
+      [ unMappedKey wrapper.key,
+        unCanonicalTypeId wrapper.canonical,
+        unQualifiedValueName wrapper.binding,
+        unBindingVersion wrapper.bindingVersion,
+        unQualifiedValueName wrapper.witness
+      ]
+
+-- | Names the arithmetic itself: exact addition, and differences floored at
+-- zero. Change it only if the meaning of an accepted source changes.
+naturalWrapperPolicy :: Text
+naturalWrapperPolicy = "keiro-dsl/natural-wrapper-arithmetic/1"
 
 -- Shared by the frozen renderer and comparison evidence. No second output resolver.
 transitionOutputSegments :: TypeGraph -> Spec -> Aggregate -> Transition -> Either FoldSurfaceError [Text]

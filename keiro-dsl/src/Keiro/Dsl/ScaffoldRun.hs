@@ -1631,6 +1631,7 @@ obligationKindLabel FixtureValue = "fixtures"
 obligationKindLabel WriteLiftFunction = "write-lift-function"
 obligationKindLabel WriteLiftCases = "write-lift-cases"
 obligationKindLabel InitialValue = "initial-value"
+obligationKindLabel NaturalWitnessValue = "natural-witness"
 
 renderBracketed :: [Text] -> Text
 renderBracketed values = "[" <> T.intercalate ", " values <> "]"

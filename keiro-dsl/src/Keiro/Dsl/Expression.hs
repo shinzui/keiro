@@ -17,6 +17,8 @@ module Keiro.Dsl.Expression
     ScalarRootProvenance (..),
     ResolvedScalarProjection (..),
     ArithmeticEvidence (..),
+    NaturalWrapper (..),
+    naturalWrapperWrite,
     ScalarValue (..),
     TypedScalarNode (..),
     TypedScalarExpr (..),
@@ -41,6 +43,7 @@ import Keiro.Dsl.AggregateType
 import Keiro.Dsl.Grammar
 import Keiro.Dsl.NominalType
 import Keiro.Dsl.TypeGraph
+import Numeric.Natural (Natural)
 
 data ExpressionEnvironment = ExpressionEnvironment
   { spec :: !Spec,
@@ -98,6 +101,18 @@ data ArithmeticEvidence
   | TotalNaturalArithmetic
   deriving stock (Eq, Ord, Show)
 
+-- | Everything that decides what checked arithmetic on one opted-in wrapper
+-- means: the declaration, its wire identity, its binding and its witness. Two
+-- wrappers over the same Haskell representation stay different here.
+data NaturalWrapper = NaturalWrapper
+  { key :: !MappedKey,
+    canonical :: !CanonicalTypeId,
+    binding :: !QualifiedValueName,
+    bindingVersion :: !BindingVersion,
+    witness :: !QualifiedValueName
+  }
+  deriving stock (Eq, Show)
+
 data ScalarValue
   = ScalarTextValue !Text
   | ScalarIntValue !Int
@@ -113,6 +128,10 @@ data TypedScalarNode
   = TypedLiteral !ScalarValue
   | TypedMappedLift !Name !MappedWriteLift !TypedScalarExpr
   | TypedMappedInitial !Name !QualifiedValueName
+  | -- | A nonnegative literal at an opted-in wrapper type. Writes only.
+    TypedWrapperLiteral !NaturalWrapper !Natural
+  | -- | Exact addition on one opted-in wrapper type. Writes only.
+    TypedWrapperAdd !NaturalWrapper !TypedScalarExpr !TypedScalarExpr
   | TypedRoot !ScalarRootProvenance
   | TypedProject !ScalarRootProvenance !ResolvedScalarProjection
   | TypedAdd !ArithmeticEvidence !TypedScalarExpr !TypedScalarExpr
@@ -342,6 +361,7 @@ resolveWriteExpr environment registerName expression =
                 Right (InitialMapped key value) -> Right (TypedScalarExpr expected loc (TypedMappedInitial (unMappedKey key) value))
                 _ -> failure loc ScalarWriteInitialUnsupported "mapped target must declare an initial symbol"
               _ -> failure loc ScalarWriteInitialUnsupported "initial writes require a mapped target; direct and nominal targets are unsupported"
+        _ | Just wrapper <- naturalWrapperWrite environment registerName expression -> resolveWrapperWrite environment registerName expected wrapper expression
         _ -> resolveOrdinary expected
         where
           mappedLiftFor key = do
@@ -380,6 +400,85 @@ resolveWriteExpr environment registerName expression =
     -- value is never scaffolded because any error prevents generation.
     unresolvedSentinel = TypedScalarExpr AggregateBool noLoc (TypedLiteral (ScalarBoolValue False))
 
+-- | The wrapper whose checked arithmetic decides a write, when the target
+-- register's declaration opted in and the write is arithmetic. Every other
+-- write keeps the ordinary scalar path and its diagnostics.
+naturalWrapperWrite :: ExpressionEnvironment -> Name -> Expr -> Maybe NaturalWrapper
+naturalWrapperWrite environment registerName expression = case expression of
+  EAdd {} -> targetWrapper
+  _ -> Nothing
+  where
+    targetWrapper = do
+      register <- find ((== registerName) . (.name)) environment.aggregate.regs
+      case resolveAggregateType environment.symbols register.loc RegisterUse register.valueType of
+        Right (AggregateMapped key) -> naturalWrapperFor environment key
+        _ -> Nothing
+
+naturalWrapperFor :: ExpressionEnvironment -> MappedKey -> Maybe NaturalWrapper
+naturalWrapperFor environment key = do
+  graph <- environment.typeGraph
+  Map.lookup key graph.declarations >>= \case
+    ResolvedStructural declaration _ -> do
+      claim <- declaration.naturalArithmetic
+      pure
+        NaturalWrapper
+          { key,
+            canonical = declaration.canonical,
+            binding = declaration.binding,
+            bindingVersion = declaration.bindingVersion,
+            witness = claim.witness
+          }
+    ResolvedOpaque {} -> Nothing
+
+-- | Resolve arithmetic on one wrapper type. Every root must have exactly the
+-- target's declared type, and a literal takes its type from the wrapper beside
+-- it, so at least one root is required. This path is separate from
+-- 'arithmeticEvidence' on purpose: opting in grants no arithmetic to guards,
+-- outcomes or lift inputs.
+resolveWrapperWrite :: ExpressionEnvironment -> Name -> ResolvedAggregateType -> NaturalWrapper -> Expr -> Either (NonEmpty ExpressionDiagnostic) TypedScalarExpr
+resolveWrapperWrite environment registerName expected wrapper expression = do
+  resolved <- operand expression
+  if hasRoot resolved
+    then pure resolved
+    else mismatch (exprLoc expression) ("arithmetic on '" <> typeName <> "' needs at least one register or command field of that type")
+  where
+    typeName = unMappedKey wrapper.key
+    operand syntax = case syntax of
+      EAdd loc left right -> do
+        (resolvedLeft, resolvedRight) <- both (operand left) (operand right)
+        pure (TypedScalarExpr expected loc (TypedWrapperAdd wrapper resolvedLeft resolvedRight))
+      ESubtract loc _ _ -> unsupported loc "subtraction"
+      EMultiply loc _ _ -> unsupported loc "multiplication"
+      ELiteral loc (LiteralIntegral value)
+        | value >= 0 -> pure (TypedScalarExpr expected loc (TypedWrapperLiteral wrapper (fromInteger value)))
+        | otherwise -> failure loc ScalarLiteralInvalid ("a literal of type '" <> typeName <> "' must be non-negative")
+      EPath loc root path -> do
+        resolved <- resolvePath environment loc root path
+        validateWriteTerm resolved
+        if resolved.valueType == expected
+          then pure resolved
+          else wrongType loc resolved.valueType
+      _ -> do
+        resolved <- either (Left . fmap asWriteMismatch) Right (resolveScalarExpr environment (ExpectScalarType expected) syntax)
+        wrongType resolved.loc resolved.valueType
+    both left right = case (left, right) of
+      (Right resolvedLeft, Right resolvedRight) -> Right (resolvedLeft, resolvedRight)
+      (Left leftErrors, Left rightErrors) -> Left (leftErrors <> rightErrors)
+      (Left errors, _) -> Left errors
+      (_, Left errors) -> Left errors
+    hasRoot resolved = case resolved.node of
+      TypedRoot {} -> True
+      TypedWrapperAdd _ left right -> hasRoot left || hasRoot right
+      _ -> False
+    unsupported loc operation = failure loc ScalarOperatorUnsupported (operation <> " is unsupported for wrapper type '" <> typeName <> "'")
+    wrongType loc actual =
+      mismatch loc ("operand has type '" <> aggregateCanonicalName actual <> "', but arithmetic here requires '" <> typeName <> "'; wrapper types are never converted implicitly")
+    mismatch loc detail = failure loc ScalarWriteTypeMismatch ("write to register '" <> registerName <> "' has the wrong scalar type; " <> detail)
+    asWriteMismatch diagnostic
+      | diagnostic.code `elem` [ScalarOperandTypeMismatch, ScalarNominalTypeMismatch] =
+          replaceExpressionDiagnostic ScalarWriteTypeMismatch ("write to register '" <> registerName <> "' has the wrong scalar type; " <> diagnostic.message) diagnostic
+      | otherwise = diagnostic
+
 liftSourceType :: LiftSource -> ResolvedAggregateType
 liftSourceType = \case
   LiftText -> AggregateText
@@ -404,6 +503,8 @@ validateLiftChild expression = case expression.node of
   TypedOr {} -> predicate
   TypedMappedInitial {} -> predicate
   TypedMappedLift {} -> predicate
+  TypedWrapperLiteral {} -> predicate
+  TypedWrapperAdd {} -> predicate
   where
     recurse left right = validateLiftChild left >> validateLiftChild right
     predicate = failure expression.loc ScalarOperatorUnsupported "comparison and Boolean operators are guard predicates and cannot be written as scalar terms"
@@ -669,6 +770,8 @@ predicateValued :: TypedScalarExpr -> Bool
 predicateValued expression = case (.node) expression of
   TypedMappedInitial {} -> False
   TypedMappedLift {} -> False
+  TypedWrapperLiteral {} -> False
+  TypedWrapperAdd {} -> False
   TypedEqual {} -> True
   TypedNotEqual {} -> True
   TypedCompare {} -> True

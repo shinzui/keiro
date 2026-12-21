@@ -289,8 +289,8 @@ setNominalScalarLoc loc NominalScalarDecl {name, representation, binding} =
   NominalScalarDecl {name, representation, binding, loc}
 
 setMappedLoc :: Loc -> MappedDecl -> MappedDecl
-setMappedLoc loc (MappedStructural name haskell binding bindingVersion canonical fixtures initial writeLift shape _) =
-  MappedStructural name haskell binding bindingVersion canonical fixtures initial writeLift shape loc
+setMappedLoc loc (MappedStructural name haskell binding bindingVersion canonical fixtures initial writeLift naturalArithmetic shape _) =
+  MappedStructural name haskell binding bindingVersion canonical fixtures initial writeLift naturalArithmetic shape loc
 setMappedLoc loc (MappedRefined name haskell binding bindingVersion canonical fixtures initial policy _) =
   MappedRefined name haskell binding bindingVersion canonical fixtures initial policy loc
 setMappedLoc loc (MappedOpaque name haskell codecId codecVersion fixtures initial writeLift _) =

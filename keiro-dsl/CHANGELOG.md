@@ -9,6 +9,14 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
 ### Breaking Changes
 
 - Requires `keiki >=0.10 && <0.11`. The previous bounds excluded 0.10.
+- Checked arithmetic on Natural wrappers (see New Features) adds to exported
+  types. Exhaustive matches and positional construction need an update:
+  - the `LanguageFeature` constructor `NaturalWrapperSyntax`;
+  - the `MappedStructural` field `msNaturalArithmetic`, of the new type
+    `MappedNaturalArithmeticDecl`;
+  - the `BindingObligationKind` constructor `NaturalWitnessValue`, written as
+    `natural-witness` in reports and ledgers;
+  - the `DiagnosticCode` constructor `MappedNaturalArithmeticInvalid`.
 - The language registry has its frozen shape. Language 6 is the only language,
   so the lifecycle bookkeeping is removed from `Keiro.Dsl.LanguageVersion`
   with no replacement:
@@ -226,6 +234,14 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
 
 ### New Features
 
+- An aggregate write can add to a one-field `Natural` record without unwrapping
+  it: `write count := reg.count + 1`. The declaration opts in with
+  `natural-arithmetic = "Module.witness"`, naming a `Keiki.Core.NaturalWitness`
+  that the consumer owns. Every operand and the target must have the same
+  declared type; a nonnegative literal takes that type. Generated conformance
+  checks that the witness and the structural binding agree. A source without the
+  clause keeps its diagnostics, generated output and fold fingerprints. A
+  source with it needs this release: 0.28.0.0 and earlier refuse the clause.
 - `Keiro.Dsl.Diff` exports `FoldSurfaceError (..)` and
   `renderFoldSurfaceError`, the failure `diffSources` and `diffServices`
   return, so a caller can name and render it from a supported module.

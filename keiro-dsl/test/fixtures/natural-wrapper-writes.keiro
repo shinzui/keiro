@@ -1,0 +1,53 @@
+language keiro-dsl 6
+context natural-wrapper-writes
+
+mapped structural record Count {
+  haskell package=keiro-dsl module=Wrapper.Domain type=Count
+  binding = "Wrapper.Bindings.countBinding"
+  binding-version = "1"
+  canonical-type = "wrapper.Count.v1"
+  fixtures = "Wrapper.Bindings.countCases"
+  initial = "Wrapper.Domain.zeroCount"
+  natural-arithmetic = "Wrapper.Domain.countWitness"
+  wire object constructor=Count unknown-fields=reject {
+    value as "value" : Natural required
+  }
+}
+
+aggregate Criteria
+  regs
+    criterionCount Count = initial
+  states Empty Drafting Published
+
+  command Create { actor:Text }
+  command Increment { actor:Text }
+  command Reset { actor:Text }
+  command Publish { actor:Text }
+  event Created = fields(Create)
+  event Incremented = fields(Increment)
+  event WasReset = fields(Reset)
+  event WasPublished = fields(Publish)
+
+  Empty -- Create -->
+    emit Created
+    goto Drafting
+
+  Drafting -- Increment -->
+    write criterionCount := reg.criterionCount + 1
+    emit Incremented
+    goto Drafting
+
+  Drafting -- Reset -->
+    write criterionCount := initial
+    emit WasReset
+    goto Drafting
+
+  Drafting -- Publish -->
+    guard reg.criterionCount.value >= 1
+    emit WasPublished
+    goto Published
+
+  snapshot every 1
+    state-codec version=1 shape-hash="natural-wrapper-writes-v1"
+
+  wire kind=ctorName fields=camelCase schemaVersion=1

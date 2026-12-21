@@ -27,6 +27,7 @@ data MappedClause
   | MCCanonical Text
   | MCFixtures Text
   | MCWriteLift MappedWriteLiftDecl
+  | MCNaturalArithmetic MappedNaturalArithmeticDecl
   | MCInitial Text
   | MCCodec Text
   | MCCodecVersion Text
@@ -63,6 +64,7 @@ pMappedStructural context loc = do
   fixtures <- oneClause "fixtures" (\case MCFixtures value -> Just value; _ -> Nothing) clauses
   initial <- oneClause "initial" (\case MCInitial value -> Just value; _ -> Nothing) clauses
   writeLift <- oneClause "write-lift" (\case MCWriteLift value -> Just value; _ -> Nothing) clauses
+  naturalArithmetic <- oneClause "natural-arithmetic" (\case MCNaturalArithmetic value -> Just value; _ -> Nothing) clauses
   shape <- requiredClause "wire" (\case MCShape value -> Just value; _ -> Nothing) clauses
   pure
     MappedStructural
@@ -74,6 +76,7 @@ pMappedStructural context loc = do
         msFixtures = fixtures,
         msInitial = initial,
         msWriteLift = writeLift,
+        msNaturalArithmetic = naturalArithmetic,
         msShape = shape,
         msLoc = loc
       }
@@ -188,6 +191,7 @@ pStructuralClause context kind =
       MCFixtures <$> pQuotedFact "fixtures",
       MCInitial <$> pQuotedFact "initial",
       MCWriteLift <$> pWriteLift context,
+      MCNaturalArithmetic <$> pNaturalArithmetic context,
       MCShape <$> pMappedShape context kind
     ]
 
@@ -201,6 +205,13 @@ pOpaqueClause context =
       MCFixtures <$> pQuotedFact "fixtures",
       MCInitial <$> pQuotedFact "initial"
     ]
+
+pNaturalArithmetic :: FrontendContext -> P MappedNaturalArithmeticDecl
+pNaturalArithmetic context = do
+  loc <- getLoc
+  languageFeatureKeyword context NaturalWrapperSyntax "natural-arithmetic"
+  witness <- symbol "=" *> stringLit
+  pure MappedNaturalArithmeticDecl {witness, loc}
 
 pWriteLift :: FrontendContext -> P MappedWriteLiftDecl
 pWriteLift context = do

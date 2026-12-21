@@ -44,6 +44,7 @@ data BindingObligationKind
   | WriteLiftFunction
   | WriteLiftCases
   | InitialValue
+  | NaturalWitnessValue
   deriving stock (Eq, Ord, Show)
 
 data BindingObligation = BindingObligation
@@ -260,7 +261,7 @@ renderExprType =
       }
 
 obligationsFor :: TypeGraph -> StructuralDecl -> [BindingObligation]
-obligationsFor graph declaration = bindingEntry : fixtureEntry : initialEntries
+obligationsFor graph declaration = bindingEntry : fixtureEntry : initialEntries <> witnessEntries
   where
     source = (.haskell) declaration
     consumerType = (.moduleName) source <> "." <> (.valueType) source
@@ -288,6 +289,17 @@ obligationsFor graph declaration = bindingEntry : fixtureEntry : initialEntries
         paths
         Nothing
         (Just (unCanonicalTypeId ((.canonical) declaration)))
+    witnessEntries =
+      [ obligationFor
+          declaration
+          claim.witness
+          NaturalWitnessValue
+          ("NaturalWitness " <> consumerType)
+          paths
+          (Just (unBindingVersion declaration.bindingVersion))
+          (Just (unCanonicalTypeId declaration.canonical))
+      | Just claim <- [declaration.naturalArithmetic]
+      ]
     initialEntries = case (registerPaths, (.initial) declaration) of
       ([], _) -> []
       (_, Nothing) -> []
@@ -499,6 +511,7 @@ renderKind FixtureValue = "fixtures"
 renderKind WriteLiftFunction = "write-lift-function"
 renderKind WriteLiftCases = "write-lift-cases"
 renderKind InitialValue = "initial-value"
+renderKind NaturalWitnessValue = "natural-witness"
 
 parseKind :: Text -> Maybe BindingObligationKind
 parseKind "write-lift-function" = Just WriteLiftFunction
@@ -506,6 +519,7 @@ parseKind "write-lift-cases" = Just WriteLiftCases
 parseKind "binding" = Just BindingValue
 parseKind "fixtures" = Just FixtureValue
 parseKind "initial-value" = Just InitialValue
+parseKind "natural-witness" = Just NaturalWitnessValue
 parseKind _ = Nothing
 
 splitQualified :: Text -> (Text, Text)
