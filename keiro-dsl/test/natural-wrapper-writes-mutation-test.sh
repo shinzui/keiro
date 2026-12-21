@@ -84,6 +84,13 @@ expect_red swapped-difference \
   "FAIL  solver/delta is exact above the accepted level: no counterexample exists" \
   "$transducer" 'K.subNatural Domain.levelWitness d.targetLevel (B.reg @"acceptedLevelHigh")' \
   'K.subNatural Domain.levelWitness (B.reg @"acceptedLevelHigh") d.targetLevel' & pids+=($!)
+expect_red swapped-gap \
+  "FAIL  solver/gap is exact above the accepted level: no counterexample exists" \
+  "$transducer" '(K.tsub (K.readNatural Domain.levelWitness d.targetLevel) (K.readNatural Domain.levelWitness (B.reg @"acceptedLevelHigh")))' \
+  '(K.tsub (K.readNatural Domain.levelWitness (B.reg @"acceptedLevelHigh")) (K.readNatural Domain.levelWitness d.targetLevel))' & pids+=($!)
+expect_red gap-built-as-level \
+  "HasIndexN \"gapSize\"" \
+  "$transducer" 'K.buildNatural Domain.gapWitness (K.tsub' 'K.buildNatural Domain.levelWitness (K.tsub' & pids+=($!)
 status=0
 for pid in "${pids[@]}"; do wait "$pid" || status=1; done
 exit "$status"

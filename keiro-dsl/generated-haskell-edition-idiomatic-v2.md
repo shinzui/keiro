@@ -8,7 +8,7 @@ spelling while deriving their target and structural facts from current v2 output
 rows intentionally
 over-approximate selector use so no consumer occurrence is silently omitted during review.
 
-Inventory: 821 generated modules, 617 record declarations, 2531 fields, 25953 field-label occurrences, 0 local default-pragmas, and 174 hand-owned conformance modules.
+Inventory: 822 generated modules, 618 record declarations, 2532 fields, 25984 field-label occurrences, 0 local default-pragmas, and 174 hand-owned conformance modules.
 
 The `idiomatic-v2` manifest defaults are `DuplicateRecordFields`, `NoFieldSelectors`,
 `OverloadedRecordDot`, and `OverloadedStrings`. Constructor names, arity, field order, wire
@@ -1057,6 +1057,7 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Domain.hs:70` | `WasResetData` | data | `actor` | `actor` | `!Text` | `(.actor)` or constructor pattern |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Domain.hs:75` | `WasPublishedData` | data | `actor` | `actor` | `!Text` | `(.actor)` or constructor pattern |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Structural/Shape/Count.hs:8` | `CountShape` | data | `value` | `value` | `!Natural` | `(.value)` or constructor pattern |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Structural/Shape/Gap.hs:8` | `GapShape` | data | `value` | `value` | `!Natural` | `(.value)` or constructor pattern |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Structural/Shape/Level.hs:8` | `LevelShape` | data | `value` | `value` | `!Natural` | `(.value)` or constructor pattern |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Structural/Shape/Revision.hs:8` | `RevisionShape` | data | `value` | `value` | `!Natural` | `(.value)` or constructor pattern |
 | `keiro-dsl/test/conformance-nominal-queue-only/Generated/MappedNominalQueueOnly/TemplateWork/Queue.hs:23` | `TemplateWork` | data | `templateId` | `templateId` | `!(Maybe TemplateId)` | `(.templateId)` or constructor pattern |
@@ -12922,6 +12923,7 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:155` | `expectedEdge` | record-dot `(.expectedEdge)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:156` | `target` | record-dot `(.target)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:157` | `eventKinds` | record-dot `(.eventKinds)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:159` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:161` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:162` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:163` | `evidence` | record-dot `(.evidence)` or positional pattern/construction | overwriteable Generated |
@@ -12931,7 +12933,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:167` | `expectedEdge` | record-dot `(.expectedEdge)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:168` | `target` | record-dot `(.target)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:169` | `eventKinds` | record-dot `(.eventKinds)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:171` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:173` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:174` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:175` | `evidence` | record-dot `(.evidence)` or positional pattern/construction | overwriteable Generated |
@@ -12941,6 +12942,7 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:179` | `expectedEdge` | record-dot `(.expectedEdge)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:180` | `target` | record-dot `(.target)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:181` | `eventKinds` | record-dot `(.eventKinds)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:183` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:185` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:186` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:187` | `evidence` | record-dot `(.evidence)` or positional pattern/construction | overwriteable Generated |
@@ -12950,7 +12952,6 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:191` | `expectedEdge` | record-dot `(.expectedEdge)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:192` | `target` | record-dot `(.target)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:193` | `eventKinds` | record-dot `(.eventKinds)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:195` | `required` | record-dot `(.required)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:197` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:198` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/BehaviorContract.hs:199` | `evidence` | record-dot `(.evidence)` or positional pattern/construction | overwriteable Generated |
@@ -13273,8 +13274,8 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Domain.hs:72` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Domain.hs:77` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Domain.hs:84` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Domain.hs:90` | `revision` | record-dot `(.revision)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Domain.hs:98` | `revision` | record-dot `(.revision)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Domain.hs:91` | `revision` | record-dot `(.revision)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Domain.hs:100` | `revision` | record-dot `(.revision)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/EventStream.hs:20` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/EventStream.hs:20` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/EventStream.hs:22` | `kind` | record-dot `(.kind)` or positional pattern/construction | overwriteable Generated |
@@ -13314,15 +13315,16 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Harness.hs:74` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Harness.hs:75` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Harness.hs:76` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Harness.hs:77` | `revision` | record-dot `(.revision)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Harness.hs:77` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Harness.hs:80` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Harness.hs:91` | `targetLevel` | record-dot `(.targetLevel)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Harness.hs:91` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Harness.hs:78` | `revision` | record-dot `(.revision)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Harness.hs:78` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Harness.hs:81` | `prefix` | record-dot `(.prefix)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Harness.hs:92` | `targetLevel` | record-dot `(.targetLevel)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Harness.hs:92` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Harness.hs:97` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Harness.hs:101` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Harness.hs:102` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Harness.hs:93` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Harness.hs:98` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Harness.hs:102` | `key` | record-dot `(.key)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Harness.hs:103` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:15` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:15` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:17` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
@@ -13338,18 +13340,19 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:49` | `actor` | record-dot `(.actor)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:53` | `targetLevel` | record-dot `(.targetLevel)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:54` | `targetLevel` | record-dot `(.targetLevel)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:55` | `revision` | record-dot `(.revision)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:57` | `targetLevel` | record-dot `(.targetLevel)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:65` | `actor` | record-dot `(.actor)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:77` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:80` | `unverified` | record-dot `(.unverified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:82` | `sequence` | record-dot `(.sequence)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:90` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:90` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:55` | `targetLevel` | record-dot `(.targetLevel)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:56` | `revision` | record-dot `(.revision)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:58` | `targetLevel` | record-dot `(.targetLevel)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:66` | `actor` | record-dot `(.actor)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:78` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:81` | `unverified` | record-dot `(.unverified)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:83` | `sequence` | record-dot `(.sequence)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:91` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:92` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:93` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:91` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:92` | `source` | record-dot `(.source)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:93` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:94` | `missing` | record-dot `(.missing)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Criteria/Transducer.hs:94` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Inspection.hs:15` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Inspection.hs:15` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Inspection.hs:20` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
@@ -13362,6 +13365,7 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/ReplayAudit.hs:13` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/ReplayAudit.hs:13` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Structural/Shape/Count.hs:10` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Structural/Shape/Gap.hs:10` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Structural/Shape/Level.hs:10` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/Structural/Shape/Revision.hs:10` | `stock` | record-dot `(.stock)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:7` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
@@ -13378,69 +13382,90 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:16` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:17` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:17` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:19` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:19` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:38` | `labels` | record-dot `(.labels)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:40` | `labels` | record-dot `(.labels)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:18` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:18` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:20` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:20` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:42` | `labels` | record-dot `(.labels)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:44` | `labels` | record-dot `(.labels)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:47` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:47` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:48` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:48` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:50` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:50` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:57` | `labels` | record-dot `(.labels)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:60` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:60` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:61` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:61` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:63` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:63` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:70` | `labels` | record-dot `(.labels)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:73` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:73` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:74` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:74` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:76` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:76` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:84` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:84` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:85` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:85` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:87` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:87` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:97` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:97` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:48` | `labels` | record-dot `(.labels)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:51` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:51` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:52` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:52` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:54` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:54` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:61` | `labels` | record-dot `(.labels)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:64` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:64` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:65` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:65` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:67` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:67` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:74` | `labels` | record-dot `(.labels)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:77` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:77` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:78` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:78` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:80` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:80` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:87` | `labels` | record-dot `(.labels)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:90` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:90` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:91` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:91` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:93` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:93` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:101` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:101` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:102` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:102` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:103` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:103` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:105` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:105` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:115` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:115` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:104` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:104` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:114` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:114` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:119` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:119` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:120` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:120` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:121` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:121` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:123` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:123` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:133` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:133` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:146` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:147` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:148` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralProjections.hs:18` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralProjections.hs:19` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:122` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:122` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:132` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:132` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:137` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:137` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:138` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:138` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:140` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:140` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:150` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:150` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:155` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:155` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:156` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:156` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:158` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:158` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:168` | `label` | record-dot `(.label)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:168` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:184` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:185` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:186` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralConformance.hs:187` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralProjections.hs:20` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralProjections.hs:21` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralProjections.hs:21` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralProjections.hs:27` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralProjections.hs:21` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralProjections.hs:22` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralProjections.hs:23` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralProjections.hs:24` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralProjections.hs:24` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralProjections.hs:30` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralProjections.hs:42` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralProjections.hs:33` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralProjections.hs:45` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralProjections.hs:57` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralProjections.hs:48` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralProjections.hs:60` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralProjections.hs:63` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralProjections.hs:75` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Generated/NaturalWrapperWrites/StructuralProjections.hs:78` | `value` | record-dot `(.value)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-nominal-query-only/Generated/MappedNominalQueryOnly/Inspection.hs:15` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-nominal-query-only/Generated/MappedNominalQueryOnly/Nominals/Internal.hs:12` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | overwriteable Generated |
 | `keiro-dsl/test/conformance-nominal-query-only/Generated/MappedNominalQueryOnly/Nominals/Internal.hs:12` | `as` | record-dot `(.as)` or positional pattern/construction | overwriteable Generated |
@@ -27794,32 +27819,39 @@ keys, runtime behavior, and create-once source bytes remain unchanged.
 | `keiro-dsl/test/conformance-natural-wrapper-writes/NaturalWrapperWrites/Criteria/BehaviorHoles.hs:22` | `source` | record-dot `(.source)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/NaturalWrapperWrites/Criteria/BehaviorHoles.hs:23` | `commandName` | record-dot `(.commandName)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/NaturalWrapperWrites/Criteria/BehaviorHoles.hs:31` | `command` | record-dot `(.command)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:12` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:12` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:13` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:13` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:14` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:14` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:22` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:32` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:42` | `revision` | record-dot `(.revision)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:42` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:46` | `revision` | record-dot `(.revision)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:15` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:15` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:16` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:16` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:17` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:17` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:25` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:35` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:45` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:55` | `revision` | record-dot `(.revision)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:55` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs:59` | `revision` | record-dot `(.revision)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:4` | `code` | record-dot `(.code)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:17` | `revision` | record-dot `(.revision)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:32` | `stock` | record-dot `(.stock)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:38` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:51` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:54` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:57` | `stock` | record-dot `(.stock)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:63` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:76` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:79` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:82` | `stock` | record-dot `(.stock)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:85` | `revision` | record-dot `(.revision)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:88` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:101` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:104` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:22` | `revision` | record-dot `(.revision)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:37` | `stock` | record-dot `(.stock)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:43` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:56` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:59` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:62` | `stock` | record-dot `(.stock)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:68` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:81` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:84` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:87` | `stock` | record-dot `(.stock)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:93` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:106` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:109` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:112` | `stock` | record-dot `(.stock)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:115` | `revision` | record-dot `(.revision)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:118` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:131` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs:134` | `value` | record-dot `(.value)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-nominal-query-only/MappedNominalQueryOnly/ProjectionCatalog/ProjectionCatalogHoles.hs:10` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-nominal-query-only/MappedNominalQueryOnly/ProjectionCatalog/ProjectionCatalogHoles.hs:10` | `as` | record-dot `(.as)` or positional pattern/construction | hand-owned; report only |
 | `keiro-dsl/test/conformance-nominal-query-only/MappedNominalQueryOnly/ProjectionCatalog/ProjectionCatalogHoles.hs:11` | `qualified` | record-dot `(.qualified)` or positional pattern/construction | hand-owned; report only |
@@ -28601,7 +28633,7 @@ These files are inventory inputs only. Edition adoption must not rewrite their b
 | `keiro-dsl/test/conformance-mapped-structural-enum-equality/Conformance/MappedStructuralEnumEquality/Domain.hs` | none |
 | `keiro-dsl/test/conformance-mapped-structural-enum-equality/MappedStructuralEnumEquality/ScopeGate/BehaviorHoles.hs` | `Generated.MappedStructuralEnumEquality.ScopeGate.BehaviorContract`, `Generated.MappedStructuralEnumEquality.ScopeGate.Domain` |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/NaturalWrapperWrites/Criteria/BehaviorHoles.hs` | `Generated.NaturalWrapperWrites.Criteria.BehaviorContract`, `Generated.NaturalWrapperWrites.Criteria.Domain` |
-| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs` | `Generated.NaturalWrapperWrites.Structural.Shape.Count`, `Generated.NaturalWrapperWrites.Structural.Shape.Level`, `Generated.NaturalWrapperWrites.Structural.Shape.Revision` |
+| `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Bindings.hs` | `Generated.NaturalWrapperWrites.Structural.Shape.Count`, `Generated.NaturalWrapperWrites.Structural.Shape.Gap`, `Generated.NaturalWrapperWrites.Structural.Shape.Level`, `Generated.NaturalWrapperWrites.Structural.Shape.Revision` |
 | `keiro-dsl/test/conformance-natural-wrapper-writes/Wrapper/Domain.hs` | none |
 | `keiro-dsl/test/conformance-nominal-query-only/MappedNominalQueryOnly/ProjectionCatalog/ProjectionCatalogHoles.hs` | none |
 | `keiro-dsl/test/conformance-nominal-query-only/MappedNominalQueryOnly/TemplateLookup/ReadModelHoles.hs` | `Generated.MappedNominalQueryOnly.TemplateLookup.QueryContract`, `Generated.MappedNominalQueryOnly.TemplateLookup.ReadModelTable` |

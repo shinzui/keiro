@@ -486,6 +486,7 @@ crossesOneWayProjection expression = case expression of
   EPath _ _ (_ : _ : _) -> True
   EPath {} -> False
   EWriteMapped _ child -> crossesOneWayProjection child
+  EWriteAs _ _ child -> crossesOneWayProjection child
   EWriteInitial {} -> False
   ELiteral {} -> False
 

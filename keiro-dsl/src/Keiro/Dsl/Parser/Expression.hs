@@ -13,6 +13,7 @@ import Keiro.Dsl.Grammar
 import Keiro.Dsl.LanguageVersion
 import Keiro.Dsl.Parser.Core
 import Text.Megaparsec
+import Text.Megaparsec.Char (upperChar)
 
 -- Expr sublanguage
 --------------------------------------------------------------------------------
@@ -20,8 +21,15 @@ import Text.Megaparsec
 -- Construction is contextual only at a complete write RHS. Continuations retain
 -- their ordinary expression meaning, including an unqualified initial root.
 pWriteExpr :: FrontendContext -> P Expr
-pWriteExpr context = mappedWrite <|> initialWrite
+pWriteExpr context = mappedWrite <|> typedWrite <|> initialWrite
   where
+    -- @as@ stays an ordinary name: only a complete @as Type(@ is the marker.
+    typedWrite = do
+      loc <- getLoc
+      marker <- withOwnedSpan (try (keyword "as" <* lookAhead (typeName *> symbol "(")))
+      requireLanguageFeatureAt context NaturalWrapperSyntax (spanOf marker)
+      EWriteAs loc <$> typeName <*> parens (pExpr context)
+    typeName = lookAhead upperChar *> ident
     mappedWrite = do
       loc <- getLoc
       marker <- withOwnedSpan (try (keyword "mapped" <* lookAhead (symbol "(")))

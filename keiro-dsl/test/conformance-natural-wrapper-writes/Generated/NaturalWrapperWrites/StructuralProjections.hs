@@ -6,6 +6,8 @@
 module Generated.NaturalWrapperWrites.StructuralProjections
   ( countValueWitness
   , countValueGet
+  , gapValueWitness
+  , gapValueGet
   , levelValueWitness
   , levelValueGet
   , revisionValueWitness
@@ -16,10 +18,11 @@ import Numeric.Natural (Natural)
 import Keiro.Codec.Structural (bindingToShape)
 import Keiki.Core (FieldProjection (..), FieldWitness, fieldWitness)
 import Generated.NaturalWrapperWrites.Structural.Shape.Count (CountShape(value))
+import Generated.NaturalWrapperWrites.Structural.Shape.Gap (GapShape(value))
 import Generated.NaturalWrapperWrites.Structural.Shape.Level (LevelShape(value))
 import Generated.NaturalWrapperWrites.Structural.Shape.Revision (RevisionShape(value))
 import Wrapper.Bindings qualified as Bindings
-import Wrapper.Domain (Count, Level, Revision)
+import Wrapper.Domain (Count, Gap, Level, Revision)
 
 data CountValueProjection
 
@@ -35,6 +38,21 @@ instance FieldProjection CountValueProjection where
 
 countValueWitness :: FieldWitness CountValueProjection
 countValueWitness = fieldWitness @CountValueProjection
+
+data GapValueProjection
+
+gapValueGet :: Gap -> Natural
+gapValueGet owner = (bindingToShape Bindings.gapBinding owner).value
+
+instance FieldProjection GapValueProjection where
+  type FieldName GapValueProjection = "/value"
+  type FieldOwner GapValueProjection = Gap
+  type FieldResult GapValueProjection = Natural
+  fieldShapeId _ = "wrapper.Gap.v1"
+  projectFieldValue _ = gapValueGet
+
+gapValueWitness :: FieldWitness GapValueProjection
+gapValueWitness = fieldWitness @GapValueProjection
 
 data LevelValueProjection
 

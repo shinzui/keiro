@@ -6,6 +6,7 @@ module Main (main) where
 import Control.Monad (foldM, forM_, unless)
 import Data.Maybe (isJust)
 import Data.Text (Text)
+import Data.Text qualified as T
 import Generated.NaturalWrapperWrites.Criteria.BehaviorContract qualified as Behavior
 import Generated.NaturalWrapperWrites.Criteria.Codec
 import Generated.NaturalWrapperWrites.Criteria.Domain
@@ -17,6 +18,7 @@ import Keiki.Core qualified as K
 import Keiki.Symbolic qualified as S
 import Keiro.Codec (eventType)
 import Keiro.EventStream (EventStream (..), StateCodec (..))
+import Keiro.Snapshot.Codec (defaultStateCodec, withFoldFingerprint)
 import NaturalWrapperWrites.Criteria.BehaviorHoles (behaviorWitnesses)
 import Numeric.Natural (Natural)
 import System.Exit (exitFailure)
@@ -41,7 +43,8 @@ main = do
           <> [ ("the machine is valid", null (K.validateTransducer K.defaultValidationOptions criteriaTransducer)),
                ("the machine is deterministic", null (S.checkTransitionDeterminismSym criteriaTransducer)),
                ("every predicate has its pinned verdict", verifications == pinnedVerifications),
-               ("all consumer behavior witnesses pass", Behavior.behaviorConformancePassed coverage)
+               ("all consumer behavior witnesses pass", Behavior.behaviorConformancePassed coverage),
+               ("a changed fold identity invalidates the snapshot", snapshotFollowsFold)
              ]
           <> proofs
   forM_ checks $ \(label, passed) -> putStrLn ((if passed then "PASS  " else "FAIL  ") <> label)
@@ -83,6 +86,7 @@ data Registers = Registers
   { criterionCount :: Count,
     acceptedLevelHigh :: Level,
     levelDelta :: Level,
+    gapSize :: Gap,
     revision :: Revision
   }
   deriving stock (Eq, Show)
@@ -93,11 +97,12 @@ observe (_, registers) =
     { criterionCount = registers K.! #criterionCount,
       acceptedLevelHigh = registers K.! #acceptedLevelHigh,
       levelDelta = registers K.! #levelDelta,
+      gapSize = registers K.! #gapSize,
       revision = registers K.! #revision
     }
 
 start :: Registers
-start = Registers (count 0) (level 0) (level 0) (revision 0)
+start = Registers (count 0) (level 0) (level 0) (gap 0) (revision 0)
 
 -- | Force every number, so that a lazy underflow cannot hide behind a later
 -- reset that never reads it.
@@ -106,6 +111,7 @@ magnitudes registers =
   [ countValue registers.criterionCount,
     levelValue registers.acceptedLevelHigh,
     levelValue registers.levelDelta,
+    gapValue registers.gapSize,
     revisionValue registers.revision
   ]
 
@@ -135,6 +141,18 @@ scenario rows = isJust (foldM advance (initialPair, []) rows)
     roundTrip event = parseCriteriaEvent (eventType criteriaCodec event) (encodeCriteriaEvent event)
     rightToMaybe = either (const Nothing) Just
 
+-- | The generated snapshot identity embeds the fold fingerprint, which the unit
+-- suite proves changes with a used witness. The stored bytes do not change.
+snapshotFollowsFold :: Bool
+snapshotFollowsFold = case stateCodec criteriaEventStreamDef of
+  Nothing -> False
+  Just current ->
+    let changed :: StateCodec Settled
+        changed = withFoldFingerprint (criteriaFoldFingerprint <> "-other") (defaultStateCodec 1)
+     in (";fold=" <> criteriaFoldFingerprint) `T.isSuffixOf` current.stateShapeHash
+          && current.stateShapeHash /= changed.stateShapeHash
+          && current.shapeHash == changed.shapeHash
+
 countPath :: Bool
 countPath =
   scenario
@@ -154,6 +172,7 @@ assessed target high registers =
   registers
     { acceptedLevelHigh = level target,
       levelDelta = level floored,
+      gapSize = gap floored,
       revision = revision (revisionValue registers.revision + 1)
     }
   where
@@ -183,23 +202,26 @@ data Written result = forall ifs. Written (Term ifs result)
 
 data Writes = Writes
   { countWrites :: [Written Count],
-    levelDeltaWrites :: [Written Level]
+    levelDeltaWrites :: [Written Level],
+    gapSizeWrites :: [Written Gap]
   }
 
 -- | Walk the actual update. Matching each index against the generated register
 -- list is what ties a term to its slot: moving a register breaks compilation.
 writesOf :: K.Update CriteriaRegs written CriteriaCommand -> Writes
 writesOf = \case
-  K.UKeep -> Writes [] []
+  K.UKeep -> Writes [] [] []
   K.UCombine left right ->
     let (leftWrites, rightWrites) = (writesOf left, writesOf right)
      in Writes
           { countWrites = leftWrites.countWrites <> rightWrites.countWrites,
-            levelDeltaWrites = leftWrites.levelDeltaWrites <> rightWrites.levelDeltaWrites
+            levelDeltaWrites = leftWrites.levelDeltaWrites <> rightWrites.levelDeltaWrites,
+            gapSizeWrites = leftWrites.gapSizeWrites <> rightWrites.gapSizeWrites
           }
-  K.USet K.IZ term -> (Writes [] []) {countWrites = [Written term]}
-  K.USet (K.IS (K.IS K.IZ)) term -> (Writes [] []) {levelDeltaWrites = [Written term]}
-  K.USet {} -> Writes [] []
+  K.USet K.IZ term -> (Writes [] [] []) {countWrites = [Written term]}
+  K.USet (K.IS (K.IS K.IZ)) term -> (Writes [] [] []) {levelDeltaWrites = [Written term]}
+  K.USet (K.IS (K.IS (K.IS K.IZ))) term -> (Writes [] [] []) {gapSizeWrites = [Written term]}
+  K.USet {} -> Writes [] [] []
 
 solverProofs :: [IO (String, Bool)]
 solverProofs = case K.edgesOut criteriaTransducer CriteriaDrafting of
@@ -211,18 +233,19 @@ type CriteriaEdge = K.Edge Predicate CriteriaRegs CriteriaCommand CriteriaEvent 
 
 incrementProofs :: CriteriaEdge -> [IO (String, Bool)]
 incrementProofs (K.Edge guard update _ _ _) = case writesOf update of
-  Writes {countWrites = [Written next], levelDeltaWrites = []} ->
+  Writes {countWrites = [Written next], levelDeltaWrites = [], gapSizeWrites = []} ->
     claim guard "increment adds one" K.PTop (K.readNatural countWitness next K..== (K.readNatural countWitness (K.proj #criterionCount) K..+ natural 1))
   _ -> [pure ("increment writes the count exactly once", False)]
 
 resetProofs :: CriteriaEdge -> [IO (String, Bool)]
 resetProofs (K.Edge guard update _ _ _) = case writesOf update of
-  Writes {countWrites = [Written _], levelDeltaWrites = []} -> [proves "reset is reachable" S.VerifiedSatisfiable guard]
+  Writes {countWrites = [Written _], levelDeltaWrites = [], gapSizeWrites = []} -> [proves "reset is reachable" S.VerifiedSatisfiable guard]
   _ -> [pure ("reset writes the count exactly once", False)]
 
 assessProofs :: CriteriaEdge -> [IO (String, Bool)]
 assessProofs (K.Edge guard update _ _ _) = case writesOf update of
-  Writes {countWrites = [], levelDeltaWrites = [Written delta]} -> difference guard "delta" (K.readNatural levelWitness delta)
+  Writes {countWrites = [], levelDeltaWrites = [Written delta], gapSizeWrites = [Written size]} ->
+    difference guard "delta" (K.readNatural levelWitness delta) <> difference guard "gap" (K.readNatural gapWitness size)
   _ -> [pure ("an assessment writes each difference exactly once", False)]
 
 -- | Both rules of a floored difference, and the one pair the request names.

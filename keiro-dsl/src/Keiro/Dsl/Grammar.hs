@@ -450,6 +450,8 @@ data Expr
   | EPath !Loc !ExprRoot ![Name]
   | ELiteral !Loc !ScalarLiteral
   | EWriteMapped !Loc !Expr
+  | -- | @as Type(left - right)@: a difference written at another declared type.
+    EWriteAs !Loc !Name !Expr
   | EWriteInitial !Loc
   deriving stock (Eq, Show, Generic)
 
@@ -488,6 +490,7 @@ exprLoc = \case
   EPath loc _ _ -> loc
   ELiteral loc _ -> loc
   EWriteMapped loc _ -> loc
+  EWriteAs loc _ _ -> loc
   EWriteInitial loc -> loc
   where
     firstLocated left right = case exprLoc left of

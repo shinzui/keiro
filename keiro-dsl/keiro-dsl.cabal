@@ -1565,6 +1565,7 @@ test-suite keiro-dsl-conformance-natural-wrapper-writes
     Generated.NaturalWrapperWrites.Inspection
     Generated.NaturalWrapperWrites.ReplayAudit
     Generated.NaturalWrapperWrites.Structural.Shape.Count
+    Generated.NaturalWrapperWrites.Structural.Shape.Gap
     Generated.NaturalWrapperWrites.Structural.Shape.Level
     Generated.NaturalWrapperWrites.Structural.Shape.Revision
     Generated.NaturalWrapperWrites.StructuralConformance

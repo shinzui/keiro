@@ -6957,6 +6957,7 @@ renderGuardExpr = \case
   EPath _ UnqualifiedRoot ["input", field] -> field
   EWriteInitial {} -> error "write-only initial in selection"
   EWriteMapped {} -> error "write-only mapped construction in selection"
+  EWriteAs {} -> error "write-only result type in selection"
   EPath _ _ path -> T.intercalate "." path
   ELiteral _ literal -> case literal of
     LiteralText value -> tshow value
@@ -8570,6 +8571,7 @@ typedExpressionChildren expression = case (.node) expression of
   TypedWrapperLiteral {} -> []
   TypedWrapperAdd _ left right -> [left, right]
   TypedWrapperSubtract _ left right -> [left, right]
+  TypedWrapperAs _ _ left right -> [left, right]
   TypedLiteral {} -> []
   TypedRoot {} -> []
   TypedProject {} -> []
@@ -8872,6 +8874,9 @@ renderKeikiTerm importPlan aliases aggregate transition expression = case (.node
   TypedWrapperLiteral wrapper value -> renderedAtom ("K.buildNatural " <> witnessFor wrapper <> " (K.lit " <> T.pack (show value) <> ")")
   TypedWrapperAdd wrapper left right -> renderedAtom (T.unwords ["K.addNatural", witnessFor wrapper, argument left, argument right])
   TypedWrapperSubtract wrapper left right -> renderedAtom (T.unwords ["K.subNatural", witnessFor wrapper, argument left, argument right])
+  TypedWrapperAs result operand left right ->
+    let readOperand child = "(" <> T.unwords ["K.readNatural", witnessFor operand, argument child] <> ")"
+     in renderedAtom (T.unwords ["K.buildNatural", witnessFor result, "(K.tsub", readOperand left, readOperand right <> ")"])
   TypedLiteral value -> renderedAtom (renderKeikiLiteral importPlan aggregate ((.valueType) expression) value)
   TypedRoot (ScalarRegisterRoot registerName _) -> renderedAtom ("B.reg @" <> tshow registerName)
   TypedRoot (ScalarCommandRoot name _) ->
@@ -8959,6 +8964,7 @@ renderOutcomeKeikiTerm importPlan aggregate transition expression = case (.node)
   TypedWrapperLiteral {} -> error "write-only wrapper arithmetic in outcome"
   TypedWrapperAdd {} -> error "write-only wrapper arithmetic in outcome"
   TypedWrapperSubtract {} -> error "write-only wrapper arithmetic in outcome"
+  TypedWrapperAs {} -> error "write-only wrapper arithmetic in outcome"
   TypedMappedInitial _ value -> renderedAtom ("K.opaqueLit " <> renderReferenceOrDie importPlan (qualifiedValueReference value))
   TypedLiteral value -> renderedAtom (renderKeikiLiteral importPlan aggregate ((.valueType) expression) value)
   TypedRoot (ScalarRegisterRoot registerName _) -> renderedAtom ("B.reg @" <> tshow registerName)
@@ -9261,6 +9267,7 @@ typedWriteValueReferences expression = own <> concatMap typedWriteValueReference
       TypedWrapperLiteral wrapper _ -> [qualifiedValueReference wrapper.witness]
       TypedWrapperAdd wrapper _ _ -> [qualifiedValueReference wrapper.witness]
       TypedWrapperSubtract wrapper _ _ -> [qualifiedValueReference wrapper.witness]
+      TypedWrapperAs result operand _ _ -> map (qualifiedValueReference . (.witness)) [result, operand]
       _ -> []
 
 typedExpressionImportTypes :: TypedScalarExpr -> [ResolvedAggregateType]

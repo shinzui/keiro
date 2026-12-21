@@ -1,6 +1,8 @@
 module Wrapper.Bindings
   ( countBinding,
     countCases,
+    gapBinding,
+    gapCases,
     levelBinding,
     levelCases,
     revisionBinding,
@@ -10,6 +12,7 @@ where
 
 import Data.List.NonEmpty (NonEmpty (..))
 import Generated.NaturalWrapperWrites.Structural.Shape.Count qualified as CountShape
+import Generated.NaturalWrapperWrites.Structural.Shape.Gap qualified as GapShape
 import Generated.NaturalWrapperWrites.Structural.Shape.Level qualified as LevelShape
 import Generated.NaturalWrapperWrites.Structural.Shape.Revision qualified as RevisionShape
 import Keiro.Codec.Structural (FixtureCases (..), StructuralBinding (..))
@@ -34,6 +37,16 @@ levelBinding =
 
 levelCases :: FixtureCases Level
 levelCases = FixtureCases (("zero", level 0) :| [("one", level 1), ("above-word", level (2 ^ (130 :: Int)))])
+
+gapBinding :: StructuralBinding Gap GapShape.GapShape
+gapBinding =
+  StructuralBinding
+    { bindingToShape = GapShape.Gap . gapValue,
+      bindingFromShape = \(GapShape.Gap value) -> gap value
+    }
+
+gapCases :: FixtureCases Gap
+gapCases = FixtureCases (("zero", gap 0) :| [("one", gap 1), ("above-word", gap (2 ^ (130 :: Int)))])
 
 revisionBinding :: StructuralBinding Revision RevisionShape.RevisionShape
 revisionBinding =

@@ -5373,6 +5373,7 @@ unrootedNames (EMultiply _ a b) = unrootedNames a ++ unrootedNames b
 unrootedNames (EPath _ UnqualifiedRoot (name : _)) = [name]
 unrootedNames EPath {} = []
 unrootedNames (EWriteMapped _ child) = unrootedNames child
+unrootedNames (EWriteAs _ _ child) = unrootedNames child
 unrootedNames EWriteInitial {} = []
 unrootedNames ELiteral {} = []
 
@@ -5387,6 +5388,7 @@ exprNames (EMultiply _ a b) = exprNames a ++ exprNames b
 exprNames (EPath _ _ (name : _)) = [name]
 exprNames (EPath _ _ []) = []
 exprNames (EWriteMapped _ child) = exprNames child
+exprNames (EWriteAs _ _ child) = exprNames child
 exprNames EWriteInitial {} = []
 exprNames ELiteral {} = []
 

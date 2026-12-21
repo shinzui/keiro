@@ -11,11 +11,13 @@ import Data.ByteString.Lazy qualified as LazyBytes
 import Data.List (findIndex)
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as T (decodeUtf8)
 import Data.Text.IO qualified as TIO
+import Keiro.Dsl.CanonicalEncoding (canonicalExpr)
 import Keiro.Dsl.Diff qualified as Diff
 import Keiro.Dsl.ExplainBindings
 import Keiro.Dsl.FoldFingerprint
@@ -100,6 +102,57 @@ naturalWrapperWritesSpec = describe "natural wrapper writes" $ do
       (rhs, Set.fromList [(diagnosticCodeText diagnostic.code, diagnosticLine diagnostic) | diagnostic <- errors service])
         `shouldBe` (rhs, Set.singleton (diagnosticCodeText wanted, lineOf "write count" source))
 
+  it "builds a floored difference as a named second type" $ do
+    let source = gapMachine "as Gap(cmd.target - reg.level)"
+    service <- parseChecked source
+    errors service `shouldBe` []
+    moduleText "Box/Transducer.hs" service `shouldSatisfy` T.isInfixOf "B.slot @\"gap\" =: K.buildNatural Domain.gapWitness (K.tsub (K.readNatural Domain.levelWitness d.target) (K.readNatural Domain.levelWitness (B.reg @\"level\")))"
+    let printed = renderSpec (checkedSpec service)
+    printed `shouldSatisfy` T.isInfixOf "write gap := as Gap(cmd.target - reg.level)"
+    reparsed <- parseChecked ("language keiro-dsl 6\n" <> printed)
+    renderSpec (checkedSpec reparsed) `shouldBe` printed
+    map (canonicalExpr . snd) (concatMap (.writes) (aggregate service).transitions) `shouldBe` ["as Gap(cmd.target - reg.level)"]
+
+  it "refuses every other use of the result form at the offending line" $ do
+    forM_ refusedGaps $ \(rhs, wanted) -> do
+      let source = gapMachine rhs
+      service <- parseChecked source
+      (rhs, Set.fromList [(diagnosticCodeText diagnostic.code, diagnosticLine diagnostic) | diagnostic <- errors service])
+        `shouldBe` (rhs, Set.singleton (diagnosticCodeText wanted, lineOf "write gap" source))
+    forM_ ["as Gap(as Level(cmd.target - reg.level) - reg.level)", "1 + as Gap(cmd.target - reg.level)", "mapped(as Gap(cmd.target - reg.level))", "as Gap", "as Gap()", "as gap(cmd.target - reg.level)"] $ \rhs ->
+      (rhs, isJust (parseFailure (gapMachine rhs))) `shouldBe` (rhs, True)
+    guarded <- pure (T.replace "    write gap" "    guard as Gap(cmd.target - reg.level)\n    write gap" (gapMachine "reg.gap"))
+    parseFailure guarded `shouldSatisfy` isJust
+
+  it "refuses the result form unless both types opt in" $ do
+    let source = gapMachine "as Gap(cmd.target - reg.level)"
+        without lower = T.replace ("  natural-arithmetic = \"Wrapper.Domain." <> lower <> "Witness\"\n") "" source
+    forM_ [("gap", AggregateExpressionWriteTypeMismatch), ("level", AggregateExpressionOperandTypeMismatch)] $ \(lower, wanted) -> do
+      service <- parseChecked (without lower)
+      [(diagnostic.code, diagnosticLine diagnostic) | diagnostic <- errors service] `shouldBe` [(wanted, lineOf "write gap" (without lower))]
+
+  it "keeps as usable as a register, field and bare name in writes"
+    $ forM_
+      [ (register, field, rhs)
+      | (register, field, forms) <- [("as", "actor", ["reg.as", "as", "as + 1", "reg.as - as"]), ("others", "as", ["cmd.as", "as", "1 + as"])],
+        rhs <- forms
+      ]
+    $ \(register, field, rhs) -> do
+      let payload = field <> if field == "as" then ":Natural" else ":Text"
+      service <- parseChecked (machine [count] ["other Natural = 0", register <> " Natural = 0"] payload ["write other := " <> rhs])
+      (rhs, codes service) `shouldBe` (rhs, [])
+
+  it "versions both witnesses of the result form in fold identity and impact" $ do
+    let source = gapMachine "as Gap(cmd.target - cmd.target)"
+    old <- parseChecked source
+    forM_ ["gap", "level"] $ \lower -> do
+      new <- parseChecked (T.replace (lower <> "Witness") (lower <> "WitnessV2") source)
+      errors new `shouldBe` []
+      fingerprint new `shouldNotBe` fingerprint old
+      replayImpactServices old new `shouldBe` Right (ReplayAffected (Map.singleton "Box" (AggregateImpact (Set.singleton "Moved") True)))
+    sameType <- parseChecked (gapMachine "reg.gap - reg.gap")
+    fingerprint sameType `shouldNotBe` fingerprint old
+
   it "opts in no guard and no lift input" $ do
     let guarded = machine [count] ["count Count = initial"] "actor:Text" ["guard reg.count + 1 == reg.count", "write count := reg.count"]
     optedIn <- parseChecked guarded
@@ -108,6 +161,26 @@ naturalWrapperWritesSpec = describe "natural wrapper writes" $ do
     codes optedIn `shouldBe` codes without
     projected <- parseChecked (T.replace "    write count" "    guard reg.count.value + 1 >= 1\n    write count" (machine [count] ["count Count = initial"] "actor:Text" ["write count := reg.count + 1"]))
     errors projected `shouldBe` []
+
+  it "keeps a scalar lift and its projection refusal on an opted-in type" $ do
+    let lifted = T.replace "  natural-arithmetic" "  write-lift from Natural { function = \"Wrapper.Lift.count\" version = \"1\" fixtures = \"Wrapper.Lift.countCases\" }\n  natural-arithmetic" count
+    forM_
+      [ ("mapped(cmd.number + 1)", []),
+        ("mapped(reg.count.value + 1)", [AggregateExpressionMappedLiftProjectionUnsupported]),
+        ("mapped(reg.count + 1)", [AggregateExpressionOperandTypeMismatch]),
+        ("reg.count + 1", [])
+      ]
+      $ \(rhs, wanted) -> do
+        service <- parseChecked (machine [lifted] ["count Count = initial"] "number:Natural" ["write count := " <> rhs])
+        (rhs, codes service) `shouldBe` (rhs, wanted)
+
+  it "checks the whole example with its declarations and machine in separate members" $ do
+    (declarations, body) <- T.breakOn "aggregate Criteria" <$> fixture
+    let members = [("00-types.keiro", declarations), ("10-machine.keiro", "language keiro-dsl 6\ncontext natural-wrapper-writes\n" <> body)]
+        manifest = either (error . show) id (W.parseWorkspaceManifest "service.keiro-workspace" "service wrappers\nspec 00-types.keiro\nspec 10-machine.keiro\n")
+        document path text = either (error . show) id (parseSourceDocument path text)
+        workspace = either (error . show) id (W.composeWorkspace "service.keiro-workspace" manifest [(path, text, document path text) | (path, text) <- members])
+    [diagnostic.code | diagnostic <- W.checkWorkspace workspace] `shouldBe` []
 
   it "leaves scalar arithmetic as it was" $
     forM_ [("Integer", "- 1", []), ("Natural", "- 1", []), ("Natural", "+ 1", []), ("Int", "+ 1", [AggregateExpressionOperatorUnsupported])] $ \(scalar, suffix, wanted) -> do
@@ -296,6 +369,35 @@ refusedWrites =
     ("cmd.more - reg.count.value", AggregateExpressionWriteProjectionUnsupported),
     ("reg.count - (cmd.more * 2)", AggregateExpressionOperatorUnsupported)
   ]
+
+refusedGaps :: [(Text, DiagnosticCode)]
+refusedGaps =
+  [ -- A difference never changes type without the explicit form.
+    ("cmd.target - reg.level", AggregateExpressionWriteTypeMismatch),
+    ("as Level(cmd.target - reg.level)", AggregateExpressionWriteTypeMismatch),
+    ("as Plain(cmd.target - reg.level)", AggregateExpressionWriteTypeMismatch),
+    ("as Missing(cmd.target - reg.level)", AggregateExpressionWriteTypeMismatch),
+    ("as Gap(cmd.target)", AggregateExpressionOperatorUnsupported),
+    ("as Gap(cmd.target + reg.level)", AggregateExpressionOperatorUnsupported),
+    ("as Gap(cmd.target * reg.level)", AggregateExpressionOperatorUnsupported),
+    ("as Gap(cmd.target - reg.level - reg.level)", AggregateExpressionOperatorUnsupported),
+    ("as Gap(cmd.target - 1)", AggregateExpressionOperatorUnsupported),
+    ("as Gap(cmd.target == reg.level)", AggregateExpressionOperatorUnsupported),
+    ("as Gap(cmd.target - reg.gap)", AggregateExpressionOperandTypeMismatch),
+    ("as Gap(cmd.number - cmd.number)", AggregateExpressionOperandTypeMismatch),
+    ("as Gap(cmd.target - cmd.number)", AggregateExpressionOperandTypeMismatch),
+    ("as Gap(cmd.plain - cmd.plain)", AggregateExpressionOperandTypeMismatch),
+    ("as Gap(cmd.target - reg.level.value)", AggregateExpressionWriteProjectionUnsupported),
+    ("as Gap(cmd.target.value - reg.level)", AggregateExpressionWriteProjectionUnsupported)
+  ]
+
+gapMachine :: Text -> Text
+gapMachine rhs =
+  machine
+    [wrapper "Level" "level", wrapper "Gap" "gap", plain]
+    ["level Level = initial", "gap Gap = initial"]
+    "target:Level number:Natural plain:Plain"
+    ["write gap := " <> rhs]
 
 ineligibleShapes :: [Text]
 ineligibleShapes =

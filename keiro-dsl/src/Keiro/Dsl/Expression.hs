@@ -18,7 +18,7 @@ module Keiro.Dsl.Expression
     ResolvedScalarProjection (..),
     ArithmeticEvidence (..),
     NaturalWrapper (..),
-    naturalWrapperWrite,
+    usesNaturalWrapper,
     ScalarValue (..),
     TypedScalarNode (..),
     TypedScalarExpr (..),
@@ -34,6 +34,7 @@ import Data.List (find)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Time.Clock (UTCTime)
@@ -134,6 +135,9 @@ data TypedScalarNode
     TypedWrapperAdd !NaturalWrapper !TypedScalarExpr !TypedScalarExpr
   | -- | A difference on one opted-in wrapper type, floored at zero. Writes only.
     TypedWrapperSubtract !NaturalWrapper !TypedScalarExpr !TypedScalarExpr
+  | -- | A floored difference of two roots of the second wrapper, built as the
+    -- first. The operand type never becomes the result type implicitly.
+    TypedWrapperAs !NaturalWrapper !NaturalWrapper !TypedScalarExpr !TypedScalarExpr
   | TypedRoot !ScalarRootProvenance
   | TypedProject !ScalarRootProvenance !ResolvedScalarProjection
   | TypedAdd !ArithmeticEvidence !TypedScalarExpr !TypedScalarExpr
@@ -194,6 +198,7 @@ resolveScalarExpr environment expected expression =
       ESubtract loc left right -> resolveArithmetic loc TypedSubtract left right wanted
       EMultiply loc left right -> resolveArithmetic loc TypedMultiply left right wanted
       EWriteMapped loc _ -> failure loc ScalarMappedLiftUnsupported "mapped construction is supported only as a complete write"
+      EWriteAs loc _ _ -> failure loc ScalarOperatorUnsupported "as Type(...) is supported only as a complete write"
       EWriteInitial loc -> failure loc ScalarWriteInitialUnsupported "initial is supported only as a complete mapped write"
       EPath loc root path -> resolvePath environment loc root path
       ELiteral loc literal -> resolveLiteral environment loc wanted literal
@@ -356,6 +361,7 @@ resolveWriteExpr environment registerName expression =
               validateLiftChild input
               Right (TypedScalarExpr expected loc (TypedMappedLift (unMappedKey key) lift input))
           _ -> failure loc ScalarMappedLiftUnsupported "mapped construction requires a mapped target"
+        EWriteAs loc typeName child -> resolveWrapperAs environment registerName expected loc typeName child
         EWriteInitial loc
           | shadowed -> failure loc ScalarWriteInitialShadowed "bare initial shadows an existing root; use reg.initial or cmd.initial explicitly"
           | otherwise -> case expected of
@@ -401,6 +407,13 @@ resolveWriteExpr environment registerName expression =
     -- The aggregate type validator reports the primary type error first. This
     -- value is never scaffolded because any error prevents generation.
     unresolvedSentinel = TypedScalarExpr AggregateBool noLoc (TypedLiteral (ScalarBoolValue False))
+
+-- | Whether checked wrapper arithmetic decides a write, so that its meaning
+-- needs the resolved declarations and not only its source text.
+usesNaturalWrapper :: ExpressionEnvironment -> Name -> Expr -> Bool
+usesNaturalWrapper environment registerName expression = case expression of
+  EWriteAs {} -> True
+  _ -> isJust (naturalWrapperWrite environment registerName expression)
 
 -- | The wrapper whose checked arithmetic decides a write, when the target
 -- register's declaration opted in and the write is arithmetic. Every other
@@ -485,6 +498,35 @@ resolveWrapperWrite environment registerName expected wrapper expression = do
           replaceExpressionDiagnostic ScalarWriteTypeMismatch ("write to register '" <> registerName <> "' has the wrong scalar type; " <> diagnostic.message) diagnostic
       | otherwise = diagnostic
 
+-- | Resolve @as Type(left - right)@. The operands fix their own type first,
+-- without looking at the result; then the named type must be the register's.
+resolveWrapperAs :: ExpressionEnvironment -> Name -> ResolvedAggregateType -> Loc -> Name -> Expr -> Either (NonEmpty ExpressionDiagnostic) TypedScalarExpr
+resolveWrapperAs environment registerName expected loc typeName child = case child of
+  ESubtract _ left@EPath {} right@EPath {} -> do
+    resolvedLeft <- root left
+    resolvedRight <- root right
+    operand <- case resolvedLeft.valueType of
+      AggregateMapped key | Just wrapper <- naturalWrapperFor environment key -> pure wrapper
+      actual -> failure resolvedLeft.loc ScalarOperandTypeMismatch ("operand type '" <> aggregateCanonicalName actual <> "' does not declare natural-arithmetic")
+    if resolvedRight.valueType == resolvedLeft.valueType
+      then pure ()
+      else failure resolvedRight.loc ScalarOperandTypeMismatch ("both operands of as " <> typeName <> "(...) must have type '" <> unMappedKey operand.key <> "', found '" <> aggregateCanonicalName resolvedRight.valueType <> "'")
+    result <- case naturalWrapperFor environment (MappedKey typeName) of
+      Just wrapper -> pure wrapper
+      Nothing -> mismatch ("'" <> typeName <> "' is not a mapped type that declares natural-arithmetic")
+    if expected == AggregateMapped result.key
+      then pure (TypedScalarExpr expected loc (TypedWrapperAs result operand resolvedLeft resolvedRight))
+      else mismatch ("the write names '" <> typeName <> "' but the register has type '" <> aggregateCanonicalName expected <> "'")
+  _ -> failure loc ScalarOperatorUnsupported "as Type(...) takes exactly one difference of two register or command fields"
+  where
+    root syntax = case syntax of
+      EPath pathLoc provenance path -> do
+        resolved <- resolvePath environment pathLoc provenance path
+        resolved <$ validateWriteTerm resolved
+      _ -> failure (exprLoc syntax) ScalarOperatorUnsupported "as Type(...) operands must be register or command fields"
+    mismatch :: Text -> Either (NonEmpty ExpressionDiagnostic) value
+    mismatch detail = failure loc ScalarWriteTypeMismatch ("write to register '" <> registerName <> "' has the wrong scalar type; " <> detail)
+
 liftSourceType :: LiftSource -> ResolvedAggregateType
 liftSourceType = \case
   LiftText -> AggregateText
@@ -512,6 +554,7 @@ validateLiftChild expression = case expression.node of
   TypedWrapperLiteral {} -> predicate
   TypedWrapperAdd {} -> predicate
   TypedWrapperSubtract {} -> predicate
+  TypedWrapperAs {} -> predicate
   where
     recurse left right = validateLiftChild left >> validateLiftChild right
     predicate = failure expression.loc ScalarOperatorUnsupported "comparison and Boolean operators are guard predicates and cannot be written as scalar terms"
@@ -780,6 +823,7 @@ predicateValued expression = case (.node) expression of
   TypedWrapperLiteral {} -> False
   TypedWrapperAdd {} -> False
   TypedWrapperSubtract {} -> False
+  TypedWrapperAs {} -> False
   TypedEqual {} -> True
   TypedNotEqual {} -> True
   TypedCompare {} -> True

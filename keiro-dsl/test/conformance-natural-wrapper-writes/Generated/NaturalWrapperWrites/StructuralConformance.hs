@@ -12,22 +12,26 @@ import Keiki.Shape (CanonicalTypeName (..))
 import Keiro.Codec.Structural (FixtureCases (..), bindingDomainRoundTrip, bindingShapeRoundTrip, bindingToShape, bindingFromShape)
 import Generated.NaturalWrapperWrites.StructuralProjections qualified as StructuralProjections
 import Generated.NaturalWrapperWrites.Structural.Shape.Count qualified as ShapeCount
+import Generated.NaturalWrapperWrites.Structural.Shape.Gap qualified as ShapeGap
 import Generated.NaturalWrapperWrites.Structural.Shape.Level qualified as ShapeLevel
 import Generated.NaturalWrapperWrites.Structural.Shape.Revision qualified as ShapeRevision
 import Wrapper.Bindings qualified as Bindings
-import Wrapper.Domain (Count, Level, Revision)
+import Wrapper.Domain (Count, Gap, Level, Revision)
 import Wrapper.Domain qualified as Domain
 
 structuralConformanceAssertions :: [(String, Bool)]
 structuralConformanceAssertions =
   concat
     [ countBindingAssertions
+    , gapBindingAssertions
     , levelBindingAssertions
     , revisionBindingAssertions
     , countNaturalWitnessAssertions
+    , gapNaturalWitnessAssertions
     , levelNaturalWitnessAssertions
     , revisionNaturalWitnessAssertions
     , [("fixture coverage: wrapper.Count.v1", coverageCount)]
+    , [("fixture coverage: wrapper.Gap.v1", coverageGap)]
     , [("fixture coverage: wrapper.Level.v1", coverageLevel)]
     , [("fixture coverage: wrapper.Revision.v1", coverageRevision)]
     , structuralProjectionAssertions
@@ -51,6 +55,19 @@ countBindingAssertions =
     ]
   where
     cases = fixtureCases Bindings.countCases
+
+gapBindingAssertions :: [(String, Bool)]
+gapBindingAssertions =
+  ("fixture labels: wrapper.Gap.v1", validFixtureLabels cases) :
+  ("canonical identity: wrapper.Gap.v1", canonicalTypeName (Proxy @Gap) == "wrapper.Gap.v1") :
+  concat
+    [ [ ("binding domain round-trip: wrapper.Gap.v1/" <> T.unpack label, bindingDomainRoundTrip Bindings.gapBinding value)
+      , ("binding shape round-trip: wrapper.Gap.v1/" <> T.unpack label, bindingShapeRoundTrip Bindings.gapBinding (bindingToShape Bindings.gapBinding value))
+      ]
+    | (label, value) <- NonEmpty.toList cases
+    ]
+  where
+    cases = fixtureCases Bindings.gapCases
 
 levelBindingAssertions :: [(String, Bool)]
 levelBindingAssertions =
@@ -96,6 +113,24 @@ countNaturalWitnessAssertions =
   where
     values = ("(initial)", Domain.zeroCount) : [(T.unpack label, value) | (label, value) <- NonEmpty.toList (fixtureCases Bindings.countCases)]
 
+gapNaturalWitnessAssertions :: [(String, Bool)]
+gapNaturalWitnessAssertions =
+  concat
+    [ [ ("natural witness value round-trip: wrapper.Gap.v1/" <> label, checkNaturalWitnessValue Domain.gapWitness value == Right ())
+      , ("natural witness agrees with bindingToShape: wrapper.Gap.v1/" <> label, bindingToShape Bindings.gapBinding value == ShapeGap.Gap (naturalWitnessToNatural Domain.gapWitness value))
+      ]
+    | (label, value) <- values
+    ]
+    <> concat
+      [ [ ("natural witness builds every Natural: wrapper.Gap.v1/" <> show number, either (const False) (const True) built)
+        , ("natural witness agrees with bindingFromShape: wrapper.Gap.v1/" <> show number, built == Right (bindingFromShape Bindings.gapBinding (ShapeGap.Gap number)))
+        ]
+      | number <- [0, 1, 2 ^ (64 :: Int) + 1]
+      , let built = checkNaturalWitnessNatural Domain.gapWitness (const True) number
+      ]
+  where
+    values = ("(initial)", Domain.zeroGap) : [(T.unpack label, value) | (label, value) <- NonEmpty.toList (fixtureCases Bindings.gapCases)]
+
 levelNaturalWitnessAssertions :: [(String, Bool)]
 levelNaturalWitnessAssertions =
   concat
@@ -135,6 +170,9 @@ revisionNaturalWitnessAssertions =
 coverageCount :: Bool
 coverageCount = True
 
+coverageGap :: Bool
+coverageGap = True
+
 coverageLevel :: Bool
 coverageLevel = True
 
@@ -144,6 +182,7 @@ coverageRevision = True
 structuralProjectionAssertions :: [(String, Bool)]
 structuralProjectionAssertions =
   [ ("projection witness agreement: wrapper.Count.v1/value", all (\(_, owner) -> fieldWitnessAgrees StructuralProjections.countValueWitness (\referenceOwner -> StructuralProjections.countValueGet referenceOwner) owner) (NonEmpty.toList (fixtureCases Bindings.countCases)))
+  , ("projection witness agreement: wrapper.Gap.v1/value", all (\(_, owner) -> fieldWitnessAgrees StructuralProjections.gapValueWitness (\referenceOwner -> StructuralProjections.gapValueGet referenceOwner) owner) (NonEmpty.toList (fixtureCases Bindings.gapCases)))
   , ("projection witness agreement: wrapper.Level.v1/value", all (\(_, owner) -> fieldWitnessAgrees StructuralProjections.levelValueWitness (\referenceOwner -> StructuralProjections.levelValueGet referenceOwner) owner) (NonEmpty.toList (fixtureCases Bindings.levelCases)))
   , ("projection witness agreement: wrapper.Revision.v1/value", all (\(_, owner) -> fieldWitnessAgrees StructuralProjections.revisionValueWitness (\referenceOwner -> StructuralProjections.revisionValueGet referenceOwner) owner) (NonEmpty.toList (fixtureCases Bindings.revisionCases)))
   ]

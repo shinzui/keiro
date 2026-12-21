@@ -9,7 +9,7 @@ import Data.Text (Text)
 import GHC.Generics (Generic)
 import Keiki.Core (RegFile (..))
 import Keiki.Shape (CanonicalStateShape, CanonicalTypeName)
-import Wrapper.Domain (Count, Level, Revision)
+import Wrapper.Domain (Count, Gap, Level, Revision)
 import Wrapper.Domain qualified as Domain
 import Keiki.Generics.TH (deriveAggregateCtorsAll, deriveWireCtorsAll)
 
@@ -87,6 +87,7 @@ type CriteriaRegs =
   '[ '("criterionCount", Count)
    , '("acceptedLevelHigh", Level)
    , '("levelDelta", Level)
+   , '("gapSize", Gap)
    , '("revision", Revision)
    ]
 
@@ -95,6 +96,7 @@ initialCriteriaRegs =
   RCons (Proxy @"criterionCount") Domain.zeroCount $
   RCons (Proxy @"acceptedLevelHigh") Domain.zeroLevel $
   RCons (Proxy @"levelDelta") Domain.zeroLevel $
+  RCons (Proxy @"gapSize") Domain.zeroGap $
   RCons (Proxy @"revision") Domain.zeroRevision RNil
 
 $(deriveAggregateCtorsAll ''CriteriaCommand ''CriteriaRegs)

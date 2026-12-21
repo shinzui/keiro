@@ -52,6 +52,7 @@ criteriaTransducer =
       B.onCmd inCtorAssess $ \d -> B.do
         B.slot @"acceptedLevelHigh" =: d.targetLevel
         B.slot @"levelDelta" =: K.subNatural Domain.levelWitness d.targetLevel (B.reg @"acceptedLevelHigh")
+        B.slot @"gapSize" =: K.buildNatural Domain.gapWitness (K.tsub (K.readNatural Domain.levelWitness d.targetLevel) (K.readNatural Domain.levelWitness (B.reg @"acceptedLevelHigh")))
         B.slot @"revision" =: K.addNatural Domain.revisionWitness (B.reg @"revision") (K.buildNatural Domain.revisionWitness (K.lit 1))
         B.emit wireAssessed (AssessedTermFields
           { targetLevel = d.targetLevel
@@ -71,7 +72,7 @@ criteriaTransducer =
     _ -> False
 
 criteriaFoldFingerprint :: Text
-criteriaFoldFingerprint = "80486f85ca1aadd91b8911f74ee9618f"
+criteriaFoldFingerprint = "fb71da4b73c72e5119502950b3403091"
 
 data BehaviorOwnership = GeneratedOwned | HoleOwned
   deriving stock (Eq, Show)

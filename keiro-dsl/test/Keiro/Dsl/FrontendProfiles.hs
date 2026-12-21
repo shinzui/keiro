@@ -204,8 +204,13 @@ featureCases =
     FeatureCase CalendarDaySyntax "Day" (featureBody CalendarDaySyntax),
     FeatureCase TextSetSyntax "Set" (featureBody TextSetSyntax),
     FeatureCase RefinedBase16Syntax "refined" (featureBody RefinedBase16Syntax),
-    FeatureCase NaturalWrapperSyntax "natural-arithmetic" (featureBody NaturalWrapperSyntax)
+    FeatureCase NaturalWrapperSyntax "natural-arithmetic" (featureBody NaturalWrapperSyntax),
+    FeatureCase NaturalWrapperSyntax "as" naturalWrapperResultFeatureBody
   ]
+
+naturalWrapperResultFeatureBody :: Text
+naturalWrapperResultFeatureBody =
+  T.unlines ["context profile", "aggregate Counter", "  regs gap Gap = initial", "  states Open", "  command Add { target:Level high:Level }", "  event Added = fields(Add)", "  Open -- Add --> write gap := as Gap(cmd.target - cmd.high) ; emit Added ; goto Open"]
 
 extensionFeatureBody :: Text
 extensionFeatureBody =

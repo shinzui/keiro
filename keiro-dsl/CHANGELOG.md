@@ -12,6 +12,7 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
 - Checked arithmetic on Natural wrappers (see New Features) adds to exported
   types. Exhaustive matches and positional construction need an update:
   - the `LanguageFeature` constructor `NaturalWrapperSyntax`;
+  - the `Expr` constructor `EWriteAs` (`Keiro.Dsl.Grammar`);
   - the `MappedStructural` field `msNaturalArithmetic`, of the new type
     `MappedNaturalArithmeticDecl`;
   - the `BindingObligationKind` constructor `NaturalWitnessValue`, written as
@@ -240,10 +241,11 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
 - An aggregate write can add and subtract one-field `Natural` records without
   unwrapping them: `write count := reg.count + 1` and
   `write delta := cmd.target - reg.high`. Addition is exact; a difference that
-  would be negative is zero. The declaration opts in with
+  would be negative is zero. `write gap := as Gap(cmd.target - reg.high)` builds
+  the same difference of two fields as a second declared type. The declaration opts in with
   `natural-arithmetic = "Module.witness"`, naming a `Keiki.Core.NaturalWitness`
-  that the consumer owns. Every operand and the target must have the same
-  declared type; a nonnegative literal takes that type. Generated conformance
+  that the consumer owns. Outside `as Type(...)`, every operand and the target
+  must have the same declared type; a nonnegative literal takes that type. Generated conformance
   checks that the witness and the structural binding agree. A source without the
   clause keeps its diagnostics, generated output and fold fingerprints. A
   changed witness is reported as `MappedNaturalArithmeticChanged`; when a write

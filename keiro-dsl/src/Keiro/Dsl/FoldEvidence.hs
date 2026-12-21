@@ -20,7 +20,6 @@ import Data.ByteString.Lazy qualified as LazyBytes
 import Data.List (find)
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -165,7 +164,7 @@ aggregateFoldEvidenceForService service aggregate = do
         Just syntax -> case resolveGuardExpr (expressionEnvironmentFromGraph graph spec aggregate transition) syntax of
           Right expression -> Right (equalitySites syntax expression)
           Left detail -> Left (FoldGuardResolutionFailed aggregate.name transition.command (showText detail))
-      wrapperWrites <- resolveFoldWrites (isJust . uncurry (naturalWrapperWrite environment)) environment aggregate transition
+      wrapperWrites <- resolveFoldWrites (uncurry (usesNaturalWrapper environment)) environment aggregate transition
       pure
         ( (TransitionFamilyKey transition.mode transition.source transition.command, replayBodyKey transition),
           BodyEvidence
@@ -285,6 +284,7 @@ equalityIdentities expression =
       TypedWrapperLiteral {} -> []
       TypedWrapperAdd _ left right -> recurse left right
       TypedWrapperSubtract _ left right -> recurse left right
+      TypedWrapperAs _ _ left right -> recurse left right
       TypedLiteral {} -> []
       TypedRoot {} -> []
       TypedProject {} -> []
@@ -312,6 +312,7 @@ equalitySites syntax expression =
     site = Map.singleton (canonicalExpr syntax) (Set.fromList (map snd (equalityIdentities expression)))
     syntaxChildren = case syntax of
       EWriteMapped _ child -> [child]
+      EWriteAs _ _ child -> [child]
       EOr left right -> [left, right]
       EAnd left right -> [left, right]
       ECmp _ left right -> [left, right]
@@ -331,6 +332,7 @@ equalitySites syntax expression =
       TypedMultiply _ left right -> [left, right]
       TypedWrapperAdd _ left right -> [left, right]
       TypedWrapperSubtract _ left right -> [left, right]
+      TypedWrapperAs _ _ left right -> [left, right]
       _ -> []
 
 nominalUseNames :: Aggregate -> [(Maybe Name, Text, Name)]
@@ -474,7 +476,7 @@ transitionSegment graph spec aggregate transition = do
     needsResolution (register, expression) = case expression of
       EWriteInitial {} -> True
       EWriteMapped {} -> True
-      _ -> isJust (naturalWrapperWrite environment register expression)
+      _ -> usesNaturalWrapper environment register expression
     renderWrite (registerName, expression) = registerName <> ":=" <> canonicalExpr expression
     implementationSegment = case (.implementation) transition of
       GeneratedImplementation -> ["implementation=generated"]
@@ -510,6 +512,7 @@ naturalWrapperSegments writes =
       TypedWrapperLiteral {} -> True
       TypedWrapperAdd {} -> True
       TypedWrapperSubtract {} -> True
+      TypedWrapperAs {} -> True
       _ -> False
     term :: TypedScalarExpr -> Aeson.Value
     term expression = case expression.node of
@@ -518,6 +521,7 @@ naturalWrapperSegments writes =
       TypedWrapperLiteral wrapper value -> Aeson.toJSON ("literal" :: Text, identity wrapper, showText value)
       TypedWrapperAdd wrapper left right -> Aeson.toJSON ("add" :: Text, identity wrapper, term left, term right)
       TypedWrapperSubtract wrapper left right -> Aeson.toJSON ("subtract" :: Text, identity wrapper, term left, term right)
+      TypedWrapperAs result operand left right -> Aeson.toJSON ("subtract-as" :: Text, identity result, identity operand, term left, term right)
       _ -> error "checked wrapper arithmetic holds only roots, literals and wrapper operators"
     identity wrapper =
       [ unMappedKey wrapper.key,
@@ -602,6 +606,7 @@ exprNames = \case
   EPath _ _ (name : _) -> Set.singleton name
   EPath _ _ [] -> Set.empty
   EWriteMapped _ child -> exprNames child
+  EWriteAs _ _ child -> exprNames child
   EWriteInitial {} -> Set.empty
   ELiteral {} -> Set.empty
 

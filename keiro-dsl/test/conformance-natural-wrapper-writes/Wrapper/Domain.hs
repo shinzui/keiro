@@ -13,6 +13,11 @@ module Wrapper.Domain
     levelValue,
     levelWitness,
     zeroLevel,
+    Gap,
+    gap,
+    gapValue,
+    gapWitness,
+    zeroGap,
     Revision,
     revision,
     revisionValue,
@@ -77,6 +82,31 @@ instance ToJSON Level where
 
 instance FromJSON Level where
   parseJSON = withObject "Level" $ \fields -> Level <$> fields .: "value"
+
+newtype Gap = Gap Natural
+  deriving stock (Eq, Show)
+
+gap :: Natural -> Gap
+gap = Gap
+
+gapValue :: Gap -> Natural
+gapValue (Gap value) = value
+
+gapWitness :: NaturalWitness Gap
+gapWitness = naturalWitness
+
+zeroGap :: Gap
+zeroGap = Gap 0
+
+instance CanonicalTypeName Gap where
+  canonicalTypeName :: Proxy Gap -> Text
+  canonicalTypeName _ = "wrapper.Gap.v1"
+
+instance ToJSON Gap where
+  toJSON (Gap value) = object ["value" .= value]
+
+instance FromJSON Gap where
+  parseJSON = withObject "Gap" $ \fields -> Gap <$> fields .: "value"
 
 newtype Revision = Revision Natural
   deriving stock (Eq, Show)

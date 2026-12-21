@@ -74,6 +74,7 @@ forwardReplayCreate =
               , (prefix <> "register criterionCount", (replayRegs ! #criterionCount) == (forwardRegs ! #criterionCount))
               , (prefix <> "register acceptedLevelHigh", (replayRegs ! #acceptedLevelHigh) == (forwardRegs ! #acceptedLevelHigh))
               , (prefix <> "register levelDelta", (replayRegs ! #levelDelta) == (forwardRegs ! #levelDelta))
+              , (prefix <> "register gapSize", (replayRegs ! #gapSize) == (forwardRegs ! #gapSize))
               , (prefix <> "register revision", (replayRegs ! #revision) == (forwardRegs ! #revision))
               ]
   where

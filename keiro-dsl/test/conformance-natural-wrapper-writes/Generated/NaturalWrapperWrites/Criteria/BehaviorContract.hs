@@ -156,18 +156,6 @@ behaviorRequirements =
       , target = Just CriteriaDrafting
       , eventKinds = ["WasReset"]
       }
-  , -- CriteriaDrafting x Assess: live transition
-    BehaviorRequirement
-      { key = BehaviorKey "behavior-v1-1dd3712a49715ce7"
-      , kind = LiveTransition
-      , evidence = GeneratedAuthoritative
-      , guardCoverage = GuardTotal
-      , source = CriteriaDrafting
-      , commandName = "Assess"
-      , expectedEdge = (Just (K.EdgeRef CriteriaDrafting 2))
-      , target = Just CriteriaDrafting
-      , eventKinds = ["Assessed"]
-      }
   , -- CriteriaPublished x Publish: required rejection
     BehaviorRequirement
       { key = BehaviorKey "behavior-v1-33347c7344fd301b"
@@ -203,6 +191,18 @@ behaviorRequirements =
       , expectedEdge = Nothing
       , target = Nothing
       , eventKinds = []
+      }
+  , -- CriteriaDrafting x Assess: live transition
+    BehaviorRequirement
+      { key = BehaviorKey "behavior-v1-4f8addeb3c73e27c"
+      , kind = LiveTransition
+      , evidence = GeneratedAuthoritative
+      , guardCoverage = GuardTotal
+      , source = CriteriaDrafting
+      , commandName = "Assess"
+      , expectedEdge = (Just (K.EdgeRef CriteriaDrafting 2))
+      , target = Just CriteriaDrafting
+      , eventKinds = ["Assessed"]
       }
   , -- CriteriaEmpty x Create: live transition
     BehaviorRequirement
@@ -506,7 +506,7 @@ eventKind :: CriteriaEvent -> Text
 eventKind event = case Codec.eventType criteriaCodec event of Codec.EventType tag -> tag
 
 regsEqual :: K.RegFile CriteriaRegs -> K.RegFile CriteriaRegs -> Bool
-regsEqual left right = (left K.! #criterionCount) == (right K.! #criterionCount) && (left K.! #acceptedLevelHigh) == (right K.! #acceptedLevelHigh) && (left K.! #levelDelta) == (right K.! #levelDelta) && (left K.! #revision) == (right K.! #revision)
+regsEqual left right = (left K.! #criterionCount) == (right K.! #criterionCount) && (left K.! #acceptedLevelHigh) == (right K.! #acceptedLevelHigh) && (left K.! #levelDelta) == (right K.! #levelDelta) && (left K.! #gapSize) == (right K.! #gapSize) && (left K.! #revision) == (right K.! #revision)
 
 proofStrength :: BehaviorRequirement -> Bool
 proofStrength requirement =

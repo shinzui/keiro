@@ -17,21 +17,21 @@ data BehaviorSourceLocation = BehaviorSourceLocation
 
 behaviorSourceLocation :: Text -> Maybe BehaviorSourceLocation
 behaviorSourceLocation key = case key of
-  "behavior-v1-1512047d3a77574a" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 49 10)
-  "behavior-v1-1b43ade072ff997a" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 71 3)
-  "behavior-v1-1dd3712a49715ce7" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 78 3)
-  "behavior-v1-33347c7344fd301b" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 49 25)
-  "behavior-v1-35cf3a9ae34643f4" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 85 3)
-  "behavior-v1-46b1df9337113654" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 49 25)
-  "behavior-v1-5d9fa0cfc72e24c7" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 62 3)
-  "behavior-v1-7e923af583974c8d" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 49 25)
-  "behavior-v1-7f059c1fd21eaf34" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 49 10)
-  "behavior-v1-87f2ddee1bd3dd32" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 66 3)
-  "behavior-v1-9809b5685cdbbc0f" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 49 25)
-  "behavior-v1-b2f8b9aeede4a8e4" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 49 10)
-  "behavior-v1-b663a3f7404748a2" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 49 25)
-  "behavior-v1-d3ea751675dd5257" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 49 10)
-  "behavior-v1-e07f8a0438aba561" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 49 16)
+  "behavior-v1-1512047d3a77574a" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 63 10)
+  "behavior-v1-1b43ade072ff997a" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 85 3)
+  "behavior-v1-33347c7344fd301b" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 63 25)
+  "behavior-v1-35cf3a9ae34643f4" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 100 3)
+  "behavior-v1-46b1df9337113654" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 63 25)
+  "behavior-v1-4f8addeb3c73e27c" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 92 3)
+  "behavior-v1-5d9fa0cfc72e24c7" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 76 3)
+  "behavior-v1-7e923af583974c8d" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 63 25)
+  "behavior-v1-7f059c1fd21eaf34" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 63 10)
+  "behavior-v1-87f2ddee1bd3dd32" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 80 3)
+  "behavior-v1-9809b5685cdbbc0f" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 63 25)
+  "behavior-v1-b2f8b9aeede4a8e4" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 63 10)
+  "behavior-v1-b663a3f7404748a2" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 63 25)
+  "behavior-v1-d3ea751675dd5257" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 63 10)
+  "behavior-v1-e07f8a0438aba561" -> Just (BehaviorSourceLocation "keiro-dsl/test/fixtures/natural-wrapper-writes.keiro" 63 16)
   _ -> Nothing
 
 renderBehaviorSourceLocation :: Text -> Text

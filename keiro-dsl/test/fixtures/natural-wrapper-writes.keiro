@@ -40,11 +40,25 @@ mapped structural record Revision {
   }
 }
 
+mapped structural record Gap {
+  haskell package=keiro-dsl module=Wrapper.Domain type=Gap
+  binding = "Wrapper.Bindings.gapBinding"
+  binding-version = "1"
+  canonical-type = "wrapper.Gap.v1"
+  fixtures = "Wrapper.Bindings.gapCases"
+  initial = "Wrapper.Domain.zeroGap"
+  natural-arithmetic = "Wrapper.Domain.gapWitness"
+  wire object constructor=Gap unknown-fields=reject {
+    value as "value" : Natural required
+  }
+}
+
 aggregate Criteria
   regs
     criterionCount Count = initial
     acceptedLevelHigh Level = initial
     levelDelta Level = initial
+    gapSize Gap = initial
     revision Revision = initial
   states Empty Drafting Published
 
@@ -78,6 +92,7 @@ aggregate Criteria
   Drafting -- Assess -->
     write acceptedLevelHigh := cmd.targetLevel
     write levelDelta := cmd.targetLevel - reg.acceptedLevelHigh
+    write gapSize := as Gap(cmd.targetLevel - reg.acceptedLevelHigh)
     write revision := reg.revision + 1
     emit Assessed
     goto Drafting
