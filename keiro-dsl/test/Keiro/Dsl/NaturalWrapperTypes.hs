@@ -9,6 +9,9 @@ module Keiro.Dsl.NaturalWrapperTypes
     Gap,
     gap,
     gapWitness,
+    Percentage,
+    percentageIsValid,
+    percentageWitness,
   )
 where
 
@@ -33,3 +36,14 @@ gap = Gap
 
 gapWitness :: NaturalWitness Gap
 gapWitness = naturalWitness
+
+-- | An ineligible type: its owner allows no more than 100, yet its storage
+-- still lets a witness be declared. Only the owner's own law check finds it.
+newtype Percentage = Percentage Natural
+  deriving stock (Eq, Show)
+
+percentageIsValid :: Percentage -> Bool
+percentageIsValid (Percentage value) = value <= 100
+
+percentageWitness :: NaturalWitness Percentage
+percentageWitness = naturalWitness

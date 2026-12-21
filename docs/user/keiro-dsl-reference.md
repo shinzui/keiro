@@ -346,7 +346,7 @@ boundary and states how Keiro encodes it. It has five forms:
 | Form | Body clauses |
 | --- | --- |
 | `mapped nominal <Name> : <Text \| Int \| Natural \| Bool \| Time> { … }` | `haskell`, `binding`, `binding-version`, `canonical-type`, `fixtures`, `initial` |
-| `mapped structural record \| enum \| union \| value <Name> { … }` | the nominal clauses, `write-lift`, and `wire` |
+| `mapped structural record \| enum \| union \| value <Name> { … }` | the nominal clauses, `write-lift`, `natural-arithmetic` (records only), and `wire` |
 | `mapped refined <Name> { … }` | the nominal clauses and `wire base16-bytes` |
 | `mapped opaque <Name> { … }` | `haskell`, `codec`, `version`, `fixtures`, `initial`, `write-lift` |
 
@@ -366,6 +366,8 @@ The clauses inside the braces may appear in any order, each at most once:
   a value uses `wire <type expression>`; a refined type uses `wire base16-bytes`.
 - `write-lift from <type expression> { function = "…" version = "…" fixtures = "…" }`.
   Optional, structural and opaque forms only.
+- `natural-arithmetic = "<Module.value>"`. Optional; a structural record with
+  one required `Natural` field only. Needs a keiro-dsl after 0.28.0.0.
 - `codec = "<id>"` and `version = "<n>"`. Opaque form only; required by the
   checker.
 
@@ -404,8 +406,9 @@ Semantics: [consumer-owned mapped types](keiro-dsl-types-and-mappings.md#consume
 [structural bare values](keiro-dsl-types-and-mappings.md#structural-bare-values),
 [refined values](keiro-dsl-types-and-mappings.md#refined-values),
 [checked value wire policies](keiro-dsl-types-and-mappings.md#checked-value-wire-policies),
-[opaque mappings](keiro-dsl-types-and-mappings.md#opaque-mappings), and
-[mapped write lifts](keiro-dsl-types-and-mappings.md#mapped-write-lifts).
+[opaque mappings](keiro-dsl-types-and-mappings.md#opaque-mappings),
+[mapped write lifts](keiro-dsl-types-and-mappings.md#mapped-write-lifts), and
+[natural arithmetic](keiro-dsl-types-and-mappings.md#natural-arithmetic).
 
 ### `aggregate`
 
@@ -428,7 +431,8 @@ commands, events, and transitions.
      Default version `v1`.
    - Transitions, zero or more: `[replay-only] <State> -- <Command> -->` then
      clauses, optionally separated by `;`: `guard <expression>`,
-     `write <register> := <expression>`, `emit <Event>`,
+     `write <register> := <expression>`, where a write may also be `initial`,
+     `mapped(<expression>)` or `as <Type>(<field> - <field>)`, `emit <Event>`,
      `outcome accepted | rejected <expression> | no-op <expression>`,
      `implementation hole`, and exactly one `goto <State>`, which is required.
    - `wire kind=<word> fields=<word> schemaVersion=<n>`, at most once.
@@ -465,6 +469,7 @@ Semantics: [Aggregates](keiro-dsl-aggregates.md#aggregates),
 [aggregate expressions](keiro-dsl-aggregates.md#aggregate-expressions),
 [typed domain outcomes](keiro-dsl-aggregates.md#typed-domain-outcomes),
 [mapped register construction](keiro-dsl-aggregates.md#mapped-register-construction),
+[natural wrapper arithmetic](keiro-dsl-aggregates.md#natural-wrapper-arithmetic),
 [structural enum equality](keiro-dsl-types-and-mappings.md#exact-equality-for-structural-enums),
 and [snapshots](keiro-dsl-aggregates.md#snapshots).
 

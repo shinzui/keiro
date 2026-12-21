@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Runtime semantics use capability profiles and frozen fold identity
 description: Released runtime behavior is selected by explicit monotone capabilities, while replay identity is derived by a total frozen encoder and a fold-only FNV-1a-128 digest.
-timestamp: 2026-10-26T23:05:52Z
+timestamp: 2026-12-21T23:15:00Z
 docId: ADR-18
 status: Accepted
 date: 2026-08-02
@@ -159,6 +159,22 @@ lifts and cases-only edits remain replay-neutral; actual invalid writes return
 only aggregate use independently creates the fold/snapshot advisory. Removing a lift
 or changing its source with a corresponding write remains a valid comparison, never
 an unresolved hybrid of old expressions and new declarations.
+
+
+Checked arithmetic on `Natural` wrappers follows the same pattern: a syntax feature, no
+runtime capability and no global fold segment. Only a transition with such a write appends
+one `natural-wrapper-writes=` field, after `mapped-write-lifts=`. Its compact JSON holds the
+policy token `keiro-dsl/natural-wrapper-arithmetic/1` and, for each such write in order, the
+register and the resolved term: operator, ordered operands, literals and result, with the
+mapped name, canonical type, binding symbol, binding version and witness symbol of every
+wrapper involved. `as Type(...)` records both identities. A change to the arithmetic itself
+needs a new policy token.
+
+The source text of `reg.count + 1` does not name its witness, so the resolved term is the
+only place a witness change can reach replay identity. Two rules follow. The same encoding is
+part of transition-body evidence, not only of the canonical surface, so a used witness change
+selects histories in ordinary replay analysis as well. And a new wrapper write form is
+admitted only in the change that encodes it. Unused declarations add nothing.
 
 
 Candidate Language 6 explicitly gates mapped structural enum equality with

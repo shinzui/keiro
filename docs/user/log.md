@@ -1,5 +1,9 @@
 # Keiro User Documentation Log
 
+## 2026-12-21
+
+* **Update**: DOC-27, DOC-26, DOC-23 and DOC-28 document checked arithmetic on `Natural` wrappers: the `natural-arithmetic` clause, the witness and its binding laws, the `as Type(...)` write, the refusals, replay identity, and the keiro-dsl release and keiki series it needs (plan 367).
+
 ## 2026-12-12
 
 * **Update**: DOC-17 names the real `--json` flag for `preflight stored-data`; `keiro-ops` has no `--output json`.

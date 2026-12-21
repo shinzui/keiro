@@ -687,6 +687,61 @@ mapping's codec or binding laws. Refined mappings admit target `initial` writes
 but do not declare lifts. The [aggregate construction reference](keiro-dsl-aggregates.md#mapped-register-construction)
 explains source restrictions, create-once stubs, manual versioning, and replay.
 
+## Natural arithmetic
+
+`natural-arithmetic = "Module.value"` lets a structural record be added and
+subtracted in aggregate writes. The record must have exactly one field, which
+is `Natural`, `required`, and not `Optional`. The clause is refused on every
+other form with `MappedNaturalArithmeticInvalid` or at parse time.
+
+The symbol names a Keiki witness that you own. It holds both conversions
+between the type and `Natural`:
+
+```haskell
+module Assessment.Domain (Count, countWitness, zeroCount) where
+
+import Keiki.Core (NaturalWitness, naturalWitness)
+import Numeric.Natural (Natural)
+
+newtype Count = Count Natural
+  deriving stock (Eq, Show)
+
+countWitness :: NaturalWitness Count
+countWitness = naturalWitness
+
+zeroCount :: Count
+zeroCount = Count 0
+```
+
+`naturalWitness` works for a newtype directly over `Natural` and needs its
+constructor in scope, so a private constructor keeps the witness in the
+module that defines the type. Scaffolding plans no stub for that module,
+because it must already exist to supply the type.
+
+Every `Natural` must be a valid value of the type. Do not opt in a percentage,
+a type whose smart constructor refuses some numbers, or a binding that
+normalizes: arithmetic would build values the type forbids, and Keiro cannot
+detect it. Check the rule in your own tests with Keiki's
+`checkNaturalWitnessValue` and `checkNaturalWitnessNatural`.
+
+The witness must agree with the structural binding: reading a value gives the
+binding's field, and building from a number gives the binding's value.
+Generated `StructuralConformance` checks both directions for every fixture,
+the initial, and zero, one and a number above a machine word, even if no write
+uses the declaration. A witness of another type does not compile. These are
+finite checks, not a proof for every value.
+
+`check --explain-bindings` lists the symbol as `natural-witness`. `diff`
+reports a change to it as `MappedNaturalArithmeticChanged`, which asks for a
+consumer rebuild. The clause does not change the JSON shape.
+
+Moving an existing event or command field from `Natural` to a one-field record
+does change its JSON, from a number to an object. Review that as a separate
+[event evolution](keiro-dsl-validation-and-evolution.md#evolution-workflow).
+
+The [aggregate reference](keiro-dsl-aggregates.md#natural-wrapper-arithmetic)
+gives the write forms and their refusals.
+
 
 ## Exact equality for structural enums
 

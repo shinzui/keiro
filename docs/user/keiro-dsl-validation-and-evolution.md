@@ -68,6 +68,15 @@ documents, so it does not change. Every registered profile contains all the
 Language 6 runtime capabilities
 ([ADR-71](../adr/0071-the-language-6-surface-is-frozen-and-its-capabilities-are-the-profile-floor.md)).
 
+Language 6 gained one addition after 0.28.0.0:
+[arithmetic on `Natural` wrappers](keiro-dsl-aggregates.md#natural-wrapper-arithmetic),
+reached only through a `natural-arithmetic` clause. The language number did not
+change, so `language keiro-dsl 6` alone does not say which release a source
+needs. keiro-dsl 0.28.0.0 refuses a source that uses the addition with a parse
+error; it never accepts the source with another meaning. Upgrade every tool
+that reads the specification before you use the clause. A source without it
+gets the same results from both releases.
+
 Diagnostic codes that the checker can no longer emit are retired, not kept.
 `--deny` of a retired name, such as `DeprecatedLanguageVersion`, prints a notice
 on stderr and is ignored for one release; the exit status and report are those of
@@ -174,6 +183,10 @@ Do not treat a green parse as semantic validation, a green check as proof of
 hand-owned behavior, or finite fixtures as proof of every possible consumer
 value. The toolchain makes each remaining obligation explicit so CI and rollout
 policy can own it at the correct boundary.
+
+Changing an event field from a scalar to a one-field record changes its JSON
+even when the stored number is the same. Treat it as an event change (step 4),
+not as part of adopting wrapper arithmetic.
 
 ## Workflow fragment diagnostics
 

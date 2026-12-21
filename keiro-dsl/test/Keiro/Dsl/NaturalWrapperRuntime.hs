@@ -82,6 +82,14 @@ naturalWrapperRuntimeSpec = describe "Keiki Natural wrapper arithmetic" $ do
           observe forward `shouldBe` expected
           fmap (observe . snd) (K.applyEventsEither machine start events) `shouldBe` Right expected
 
+  it "tells a lossless wrapper from a bounded one by the owner's invariant" $ do
+    forM_ [0, 1, 100, 101, 2 ^ (130 :: Int)] $ \number -> do
+      K.checkNaturalWitnessValue levelWitness (level number) `shouldBe` Right ()
+      K.checkNaturalWitnessNatural levelWitness (const True) number `shouldBe` Right (level number)
+    let percentage = K.checkNaturalWitnessNatural percentageWitness percentageIsValid
+    fmap (K.checkNaturalWitnessValue percentageWitness) (percentage 100) `shouldBe` Right (Right ())
+    percentage 101 `shouldBe` Left K.NaturalWitnessRejectedNatural
+
   it "translates the arithmetic exactly and proves the floor" $ do
     let high = B.reg @"high"
         wanted = K.inpCtor inCtorAssess #target

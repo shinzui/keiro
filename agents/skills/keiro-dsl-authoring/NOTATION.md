@@ -188,6 +188,20 @@ as its outer constructor. It is also how an aggregate field or register carries 
 | `Set Text` | unique strings in Unicode code-point order | any order, duplicates allowed; no normalization |
 | `base16-bytes` | lowercase hex, empty and leading zero bytes preserved | upper- or lowercase hex; no prefix, whitespace, or odd length |
 
+A `mapped structural record` with exactly one `required` `Natural` field may add
+`natural-arithmetic = "Module.witness"`, naming an owner-supplied `Keiki.Core.NaturalWitness`.
+Aggregate writes can then use the wrapper directly. It needs a keiro-dsl after 0.28.0.0.
+
+```text
+write criterionCount := reg.criterionCount + 1                      # exact; the literal is a Count
+write levelDelta := cmd.targetLevel - reg.acceptedLevelHigh         # floored at zero
+write gapSize := as Gap(cmd.targetLevel - reg.acceptedLevelHigh)    # the same difference as a Gap
+```
+
+All operands and the target must have the same declared type. Only `as Type(field - field)`
+changes it. There is no `*`, no `.value` in a write, and no wrapper arithmetic in guards: write
+`guard reg.criterionCount.value >= 1`.
+
 A refined value may be an aggregate field or register, a structural leaf, a list or text-keyed map
 value, a typed queue field, or a query type. It is not a map key, not usable in expressions beyond
 whole-value writes, and not a public contract field. `Map[K] T` requires `K` to name an `id`.

@@ -26,6 +26,18 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
   anything is written, with its line and reason and a pointer to 0.27.0.0.
   Twenty named modules form the supported library interface. See
   [ADR-72](docs/adr/0072-the-keiro-dsl-library-is-a-named-module-list-and-scaffold-ledgers-are-a-frozen-row-contract.md).
+- **keiro-dsl** adds constructors and fields to exported types for the feature
+  below, including `LanguageFeature.NaturalWrapperSyntax` and `Expr.EWriteAs`.
+  The [keiro-dsl changelog](keiro-dsl/CHANGELOG.md) lists them.
+
+### New Features
+
+- **keiro-dsl** aggregate writes can add and subtract one-field `Natural`
+  records that declare `natural-arithmetic`, and can write a difference as a
+  second declared type with `as Type(...)`. Differences are floored at zero.
+  This is one addition to Language 6: earlier releases refuse a source that
+  uses it, and other sources keep their output. See
+  [Natural wrapper arithmetic](docs/user/keiro-dsl-aggregates.md#natural-wrapper-arithmetic).
 
 ## 0.28.0.0 — 2026-12-12
 

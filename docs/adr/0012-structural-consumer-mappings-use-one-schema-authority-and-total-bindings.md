@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Structural consumer mappings use one schema authority and total bindings
 description: Keiro-generated structural and nominal representations own private-event wire policy; aggregate, queue, query, and projection consumers resolve through checked schema authorities, consumer bindings are total isomorphisms, snapshots remain separately invalidated, and Keiki projections come from those authorities.
-timestamp: 2026-10-26T23:05:52Z
+timestamp: 2026-12-21T23:15:00Z
 docId: ADR-12
 status: Accepted
 date: 2026-07-28
@@ -436,6 +436,21 @@ can fail stored-history replay. Explicit structural and opaque create-once lift
 obligations import their consumer/scalar types through the module import plan and
 never overwrite existing hand-owned implementations. Optional schema-1 ledger lift
 metadata uses absent-field decoding to preserve pre-lift drift history.
+
+
+A structural record with exactly one required `Natural` field may name one owner-supplied
+Keiki `NaturalWitness`, which opts its type into checked arithmetic in aggregate writes. The
+witness is evidence about the domain type, not a second wire authority: the declared shape
+still owns the JSON, and a write lift, a Haskell numeric instance or equal storage grants no
+arithmetic. The owner promises that every `Natural` is a valid value. Service conformance
+checks, for used and unused declarations, that the witness and the structural binding agree in
+both directions. Identity is the declaration, so two declarations over one Haskell type never
+mix, and only the written form `as Type(...)` changes type.
+
+A witness, unlike a binding, usually has to live in the module that defines the type, because
+it needs a private constructor in scope. Owner symbols may therefore be qualified by the type's
+own module. No skeleton is planned for such a module, since it must already exist and a
+skeleton there would import itself.
 
 
 Candidate Language 6 structural enum equality is derived from the checked enum

@@ -1,6 +1,8 @@
 # Bundle Update Log
 
 ## 2026-12-21
+* **Update**: [ADR-12](0012-structural-consumer-mappings-use-one-schema-authority-and-total-bindings.md) admits an owner-supplied `NaturalWitness` on a one-field record, checked against the binding, and owner symbols in the type's own module without a skeleton (plan 367).
+* **Update**: [ADR-18](0018-runtime-semantics-use-capability-profiles-and-frozen-fold-identity.md) defines the `natural-wrapper-writes=` fold field, its policy token, and the rule that a wrapper write form is admitted only with its fold evidence (plan 367).
 * **Update**: [ADR-16](0016-source-language-provenance-wraps-the-semantic-keiro-dsl-graph.md) and [ADR-71](0071-the-language-6-surface-is-frozen-and-its-capabilities-are-the-profile-floor.md) record one owner-approved addition to the released Language 6, the `NaturalWrapperSyntax` feature, with the four properties it rests on and its cost (plan 367).
 
 ## 2026-12-13

@@ -12,6 +12,7 @@ generated:
 # Keiro DSL Aggregates
 
 This page covers the aggregate node: its typed guard and write expressions,
+mapped register construction, arithmetic on `Natural` wrappers,
 registers, states, commands, events, transitions, typed domain outcomes, event
 evolution, projections, and snapshots. The reference lists the clauses of
 [`aggregate`](keiro-dsl-reference.md#aggregate) in order; this page explains how
@@ -119,6 +120,148 @@ See the compiled [mapped construction fixture](../../keiro-dsl/test/fixtures/map
 and run `nix develop -c just mapped-register-construction-proof` for the restoring
 negative mutation proof.
 
+## Natural wrapper arithmetic
+
+A count, a level and a gap can all be stored as a `Natural` and still mean
+different things. A structural record with one `Natural` field can opt in to
+checked arithmetic with a
+[`natural-arithmetic` clause](keiro-dsl-types-and-mappings.md#natural-arithmetic).
+Its registers and command fields can then be added and subtracted in writes
+without unwrapping them, and every operand keeps its declared type.
+
+This needs the first keiro-dsl release after 0.28.0.0 and keiki 0.10. An
+earlier keiro-dsl refuses a source that uses it.
+
+```keiro
+language keiro-dsl 6
+context assessments
+
+mapped structural record Count {
+  haskell package=assessment-domain module=Assessment.Domain type=Count
+  binding = "Assessment.Bindings.countBinding"
+  binding-version = "1"
+  canonical-type = "assessment.Count.v1"
+  fixtures = "Assessment.Bindings.countCases"
+  initial = "Assessment.Domain.zeroCount"
+  natural-arithmetic = "Assessment.Domain.countWitness"
+  wire object constructor=Count unknown-fields=reject {
+    value as "value" : Natural required
+  }
+}
+
+mapped structural record Level {
+  haskell package=assessment-domain module=Assessment.Domain type=Level
+  binding = "Assessment.Bindings.levelBinding"
+  binding-version = "1"
+  canonical-type = "assessment.Level.v1"
+  fixtures = "Assessment.Bindings.levelCases"
+  initial = "Assessment.Domain.zeroLevel"
+  natural-arithmetic = "Assessment.Domain.levelWitness"
+  wire object constructor=Level unknown-fields=reject {
+    value as "value" : Natural required
+  }
+}
+
+mapped structural record Gap {
+  haskell package=assessment-domain module=Assessment.Domain type=Gap
+  binding = "Assessment.Bindings.gapBinding"
+  binding-version = "1"
+  canonical-type = "assessment.Gap.v1"
+  fixtures = "Assessment.Bindings.gapCases"
+  initial = "Assessment.Domain.zeroGap"
+  natural-arithmetic = "Assessment.Domain.gapWitness"
+  wire object constructor=Gap unknown-fields=reject {
+    value as "value" : Natural required
+  }
+}
+
+aggregate Criteria
+  regs
+    criterionCount Count = initial
+    acceptedLevelHigh Level = initial
+    levelDelta Level = initial
+    gapSize Gap = initial
+  states Drafting Published
+
+  command AddCriterion { actor:Text }
+  command Reopen { actor:Text }
+  command Assess { targetLevel:Level }
+  command Publish { actor:Text }
+  event CriterionAdded = fields(AddCriterion)
+  event Reopened = fields(Reopen)
+  event Assessed = fields(Assess)
+  event WasPublished = fields(Publish)
+
+  Drafting -- AddCriterion -->
+    write criterionCount := reg.criterionCount + 1
+    emit CriterionAdded
+    goto Drafting
+
+  Drafting -- Reopen -->
+    write criterionCount := initial
+    emit Reopened
+    goto Drafting
+
+  Drafting -- Assess -->
+    write acceptedLevelHigh := cmd.targetLevel
+    write levelDelta := cmd.targetLevel - reg.acceptedLevelHigh
+    write gapSize := as Gap(cmd.targetLevel - reg.acceptedLevelHigh)
+    emit Assessed
+    goto Drafting
+
+  Drafting -- Publish -->
+    guard reg.criterionCount.value >= 1
+    emit WasPublished
+    goto Published
+
+  wire kind=ctorName fields=camelCase schemaVersion=1
+```
+
+- **Addition** is exact and unbounded.
+- **Subtraction** is floored: a target of 2 and an accepted level of 3 give
+  zero.
+- **A nonnegative literal** takes the type of the write's target.
+- **Every write on an edge reads the registers as they were before the
+  command.** Above, both differences use the accepted level from before
+  `Assess`, although the same edge replaces it.
+
+Within `+` and `-`, every operand and the target must have the same declared
+type. Equal storage grants nothing, and two declarations that name the same
+Haskell type are still two types.
+
+`as Gap(left - right)` is the one way to change type. It is a complete write
+right-hand side. It takes exactly one difference of two register or command
+fields of one opted-in type, and `Gap` must be opted in and be the register's
+own type. `as` stays usable as a register, field or bare name.
+
+| Source, with `criterionCount` and `gapSize` as above | Refused with |
+| --- | --- |
+| `write criterionCount := reg.criterionCount + cmd.targetLevel` | `AggregateExpressionWriteTypeMismatch` |
+| `write gapSize := cmd.targetLevel - reg.acceptedLevelHigh` | `AggregateExpressionWriteTypeMismatch` |
+| `write criterionCount := reg.criterionCount + -1` | `AggregateExpressionLiteralInvalid` |
+| `write criterionCount := reg.criterionCount * 2` | `AggregateExpressionOperatorUnsupported` |
+| `write criterionCount := reg.criterionCount.value + 1` | `AggregateExpressionWriteProjectionUnsupported` |
+| `write gapSize := as Gap(cmd.targetLevel - 1)` | `AggregateExpressionOperatorUnsupported` |
+| `write gapSize := as Gap(cmd.targetLevel - reg.criterionCount)` | `AggregateExpressionOperandTypeMismatch` |
+
+Guards gain nothing. Compare the field, as in
+`guard reg.criterionCount.value >= 1`. A write lift still takes scalars only,
+so `mapped(reg.criterionCount + 1)` is refused.
+
+Generated edges call Keiki's `addNatural`, `subNatural` and `buildNatural`
+with your witness, so a solver can reason about the result. A lift is opaque
+to it.
+
+A write that uses a wrapper puts the operator, operands, witness symbol and
+`binding-version` in the aggregate's fold fingerprint. Changing a used witness
+or binding version therefore invalidates that aggregate's snapshots and
+selects its history for replay review. Keiro cannot see a change to the
+witness's body. Bump `binding-version` when you change it.
+
+See the compiled [fixture](../../keiro-dsl/test/fixtures/natural-wrapper-writes.keiro)
+and run `nix develop -c just natural-wrapper-writes-proof` for its negative
+controls.
+
 ## Aggregate expressions
 
 Guards and register writes use a typed scalar expression language.
@@ -176,7 +319,9 @@ not supported.
 Equality is available for direct scalars, generated or consumer-owned IDs and
 enums, and nominal scalars. Ordering is available for `Int`, `Integer`,
 `Natural`, `Time`, and nominal `Int`, `Natural`, or `Time`. It is not available
-for `Text`, `Bool`, IDs, or enums. Nominal arithmetic is not supported.
+for `Text`, `Bool`, IDs, or enums. Nominal arithmetic is not supported. A
+one-field `Natural` record can opt in to
+[wrapper arithmetic](#natural-wrapper-arithmetic) in writes.
 
 Comparisons and Boolean combinations produce guard predicates; they cannot be
 written into a `Bool` register as scalar values.
