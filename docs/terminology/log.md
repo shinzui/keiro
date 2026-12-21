@@ -1,5 +1,8 @@
 # Keiro Terminology Log
 
+## 2026-12-21
+* **Update**: [conformance record](conformance-record.md) names the module that refuses the retired file and says 0.27.0.0 migrates it, replacing an anchor to a module removed after 0.28.0.0 (plan 367).
+
 ## 2026-12-13
 * **Update**: [scaffold record](scaffold-record.md) says scaffold refuses a tree with the deprecated name and that 0.27.0.0 migrates it, replacing the removed `--apply-name-migrations` route (plan 360).
 

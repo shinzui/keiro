@@ -15,7 +15,7 @@ related:
   - TERM-24
 anchors:
   - kind: module
-    resource: Keiro.Dsl.SidecarMigration
+    resource: Keiro.Dsl.RetiredSidecars
   - kind: doc
     resource: docs/adr/0022-generated-sidecars-use-role-bearing-names-and-forward-compatible-ledgers.md
 ---
@@ -26,4 +26,4 @@ Conformance record is a deprecated name for conformance ledger.
 
 Use [conformance ledger](conformance-ledger.md) in new documentation. Existing records can use an older format.
 
-Explicit sidecar-name migration converts the format and preserves the original contents. See [ADR-22](../adr/0022-generated-sidecars-use-role-bearing-names-and-forward-compatible-ledgers.md) for the migration contract.
+`keiro-dsl scaffold` refuses an output tree that still has a file with the deprecated name. Use Keiro 0.27.0.0 to migrate the tree. See [ADR-72](../adr/0072-the-keiro-dsl-library-is-a-named-module-list-and-scaffold-ledgers-are-a-frozen-row-contract.md) for the refusal and [ADR-22](../adr/0022-generated-sidecars-use-role-bearing-names-and-forward-compatible-ledgers.md) for the names.
