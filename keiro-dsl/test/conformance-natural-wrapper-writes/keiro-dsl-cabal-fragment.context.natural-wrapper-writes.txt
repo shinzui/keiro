@@ -22,6 +22,8 @@ other-modules:
     Generated.NaturalWrapperWrites.Inspection
     Generated.NaturalWrapperWrites.ReplayAudit
     Generated.NaturalWrapperWrites.Structural.Shape.Count
+    Generated.NaturalWrapperWrites.Structural.Shape.Level
+    Generated.NaturalWrapperWrites.Structural.Shape.Revision
     Generated.NaturalWrapperWrites.StructuralConformance
     Generated.NaturalWrapperWrites.StructuralProjections
     NaturalWrapperWrites.Criteria.BehaviorHoles

@@ -12,16 +12,24 @@ import Keiki.Shape (CanonicalTypeName (..))
 import Keiro.Codec.Structural (FixtureCases (..), bindingDomainRoundTrip, bindingShapeRoundTrip, bindingToShape, bindingFromShape)
 import Generated.NaturalWrapperWrites.StructuralProjections qualified as StructuralProjections
 import Generated.NaturalWrapperWrites.Structural.Shape.Count qualified as ShapeCount
+import Generated.NaturalWrapperWrites.Structural.Shape.Level qualified as ShapeLevel
+import Generated.NaturalWrapperWrites.Structural.Shape.Revision qualified as ShapeRevision
 import Wrapper.Bindings qualified as Bindings
-import Wrapper.Domain (Count)
+import Wrapper.Domain (Count, Level, Revision)
 import Wrapper.Domain qualified as Domain
 
 structuralConformanceAssertions :: [(String, Bool)]
 structuralConformanceAssertions =
   concat
     [ countBindingAssertions
+    , levelBindingAssertions
+    , revisionBindingAssertions
     , countNaturalWitnessAssertions
+    , levelNaturalWitnessAssertions
+    , revisionNaturalWitnessAssertions
     , [("fixture coverage: wrapper.Count.v1", coverageCount)]
+    , [("fixture coverage: wrapper.Level.v1", coverageLevel)]
+    , [("fixture coverage: wrapper.Revision.v1", coverageRevision)]
     , structuralProjectionAssertions
     ]
 
@@ -44,6 +52,32 @@ countBindingAssertions =
   where
     cases = fixtureCases Bindings.countCases
 
+levelBindingAssertions :: [(String, Bool)]
+levelBindingAssertions =
+  ("fixture labels: wrapper.Level.v1", validFixtureLabels cases) :
+  ("canonical identity: wrapper.Level.v1", canonicalTypeName (Proxy @Level) == "wrapper.Level.v1") :
+  concat
+    [ [ ("binding domain round-trip: wrapper.Level.v1/" <> T.unpack label, bindingDomainRoundTrip Bindings.levelBinding value)
+      , ("binding shape round-trip: wrapper.Level.v1/" <> T.unpack label, bindingShapeRoundTrip Bindings.levelBinding (bindingToShape Bindings.levelBinding value))
+      ]
+    | (label, value) <- NonEmpty.toList cases
+    ]
+  where
+    cases = fixtureCases Bindings.levelCases
+
+revisionBindingAssertions :: [(String, Bool)]
+revisionBindingAssertions =
+  ("fixture labels: wrapper.Revision.v1", validFixtureLabels cases) :
+  ("canonical identity: wrapper.Revision.v1", canonicalTypeName (Proxy @Revision) == "wrapper.Revision.v1") :
+  concat
+    [ [ ("binding domain round-trip: wrapper.Revision.v1/" <> T.unpack label, bindingDomainRoundTrip Bindings.revisionBinding value)
+      , ("binding shape round-trip: wrapper.Revision.v1/" <> T.unpack label, bindingShapeRoundTrip Bindings.revisionBinding (bindingToShape Bindings.revisionBinding value))
+      ]
+    | (label, value) <- NonEmpty.toList cases
+    ]
+  where
+    cases = fixtureCases Bindings.revisionCases
+
 countNaturalWitnessAssertions :: [(String, Bool)]
 countNaturalWitnessAssertions =
   concat
@@ -62,10 +96,54 @@ countNaturalWitnessAssertions =
   where
     values = ("(initial)", Domain.zeroCount) : [(T.unpack label, value) | (label, value) <- NonEmpty.toList (fixtureCases Bindings.countCases)]
 
+levelNaturalWitnessAssertions :: [(String, Bool)]
+levelNaturalWitnessAssertions =
+  concat
+    [ [ ("natural witness value round-trip: wrapper.Level.v1/" <> label, checkNaturalWitnessValue Domain.levelWitness value == Right ())
+      , ("natural witness agrees with bindingToShape: wrapper.Level.v1/" <> label, bindingToShape Bindings.levelBinding value == ShapeLevel.Level (naturalWitnessToNatural Domain.levelWitness value))
+      ]
+    | (label, value) <- values
+    ]
+    <> concat
+      [ [ ("natural witness builds every Natural: wrapper.Level.v1/" <> show number, either (const False) (const True) built)
+        , ("natural witness agrees with bindingFromShape: wrapper.Level.v1/" <> show number, built == Right (bindingFromShape Bindings.levelBinding (ShapeLevel.Level number)))
+        ]
+      | number <- [0, 1, 2 ^ (64 :: Int) + 1]
+      , let built = checkNaturalWitnessNatural Domain.levelWitness (const True) number
+      ]
+  where
+    values = ("(initial)", Domain.zeroLevel) : [(T.unpack label, value) | (label, value) <- NonEmpty.toList (fixtureCases Bindings.levelCases)]
+
+revisionNaturalWitnessAssertions :: [(String, Bool)]
+revisionNaturalWitnessAssertions =
+  concat
+    [ [ ("natural witness value round-trip: wrapper.Revision.v1/" <> label, checkNaturalWitnessValue Domain.revisionWitness value == Right ())
+      , ("natural witness agrees with bindingToShape: wrapper.Revision.v1/" <> label, bindingToShape Bindings.revisionBinding value == ShapeRevision.Revision (naturalWitnessToNatural Domain.revisionWitness value))
+      ]
+    | (label, value) <- values
+    ]
+    <> concat
+      [ [ ("natural witness builds every Natural: wrapper.Revision.v1/" <> show number, either (const False) (const True) built)
+        , ("natural witness agrees with bindingFromShape: wrapper.Revision.v1/" <> show number, built == Right (bindingFromShape Bindings.revisionBinding (ShapeRevision.Revision number)))
+        ]
+      | number <- [0, 1, 2 ^ (64 :: Int) + 1]
+      , let built = checkNaturalWitnessNatural Domain.revisionWitness (const True) number
+      ]
+  where
+    values = ("(initial)", Domain.zeroRevision) : [(T.unpack label, value) | (label, value) <- NonEmpty.toList (fixtureCases Bindings.revisionCases)]
+
 coverageCount :: Bool
 coverageCount = True
+
+coverageLevel :: Bool
+coverageLevel = True
+
+coverageRevision :: Bool
+coverageRevision = True
 
 structuralProjectionAssertions :: [(String, Bool)]
 structuralProjectionAssertions =
   [ ("projection witness agreement: wrapper.Count.v1/value", all (\(_, owner) -> fieldWitnessAgrees StructuralProjections.countValueWitness (\referenceOwner -> StructuralProjections.countValueGet referenceOwner) owner) (NonEmpty.toList (fixtureCases Bindings.countCases)))
+  , ("projection witness agreement: wrapper.Level.v1/value", all (\(_, owner) -> fieldWitnessAgrees StructuralProjections.levelValueWitness (\referenceOwner -> StructuralProjections.levelValueGet referenceOwner) owner) (NonEmpty.toList (fixtureCases Bindings.levelCases)))
+  , ("projection witness agreement: wrapper.Revision.v1/value", all (\(_, owner) -> fieldWitnessAgrees StructuralProjections.revisionValueWitness (\referenceOwner -> StructuralProjections.revisionValueGet referenceOwner) owner) (NonEmpty.toList (fixtureCases Bindings.revisionCases)))
   ]

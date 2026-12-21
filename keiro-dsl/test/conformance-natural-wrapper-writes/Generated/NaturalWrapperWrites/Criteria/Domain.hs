@@ -9,7 +9,7 @@ import Data.Text (Text)
 import GHC.Generics (Generic)
 import Keiki.Core (RegFile (..))
 import Keiki.Shape (CanonicalStateShape, CanonicalTypeName)
-import Wrapper.Domain (Count)
+import Wrapper.Domain (Count, Level, Revision)
 import Wrapper.Domain qualified as Domain
 import Keiki.Generics.TH (deriveAggregateCtorsAll, deriveWireCtorsAll)
 
@@ -29,6 +29,11 @@ data IncrementData = IncrementData
   }
   deriving stock (Generic, Eq, Show)
 
+data AssessData = AssessData
+  { targetLevel :: !Level
+  }
+  deriving stock (Generic, Eq, Show)
+
 data ResetData = ResetData
   { actor :: !Text
   }
@@ -41,6 +46,7 @@ data PublishData = PublishData
 
 data CriteriaCommand = Create !CreateData
   | Increment !IncrementData
+  | Assess !AssessData
   | Reset !ResetData
   | Publish !PublishData
   deriving stock (Generic, Eq, Show)
@@ -52,6 +58,11 @@ data CreatedData = CreatedData
 
 data IncrementedData = IncrementedData
   { actor :: !Text
+  }
+  deriving stock (Generic, Eq, Show)
+
+data AssessedData = AssessedData
+  { targetLevel :: !Level
   }
   deriving stock (Generic, Eq, Show)
 
@@ -67,17 +78,24 @@ data WasPublishedData = WasPublishedData
 
 data CriteriaEvent = Created !CreatedData
   | Incremented !IncrementedData
+  | Assessed !AssessedData
   | WasReset !WasResetData
   | WasPublished !WasPublishedData
   deriving stock (Generic, Eq, Show)
 
 type CriteriaRegs =
   '[ '("criterionCount", Count)
+   , '("acceptedLevelHigh", Level)
+   , '("levelDelta", Level)
+   , '("revision", Revision)
    ]
 
 initialCriteriaRegs :: RegFile CriteriaRegs
 initialCriteriaRegs =
-  RCons (Proxy @"criterionCount") Domain.zeroCount RNil
+  RCons (Proxy @"criterionCount") Domain.zeroCount $
+  RCons (Proxy @"acceptedLevelHigh") Domain.zeroLevel $
+  RCons (Proxy @"levelDelta") Domain.zeroLevel $
+  RCons (Proxy @"revision") Domain.zeroRevision RNil
 
 $(deriveAggregateCtorsAll ''CriteriaCommand ''CriteriaRegs)
 

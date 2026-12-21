@@ -3,23 +3,53 @@ module Generated.NaturalWrapperWrites.Criteria.Codec (
     criteriaCodec,
     parseCriteriaEvent,
     encodeCriteriaEvent,
+    encodeLevelMapped,
+    decodeLevelMapped,
 ) where
 
 import Generated.NaturalWrapperWrites.Criteria.Domain
-import Data.Aeson (Value, object, withObject, (.:), (.=))
-import Data.Aeson.Types (parseEither)
+import Control.Monad (unless)
+import Data.Aeson (Value, object, parseJSON, toJSON, withObject, (.:), (.=))
+import Data.Aeson.Key qualified as Key
+import Data.Aeson.KeyMap qualified as KeyMap
+import Data.Aeson.Types (Parser, explicitParseField, parseEither)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Text (Text)
 import qualified Data.Text as T
+import Keiro.Codec.Structural (bindingFromShape, bindingToShape)
 import Keiro.Codec (Codec (..), EventType (..))
 
 
+import Generated.NaturalWrapperWrites.Structural.Shape.Level qualified as ShapeLevel
+import Wrapper.Bindings qualified as Bindings
+import Wrapper.Domain (Level)
 
 
+
+encodeLevelMapped :: Level -> Value
+encodeLevelMapped = encodeLevelShape . bindingToShape Bindings.levelBinding
+
+parseLevelMapped :: Value -> Parser Level
+parseLevelMapped value = bindingFromShape Bindings.levelBinding <$> parseLevelShape value
+
+decodeLevelMapped :: Value -> Either Text Level
+decodeLevelMapped = mapLeftText . parseEither parseLevelMapped
+
+encodeLevelShape :: ShapeLevel.LevelShape -> Value
+encodeLevelShape shape =
+  object
+      [ "value" .= toJSON (shape.value)
+      ]
+
+parseLevelShape :: Value -> Parser ShapeLevel.LevelShape
+parseLevelShape = withObject "LevelShape" $ \objectValue -> do
+  rejectUnknownFields "Level" ["value"] objectValue
+  ShapeLevel.Level
+    <$> explicitParseField (parseJSON) objectValue "value"
 
 criteriaEventTypes :: NonEmpty EventType
-criteriaEventTypes = EventType "Created" :| [EventType "Incremented", EventType "WasReset", EventType "WasPublished"]
+criteriaEventTypes = EventType "Created" :| [EventType "Incremented", EventType "Assessed", EventType "WasReset", EventType "WasPublished"]
 
 criteriaCodec :: Codec CriteriaEvent
 criteriaCodec =
@@ -28,6 +58,7 @@ criteriaCodec =
     , eventType = \case
         Created{} -> EventType "Created"
         Incremented{} -> EventType "Incremented"
+        Assessed{} -> EventType "Assessed"
         WasReset{} -> EventType "WasReset"
         WasPublished{} -> EventType "WasPublished"
     , schemaVersion = 1
@@ -47,6 +78,11 @@ encodeCriteriaEvent = \case
     object
       [ "kind" .= ("Incremented" :: Text)
       , "actor" .= payload.actor
+      ]
+  Assessed payload ->
+    object
+      [ "kind" .= ("Assessed" :: Text)
+      , "targetLevel" .= encodeLevelMapped payload.targetLevel
       ]
   WasReset payload ->
     object
@@ -74,6 +110,11 @@ parseCriteriaEvent (EventType tag) = mapLeftText . parseEither (withObject "Crit
             <$> ( IncrementedData
                     <$> o .: "actor"
                 )
+        "Assessed" ->
+          Assessed
+            <$> ( AssessedData
+                    <$> explicitParseField parseLevelMapped o "targetLevel"
+                )
         "WasReset" ->
           WasReset
             <$> ( WasResetData
@@ -95,3 +136,9 @@ renderExpectedEventTypes =
     . T.intercalate ", "
     . map (\(EventType eventTypeName) -> eventTypeName)
     . NonEmpty.toList
+
+rejectUnknownFields :: String -> [Text] -> KeyMap.KeyMap Value -> Parser ()
+rejectUnknownFields label allowed objectValue =
+  unless (null extras) (fail (label <> " contains unknown fields: " <> show extras))
+  where
+    extras = filter (`notElem` allowed) (map Key.toText (KeyMap.keys objectValue))

@@ -284,6 +284,7 @@ equalityIdentities expression =
       TypedMappedInitial {} -> []
       TypedWrapperLiteral {} -> []
       TypedWrapperAdd _ left right -> recurse left right
+      TypedWrapperSubtract _ left right -> recurse left right
       TypedLiteral {} -> []
       TypedRoot {} -> []
       TypedProject {} -> []
@@ -329,6 +330,7 @@ equalitySites syntax expression =
       TypedSubtract _ left right -> [left, right]
       TypedMultiply _ left right -> [left, right]
       TypedWrapperAdd _ left right -> [left, right]
+      TypedWrapperSubtract _ left right -> [left, right]
       _ -> []
 
 nominalUseNames :: Aggregate -> [(Maybe Name, Text, Name)]
@@ -507,6 +509,7 @@ naturalWrapperSegments writes =
     usesWrapper expression = case expression.node of
       TypedWrapperLiteral {} -> True
       TypedWrapperAdd {} -> True
+      TypedWrapperSubtract {} -> True
       _ -> False
     term :: TypedScalarExpr -> Aeson.Value
     term expression = case expression.node of
@@ -514,6 +517,7 @@ naturalWrapperSegments writes =
       TypedRoot (ScalarCommandRoot name valueType) -> Aeson.toJSON ["command", name, aggregateCanonicalName valueType]
       TypedWrapperLiteral wrapper value -> Aeson.toJSON ("literal" :: Text, identity wrapper, showText value)
       TypedWrapperAdd wrapper left right -> Aeson.toJSON ("add" :: Text, identity wrapper, term left, term right)
+      TypedWrapperSubtract wrapper left right -> Aeson.toJSON ("subtract" :: Text, identity wrapper, term left, term right)
       _ -> error "checked wrapper arithmetic holds only roots, literals and wrapper operators"
     identity wrapper =
       [ unMappedKey wrapper.key,

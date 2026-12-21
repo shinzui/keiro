@@ -6,14 +6,20 @@
 module Generated.NaturalWrapperWrites.StructuralProjections
   ( countValueWitness
   , countValueGet
+  , levelValueWitness
+  , levelValueGet
+  , revisionValueWitness
+  , revisionValueGet
   ) where
 
 import Numeric.Natural (Natural)
 import Keiro.Codec.Structural (bindingToShape)
 import Keiki.Core (FieldProjection (..), FieldWitness, fieldWitness)
 import Generated.NaturalWrapperWrites.Structural.Shape.Count (CountShape(value))
+import Generated.NaturalWrapperWrites.Structural.Shape.Level (LevelShape(value))
+import Generated.NaturalWrapperWrites.Structural.Shape.Revision (RevisionShape(value))
 import Wrapper.Bindings qualified as Bindings
-import Wrapper.Domain (Count)
+import Wrapper.Domain (Count, Level, Revision)
 
 data CountValueProjection
 
@@ -29,3 +35,33 @@ instance FieldProjection CountValueProjection where
 
 countValueWitness :: FieldWitness CountValueProjection
 countValueWitness = fieldWitness @CountValueProjection
+
+data LevelValueProjection
+
+levelValueGet :: Level -> Natural
+levelValueGet owner = (bindingToShape Bindings.levelBinding owner).value
+
+instance FieldProjection LevelValueProjection where
+  type FieldName LevelValueProjection = "/value"
+  type FieldOwner LevelValueProjection = Level
+  type FieldResult LevelValueProjection = Natural
+  fieldShapeId _ = "wrapper.Level.v1"
+  projectFieldValue _ = levelValueGet
+
+levelValueWitness :: FieldWitness LevelValueProjection
+levelValueWitness = fieldWitness @LevelValueProjection
+
+data RevisionValueProjection
+
+revisionValueGet :: Revision -> Natural
+revisionValueGet owner = (bindingToShape Bindings.revisionBinding owner).value
+
+instance FieldProjection RevisionValueProjection where
+  type FieldName RevisionValueProjection = "/value"
+  type FieldOwner RevisionValueProjection = Revision
+  type FieldResult RevisionValueProjection = Natural
+  fieldShapeId _ = "wrapper.Revision.v1"
+  projectFieldValue _ = revisionValueGet
+
+revisionValueWitness :: FieldWitness RevisionValueProjection
+revisionValueWitness = fieldWitness @RevisionValueProjection

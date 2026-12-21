@@ -8569,6 +8569,7 @@ typedExpressionChildren expression = case (.node) expression of
   TypedMappedInitial {} -> []
   TypedWrapperLiteral {} -> []
   TypedWrapperAdd _ left right -> [left, right]
+  TypedWrapperSubtract _ left right -> [left, right]
   TypedLiteral {} -> []
   TypedRoot {} -> []
   TypedProject {} -> []
@@ -8870,6 +8871,7 @@ renderKeikiTerm importPlan aliases aggregate transition expression = case (.node
   TypedMappedInitial _ value -> renderedAtom ("K.opaqueLit " <> renderReferenceOrDie importPlan (qualifiedValueReference value))
   TypedWrapperLiteral wrapper value -> renderedAtom ("K.buildNatural " <> witnessFor wrapper <> " (K.lit " <> T.pack (show value) <> ")")
   TypedWrapperAdd wrapper left right -> renderedAtom (T.unwords ["K.addNatural", witnessFor wrapper, argument left, argument right])
+  TypedWrapperSubtract wrapper left right -> renderedAtom (T.unwords ["K.subNatural", witnessFor wrapper, argument left, argument right])
   TypedLiteral value -> renderedAtom (renderKeikiLiteral importPlan aggregate ((.valueType) expression) value)
   TypedRoot (ScalarRegisterRoot registerName _) -> renderedAtom ("B.reg @" <> tshow registerName)
   TypedRoot (ScalarCommandRoot name _) ->
@@ -8956,6 +8958,7 @@ renderOutcomeKeikiTerm importPlan aggregate transition expression = case (.node)
   TypedMappedLift {} -> error "write-only mapped construction in outcome"
   TypedWrapperLiteral {} -> error "write-only wrapper arithmetic in outcome"
   TypedWrapperAdd {} -> error "write-only wrapper arithmetic in outcome"
+  TypedWrapperSubtract {} -> error "write-only wrapper arithmetic in outcome"
   TypedMappedInitial _ value -> renderedAtom ("K.opaqueLit " <> renderReferenceOrDie importPlan (qualifiedValueReference value))
   TypedLiteral value -> renderedAtom (renderKeikiLiteral importPlan aggregate ((.valueType) expression) value)
   TypedRoot (ScalarRegisterRoot registerName _) -> renderedAtom ("B.reg @" <> tshow registerName)
@@ -9257,6 +9260,7 @@ typedWriteValueReferences expression = own <> concatMap typedWriteValueReference
       TypedMappedInitial _ value -> [qualifiedValueReference value]
       TypedWrapperLiteral wrapper _ -> [qualifiedValueReference wrapper.witness]
       TypedWrapperAdd wrapper _ _ -> [qualifiedValueReference wrapper.witness]
+      TypedWrapperSubtract wrapper _ _ -> [qualifiedValueReference wrapper.witness]
       _ -> []
 
 typedExpressionImportTypes :: TypedScalarExpr -> [ResolvedAggregateType]

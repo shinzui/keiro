@@ -3,10 +3,18 @@
 module Generated.NaturalWrapperWrites.Criteria.Harness (harnessAssertions) where
 
 import Generated.NaturalWrapperWrites.Criteria.Domain
-import Generated.NaturalWrapperWrites.Criteria.Codec (encodeCriteriaEvent, parseCriteriaEvent, criteriaCodec)
+import Generated.NaturalWrapperWrites.Criteria.Codec (encodeCriteriaEvent, parseCriteriaEvent, criteriaCodec, encodeLevelMapped, decodeLevelMapped)
 import Generated.NaturalWrapperWrites.Criteria.Transducer (criteriaTransducer)
 import Keiki.Core (applyEventsEither, defaultValidationOptions, step, validateTransducer, (!))
 import Keiro.Codec (eventType)
+import Data.Aeson qualified as Aeson
+import Data.Aeson.Key qualified as AesonKey
+import Data.Aeson.KeyMap qualified as AesonKeyMap
+import Data.Either (isLeft)
+import Data.List.NonEmpty qualified as NonEmpty
+import Data.Text qualified as T
+import Keiro.Codec.Structural (FixtureCases (..))
+import Wrapper.Bindings qualified as Bindings
 
 -- | (label, passed). A driver runs these and exits non-zero on any False,
 -- naming the failing assertion. Filling a hole wrongly turns a specific
@@ -17,10 +25,12 @@ harnessAssertions =
   -- clock-free: spec samples no wall clock (verified at scaffold time)
   , ("golden round-trip: Created", roundTrips sampleEventCreated)
   , ("golden round-trip: Incremented", roundTrips sampleEventIncremented)
+  , ("golden round-trip: Assessed", roundTrips sampleEventAssessed)
   , ("golden round-trip: WasReset", roundTrips sampleEventWasReset)
   , ("golden round-trip: WasPublished", roundTrips sampleEventWasPublished)
   , ("accepts Create from CriteriaEmpty", acceptCreate)
   ]
+  ++ mappedConformanceAssertions
   ++ forwardReplayCreate
 
 roundTrips :: CriteriaEvent -> Bool
@@ -31,6 +41,9 @@ sampleEventCreated = Created (CreatedData "sample-actor")
 
 sampleEventIncremented :: CriteriaEvent
 sampleEventIncremented = Incremented (IncrementedData "sample-actor")
+
+sampleEventAssessed :: CriteriaEvent
+sampleEventAssessed = Assessed (AssessedData (snd (NonEmpty.head (fixtureCases Bindings.levelCases))))
 
 sampleEventWasReset :: CriteriaEvent
 sampleEventWasReset = WasReset (WasResetData "sample-actor")
@@ -59,6 +72,31 @@ forwardReplayCreate =
             Right (replayVertex, replayRegs) ->
               [ (prefix <> "final vertex", replayVertex == forwardVertex)
               , (prefix <> "register criterionCount", (replayRegs ! #criterionCount) == (forwardRegs ! #criterionCount))
+              , (prefix <> "register acceptedLevelHigh", (replayRegs ! #acceptedLevelHigh) == (forwardRegs ! #acceptedLevelHigh))
+              , (prefix <> "register levelDelta", (replayRegs ! #levelDelta) == (forwardRegs ! #levelDelta))
+              , (prefix <> "register revision", (replayRegs ! #revision) == (forwardRegs ! #revision))
               ]
   where
     prefix = "forward/replay equality: Create from CriteriaEmpty -- "
+
+mappedConformanceAssertions :: [(String, Bool)]
+mappedConformanceAssertions =
+  concat
+    [ assessedTargetLevelAssertions
+    , structuralWirePolicyAssertions
+    ]
+
+assessedTargetLevelAssertions :: [(String, Bool)]
+assessedTargetLevelAssertions =
+  [ ("mapped codec round-trip: Assessed/targetLevel/" <> T.unpack label, roundTrips (Assessed (AssessedData mappedValue)))
+  | (label, mappedValue) <- NonEmpty.toList (fixtureCases Bindings.levelCases)
+  ]
+
+structuralWirePolicyAssertions :: [(String, Bool)]
+structuralWirePolicyAssertions =
+  [ ("wire policy unknown fields: wrapper.Level.v1", all (\(_, value) -> isLeft (decodeLevelMapped (insertObjectField "__keiro_unknown" (Aeson.Bool True) (encodeLevelMapped value)))) (NonEmpty.toList (fixtureCases Bindings.levelCases)))
+  ]
+
+insertObjectField :: T.Text -> Aeson.Value -> Aeson.Value -> Aeson.Value
+insertObjectField key inserted (Aeson.Object objectValue) = Aeson.Object (AesonKeyMap.insert (AesonKey.fromText key) inserted objectValue)
+insertObjectField _ _ value = value

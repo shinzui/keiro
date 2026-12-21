@@ -49,6 +49,14 @@ criteriaTransducer =
           { actor = d.actor
           })
         B.goto CriteriaDrafting
+      B.onCmd inCtorAssess $ \d -> B.do
+        B.slot @"acceptedLevelHigh" =: d.targetLevel
+        B.slot @"levelDelta" =: K.subNatural Domain.levelWitness d.targetLevel (B.reg @"acceptedLevelHigh")
+        B.slot @"revision" =: K.addNatural Domain.revisionWitness (B.reg @"revision") (K.buildNatural Domain.revisionWitness (K.lit 1))
+        B.emit wireAssessed (AssessedTermFields
+          { targetLevel = d.targetLevel
+          })
+        B.goto CriteriaDrafting
       B.onCmd inCtorPublish $ \d -> B.do
         let registerCriterionCountValue = K.regProj StructuralProjections.countValueWitness (#criterionCount :: K.Index CriteriaRegs Count)
         B.requireGuard $
@@ -63,7 +71,7 @@ criteriaTransducer =
     _ -> False
 
 criteriaFoldFingerprint :: Text
-criteriaFoldFingerprint = "25fcf0000f6c7c694b9fdb82a0a5e0f2"
+criteriaFoldFingerprint = "80486f85ca1aadd91b8911f74ee9618f"
 
 data BehaviorOwnership = GeneratedOwned | HoleOwned
   deriving stock (Eq, Show)
@@ -75,7 +83,8 @@ criteriaPredicateVerifications = sequence
   [ verifyTransition "transition1EmptyCreate" GeneratedOwned CriteriaEmpty 0
   , verifyTransition "transition2DraftingIncrement" GeneratedOwned CriteriaDrafting 0
   , verifyTransition "transition3DraftingReset" GeneratedOwned CriteriaDrafting 1
-  , verifyTransition "transition4DraftingPublish" GeneratedOwned CriteriaDrafting 2
+  , verifyTransition "transition4DraftingAssess" GeneratedOwned CriteriaDrafting 2
+  , verifyTransition "transition5DraftingPublish" GeneratedOwned CriteriaDrafting 3
   ]
  where
   verifyTransition label owner source edgeIndex =

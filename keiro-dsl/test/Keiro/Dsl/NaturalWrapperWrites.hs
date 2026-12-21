@@ -5,7 +5,7 @@
 module Keiro.Dsl.NaturalWrapperWrites (naturalWrapperWritesSpec) where
 
 import Control.Exception (bracket)
-import Control.Monad (forM_)
+import Control.Monad (forM, forM_)
 import Data.Aeson qualified as Aeson
 import Data.ByteString.Lazy qualified as LazyBytes
 import Data.List (findIndex)
@@ -65,23 +65,40 @@ naturalWrapperWritesSpec = describe "natural wrapper writes" $ do
     let harness = moduleText "Box/Harness.hs" service
     harness `shouldSatisfy` (not . T.isInfixOf "FixtureCases")
     harness `shouldSatisfy` (not . T.isInfixOf "Wrapper.Bindings")
+    sampled <- parseChecked (machine [count] ["count Count = initial"] "more:Count" ["write count := reg.count + cmd.more"])
+    let sampledHarness = moduleText "Box/Harness.hs" sampled
+    sampledHarness `shouldSatisfy` T.isInfixOf "import Wrapper.Bindings qualified as Bindings"
+    sampledHarness `shouldSatisfy` (not . T.isInfixOf "Wrapper.Domain")
     unused <- parseChecked (machine [count] ["count Count = initial"] "" ["write count := reg.count + 1"])
     moduleText "Box/Transducer.hs" unused `shouldSatisfy` T.isInfixOf "\\_d ->"
 
-  it "accepts every operand order and nests addition" $
-    forM_ ["reg.count + 1", "1 + reg.count", "reg.count + cmd.more", "cmd.more + 1 + reg.count", "2 + (cmd.more + 0)"] $ \rhs -> do
+  it "accepts every operand order and nests both operators" $
+    forM_ ["reg.count + 1", "1 + reg.count", "reg.count + cmd.more", "cmd.more + 1 + reg.count", "2 + (cmd.more + 0)", "cmd.more - reg.count", "reg.count - 1", "10 - reg.count", "cmd.more - (reg.count - 1) + 2"] $ \rhs -> do
       service <- parseChecked (machine [count] ["count Count = initial"] "more:Count" ["write count := " <> rhs])
       errors service `shouldBe` []
 
-  it "keeps today's diagnostic when the clause is absent" $ do
-    service <- parseChecked (T.replace "  natural-arithmetic = \"Wrapper.Domain.countWitness\"\n" "" (machine [count] ["count Count = initial"] "actor:Text" ["write count := reg.count + 1"]))
-    codes service `shouldBe` [AggregateExpressionWriteTypeMismatch]
+  it "keeps today's diagnostics when the clause is absent" $
+    forM_ [("reg.count + 1", AggregateExpressionWriteTypeMismatch), ("cmd.more - reg.count", AggregateExpressionOperatorUnsupported)] $ \(rhs, wanted) -> do
+      service <- parseChecked (T.replace "  natural-arithmetic = \"Wrapper.Domain.countWitness\"\n" "" (machine [count] ["count Count = initial"] "more:Count" ["write count := " <> rhs]))
+      codes service `shouldBe` [wanted]
+
+  it "never treats two names over one Haskell type as one domain" $ do
+    let twin = T.replace "type=Revision" "type=Count" revision
+    forM_ ["reg.count + cmd.revision", "cmd.revision - reg.count"] $ \rhs -> do
+      service <- parseChecked (machine [count, twin] ["count Count = initial"] "revision:Revision" ["write count := " <> rhs])
+      codes service `shouldBe` [MappedImportConflict, AggregateExpressionWriteTypeMismatch]
+
+  it "distinguishes the operator and the operand order in fold identity" $ do
+    identities <- forM ["cmd.more + reg.count", "cmd.more - reg.count", "reg.count - cmd.more", "reg.count + cmd.more"] $ \rhs ->
+      fingerprint <$> parseChecked (machine [count] ["count Count = initial"] "more:Count" ["write count := " <> rhs])
+    Set.size (Set.fromList (map show identities)) `shouldBe` 4
 
   it "refuses every other operand at the offending line" $
     forM_ refusedWrites $ \(rhs, wanted) -> do
       let source = machine [count, revision, plain, twoFields] ["count Count = initial", "natural Natural = 0", "plain Plain = initial"] "more:Count revision:Revision number:Natural plain:Plain two:Two" ["write count := " <> rhs]
       service <- parseChecked source
-      (rhs, [(diagnostic.code, diagnosticLine diagnostic) | diagnostic <- errors service]) `shouldBe` (rhs, [(wanted, lineOf "write count" source)])
+      (rhs, Set.fromList [(diagnosticCodeText diagnostic.code, diagnosticLine diagnostic) | diagnostic <- errors service])
+        `shouldBe` (rhs, Set.singleton (diagnosticCodeText wanted, lineOf "write count" source))
 
   it "opts in no guard and no lift input" $ do
     let guarded = machine [count] ["count Count = initial"] "actor:Text" ["guard reg.count + 1 == reg.count", "write count := reg.count"]
@@ -192,6 +209,7 @@ naturalWrapperWritesSpec = describe "natural wrapper writes" $ do
         -- through a register segment, so only the write evidence can select it.
         commandOnly = machine [count] ["count Count = initial"] "more:Count" ["write count := cmd.more + 1"]
         -- An initial write selects the separate whole-surface comparison.
+        differenceOnly = machine [count] ["count Count = initial"] "more:Count" ["write count := cmd.more - 1"]
         construction = machine [count] ["count Count = initial", "again Count = initial"] "more:Count" ["write count := reg.count + 1", "write again := initial"]
         copied = machine [count] ["count Count = initial"] "more:Count" ["write count := cmd.more"]
         impact source change = do
@@ -199,7 +217,7 @@ naturalWrapperWritesSpec = describe "natural wrapper writes" $ do
           new <- parseChecked (change source)
           errors new `shouldBe` []
           pure (replayImpactServices old new)
-    forM_ [ordinary, commandOnly, construction] $ \source -> do
+    forM_ [ordinary, commandOnly, differenceOnly, construction] $ \source -> do
       impact source othersWitness `shouldReturn` Right affected
       impact source id `shouldReturn` Right ReplayNeutral
     impact copied othersWitness `shouldReturn` Right ReplayNeutral
@@ -266,7 +284,17 @@ refusedWrites =
     ("reg.count + reg.count.value", AggregateExpressionWriteProjectionUnsupported),
     ("(1 + cmd.more.value) + reg.count", AggregateExpressionWriteProjectionUnsupported),
     ("reg.count + reg.count * cmd.more", AggregateExpressionOperatorUnsupported),
-    ("reg.count + (1 - reg.count)", AggregateExpressionOperatorUnsupported)
+    ("reg.count * 2", AggregateExpressionOperatorUnsupported),
+    ("reg.count - cmd.revision", AggregateExpressionWriteTypeMismatch),
+    ("cmd.revision - reg.count", AggregateExpressionWriteTypeMismatch),
+    ("cmd.revision - cmd.revision", AggregateExpressionWriteTypeMismatch),
+    ("reg.count - cmd.number", AggregateExpressionWriteTypeMismatch),
+    ("reg.count - cmd.plain", AggregateExpressionWriteTypeMismatch),
+    ("3 - 2", AggregateExpressionWriteTypeMismatch),
+    ("reg.count - -1", AggregateExpressionLiteralInvalid),
+    ("-1 - reg.count", AggregateExpressionLiteralInvalid),
+    ("cmd.more - reg.count.value", AggregateExpressionWriteProjectionUnsupported),
+    ("reg.count - (cmd.more * 2)", AggregateExpressionOperatorUnsupported)
   ]
 
 ineligibleShapes :: [Text]

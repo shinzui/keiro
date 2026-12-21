@@ -15,9 +15,21 @@ cabal test -v0 keiro-dsl-conformance-natural-wrapper-writes --test-show-details=
   { cat "$work/green.log"; echo "FAIL: the unmutated suite does not pass"; exit 1; }
 echo "PASS: the unmutated suite passes"
 
-# Interpret the copy with the suite's own package environment and extensions.
+# Interpret the copy with exactly the packages Cabal planned for the suite, so
+# that another version in the store cannot be picked up.
+package_args="$(python3 - <<'PY'
+import json, pathlib
+plan = json.loads(pathlib.Path("../dist-newstyle/cache/plan.json").read_text())
+suite = [unit for unit in plan["install-plan"]
+         if unit.get("component-name") == "test:keiro-dsl-conformance-natural-wrapper-writes"]
+assert len(suite) == 1, len(suite)
+print(" ".join(f"--ghc-arg=-package-id={unit}" for unit in suite[0]["depends"]))
+PY
+)"
 run_copy() {
+  # shellcheck disable=SC2086 # one argument per package
   (cd "$1" && cabal --project-dir="$OLDPWD/.." exec --enable-tests -v0 -- runghc \
+    --ghc-arg=-hide-all-packages $package_args \
     --ghc-arg=-XGHC2024 --ghc-arg=-XDuplicateRecordFields --ghc-arg=-XNoFieldSelectors \
     --ghc-arg=-XOverloadedRecordDot --ghc-arg=-XOverloadedStrings --ghc-arg=-XOverloadedLabels \
     --ghc-arg=-i. Main.hs)
@@ -48,25 +60,30 @@ pids=()
 expect_red permuted-binding \
   "FAIL  structural/natural witness agrees with bindingToShape: wrapper.Count.v1/zero" \
   Wrapper/Bindings.hs \
-  '    { bindingToShape = Shape.Count . countValue,
-      bindingFromShape = \(Shape.Count value) -> count value
+  '    { bindingToShape = CountShape.Count . countValue,
+      bindingFromShape = \(CountShape.Count value) -> count value
     }' \
-  '    { bindingToShape = Shape.Count . swap . countValue,
-      bindingFromShape = \(Shape.Count value) -> count (swap value)
+  '    { bindingToShape = CountShape.Count . swap . countValue,
+      bindingFromShape = \(CountShape.Count value) -> count (swap value)
     }
   where
     swap value = if value == 0 then 1 else if value == 1 then 0 else value' & pids+=($!)
 expect_red clamped-binding \
   "FAIL  structural/natural witness agrees with bindingFromShape: wrapper.Count.v1/18446744073709551617" \
   Wrapper/Bindings.hs \
-  '\(Shape.Count value) -> count value' '\(Shape.Count value) -> count (min value (2 ^ (64 :: Int)))' & pids+=($!)
+  '\(CountShape.Count value) -> count value' '\(CountShape.Count value) -> count (min value (2 ^ (64 :: Int)))' & pids+=($!)
 expect_red wrong-witness-type \
   "Couldn't match type" \
   Wrapper/Domain.hs \
   'countWitness :: NaturalWitness Count' 'countWitness :: NaturalWitness Natural' & pids+=($!)
 expect_red changed-increment \
   "FAIL  count goes through 0, 1, 2, 0 in every replay prefix" \
-  "$transducer" '(K.lit 1)' '(K.lit 2)' & pids+=($!)
+  "$transducer" 'K.addNatural Domain.countWitness (B.reg @"criterionCount") (K.buildNatural Domain.countWitness (K.lit 1))' \
+  'K.addNatural Domain.countWitness (B.reg @"criterionCount") (K.buildNatural Domain.countWitness (K.lit 2))' & pids+=($!)
+expect_red swapped-difference \
+  "FAIL  solver/delta is exact above the accepted level: no counterexample exists" \
+  "$transducer" 'K.subNatural Domain.levelWitness d.targetLevel (B.reg @"acceptedLevelHigh")' \
+  'K.subNatural Domain.levelWitness (B.reg @"acceptedLevelHigh") d.targetLevel' & pids+=($!)
 status=0
 for pid in "${pids[@]}"; do wait "$pid" || status=1; done
 exit "$status"

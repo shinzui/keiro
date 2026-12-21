@@ -237,8 +237,10 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
 
 ### New Features
 
-- An aggregate write can add to a one-field `Natural` record without unwrapping
-  it: `write count := reg.count + 1`. The declaration opts in with
+- An aggregate write can add and subtract one-field `Natural` records without
+  unwrapping them: `write count := reg.count + 1` and
+  `write delta := cmd.target - reg.high`. Addition is exact; a difference that
+  would be negative is zero. The declaration opts in with
   `natural-arithmetic = "Module.witness"`, naming a `Keiki.Core.NaturalWitness`
   that the consumer owns. Every operand and the target must have the same
   declared type; a nonnegative literal takes that type. Generated conformance

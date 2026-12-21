@@ -1629,7 +1629,10 @@ harnessImportPlan aggregate =
             ResolvedStructural structural _ ->
               map
                 harnessQualifiedValueReference
-                ((.fixtures) structural : maybeToListHarness ((.initial) structural))
+                -- This module samples fixtures and never renders an initial, so a
+                -- separate initial module would be an unused import. Only the
+                -- declarations no earlier source can contain drop it.
+                ((.fixtures) structural : [value | isNothing structural.naturalArithmetic, Just value <- [structural.initial]])
             ResolvedOpaque opaque ->
               map
                 harnessQualifiedValueReference

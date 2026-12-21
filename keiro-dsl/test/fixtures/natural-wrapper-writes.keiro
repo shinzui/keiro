@@ -14,17 +14,48 @@ mapped structural record Count {
   }
 }
 
+mapped structural record Level {
+  haskell package=keiro-dsl module=Wrapper.Domain type=Level
+  binding = "Wrapper.Bindings.levelBinding"
+  binding-version = "1"
+  canonical-type = "wrapper.Level.v1"
+  fixtures = "Wrapper.Bindings.levelCases"
+  initial = "Wrapper.Domain.zeroLevel"
+  natural-arithmetic = "Wrapper.Domain.levelWitness"
+  wire object constructor=Level unknown-fields=reject {
+    value as "value" : Natural required
+  }
+}
+
+mapped structural record Revision {
+  haskell package=keiro-dsl module=Wrapper.Domain type=Revision
+  binding = "Wrapper.Bindings.revisionBinding"
+  binding-version = "1"
+  canonical-type = "wrapper.Revision.v1"
+  fixtures = "Wrapper.Bindings.revisionCases"
+  initial = "Wrapper.Domain.zeroRevision"
+  natural-arithmetic = "Wrapper.Domain.revisionWitness"
+  wire object constructor=Revision unknown-fields=reject {
+    value as "value" : Natural required
+  }
+}
+
 aggregate Criteria
   regs
     criterionCount Count = initial
+    acceptedLevelHigh Level = initial
+    levelDelta Level = initial
+    revision Revision = initial
   states Empty Drafting Published
 
   command Create { actor:Text }
   command Increment { actor:Text }
+  command Assess { targetLevel:Level }
   command Reset { actor:Text }
   command Publish { actor:Text }
   event Created = fields(Create)
   event Incremented = fields(Increment)
+  event Assessed = fields(Assess)
   event WasReset = fields(Reset)
   event WasPublished = fields(Publish)
 
@@ -40,6 +71,15 @@ aggregate Criteria
   Drafting -- Reset -->
     write criterionCount := initial
     emit WasReset
+    goto Drafting
+
+  # Every write reads the registers as they were before this command, so the
+  # last one does not change the level the difference sees.
+  Drafting -- Assess -->
+    write acceptedLevelHigh := cmd.targetLevel
+    write levelDelta := cmd.targetLevel - reg.acceptedLevelHigh
+    write revision := reg.revision + 1
+    emit Assessed
     goto Drafting
 
   Drafting -- Publish -->

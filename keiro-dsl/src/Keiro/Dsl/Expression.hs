@@ -132,6 +132,8 @@ data TypedScalarNode
     TypedWrapperLiteral !NaturalWrapper !Natural
   | -- | Exact addition on one opted-in wrapper type. Writes only.
     TypedWrapperAdd !NaturalWrapper !TypedScalarExpr !TypedScalarExpr
+  | -- | A difference on one opted-in wrapper type, floored at zero. Writes only.
+    TypedWrapperSubtract !NaturalWrapper !TypedScalarExpr !TypedScalarExpr
   | TypedRoot !ScalarRootProvenance
   | TypedProject !ScalarRootProvenance !ResolvedScalarProjection
   | TypedAdd !ArithmeticEvidence !TypedScalarExpr !TypedScalarExpr
@@ -406,6 +408,9 @@ resolveWriteExpr environment registerName expression =
 naturalWrapperWrite :: ExpressionEnvironment -> Name -> Expr -> Maybe NaturalWrapper
 naturalWrapperWrite environment registerName expression = case expression of
   EAdd {} -> targetWrapper
+  ESubtract {} -> targetWrapper
+  -- Resolved here only to name the operator in the refusal.
+  EMultiply {} -> targetWrapper
   _ -> Nothing
   where
     targetWrapper = do
@@ -444,11 +449,9 @@ resolveWrapperWrite environment registerName expected wrapper expression = do
   where
     typeName = unMappedKey wrapper.key
     operand syntax = case syntax of
-      EAdd loc left right -> do
-        (resolvedLeft, resolvedRight) <- both (operand left) (operand right)
-        pure (TypedScalarExpr expected loc (TypedWrapperAdd wrapper resolvedLeft resolvedRight))
-      ESubtract loc _ _ -> unsupported loc "subtraction"
-      EMultiply loc _ _ -> unsupported loc "multiplication"
+      EAdd loc left right -> operation loc TypedWrapperAdd left right
+      ESubtract loc left right -> operation loc TypedWrapperSubtract left right
+      EMultiply loc _ _ -> failure loc ScalarOperatorUnsupported ("multiplication is unsupported for wrapper type '" <> typeName <> "'")
       ELiteral loc (LiteralIntegral value)
         | value >= 0 -> pure (TypedScalarExpr expected loc (TypedWrapperLiteral wrapper (fromInteger value)))
         | otherwise -> failure loc ScalarLiteralInvalid ("a literal of type '" <> typeName <> "' must be non-negative")
@@ -461,6 +464,9 @@ resolveWrapperWrite environment registerName expected wrapper expression = do
       _ -> do
         resolved <- either (Left . fmap asWriteMismatch) Right (resolveScalarExpr environment (ExpectScalarType expected) syntax)
         wrongType resolved.loc resolved.valueType
+    operation loc node left right = do
+      (resolvedLeft, resolvedRight) <- both (operand left) (operand right)
+      pure (TypedScalarExpr expected loc (node wrapper resolvedLeft resolvedRight))
     both left right = case (left, right) of
       (Right resolvedLeft, Right resolvedRight) -> Right (resolvedLeft, resolvedRight)
       (Left leftErrors, Left rightErrors) -> Left (leftErrors <> rightErrors)
@@ -469,8 +475,8 @@ resolveWrapperWrite environment registerName expected wrapper expression = do
     hasRoot resolved = case resolved.node of
       TypedRoot {} -> True
       TypedWrapperAdd _ left right -> hasRoot left || hasRoot right
+      TypedWrapperSubtract _ left right -> hasRoot left || hasRoot right
       _ -> False
-    unsupported loc operation = failure loc ScalarOperatorUnsupported (operation <> " is unsupported for wrapper type '" <> typeName <> "'")
     wrongType loc actual =
       mismatch loc ("operand has type '" <> aggregateCanonicalName actual <> "', but arithmetic here requires '" <> typeName <> "'; wrapper types are never converted implicitly")
     mismatch loc detail = failure loc ScalarWriteTypeMismatch ("write to register '" <> registerName <> "' has the wrong scalar type; " <> detail)
@@ -505,6 +511,7 @@ validateLiftChild expression = case expression.node of
   TypedMappedLift {} -> predicate
   TypedWrapperLiteral {} -> predicate
   TypedWrapperAdd {} -> predicate
+  TypedWrapperSubtract {} -> predicate
   where
     recurse left right = validateLiftChild left >> validateLiftChild right
     predicate = failure expression.loc ScalarOperatorUnsupported "comparison and Boolean operators are guard predicates and cannot be written as scalar terms"
@@ -772,6 +779,7 @@ predicateValued expression = case (.node) expression of
   TypedMappedLift {} -> False
   TypedWrapperLiteral {} -> False
   TypedWrapperAdd {} -> False
+  TypedWrapperSubtract {} -> False
   TypedEqual {} -> True
   TypedNotEqual {} -> True
   TypedCompare {} -> True

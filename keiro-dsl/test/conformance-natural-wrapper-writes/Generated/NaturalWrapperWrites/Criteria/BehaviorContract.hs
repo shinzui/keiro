@@ -156,6 +156,18 @@ behaviorRequirements =
       , target = Just CriteriaDrafting
       , eventKinds = ["WasReset"]
       }
+  , -- CriteriaDrafting x Assess: live transition
+    BehaviorRequirement
+      { key = BehaviorKey "behavior-v1-1dd3712a49715ce7"
+      , kind = LiveTransition
+      , evidence = GeneratedAuthoritative
+      , guardCoverage = GuardTotal
+      , source = CriteriaDrafting
+      , commandName = "Assess"
+      , expectedEdge = (Just (K.EdgeRef CriteriaDrafting 2))
+      , target = Just CriteriaDrafting
+      , eventKinds = ["Assessed"]
+      }
   , -- CriteriaPublished x Publish: required rejection
     BehaviorRequirement
       { key = BehaviorKey "behavior-v1-33347c7344fd301b"
@@ -176,7 +188,7 @@ behaviorRequirements =
       , guardCoverage = GuardUnknown
       , source = CriteriaDrafting
       , commandName = "Publish"
-      , expectedEdge = (Just (K.EdgeRef CriteriaDrafting 2))
+      , expectedEdge = (Just (K.EdgeRef CriteriaDrafting 3))
       , target = Just CriteriaPublished
       , eventKinds = ["WasPublished"]
       }
@@ -260,6 +272,30 @@ behaviorRequirements =
       , guardCoverage = GuardNotApplicable
       , source = CriteriaEmpty
       , commandName = "Reset"
+      , expectedEdge = Nothing
+      , target = Nothing
+      , eventKinds = []
+      }
+  , -- CriteriaPublished x Assess: required rejection
+    BehaviorRequirement
+      { key = BehaviorKey "behavior-v1-b663a3f7404748a2"
+      , kind = RequiredRejection
+      , evidence = GeneratedAuthoritative
+      , guardCoverage = GuardNotApplicable
+      , source = CriteriaPublished
+      , commandName = "Assess"
+      , expectedEdge = Nothing
+      , target = Nothing
+      , eventKinds = []
+      }
+  , -- CriteriaEmpty x Assess: required rejection
+    BehaviorRequirement
+      { key = BehaviorKey "behavior-v1-d3ea751675dd5257"
+      , kind = RequiredRejection
+      , evidence = GeneratedAuthoritative
+      , guardCoverage = GuardNotApplicable
+      , source = CriteriaEmpty
+      , commandName = "Assess"
       , expectedEdge = Nothing
       , target = Nothing
       , eventKinds = []
@@ -462,6 +498,7 @@ commandKind :: CriteriaCommand -> Text
 commandKind command = case command of
   Create _ -> "Create"
   Increment _ -> "Increment"
+  Assess _ -> "Assess"
   Reset _ -> "Reset"
   Publish _ -> "Publish"
 
@@ -469,7 +506,7 @@ eventKind :: CriteriaEvent -> Text
 eventKind event = case Codec.eventType criteriaCodec event of Codec.EventType tag -> tag
 
 regsEqual :: K.RegFile CriteriaRegs -> K.RegFile CriteriaRegs -> Bool
-regsEqual left right = (left K.! #criterionCount) == (right K.! #criterionCount)
+regsEqual left right = (left K.! #criterionCount) == (right K.! #criterionCount) && (left K.! #acceptedLevelHigh) == (right K.! #acceptedLevelHigh) && (left K.! #levelDelta) == (right K.! #levelDelta) && (left K.! #revision) == (right K.! #revision)
 
 proofStrength :: BehaviorRequirement -> Bool
 proofStrength requirement =

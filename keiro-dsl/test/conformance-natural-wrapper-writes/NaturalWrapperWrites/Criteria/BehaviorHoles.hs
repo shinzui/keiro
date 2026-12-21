@@ -4,6 +4,7 @@ module NaturalWrapperWrites.Criteria.BehaviorHoles (behaviorWitnesses) where
 import Data.List.NonEmpty (NonEmpty (..))
 import Generated.NaturalWrapperWrites.Criteria.BehaviorContract
 import Generated.NaturalWrapperWrites.Criteria.Domain
+import Wrapper.Domain (level)
 
 behaviorWitnesses :: [BehaviorWitness]
 behaviorWitnesses = map witness behaviorRequirements
@@ -24,11 +25,13 @@ behaviorWitnesses = map witness behaviorRequirements
         }
     commandFor "Create" = Create (CreateData "author")
     commandFor "Increment" = Increment (IncrementData "author")
+    commandFor "Assess" = Assess (AssessData (level 5))
     commandFor "Reset" = Reset (ResetData "author")
     commandFor "Publish" = Publish (PublishData "author")
     commandFor _ = error "unknown fixture command"
     eventFor "Create" = created
     eventFor "Increment" = Incremented (IncrementedData "author")
+    eventFor "Assess" = Assessed (AssessedData (level 5))
     eventFor "Reset" = WasReset (WasResetData "author")
     eventFor "Publish" = WasPublished (WasPublishedData "author")
     eventFor _ = error "unknown fixture event"
