@@ -1,0 +1,17 @@
+# BUG-26 evidence, keiro master at a701a0fa (keiro-dsl 0.28.0.0 plus unreleased changes), 2026-12-21 (UTC).
+# Source: keiro-dsl/test/fixtures/mapped-owner-symbol-in-type-module.keiro
+
+$ keiro-dsl check keiro-dsl/test/fixtures/mapped-owner-symbol-in-type-module.keiro --min-language 6 --deny-warnings
+keiro-dsl-baseline: Uncaught exception ghc-internal:GHC.Internal.Exception.ErrorCall:
+
+validated Haskell import planning failed: HaskellSelfImport "Wrapper.Domain"
+
+HasCallStack backtrace:
+  error, called at src/Keiro/Dsl/Scaffold.hs:3123:6 in keiro-dsl-0.28.0.0-inplace:Keiro.Dsl.Scaffold
+
+exit=1
+
+# After the fix
+$ keiro-dsl check keiro-dsl/test/fixtures/mapped-owner-symbol-in-type-module.keiro --min-language 6 --deny-warnings
+OK
+exit=0

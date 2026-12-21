@@ -3384,6 +3384,60 @@ main = hspec $ do
         ]
         `shouldBe` [(29, Error)]
 
+    it "plans no skeleton for a module that defines the type its owner symbols name (BUG-26)" $ do
+      let fixture = "test/fixtures/mapped-owner-symbol-in-type-module.keiro"
+          relativeFiles out = map fst <$> treeSnapshot out
+          ownerModules out = sort . filter ("Wrapper/" `isPrefixOf`) <$> relativeFiles out
+          otherType =
+            T.unlines
+              [ "mapped nominal Tag : Text {",
+                "  haskell package=keiro-dsl module=Wrapper.Tag type=Tag",
+                "  binding = \"Wrapper.Tag.tagBinding\"",
+                "  binding-version = \"1\"",
+                "  canonical-type = \"wrapper.Tag.v1\"",
+                "  fixtures = \"Wrapper.Bindings.tagCases\"",
+                "}",
+                "",
+                "mapped structural record Other {",
+                "  haskell package=keiro-dsl module=Wrapper.Other type=Other",
+                "  binding = \"Wrapper.Bindings.otherBinding\"",
+                "  binding-version = \"1\"",
+                "  canonical-type = \"wrapper.Other.v1\"",
+                "  fixtures = \"Wrapper.Bindings.otherCases\"",
+                "  wire object constructor=Other unknown-fields=reject {",
+                "    value as \"value\" : Natural required",
+                "  }",
+                "}",
+                ""
+              ]
+      source <- readTestText fixture
+      runKeiroDsl ["check", fixture, "--min-language", "6", "--deny-warnings"] `shouldReturn` (ExitSuccess, "OK\n", "")
+      (explained, explanation, _) <- runKeiroDsl ["check", fixture, "--explain-bindings"]
+      explained `shouldBe` ExitSuccess
+      explanation `shouldContain` "zeroCount :: Wrapper.Domain.Count"
+      withTempDirectory "keiro-dsl-owner-in-type-module" $ \root -> do
+        let scaffoldVariant label text = do
+              let path = root </> label <> ".keiro"
+                  out = root </> label
+              TIO.writeFile path text
+              (code, _, err) <- runKeiroDsl ["scaffold", path, "--out", out]
+              unless (code == ExitSuccess) (expectationFailure (label <> ": " <> err))
+              ownerModules out
+        scaffoldVariant "initial" source `shouldReturn` ["Wrapper/Bindings.hs"]
+        ledgers <- filter ("keiro-dsl-ledger." `isPrefixOf`) <$> relativeFiles (root </> "initial")
+        ledgerText <- T.concat <$> traverse (TIO.readFile . ((root </> "initial") </>)) ledgers
+        ledgerText `shouldSatisfy` T.isInfixOf "\"module\":\"Wrapper.Domain\""
+        scaffoldVariant "fixtures" (T.replace "Wrapper.Bindings.countCases" "Wrapper.Domain.countCases" source)
+          `shouldReturn` ["Wrapper/Bindings.hs"]
+        scaffoldVariant "nominal" (T.replace "aggregate Criteria" (otherType <> "aggregate Criteria") source)
+          `shouldReturn` ["Wrapper/Bindings.hs"]
+        -- A symbol placed in another type's module imports no module into
+        -- itself. That source always worked and keeps its skeleton.
+        scaffoldVariant
+          "other-type"
+          (T.replace "Wrapper.Domain.zeroCount" "Wrapper.Other.zeroCount" (T.replace "aggregate Criteria" (otherType <> "aggregate Criteria") source))
+          `shouldReturn` ["Wrapper/Bindings.hs", "Wrapper/Other.hs"]
+
     it "keeps evolution identity independent of module layout but sensitive to checked behavior" $ do
       source <- readTestText "test/fixtures/aggregate-scalar-expressions-v2.keiro"
       original <- case parseSource "aggregate-scalar-expressions-v2.keiro" source of

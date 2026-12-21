@@ -1,0 +1,35 @@
+language keiro-dsl 6
+context mapped-owner-symbol-in-type-module
+
+mapped structural record Count {
+  haskell package=keiro-dsl module=Wrapper.Domain type=Count
+  binding = "Wrapper.Bindings.countBinding"
+  binding-version = "1"
+  canonical-type = "wrapper.Count.v1"
+  fixtures = "Wrapper.Bindings.countCases"
+  initial = "Wrapper.Domain.zeroCount"
+  wire object constructor=Count unknown-fields=reject {
+    value as "value" : Natural required
+  }
+}
+
+aggregate Criteria
+  regs
+    criterionCount Count = initial
+  states Open
+  command Increment {}
+  command Reset {}
+  event Incremented = fields(Increment)
+  event WasReset = fields(Reset)
+
+  Open -- Increment -->
+    guard reg.criterionCount.value >= 1
+    emit Incremented
+    goto Open
+
+  Open -- Reset -->
+    write criterionCount := initial
+    emit WasReset
+    goto Open
+
+  wire kind=ctorName fields=camelCase schemaVersion=1

@@ -1002,8 +1002,22 @@ bindingSkeletonOwnersWithObligations ctx spec graph obligationResult = case obli
   Left _ -> []
   Right obligations ->
     [ (emitBindingSkeleton ctx spec graph owner entries, nub (map (.mappedName) entries))
-    | (owner, entries) <- Map.toAscList (Map.fromListWith (<>) [((.moduleName) obligation, [obligation]) | obligation <- obligations])
+    | (owner, entries) <- Map.toAscList (Map.fromListWith (<>) [((.moduleName) obligation, [obligation]) | obligation <- obligations]),
+      not (any ((== Just owner) . definingModule) entries)
     ]
+  where
+    -- A module that defines the type its own symbols name already exists and is
+    -- consumer-owned. A skeleton for it would have to import itself (BUG-26).
+    definingModule obligation =
+      case Map.lookup (MappedKey obligation.mappedName) graph.declarations of
+        Just (ResolvedStructural declaration _) -> Just declaration.haskell.moduleName
+        Just (ResolvedOpaque declaration) -> Just declaration.haskell.moduleName
+        Nothing -> do
+          registry <- either (const Nothing) Just (resolveNominalTypes spec)
+          nominal <- lookupNominalType obligation.mappedName registry
+          case nominal.ownership of
+            ConsumerNominal binding -> Just binding.haskell.moduleName
+            GeneratedNominal -> Nothing
 
 emitBindingSkeleton :: Context -> Spec -> TypeGraph -> Text -> [BindingObligation] -> ScaffoldModule
 emitBindingSkeleton ctx spec graph owner obligations =

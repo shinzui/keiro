@@ -241,6 +241,10 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
 
 ### Bug Fixes
 
+- `check` and `scaffold` accept a `binding`, `fixtures` or `initial` symbol
+  that lives in the module defining its own consumer type. They ended with an
+  uncaught `HaskellSelfImport`. No skeleton is written for that module, because
+  the consumer already owns it. (BUG-26)
 - A refused scaffold ledger is reported with its line and reason and with
   what to do, in place of "exists but could not be used":
 

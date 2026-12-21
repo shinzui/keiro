@@ -1,5 +1,8 @@
 # Bundle Update Log
 
+## 2026-12-21
+* **Update**: BUG-26 records and fixes a `check` crash when an owner symbol lives in the mapped type's own module (plan 367).
+
 ## 2026-12-12
 
 * **Update**: BUG-5, BUG-20 to BUG-23 and BUG-25 record `fixedVersion: 0.28.0.0`; the 0.28.0.0 release commit tags their fixes.

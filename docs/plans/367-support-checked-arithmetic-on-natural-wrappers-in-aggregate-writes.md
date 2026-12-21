@@ -273,6 +273,16 @@ That module is consumer-owned and must already exist to supply the type, so
 a generated skeleton could only collide with it.
 
 
+2026-12-21. Skip a skeleton only when a symbol in the owner module names a
+type defined in that same module, for mapped declarations and consumer
+nominals alike. Milestone 3 said to skip every module that defines any
+mapped type. Probes with the baseline binary showed that a symbol placed in
+the module of a different mapped type checks and scaffolds today, so the
+wider rule would have changed an accepted source and broken the first
+property of the exception. The narrower rule covers exactly the inputs that
+crash. Consumer nominals crashed the same way and are fixed with it.
+
+
 ## Outcomes & Retrospective
 
 

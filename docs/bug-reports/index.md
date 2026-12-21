@@ -66,6 +66,7 @@ steps in plans 299, 300, and 301 are still unchecked.
 | [BUG-23](23-an-all-accepted-domain-outcomes-aggregate-generates-a-classifier-with-unused-bindings.md) | `fixed` | [358](../plans/358-make-the-language-6-parser-order-independent-and-its-pretty-printer-and-diagnostics-exact.md) | The all-accepted classifier binds only the edge reference and compiles under `-Werror`. `fixedVersion: 0.28.0.0`. REV-21 finding F7; the generated classifier is quoted from a master scaffold. [Owner reproduction](evidence/BUG-23-master-all-accepted-classifier.txt). |
 | [BUG-24](24-an-enum-constructor-named-like-a-prelude-or-runtime-constructor-generates-code-that-does-not-compile.md) | `confirmed` | — | Not planned. Found under plan 358 M5; reported to the owner. [Evidence](evidence/BUG-24-master-enum-constructor-name-collision.txt). |
 | [BUG-25](25-two-workflow-identities-can-share-one-journal-stream.md) | `fixed` | [365](../plans/365-prevent-two-workflow-identities-from-sharing-one-journal-stream.md) | Migration `0035` admits one live identity per journal stream; a second start fails with `WorkflowStreamShared`, and collection keeps a shared stream until its last member is gone. `fixedVersion: 0.28.0.0`. Two accepted identities split one string at different hyphens and share `wf:<name>-<id>`. [Reproduction](evidence/BUG-25-master-shared-workflow-journal-stream.txt). |
+| [BUG-26](26-check-crashes-when-an-owner-symbol-lives-in-the-mapped-types-own-module.md) | `fixed` | [367](../plans/367-support-checked-arithmetic-on-natural-wrappers-in-aggregate-writes.md) | No skeleton is planned for a module that defines the type its own symbols refer to; `check` no longer ends with an uncaught `HaskellSelfImport` |
 
 BUG-10 was added on 2026-10-13 after the historical audit above. Its two failing
 assertions share one reproduction. Later that day the owning repository validated the
@@ -119,3 +120,6 @@ BUG-24 was found on 2026-12-11 (UTC) while implementing plan 358 and has no plan
 
 BUG-25 was found while drafting plan 365 on 2026-12-09 and reproduced on master on
 2026-12-11 (UTC) under its milestone M1. Plan 365, under MasterPlan 49, fixed it on master.
+
+BUG-26 was found while drafting plan 367 on 2026-12-20 and fixed on master under it on
+2026-12-21 (UTC).
