@@ -81,8 +81,8 @@ library
     hasql >=1.10,
     hasql-pool >=1.2,
     hasql-transaction >=1.1,
-    keiki >=0.9 && <0.10,
-    keiki-codec-json >=0.9 && <0.10,
+    keiki >=0.10 && <0.11,
+    keiki-codec-json >=0.10 && <0.11,
     keiro ^>=0.28.0.0,
     keiro-ops ^>=0.28.0.0,
     keiro-pgmq ^>=0.28.0.0,
@@ -140,7 +140,7 @@ executable jitsurei-diagrams
   build-depends:
     base >=4.21 && <5,
     jitsurei,
-    keiki >=0.9 && <0.10,
+    keiki >=0.10 && <0.11,
     text >=2.1,
 
 test-suite jitsurei-test

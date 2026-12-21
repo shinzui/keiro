@@ -841,7 +841,7 @@ def invalidation(state, mode, granularity):
         if end == -1:
             end = len(text)
         stanza = text[start:end]
-        trimmed = stanza.replace("    keiki >=0.9 && <0.10,\n", "", 1)
+        trimmed = stanza.replace("    keiki >=0.10 && <0.11,\n", "", 1)
         if trimmed == stanza:
             raise PilotError("keiro-dsl-conformance-mapped-register-construction does not list keiki")
         path.write_text(text[:start] + trimmed + text[end:])

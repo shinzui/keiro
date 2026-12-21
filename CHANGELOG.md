@@ -8,6 +8,9 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
 
 ### Breaking Changes
 
+- **keiro**, **keiro-core**, **keiro-ops** and **keiro-dsl** require
+  `keiki >=0.10 && <0.11` (and `keiki-codec-json` from the same series where
+  used). The previous bounds excluded 0.10.
 - **keiro-dsl** freezes the Language 6 front end:
   - The language registry, grammar and diagnostic codes lose their predecessor
     and lifecycle machinery, and the ID-domain selectors are total.

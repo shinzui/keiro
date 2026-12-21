@@ -92,6 +92,7 @@ import Keiro.Dsl.MappedConsumer (ConsumerPlan (..), MappingIdentity (..), consum
 import Keiro.Dsl.MappedDiff (MappedFinding (..), diffMapped)
 import Keiro.Dsl.MappedRegisterConstruction (mappedRegisterConstructionSpec)
 import Keiro.Dsl.MappedStructuralEnumEquality (mappedStructuralEnumEqualitySpec)
+import Keiro.Dsl.NaturalWrapperRuntime (naturalWrapperRuntimeSpec)
 import Keiro.Dsl.NominalType hiding (NominalInvalidHaskellSource, NominalInvalidIdPrefix, NominalInvalidIdentity, NominalMissingIngredient)
 import Keiro.Dsl.Parser (parseSource, parseSourceDocument, parseSpec)
 import Keiro.Dsl.PrettyPrint (renderSource, renderSpec, renderTransition)
@@ -239,6 +240,7 @@ main = hspec $ do
   frontendSurfaceSpec
   mappedRegisterConstructionSpec
   mappedStructuralEnumEqualitySpec
+  naturalWrapperRuntimeSpec
   consumerEnumLiteralsSpec
   frontendProfilesSpec
   topologySpec

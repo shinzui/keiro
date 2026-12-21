@@ -6,6 +6,10 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- Requires `keiki >=0.10 && <0.11` and `keiki-codec-json >=0.10 && <0.11`. The previous bounds excluded 0.10.
+
 ## 0.28.0.0 — 2026-12-12
 
 ### Breaking Changes

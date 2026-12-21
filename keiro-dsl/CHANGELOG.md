@@ -8,6 +8,7 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
 
 ### Breaking Changes
 
+- Requires `keiki >=0.10 && <0.11`. The previous bounds excluded 0.10.
 - The language registry has its frozen shape. Language 6 is the only language,
   so the lifecycle bookkeeping is removed from `Keiro.Dsl.LanguageVersion`
   with no replacement:

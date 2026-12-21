@@ -27,6 +27,11 @@ provenance:
       at: 2026-12-20T23:11:45Z
       mode: "update"
       note: "Owner decision: admit the surface into Language 6 with no Language 7; milestone 2 now records the ADR exception and a baseline capture, fold evidence for addition moves to milestone 3, and milestone 3 first fixes a check crash on owner symbols in the type's own module"
+    - model: "claude-opus-5-6"
+      harness: "claude-code"
+      at: 2026-12-21T21:40:32Z
+      mode: "implement"
+      note: "Implementation started: keiki 0.10 bounds, runtime proof and language exception"
 ---
 
 # Support checked arithmetic on Natural wrappers in aggregate writes
@@ -175,6 +180,33 @@ here. The capture script with which
 [plan 359](359-remove-unreachable-predecessor-language-machinery-from-the-keiro-dsl-front-end.md)
 proved unchanged output is not committed. Rerun at `f003d515`, it covered
 472 inputs in 76 seconds, and 259 of them scaffolded.
+
+On 2026-12-21 milestone 1 built every component with keiki 0.10.0.0. No
+source outside the bounds needed a change. Keiro has no exhaustive match on
+Keiki terms and builds no symbolic environment by hand. All 35 suites of
+`keiro-dsl:tests` passed with unedited assertions, including the new
+`Keiki Natural wrapper arithmetic` proof.
+
+The command benchmark guard could not give a verdict on this shared machine,
+which was also running virtual machines and another GHC build. It failed
+twice on the old dependency before any change and once on the new one. The
+first run failed on `domain.accepted-large` at 5.12 ms with a spread of
+7.6 ms. The other two ended in `BENCHMARK-ERROR` because the guard's own
+reference binary, which contains no change from this plan, timed out or
+varied by up to 1.7 times. A paired comparison replaced it as evidence. It
+alternated the same benchmark program built with keiki 0.9 and 0.10 five
+times over eight of the fifteen cases. The figures are the median of the
+new to old ratio within each pair.
+
+```text
+legacy.accepted-1     1.022    legacy.no-op             1.004
+domain.accepted-1     0.936    domain.rejected          0.968
+legacy.accepted-large 0.999    domain.no-op             0.984
+domain.accepted-large 1.011    domain.router-fanout.10  0.951
+```
+
+The controls, warm-up and larger fan-out cases were not paired. The guard
+still has to pass on a quiet machine before a release.
 
 
 ## Decision Log
