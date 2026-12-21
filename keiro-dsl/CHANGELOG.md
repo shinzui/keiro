@@ -16,7 +16,10 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
     `MappedNaturalArithmeticDecl`;
   - the `BindingObligationKind` constructor `NaturalWitnessValue`, written as
     `natural-witness` in reports and ledgers;
-  - the `DiagnosticCode` constructor `MappedNaturalArithmeticInvalid`.
+  - the `DiagnosticCode` constructors `MappedNaturalArithmeticInvalid` and
+    `MappedNaturalArithmeticChanged`;
+  - the `StructuralMapping` field `naturalArithmetic`, omitted from JSON when
+    the clause is absent.
 - The language registry has its frozen shape. Language 6 is the only language,
   so the lifecycle bookkeeping is removed from `Keiro.Dsl.LanguageVersion`
   with no replacement:
@@ -241,6 +244,8 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
   declared type; a nonnegative literal takes that type. Generated conformance
   checks that the witness and the structural binding agree. A source without the
   clause keeps its diagnostics, generated output and fold fingerprints. A
+  changed witness is reported as `MappedNaturalArithmeticChanged`; when a write
+  uses it, the affected histories and snapshots are selected as well. A
   source with it needs this release: 0.28.0.0 and earlier refuse the clause.
 - `Keiro.Dsl.Diff` exports `FoldSurfaceError (..)` and
   `renderFoldSurfaceError`, the failure `diffSources` and `diffServices`

@@ -7,11 +7,16 @@ module Keiro.Dsl.NaturalWrapperWrites (naturalWrapperWritesSpec) where
 import Control.Exception (bracket)
 import Control.Monad (forM_)
 import Data.Aeson qualified as Aeson
+import Data.ByteString.Lazy qualified as LazyBytes
 import Data.List (findIndex)
 import Data.List.NonEmpty qualified as NE
+import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as T (decodeUtf8)
 import Data.Text.IO qualified as TIO
+import Keiro.Dsl.Diff qualified as Diff
 import Keiro.Dsl.ExplainBindings
 import Keiro.Dsl.FoldFingerprint
 import Keiro.Dsl.Grammar hiding (Spec)
@@ -19,6 +24,7 @@ import Keiro.Dsl.LanguageVersion
 import Keiro.Dsl.MappedConsumer
 import Keiro.Dsl.Parser
 import Keiro.Dsl.PrettyPrint
+import Keiro.Dsl.ReplayImpact
 import Keiro.Dsl.Scaffold
 import Keiro.Dsl.ScaffoldRun (scaffoldServiceModules)
 import Keiro.Dsl.SemanticContract
@@ -177,6 +183,48 @@ naturalWrapperWritesSpec = describe "natural wrapper writes" $ do
     old <- parseChecked source
     new <- parseChecked (T.replace "Wrapper.Domain.countWitness" "Wrapper.Domain.otherWitness" source)
     fingerprint new `shouldNotBe` fingerprint old
+
+  it "selects histories and snapshots for a used witness change only" $ do
+    let othersWitness = T.replace "Wrapper.Domain.countWitness" "Wrapper.Domain.otherWitness"
+        affected = ReplayAffected (Map.singleton "Box" (AggregateImpact (Set.singleton "Moved") True))
+        ordinary = machine [count] ["count Count = initial"] "more:Count" ["write count := reg.count + 1"]
+        -- A command operand whose type no register has cannot reach the fold
+        -- through a register segment, so only the write evidence can select it.
+        commandOnly = machine [count] ["count Count = initial"] "more:Count" ["write count := cmd.more + 1"]
+        -- An initial write selects the separate whole-surface comparison.
+        construction = machine [count] ["count Count = initial", "again Count = initial"] "more:Count" ["write count := reg.count + 1", "write again := initial"]
+        copied = machine [count] ["count Count = initial"] "more:Count" ["write count := cmd.more"]
+        impact source change = do
+          old <- parseChecked source
+          new <- parseChecked (change source)
+          errors new `shouldBe` []
+          pure (replayImpactServices old new)
+    forM_ [ordinary, commandOnly, construction] $ \source -> do
+      impact source othersWitness `shouldReturn` Right affected
+      impact source id `shouldReturn` Right ReplayNeutral
+    impact copied othersWitness `shouldReturn` Right ReplayNeutral
+
+  it "reports a witness change as a consumer build with its own fold finding" $ do
+    let othersWitness = T.replace "Wrapper.Domain.countWitness" "Wrapper.Domain.otherWitness"
+        change write = do
+          old <- parseChecked (machine [count] ["count Count = initial"] "more:Count" [write])
+          new <- parseChecked (othersWitness (machine [count] ["count Count = initial"] "more:Count" [write]))
+          pure [value | changed <- either (error . show) id (Diff.diffServices old new), value <- case changed of Diff.Additive value -> [value]; Diff.Advisory value -> [value]; Diff.Breaking value -> [value]]
+    used <- change "write count := reg.count + 1"
+    map (.code) used `shouldMatchList` [MappedNaturalArithmeticChanged, AggFoldSurfaceChanged]
+    unused <- change "write count := cmd.more"
+    map (.code) unused `shouldBe` [MappedNaturalArithmeticChanged]
+    map (.facet) unused `shouldBe` ["mapped-build"]
+    map (.vector) unused `shouldBe` [Diff.CompatibilityVector Diff.VCompatible Diff.VCompatible Diff.VNotApplicable Diff.VNotApplicable Diff.VNotApplicable Diff.VAdvisory Set.empty]
+
+  it "writes the witness to mapping metadata only when it is declared" $ do
+    optedIn <- parseChecked (machine [count] ["count Count = initial"] "actor:Text" ["write count := reg.count"])
+    without <- parseChecked (machine [plain] ["plain Plain = initial"] "actor:Text" ["write plain := reg.plain"])
+    let mappings service = (consumerPlanForService service).mappings
+        encoded service = T.decodeUtf8 (LazyBytes.toStrict (Aeson.encode (mappings service)))
+    encoded optedIn `shouldSatisfy` T.isInfixOf "\"naturalArithmetic\":\"Wrapper.Domain.countWitness\""
+    encoded without `shouldSatisfy` (not . T.isInfixOf "naturalArithmetic")
+    forM_ [optedIn, without] $ \service -> Aeson.eitherDecode (Aeson.encode (mappings service)) `shouldBe` Right (mappings service)
 
   it "locates clause and write diagnostics in their workspace members" $ do
     let types body = T.unlines ["language keiro-dsl 6", "context box"] <> body

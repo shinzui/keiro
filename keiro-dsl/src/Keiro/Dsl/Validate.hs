@@ -660,6 +660,7 @@ data DiagnosticCode
   | WorkflowPatchRemoved
   | -- ExecPlan 367: a natural-arithmetic clause on an ineligible declaration.
     MappedNaturalArithmeticInvalid
+  | MappedNaturalArithmeticChanged
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | Which command pipeline can actually produce a given 'DiagnosticCode'.
@@ -759,6 +760,7 @@ diagnosticOrigin diagnosticCode = case diagnosticCode of
   MappedFieldTypeChanged -> DiffDiagnostic
   MappedWriteLiftChanged -> DiffDiagnostic
   MappedWriteLiftFixturesChanged -> DiffDiagnostic
+  MappedNaturalArithmeticChanged -> DiffDiagnostic
   MappedFixturesChanged -> DiffDiagnostic
   MappedHaskellSourceChanged -> DiffDiagnostic
   MappedInitialChanged -> DiffDiagnostic

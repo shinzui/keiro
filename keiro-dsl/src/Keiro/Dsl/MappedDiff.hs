@@ -143,6 +143,7 @@ diffDeclaration oldGraph newGraph oldResolved newResolved =
   case (declView oldResolved, declView newResolved) of
     (StructuralView oldDeclaration oldShape, StructuralView newDeclaration newShape) ->
       liftDiff paths name oldDeclaration.writeLift newDeclaration.writeLift
+        ++ naturalArithmeticDiff paths name oldDeclaration.naturalArithmetic newDeclaration.naturalArithmetic
         ++ metadataDiff paths oldDeclaration newDeclaration
         ++ diffShape paths name oldShape newShape
     (OpaqueView oldDeclaration, OpaqueView newDeclaration) ->
@@ -170,6 +171,12 @@ liftDiff paths name old new =
        ]
   where
     execution = fmap (\lift -> (lift.source, lift.function, lift.version))
+
+naturalArithmeticDiff :: [UsePath] -> Name -> Maybe NaturalArithmetic -> Maybe NaturalArithmetic -> [MappedFinding]
+naturalArithmeticDiff paths name old new =
+  [ finding paths name "natural-arithmetic" MappedNaturalArithmeticChanged "natural-arithmetic witness changed; rebuild consumers and run conformance; writes that use it independently change the aggregate fold"
+  | fmap (.witness) old /= fmap (.witness) new
+  ]
 
 metadataDiff :: [UsePath] -> StructuralDecl -> StructuralDecl -> [MappedFinding]
 metadataDiff paths oldDeclaration newDeclaration =

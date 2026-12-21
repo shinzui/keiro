@@ -1637,7 +1637,7 @@ renderBracketed :: [Text] -> Text
 renderBracketed values = "[" <> T.intercalate ", " values <> "]"
 
 renderMappingIdentity :: MappingIdentity -> Text
-renderMappingIdentity StructuralMapping {package, moduleName, valueType, bindingSymbol, bindingVersion} =
+renderMappingIdentity StructuralMapping {package, moduleName, valueType, bindingSymbol, bindingVersion, naturalArithmetic} =
   "structural "
     <> package
     <> ":"
@@ -1648,6 +1648,7 @@ renderMappingIdentity StructuralMapping {package, moduleName, valueType, binding
     <> bindingSymbol
     <> " version="
     <> bindingVersion
+    <> maybe "" (" natural-arithmetic=" <>) naturalArithmetic
 renderMappingIdentity OpaqueMapping {package, moduleName, valueType, codecIdentity, codecVersion} =
   "opaque "
     <> package

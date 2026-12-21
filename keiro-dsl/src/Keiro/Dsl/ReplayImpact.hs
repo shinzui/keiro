@@ -285,7 +285,9 @@ matchedOrdinaryAggregateImpact oldService newService oldContext newContext oldAg
       ( old.outputSegments /= new.outputSegments
           || or (Map.elems (Map.intersectionWith (/=) old.ruleSegments new.ruleSegments))
           || or (Map.elems (Map.intersectionWith (/=) old.equalitySegments new.equalitySegments))
-          || or (Map.elems (Map.intersectionWith (/=) old.guardEqualitySegments new.guardEqualitySegments)),
+          || or (Map.elems (Map.intersectionWith (/=) old.guardEqualitySegments new.guardEqualitySegments))
+          -- A body key includes its writes, so both sides hold the same uses.
+          || old.naturalWrapperWriteSegments /= new.naturalWrapperWriteSegments,
         old.emittedEvents <> new.emittedEvents
       )
     oldEventTypes = Set.fromList ((.name) <$> (.events) oldAggregate)

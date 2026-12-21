@@ -97,6 +97,7 @@ data BodyEvidence = BodyEvidence
     ruleSegments :: !(Map.Map Name Text),
     equalitySegments :: !(Map.Map Name (Set Text)),
     guardEqualitySegments :: !(Map.Map Text (Set Text)),
+    naturalWrapperWriteSegments :: !(Set Text),
     emittedEvents :: !(Set Name)
   }
 
@@ -164,6 +165,7 @@ aggregateFoldEvidenceForService service aggregate = do
         Just syntax -> case resolveGuardExpr (expressionEnvironmentFromGraph graph spec aggregate transition) syntax of
           Right expression -> Right (equalitySites syntax expression)
           Left detail -> Left (FoldGuardResolutionFailed aggregate.name transition.command (showText detail))
+      wrapperWrites <- resolveFoldWrites (isJust . uncurry (naturalWrapperWrite environment)) environment aggregate transition
       pure
         ( (TransitionFamilyKey transition.mode transition.source transition.command, replayBodyKey transition),
           BodyEvidence
@@ -171,9 +173,12 @@ aggregateFoldEvidenceForService service aggregate = do
               ruleSegments = Map.fromList [((.name) rule, ruleSegment rule) | rule <- referencedRules [transition]],
               equalitySegments = Map.fromListWith Set.union [(name, Set.singleton identity) | (name, identity) <- equalities],
               guardEqualitySegments = guardEvidence,
+              naturalWrapperWriteSegments = Set.fromList (naturalWrapperSegments wrapperWrites),
               emittedEvents = Set.fromList transition.emits
             }
         )
+      where
+        environment = expressionEnvironmentFromGraph graph spec aggregate transition
     mappedRegisterSegments graph =
       [ mappedRegisterSegment graph declaration
       | register <- (.regs) aggregate,
@@ -191,6 +196,7 @@ mergeBodyEvidence left right =
       ruleSegments = Map.union left.ruleSegments right.ruleSegments,
       equalitySegments = Map.unionWith Set.union left.equalitySegments right.equalitySegments,
       guardEqualitySegments = Map.unionWith Set.union left.guardEqualitySegments right.guardEqualitySegments,
+      naturalWrapperWriteSegments = left.naturalWrapperWriteSegments <> right.naturalWrapperWriteSegments,
       emittedEvents = left.emittedEvents <> right.emittedEvents
     }
 
@@ -437,23 +443,7 @@ registerSegment symbols register = do
 transitionSegment :: TypeGraph -> Spec -> Aggregate -> Transition -> Either FoldSurfaceError Text
 transitionSegment graph spec aggregate transition = do
   outputOwnershipSegment <- transitionOutputSegments graph spec aggregate transition
-  resolvedWrites <-
-    traverse
-      ( \(register, expression) ->
-          fmap
-            (register,)
-            ( mapLeft
-                (FoldWriteResolutionFailed aggregate.name register . showText)
-                (resolveWriteExpr environment register expression)
-            )
-      )
-      [ (register, expression)
-      | (register, expression) <- transition.writes,
-        case expression of
-          EWriteInitial {} -> True
-          EWriteMapped {} -> True
-          _ -> isJust (naturalWrapperWrite environment register expression)
-      ]
+  resolvedWrites <- resolveFoldWrites needsResolution environment aggregate transition
   let lifts =
         [ [register, name, liftSourceName lift.source, unQualifiedValueName lift.function, unLiftVersion lift.version]
         | (register, TypedScalarExpr {node = TypedMappedLift name lift _}) <- resolvedWrites
@@ -479,10 +469,29 @@ transitionSegment graph spec aggregate transition = do
     )
   where
     environment = expressionEnvironmentFromGraph graph spec aggregate transition
+    needsResolution (register, expression) = case expression of
+      EWriteInitial {} -> True
+      EWriteMapped {} -> True
+      _ -> isJust (naturalWrapperWrite environment register expression)
     renderWrite (registerName, expression) = registerName <> ":=" <> canonicalExpr expression
     implementationSegment = case (.implementation) transition of
       GeneratedImplementation -> ["implementation=generated"]
       HoleImplementation -> ["implementation=hole"]
+
+-- | Resolve the writes whose meaning their source text does not decide. A
+-- failure is reported, never dropped from the evidence.
+resolveFoldWrites :: ((Name, Expr) -> Bool) -> ExpressionEnvironment -> Aggregate -> Transition -> Either FoldSurfaceError [(Name, TypedScalarExpr)]
+resolveFoldWrites selected environment aggregate transition =
+  traverse
+    ( \(register, expression) ->
+        fmap
+          (register,)
+          ( mapLeft
+              (FoldWriteResolutionFailed aggregate.name register . showText)
+              (resolveWriteExpr environment register expression)
+          )
+    )
+    (filter selected transition.writes)
 
 -- | The replay meaning of checked wrapper arithmetic in one transition. Empty
 -- when there is none, so a fold surface without the feature keeps its bytes.

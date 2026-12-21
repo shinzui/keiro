@@ -61,7 +61,8 @@ data MappingIdentity
         valueType :: !Text,
         bindingSymbol :: !Text,
         bindingVersion :: !Text,
-        writeLift :: !(Maybe WriteLiftIdentity)
+        writeLift :: !(Maybe WriteLiftIdentity),
+        naturalArithmetic :: !(Maybe Text)
       }
   | OpaqueMapping
       { specName :: !Text,
@@ -88,7 +89,7 @@ data MappingIdentity
   deriving stock (Eq, Show)
 
 instance ToJSON MappingIdentity where
-  toJSON StructuralMapping {specName, canonicalType, package, moduleName, valueType, bindingSymbol, bindingVersion, writeLift} =
+  toJSON StructuralMapping {specName, canonicalType, package, moduleName, valueType, bindingSymbol, bindingVersion, writeLift, naturalArithmetic} =
     object $
       [ "schema" .= (1 :: Int),
         "mode" .= ("structural" :: Text),
@@ -101,6 +102,7 @@ instance ToJSON MappingIdentity where
         "bindingVersion" .= bindingVersion
       ]
         <> maybe [] (\lift -> ["writeLift" .= lift]) writeLift
+        <> maybe [] (\witness -> ["naturalArithmetic" .= witness]) naturalArithmetic
   toJSON OpaqueMapping {specName, package, moduleName, valueType, codecIdentity, codecVersion, writeLift} =
     object $
       [ "schema" .= (1 :: Int),
@@ -148,6 +150,7 @@ instance FromJSON MappingIdentity where
               <*> value .: "bindingSymbol"
               <*> value .: "bindingVersion"
               <*> value .:? "writeLift"
+              <*> value .:? "naturalArithmetic"
           "opaque" ->
             OpaqueMapping
               <$> value .: "specName"
@@ -219,7 +222,8 @@ mappingIdentity (ResolvedStructural declaration _) =
       valueType = (.valueType) ((.haskell) declaration),
       bindingSymbol = unQualifiedValueName ((.binding) declaration),
       bindingVersion = unBindingVersion ((.bindingVersion) declaration),
-      writeLift = writeLiftIdentity <$> declaration.writeLift
+      writeLift = writeLiftIdentity <$> declaration.writeLift,
+      naturalArithmetic = unQualifiedValueName . (.witness) <$> declaration.naturalArithmetic
     }
 mappingIdentity (ResolvedOpaque declaration) =
   OpaqueMapping

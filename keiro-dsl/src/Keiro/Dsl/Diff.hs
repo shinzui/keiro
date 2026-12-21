@@ -383,7 +383,7 @@ classifyCompatibility context code
   | code == MappedFieldAddedWithDefault = mappedFieldAdditionVector context
   | code `elem` [MappedArmAdded, MappedEnumValueAdded] = mappedDirectionalAdditionVector context
   | code `elem` mappedWireBreakingCodes = mappedWireBreakingVector context
-  | code `elem` [MappedWriteLiftChanged, MappedWriteLiftFixturesChanged, MappedHaskellSourceChanged, MappedRecordConstructorChanged, MappedFixturesChanged] = mappedBuildVector
+  | code `elem` [MappedWriteLiftChanged, MappedWriteLiftFixturesChanged, MappedNaturalArithmeticChanged, MappedHaskellSourceChanged, MappedRecordConstructorChanged, MappedFixturesChanged] = mappedBuildVector
   | code == MappedBindingChanged = mappedBindingVector context
   | code `elem` [MappedInitialChanged, MappedCanonicalTypeChanged] = mappedSnapshotBuildVector context
   | code == NominalFixturesChanged = mappedBuildVector
@@ -1027,7 +1027,7 @@ mappedDeclarationDiff env =
 -- authority. Operational targets and observers are evidence, not SQL claims.
 mappedProjectionFindingChanges :: DiffEnv -> MappedFinding -> [Change]
 mappedProjectionFindingChanges env finding
-  | finding.code `elem` [MappedWriteLiftChanged, MappedWriteLiftFixturesChanged] = []
+  | finding.code `elem` [MappedWriteLiftChanged, MappedWriteLiftFixturesChanged, MappedNaturalArithmeticChanged] = []
   | otherwise = inheritedProjectionFindingChanges env finding
 
 inheritedProjectionFindingChanges :: DiffEnv -> MappedFinding -> [Change]
@@ -1128,7 +1128,7 @@ mappedSemanticImpactForServices oldService newService = case (resolveTypeGraph o
 mappedFindingChanges :: MappedFinding -> [Change]
 mappedFindingChanges finding
   | (.code) finding == MappedDeclAdded = [mappedDeclarationChange LabelAdditive finding]
-  | (.code) finding `elem` [MappedWriteLiftChanged, MappedWriteLiftFixturesChanged, MappedHaskellSourceChanged, MappedRecordConstructorChanged, MappedFixturesChanged, GeneratedHaskellNameChanged] =
+  | (.code) finding `elem` [MappedWriteLiftChanged, MappedWriteLiftFixturesChanged, MappedNaturalArithmeticChanged, MappedHaskellSourceChanged, MappedRecordConstructorChanged, MappedFixturesChanged, GeneratedHaskellNameChanged] =
       [mappedBuildChange finding]
   | (.code) finding `elem` [MappedInitialChanged, MappedCanonicalTypeChanged] =
       mappedBuildChange finding : map (mappedUseChange finding) registerPaths

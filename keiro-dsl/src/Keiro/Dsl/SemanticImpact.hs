@@ -710,6 +710,8 @@ declarationIdentity graph key declaration =
         wireFingerprint graph (unMappedKey key),
         structuralPresentation shape
       ]
+        -- Appended only when declared, so identities in existing ledgers keep their bytes.
+        <> ["natural-arithmetic:" <> unQualifiedValueName claim.witness | Just claim <- [structural.naturalArithmetic]]
     opaqueParts opaque =
       [ "opaque",
         sourceIdentity ((.haskell) opaque),

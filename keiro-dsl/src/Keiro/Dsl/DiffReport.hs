@@ -302,7 +302,7 @@ remediationFor context code
   | code `elem` [MappedHaskellSourceChanged, MappedRecordConstructorChanged] =
       RemedyRecompileConsumers :| [RemedyRunConformance]
   | code == MappedBindingChanged = mappedConformanceRemedy
-  | code `elem` [MappedFixturesChanged, MappedWriteLiftChanged, MappedWriteLiftFixturesChanged] = RemedyRunConformance :| []
+  | code `elem` [MappedFixturesChanged, MappedWriteLiftChanged, MappedWriteLiftFixturesChanged, MappedNaturalArithmeticChanged] = RemedyRunConformance :| []
   | code == MappedInitialChanged = mappedSnapshotConformanceRemedy
   | code == MappedCanonicalTypeChanged = mappedCanonicalRemedy
   | code == MappedDeclAdded = RemedyRunConformance :| []

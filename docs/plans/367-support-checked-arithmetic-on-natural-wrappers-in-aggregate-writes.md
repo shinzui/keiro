@@ -72,10 +72,12 @@ that checks whether any assignment of numbers can violate a claim.
 
 ## Progress
 
-- [ ] 1. The released runtime builds with Keiro and a typed consumer demonstrates exact addition and floored subtraction.
+- [x] 1. The released runtime builds with Keiro and a typed consumer demonstrates exact addition and floored subtraction.
+  Completed 2026-12-21. `just _verify` passed in three parts run side by side: the falsification scripts and the named proofs at `e4e32a1c`, and everything else at `3f6311c5`, after two repairs to checks that part exposed. The benchmark guard was replaced by the paired comparison recorded below.
 - [x] 2. The exception that admits the surface into Language 6 is recorded, and a saved baseline binary reproduces today's result for every fixture.
   Completed 2026-12-21. ADR-16 and ADR-71 carry the exception and validate. The baseline binary was built at `e4e32a1c`, and two captures of 472 inputs were identical, with 259 scaffolded.
-- [ ] 3. A declared count passes strict checking, compiles and increments through a generated register write with binding agreement and replay identity checked.
+- [x] 3. A declared count passes strict checking, compiles and increments through a generated register write with binding agreement and replay identity checked.
+  Completed 2026-12-21 at `9f4d6fe9`. The generated suite passes, four negative controls fail at their named checks, 1,044 fast and 13 package-compiling examples pass, the conformance corpus regenerates unchanged, and the capture of 474 inputs prints `ONLY_NEW_INPUTS_DIFFER`.
 - [ ] 4. Same-domain subtraction and explicit gap construction compile, unsafe cases fail early and a change to a used witness shows in diff, replay impact and snapshot checks.
 - [ ] 5. Generated execution, persisted replay and solver results agree across the acceptance cases, with documented authoring and passing regression checks.
 
