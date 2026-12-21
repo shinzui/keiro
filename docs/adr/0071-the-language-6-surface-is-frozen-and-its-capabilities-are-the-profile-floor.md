@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: The Language 6 surface is frozen and its capabilities are the profile floor
 description: keiro-dsl keeps capability gating but makes the fifteen Language 6 runtime capabilities a floor every registered profile must contain, deletes every capability-absent arm, predecessor parser branch, unproducible grammar type and emitter-less diagnostic code, and keeps the profile identifiers and serialized labels byte for byte.
-timestamp: 2026-12-13T00:15:00Z
+timestamp: 2026-12-21T21:54:11Z
 docId: ADR-71
 status: Accepted
 date: 2026-12-13
@@ -73,6 +73,24 @@ capability choose a fold segment that is part of replay identity.
    `retiredDiagnosticCodes` pairs each deleted name with 0.29.0.0. `--deny` of a retired
    name prints a notice and is ignored for that release, and the next release rejects
    it.
+7. **One addition after the freeze.** On 2026-12-20 the project owner decided that
+   Language 6 gains one syntax feature, `NaturalWrapperSyntax`, for checked arithmetic on
+   lossless `Natural` wrappers. This is one exception to the freeze and to ADR-16's rule
+   that a released language is not widened. Both rules otherwise stand. It rests on four
+   properties, which [ExecPlan 367](../plans/367-support-checked-arithmetic-on-natural-wrappers-in-aggregate-writes.md)
+   proves:
+   - Every source the previous binary accepts produces the same output, reports and
+     generated files. Every source it refuses is refused with the same diagnostic, unless
+     the source contains a new marker.
+   - The new behaviour is reachable only through a `natural-arithmetic` clause, which no
+     previously accepted source can contain.
+   - No profile identifier, runtime capability, global fold segment, serialized label or
+     ledger header changes.
+   - A binary without the feature refuses a source that uses it.
+
+   The cost is that `language keiro-dsl 6` and `keiro-dsl/syntax-profile/5` no longer name
+   one grammar across releases. A source that uses the feature needs the first keiro-dsl
+   release that contains it.
 
 ### Symbols removed, and their replacements
 

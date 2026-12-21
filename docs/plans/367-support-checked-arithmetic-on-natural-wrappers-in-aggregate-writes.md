@@ -73,7 +73,8 @@ that checks whether any assignment of numbers can violate a claim.
 ## Progress
 
 - [ ] 1. The released runtime builds with Keiro and a typed consumer demonstrates exact addition and floored subtraction.
-- [ ] 2. The exception that admits the surface into Language 6 is recorded, and a saved baseline binary reproduces today's result for every fixture.
+- [x] 2. The exception that admits the surface into Language 6 is recorded, and a saved baseline binary reproduces today's result for every fixture.
+  Completed 2026-12-21. ADR-16 and ADR-71 carry the exception and validate. The baseline binary was built at `e4e32a1c`, and two captures of 472 inputs were identical, with 259 scaffolded.
 - [ ] 3. A declared count passes strict checking, compiles and increments through a generated register write with binding agreement and replay identity checked.
 - [ ] 4. Same-domain subtraction and explicit gap construction compile, unsafe cases fail early and a change to a used witness shows in diff, replay impact and snapshot checks.
 - [ ] 5. Generated execution, persisted replay and solver results agree across the acceptance cases, with documented authoring and passing regression checks.

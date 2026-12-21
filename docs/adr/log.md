@@ -1,5 +1,8 @@
 # Bundle Update Log
 
+## 2026-12-21
+* **Update**: [ADR-16](0016-source-language-provenance-wraps-the-semantic-keiro-dsl-graph.md) and [ADR-71](0071-the-language-6-surface-is-frozen-and-its-capabilities-are-the-profile-floor.md) record one owner-approved addition to the released Language 6, the `NaturalWrapperSyntax` feature, with the four properties it rests on and its cost (plan 367).
+
 ## 2026-12-13
 
 * **Update**: [ADR-72](0072-the-keiro-dsl-library-is-a-named-module-list-and-scaffold-ledgers-are-a-frozen-row-contract.md) records that the owner accepted the single-library boundary fallback (plan 360).

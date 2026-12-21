@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Source language provenance wraps the semantic Keiro DSL graph
 description: A .keiro document selects a registered parser contract, produces located surface syntax, and lowers into a normalized Spec wrapped by source provenance and one effective service semantic contract.
-timestamp: 2026-12-06T23:59:55Z
+timestamp: 2026-12-21T21:54:11Z
 docId: ADR-16
 status: Accepted
 date: 2026-07-31
@@ -51,6 +51,13 @@ readable as `LegacyUnversioned` and selects effective version 1, but it never be
 declaration unless a later upgrade operation rewrites the file. Once a language version is
 released, new syntax or semantics must be registered under a successor version with its
 predecessor relation. Existing version parsers and their rejection fixtures are not widened.
+
+*One exception, decided by the project owner on 2026-12-20:* Language 6 gains one syntax
+feature, `NaturalWrapperSyntax`, after its release and without a successor language. The rule
+above otherwise stands. [ADR-71](0071-the-language-6-surface-is-frozen-and-its-capabilities-are-the-profile-floor.md)
+lists the properties the exception rests on and its cost, and
+[ExecPlan 367](../plans/367-support-checked-arithmetic-on-natural-wrappers-in-aggregate-writes.md)
+proves them.
 
 **Registration is not release.** A language number may be present on the development branch while
 its syntax, runtime profile, fixtures, and documentation are still being built. It becomes
