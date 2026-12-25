@@ -1,5 +1,8 @@
 # Bundle Update Log
 
+## 2026-12-25
+* **Update**: Document exact bounded aggregate replay and snapshot eligibility in ADR-54.
+
 ## 2026-12-21
 * **Update**: [ADR-12](0012-structural-consumer-mappings-use-one-schema-authority-and-total-bindings.md) admits an owner-supplied `NaturalWitness` on a one-field record, checked against the binding, and owner symbols in the type's own module without a skeleton (plan 367).
 * **Update**: [ADR-18](0018-runtime-semantics-use-capability-profiles-and-frozen-fold-identity.md) defines the `natural-wrapper-writes=` fold field, its policy token, and the rule that a wrapper write form is admitted only with its fold evidence (plan 367).

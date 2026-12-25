@@ -10,6 +10,12 @@ provenance:
     model: "gpt-6.3-astra"
     harness: "codex-cli"
     at: 2026-12-25T23:33:58Z
+  revisions:
+    - model: "gpt-6.3-astra"
+      harness: "codex-cli"
+      at: 2026-12-25T23:57:19Z
+      mode: "implement"
+      note: "Implement and verify exact aggregate prefix inspection through the library and mounted ops surfaces."
 ---
 
 # Fold an aggregate at a past stream version
@@ -36,7 +42,7 @@ outside this plan.
 
 ## Progress
 
-- [ ] Milestone 1. Library reads match independent prefix replays, select eligible snapshots, and distinguish all four refusals while retaining the head read.
+- [x] 2026-12-25. Milestone 1. The three bounds matched independent full replays and selected the expected seeds. All four refusals and the head read passed. The focused inspection, command and snapshot runs passed 6, 51 and 24 examples respectively.
 - [ ] Milestone 2. Mounted CLI and HTTP reads agree on the bounded view and refusal codes, reject invalid versions before database work and preserve the unbounded response.
 - [ ] Milestone 3. Operators can reproduce the two-version example from the guides and the five ordinary hydration comparisons pass unchanged.
 
@@ -431,7 +437,7 @@ inspectAggregateAt ::
 
 In `Keiro.Command` expose a narrow `hydrateThroughWithSource` for the inspection module. Give
 it the observed stream metadata, bound, unvalidated stream definition and validated target
-handle. Use the constraints of `hydrateWithSource` and fix options internally. Return the
+handle. Use the replay constraints of `hydrateWithSource` and fix options internally. No `IOE` constraint is needed because this path never schedules verification. Return the
 existing `(Hydrated rs s, HydrationSource)` on success. Distinguish a missing prefix from an
 underlying `CommandError` in the failure result so inspection can translate it without parsing
 text. Keep `hydrateSeededThrough` private. Extend `FullReplayReason` with

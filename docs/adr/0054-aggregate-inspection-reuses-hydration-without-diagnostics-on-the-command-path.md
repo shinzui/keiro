@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Aggregate inspection reuses hydration without diagnostics on the command path
 description: Explicit aggregate catalogs render shared hydration and bounded public stream pages while ordinary commands keep a specialized result path.
-timestamp: 2026-11-04T15:14:30Z
+timestamp: 2026-12-25T23:57:32Z
 docId: ADR-54
 status: Accepted
 date: 2026-10-20
@@ -39,6 +39,17 @@ ops mounts the catalog through an optional hook, and HTTP derives its routes fro
 ops. State reports the exact folded version; separately observed stream heads
 and snapshot clocks are observational metadata rather than an atomic view.
 Deleted streams return metadata without hydration. Raw history remains Kiroku's.
+
+For a live stream, `inspectAggregateAt` requires a settled fold at exactly
+the requested version. Its inspection-only selector can start at a decoded,
+compatible snapshot at or before that version. A snapshot at the bound is
+sufficient by itself. Otherwise the seed must cover every event hidden by
+truncation. Both seeded replay and any retry from the beginning use the
+existing inclusive replay worker. If truncation prevents a retry, preserve
+the failure from the covering seed. An empty or short read cannot establish
+the requested state. An unfinished command output at a bound below the head
+is a distinct refusal, while an unfinished chain at the head is a replay
+failure. These checks leave ordinary hydration and seed verification unchanged.
 
 Applications may explicitly render named registers, for example with
 `regFileToJSON` from `mori://shinzui/keiki/packages/keiki-codec-json` after all

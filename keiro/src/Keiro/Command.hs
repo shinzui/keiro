@@ -88,6 +88,8 @@ module Keiro.Command
     FullReplayReason (..),
     inspectionRunCommandOptions,
     hydrateWithSource,
+    BoundedHydrationError (..),
+    hydrateThroughWithSource,
     hydrate,
     hydrateFull,
     hydrateSeeded,
@@ -160,7 +162,7 @@ import Kiroku.Store.Append (appendToStream)
 import Kiroku.Store.Effect (Store)
 import Kiroku.Store.Effect.Resource (KirokuStoreResource, getKirokuStore)
 import Kiroku.Store.Error (StoreError (..))
-import Kiroku.Store.Read (readStreamForwardStream)
+import Kiroku.Store.Read (getStream, readStreamForwardStream)
 import Kiroku.Store.Transaction
   ( PreparedEvent,
     appendConflictToStoreError,
@@ -176,6 +178,7 @@ import Kiroku.Store.Types
     ExpectedVersion (..),
     GlobalPosition (..),
     RecordedEvent (..),
+    StreamInfo,
     StreamName (..),
     StreamVersion (..),
   )
@@ -335,6 +338,8 @@ data HydrationReplayReason
     HydrationQueueMismatch
   | -- | The stream ended in the middle of a multi-event chain.
     HydrationTruncatedChain
+  | -- | Inspection stopped before the requested version carried here.
+    HydrationShortRead !StreamVersion
   deriving stock (Generic, Eq, Show)
 
 -- | Legacy reaction source metadata is explicit application opt-in. Mounting
@@ -437,6 +442,7 @@ data HydrationSource
 data FullReplayReason
   = NoStateCodec
   | SnapshotMissed !SnapshotMissReason
+  | SnapshotAheadOfBound !StreamVersion
   | SeededReplayFailed !CommandError
   deriving stock (Eq, Show, Generic)
 
@@ -458,6 +464,65 @@ hydrateWithSource ::
   Stream (EventStream phi rs s ci co) ->
   Eff es (Either CommandError (Hydrated rs s, HydrationSource))
 hydrateWithSource = hydrateUsing (\source -> fmap (\hydrated -> (hydrated, source)))
+
+-- | A visibility barrier (the first visible version), or an ordinary replay failure.
+data BoundedHydrationError
+  = PrefixHidden !StreamVersion
+  | BoundedReplayFailed !CommandError
+  deriving stock (Eq, Show, Generic)
+
+-- | Read-only replay for a live stream at an inclusive version in [1, head].
+-- The caller checks the bound against the supplied observation. Unlike seed
+-- verification, inspection must never accept a fold that ended early.
+hydrateThroughWithSource ::
+  forall phi rs s ci co es.
+  (HasCallStack, Store :> es, BoolAlg phi (RegFile rs, ci), Eq co) =>
+  StreamInfo ->
+  StreamVersion ->
+  EventStream phi rs s ci co ->
+  Stream (EventStream phi rs s ci co) ->
+  Eff es (Either BoundedHydrationError (Hydrated rs s, HydrationSource))
+hydrateThroughWithSource info bound definition target =
+  case definition ^. #stateCodec of
+    Nothing -> fullReplay NoStateCodec
+    Just codec ->
+      lookupSnapshotSeed resolvedName codec >>= \case
+        SnapshotUnavailable reason -> fullReplay (SnapshotMissed reason)
+        SnapshotHit seed
+          | seed ^. #streamVersion > bound -> fullReplay (SnapshotAheadOfBound (seed ^. #streamVersion))
+          | otherwise -> do
+              let version = seed ^. #streamVersion
+              attempt (FromSnapshot version) (seed ^. #state) (seed ^. #registers) version >>= \case
+                Left (BoundedReplayFailed err) ->
+                  fullReplay (SeededReplayFailed err) >>= \case
+                    -- A covering seed can expose a real failure even when
+                    -- truncation prevents replaying from the beginning.
+                    Left (PrefixHidden _) -> pure (Left (BoundedReplayFailed err))
+                    retry -> pure retry
+                result -> pure result
+  where
+    resolvedName = (definition ^. #resolveStreamName) target
+    fullReplay reason = attempt (FullReplay reason) (definition ^. #initialState) (definition ^. #initialRegisters) (StreamVersion 0)
+
+    hidden (StreamVersion base) (StreamVersion first) =
+      Prelude.toInteger base Prelude.+ 1 < Prelude.toInteger first
+
+    attempt source state registers base
+      | base == bound = pure (Right (Hydrated state registers base, source))
+      | hidden base (info ^. #truncateBefore) = pure (Left (PrefixHidden (info ^. #truncateBefore)))
+      | otherwise =
+          hydrateSeededThrough (Just bound) inspectionRunCommandOptions definition target state registers base >>= \case
+            Left err@HydrationGapDetected {} -> recheck base err
+            Left err -> pure (Left (BoundedReplayFailed err))
+            Right hydrated
+              | hydrated ^. #streamVersion == bound -> pure (Right (hydrated, source))
+              | otherwise -> recheck base (HydrationReplayFailed (hydrated ^. #streamVersion) (HydrationShortRead bound))
+
+    -- Truncation can advance between observing the head and reading a page.
+    recheck base err =
+      getStream resolvedName >>= \case
+        Just current | hidden base (current ^. #truncateBefore) -> pure (Left (PrefixHidden (current ^. #truncateBefore)))
+        _ -> pure (Left (BoundedReplayFailed err))
 
 data DomainCommandPlan target rs s co rejection noOp
   = DomainCommandSilent !(SilentDomainDecision rejection noOp) !(CommandResult target)
@@ -1397,6 +1462,7 @@ commandErrorClass = \case
   HydrationReplayFailed _ HydrationAmbiguousInversion -> "hydration_replay_ambiguous_inversion"
   HydrationReplayFailed _ HydrationQueueMismatch -> "hydration_replay_queue_mismatch"
   HydrationReplayFailed _ HydrationTruncatedChain -> "hydration_replay_truncated_chain"
+  HydrationReplayFailed _ (HydrationShortRead _) -> "hydration_short_read"
   HydrationGapDetected {} -> "hydration_gap_detected"
   CommandRejected -> "command_rejected"
   CommandAmbiguous {} -> "command_ambiguous"

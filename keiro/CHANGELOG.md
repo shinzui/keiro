@@ -9,6 +9,20 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 ### Breaking Changes
 
 - Requires `keiki >=0.10 && <0.11` and `keiki-codec-json >=0.10 && <0.11`. The previous bounds excluded 0.10.
+- `Keiro.Inspection.Aggregate.AggregateView` gains `atVersion`. Supply `Nothing`
+  when constructing a head view. Exhaustive `AggregateInspectionError` matches
+  must handle `InvalidAggregateVersion`, `AggregateVersionAboveHead`,
+  `AggregateVersionInFlight` and `AggregatePrefixHidden`. In `Keiro.Command`,
+  handle `SnapshotAheadOfBound` in `FullReplayReason` and `HydrationShortRead`
+  in `HydrationReplayReason`.
+
+### Added
+
+- `Keiro.Inspection.Aggregate.inspectAggregateAt` returns a settled fold at
+  an inclusive stream version. `validateAggregateVersion` and `inspectionErrorCode`
+  support adapters. `Keiro.Command.hydrateThroughWithSource` reports
+  `BoundedHydrationError` (`PrefixHidden` or `BoundedReplayFailed`) on failure.
+  Head reads keep their JSON shape.
 
 ## 0.28.0.0 — 2026-12-12
 

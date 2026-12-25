@@ -24,6 +24,8 @@ module Keiro.Inspection.Aggregate
     HistoryReference (..),
     AggregateView (..),
     inspectAggregate,
+    inspectAggregateAt,
+    validateAggregateVersion,
     snapshotStatusFor,
     AggregateListRequest (..),
     AggregateSummary (..),
@@ -38,6 +40,7 @@ module Keiro.Inspection.Aggregate
     aggregateSummaryJson,
     aggregateListPageJson,
     inspectionErrorText,
+    inspectionErrorCode,
   )
 where
 
@@ -121,6 +124,10 @@ data AggregateInspectionError
   = AggregateNotFound !StreamName
   | AggregateIdRejected !Text
   | AggregateHydrationFailed !StreamName !CommandError
+  | InvalidAggregateVersion !StreamVersion
+  | AggregateVersionAboveHead !StreamVersion !StreamVersion
+  | AggregateVersionInFlight !StreamVersion
+  | AggregatePrefixHidden !StreamVersion !StreamVersion
   | InvalidPageSize !Int
   | InvalidCursor !CursorError
   | ResultTooLarge
@@ -184,6 +191,7 @@ data AggregateView = AggregateView
     category :: !Text,
     aggregateId :: !Text,
     streamName :: !StreamName,
+    atVersion :: !(Maybe StreamVersion),
     streamVersion :: !StreamVersion,
     createdAt :: !UTCTime,
     deletedAt :: !(Maybe UTCTime),
@@ -239,16 +247,42 @@ snapshotStatusFor inspector aggregateId =
           pure (Right (found.name, found.version, status))
 
 inspectAggregate :: (IOE :> es, Store :> es, BoolAlg phi (RegFile rs, ci), Eq co) => AggregateInspector phi rs s ci co -> Text -> Eff es (Either AggregateInspectionError AggregateView)
-inspectAggregate inspector aggregateId =
-  case aggregateStream inspector aggregateId of
+inspectAggregate = inspectWithBound Nothing
+
+-- | Recover the settled state after exactly this many events. The history
+-- head and stored snapshot are independent observations of the live store.
+inspectAggregateAt :: (IOE :> es, Store :> es, BoolAlg phi (RegFile rs, ci), Eq co) => AggregateInspector phi rs s ci co -> Text -> StreamVersion -> Eff es (Either AggregateInspectionError AggregateView)
+inspectAggregateAt inspector aggregateId bound = inspectWithBound (Just bound) inspector aggregateId
+
+validateAggregateVersion :: StreamVersion -> Either AggregateInspectionError ()
+validateAggregateVersion version
+  | version < StreamVersion 1 = Left (InvalidAggregateVersion version)
+  | otherwise = Right ()
+
+inspectWithBound :: (IOE :> es, Store :> es, BoolAlg phi (RegFile rs, ci), Eq co) => Maybe StreamVersion -> AggregateInspector phi rs s ci co -> Text -> Eff es (Either AggregateInspectionError AggregateView)
+inspectWithBound atVersion inspector aggregateId =
+  case traverse_ validateAggregateVersion atVersion >> aggregateStream inspector aggregateId of
     Left err -> pure (Left err)
     Right target ->
       getStream (inspectorStreamName inspector target) >>= \case
         Nothing -> pure (Left (AggregateNotFound (inspectorStreamName inspector target)))
         Just info -> do
-          folded <- if isJust info.deletedAt then pure (Right Nothing) else fmap (fmap Just) (hydrateWithSource inspectionRunCommandOptions (unvalidated inspector.eventStream) target)
+          let definition = unvalidated inspector.eventStream
+              failure = AggregateHydrationFailed info.name
+          folded <- case atVersion of
+            _ | isJust info.deletedAt -> pure (Right Nothing)
+            Nothing -> fmap (either (Left . failure) (Right . Just)) (hydrateWithSource inspectionRunCommandOptions definition target)
+            Just bound
+              | bound > info.version -> pure (Left (AggregateVersionAboveHead bound info.version))
+              | otherwise ->
+                  hydrateThroughWithSource info bound definition target >>= \case
+                    Left (PrefixHidden first) -> pure (Left (AggregatePrefixHidden bound first))
+                    Left (BoundedReplayFailed (HydrationReplayFailed version HydrationTruncatedChain))
+                      | version == bound && bound < info.version -> pure (Left (AggregateVersionInFlight bound))
+                    Left (BoundedReplayFailed err) -> pure (Left (failure err))
+                    Right result -> pure (Right (Just result))
           case folded of
-            Left err -> pure (Left (AggregateHydrationFailed info.name err))
+            Left err -> pure (Left err)
             Right result -> do
               snapshot <- snapshotStatusOf inspector info
               pure
@@ -258,6 +292,7 @@ inspectAggregate inspector aggregateId =
                         category = categoryText inspector.category,
                         aggregateId,
                         streamName = info.name,
+                        atVersion,
                         streamVersion = maybe info.version (\(hydrated, _) -> hydrated ^. #streamVersion) result,
                         createdAt = info.createdAt,
                         deletedAt = info.deletedAt,
@@ -347,6 +382,7 @@ hydrationSourceJson = \case
               SnapshotNoStream -> ["miss" .= ("no_stream" :: Text)]
               SnapshotNotFound -> ["miss" .= ("not_found" :: Text)]
               SnapshotDecodeFailed detail -> ["miss" .= ("decode_failed" :: Text), "detail" .= detail]
+          SnapshotAheadOfBound version -> ["reason" .= ("snapshot_ahead_of_bound" :: Text), "snapshot_version" .= versionInt version]
           SeededReplayFailed err -> ["reason" .= ("seeded_replay_failed" :: Text), "error" .= commandErrorClass err, "detail" .= Text.pack (show err)]
       )
 
@@ -379,7 +415,7 @@ snapshotStatusJson status =
 
 aggregateViewJson :: AggregateView -> Value
 aggregateViewJson view =
-  object
+  object $
     [ "name" .= view.name,
       "category" .= view.category,
       "aggregate_id" .= view.aggregateId,
@@ -395,6 +431,7 @@ aggregateViewJson view =
       "snapshot" .= snapshotStatusJson view.snapshot,
       "history" .= object ["owner" .= view.history.owner, "stream_name" .= nameText view.history.streamName, "head_version" .= versionInt view.history.headVersion]
     ]
+      <> maybe [] (\version -> ["at_version" .= versionInt version]) view.atVersion
 
 aggregateSummaryJson :: AggregateSummary -> Value
 aggregateSummaryJson summary =
@@ -419,6 +456,27 @@ inspectionErrorText = \case
   AggregateNotFound name -> "aggregate not found: " <> nameText name
   AggregateIdRejected aggregateId -> "aggregate id rejected: " <> aggregateId
   AggregateHydrationFailed name err -> "aggregate hydration failed: " <> nameText name <> ": " <> Text.pack (show err)
+  InvalidAggregateVersion n -> "aggregate version must be positive, got " <> versionText n
+  AggregateVersionAboveHead n h -> "aggregate version " <> versionText n <> " exceeds stream head " <> versionText h
+  AggregateVersionInFlight n -> "aggregate version " <> versionText n <> " falls inside a command's output"
+  AggregatePrefixHidden n t -> "aggregate version " <> versionText n <> " requires events hidden by truncation before " <> versionText t
   InvalidPageSize n -> "page size must be 1..500: " <> Text.pack (show n)
   InvalidCursor err -> "invalid aggregate cursor: " <> Text.pack (show err)
   ResultTooLarge -> "aggregate continuation exceeds the cursor byte limit"
+  where
+    versionText = Text.pack . show . versionInt
+
+-- | Stable codes for inspection refusals. Other failures use the ordinary
+-- command or store error path.
+inspectionErrorCode :: AggregateInspectionError -> Maybe Text
+inspectionErrorCode = \case
+  InvalidAggregateVersion {} -> Just "invalid_aggregate_version"
+  AggregateVersionAboveHead {} -> Just "aggregate_version_above_head"
+  AggregateVersionInFlight {} -> Just "aggregate_version_in_flight"
+  AggregatePrefixHidden {} -> Just "aggregate_prefix_hidden"
+  InvalidPageSize {} -> Just "invalid_page_size"
+  InvalidCursor {} -> Just "invalid_cursor"
+  ResultTooLarge -> Just "inspection_result_too_large"
+  AggregateNotFound {} -> Nothing
+  AggregateIdRejected {} -> Nothing
+  AggregateHydrationFailed {} -> Nothing

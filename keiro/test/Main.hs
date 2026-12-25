@@ -2520,9 +2520,12 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       let codec = defaultStateCodec @SnapshotCounterRegs @CounterState 1
           inspector = Aggregate.aggregateInspector "counter" snapshotCounterEventStream (Stream.categoryUnsafe "inspectioncounter") (Aggregate.displayViaStateCodec codec)
           target = Stream.entityStream (Stream.categoryUnsafe "inspectioncounter") "one"
-      forM_ [2, 3, 4] $ \amount -> do
+      prefixes <- forM [2, 3, 4] $ \amount -> do
         Right (Right _) <- Store.runStoreIO store (runCommand inspectionRunCommandOptions snapshotCounterEventStream target (Add amount))
-        pure ()
+        Right (Right prefix) <- Store.runStoreIO store (hydrateFull inspectionRunCommandOptions (unvalidated snapshotCounterEventStream) target)
+        let encoded = (codec ^. #encode) (prefix ^. #state, prefix ^. #registers)
+        encoded `shouldBe` (codec ^. #encode) (Counting, RCons (Proxy @"lastAmount") amount RNil)
+        pure (prefix ^. #streamVersion, encoded)
       Right (Just infoBefore) <- Store.runStoreIO store (Store.getStream (StreamName "inspectioncounter-one"))
       Right (Just storedBefore) <- Store.runStoreIO store (SnapshotSchema.lookupSnapshotRow (infoBefore ^. #id))
       (storedBefore ^. #streamVersion) `shouldBe` StreamVersion 2
@@ -2536,12 +2539,34 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       case Aggregate.aggregateViewJson view of
         Aeson.Object fields -> KeyMap.lookup "state_version" fields `shouldBe` Just (Aeson.toJSON (3 :: Int))
         _ -> expectationFailure "expected aggregate JSON object"
+      forM_ prefixes $ \(version@(StreamVersion n), expected) -> do
+        Right (Right bounded) <- Store.runStoreIO store (Aggregate.inspectAggregateAt inspector "one" version)
+        (bounded ^. #state) `shouldBe` Just expected
+        (bounded ^. #history . #headVersion) `shouldBe` StreamVersion 3
+        fmap (^. #streamVersion) (bounded ^. #snapshot . #stored) `shouldBe` Just (StreamVersion 2)
+        (bounded ^. #hydration) `shouldBe` Just (if n == 1 then FullReplay (SnapshotAheadOfBound (StreamVersion 2)) else FromSnapshot (StreamVersion 2))
+        when (n == 3) $ (bounded ^. #state) `shouldBe` (view ^. #state)
+        Aeson.Object fields <- pure (Aggregate.aggregateViewJson bounded)
+        forM_ ["at_version", "stream_version", "state_version"] $ \key ->
+          KeyMap.lookup key fields `shouldBe` Just (Aeson.toJSON n)
+      forM_ [StreamVersion 0, StreamVersion (-1)] $ \invalid ->
+        Store.runStoreIO store (Aggregate.inspectAggregateAt inspector "missing" invalid)
+          `shouldReturn` Right (Left (Aggregate.InvalidAggregateVersion invalid))
+      Store.runStoreIO store (Aggregate.inspectAggregateAt inspector "one" (StreamVersion 4))
+        `shouldReturn` Right (Left (Aggregate.AggregateVersionAboveHead (StreamVersion 4) (StreamVersion 3)))
+      Store.runStoreIO store (Aggregate.inspectAggregateAt inspector "missing" (StreamVersion 1))
+        `shouldReturn` Right (Left (Aggregate.AggregateNotFound (StreamName "inspectioncounter-missing")))
+      Store.runStoreIO store (Aggregate.inspectAggregateAt inspector " " (StreamVersion 1))
+        `shouldReturn` Right (Left (Aggregate.AggregateIdRejected " "))
       let mappedDefinition :: SnapshotCounterEventStream
           mappedDefinition = (unvalidated snapshotCounterEventStream) & #resolveStreamName .~ (\typed -> case Stream.streamName typed of StreamName raw -> StreamName ("inspectioncounter-" <> raw))
           mappedStream = mkEventStreamOrThrow "inspection-mapped-counter" mappedDefinition
           auditTarget = ReplayAudit.AuditTarget mappedStream "inspectioncounter" (\(StreamName physical) -> stream <$> Text.stripPrefix "inspectioncounter-" physical)
       Right mappedInspector <- pure (Aggregate.inspectorFromAuditTarget "counter" auditTarget (Aggregate.displayViaStateCodec codec))
       Right (Right mappedView) <- Store.runStoreIO store (Aggregate.inspectAggregate mappedInspector "one")
+      Right (Right mappedPrefix) <- Store.runStoreIO store (Aggregate.inspectAggregateAt mappedInspector "one" (StreamVersion 2))
+      (mappedPrefix ^. #hydration) `shouldBe` Just (FromSnapshot (StreamVersion 2))
+      (mappedPrefix ^. #state) `shouldBe` Just (storedBefore ^. #state)
       (mappedView ^. #state) `shouldBe` (view ^. #state)
       (mappedView ^. #streamName) `shouldBe` StreamName "inspectioncounter-one"
       Aggregate.aggregateIdOf mappedInspector (StreamName "inspectioncounter-one") `shouldBe` Just "one"
@@ -2554,6 +2579,12 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       (deleted ^. #state) `shouldBe` Nothing
       (deleted ^. #hydration) `shouldBe` Nothing
       (deleted ^. #streamVersion) `shouldBe` StreamVersion 3
+      Right (Right metadata) <- Store.runStoreIO store (Aggregate.inspectAggregateAt inspector "one" (StreamVersion 4))
+      (metadata ^. #atVersion) `shouldBe` Just (StreamVersion 4)
+      (metadata ^. #streamVersion) `shouldBe` StreamVersion 3
+      Aeson.Object fields <- pure (Aggregate.aggregateViewJson metadata)
+      forM_ ["state", "state_label", "state_version", "hydration"] $ \key ->
+        KeyMap.lookup key fields `shouldBe` Just Aeson.Null
       Store.runStoreIO store (SnapshotSchema.lookupSnapshotRow (infoBefore ^. #id)) `shouldReturn` Right (Just storedBefore)
       Aggregate.aggregateStream inspector " " `shouldBe` Left (Aggregate.AggregateIdRejected " ")
       missing <- Store.runStoreIO store (Aggregate.inspectAggregate inspector "missing")
@@ -2567,15 +2598,65 @@ main = withMigratedSuite $ \fixture -> hspec $ do
         Right (Right _) <- Store.runStoreIO store (runCommand inspectionRunCommandOptions snapshotCounterEventStream target (Add amount))
         pure ()
       Right (Just info) <- Store.runStoreIO store (Store.getStream (StreamName "inspectioncounter-incompatible"))
+      Right () <- Store.runStoreIO store $ Store.runTransaction $ Tx.statement ("inspectioncounter-incompatible", Aeson.String "bad") corruptSnapshotStateStmt
+      Right (Right corrupt) <- Store.runStoreIO store (Aggregate.inspectAggregateAt inspector "incompatible" (StreamVersion 2))
+      (corrupt ^. #hydration) `shouldSatisfy` (\case Just (FullReplay (SnapshotMissed (SnapshotDecodeFailed _))) -> True; _ -> False)
+      (corrupt ^. #state) `shouldBe` Just ((codec ^. #encode) (Counting, RCons (Proxy @"lastAmount") (3 :: Int) RNil))
       let payload = object ["legacy" Aeson..= True]
       Right () <- Store.runStoreIO store (SnapshotSchema.writeSnapshotRow (SnapshotSchema.SnapshotWrite (info ^. #id) (StreamVersion 2) payload 999 "old-registers" "old-fold"))
       Right before <- Store.runStoreIO store (SnapshotSchema.lookupSnapshotRow (info ^. #id))
       Right (Right view) <- Store.runStoreIO store (Aggregate.inspectAggregate inspector "incompatible")
+      Right (Right bounded) <- Store.runStoreIO store (Aggregate.inspectAggregateAt inspector "incompatible" (StreamVersion 2))
+      (bounded ^. #hydration) `shouldBe` Just (FullReplay (SnapshotMissed SnapshotNotFound))
+      (bounded ^. #state) `shouldBe` (corrupt ^. #state)
       (view ^. #streamVersion) `shouldBe` StreamVersion 3
       (view ^. #state) `shouldBe` Just ((codec ^. #encode) (Counting, RCons (Proxy @"lastAmount") (4 :: Int) RNil))
       fmap (^. #compatibility) (view ^. #snapshot . #stored) `shouldBe` Just (Aggregate.Incompatible ["state_codec_version", "regfile_shape_hash", "state_shape_hash"])
       Store.runStoreIO store (SnapshotSchema.lookupSnapshotRow (info ^. #id)) `shouldReturn` Right before
       Store.runStoreIO store (Store.getStream (StreamName "inspectioncounter-incompatible")) `shouldReturn` Right (Just info)
+
+    it "distinguishes an unfinished prefix from a broken head and ignores corruption beyond the bound" $ \store -> do
+      let cat = Stream.categoryUnsafe "chain"
+          inspector = Aggregate.aggregateInspector "chain" multiCounterEventStream cat (\_ _ -> Aeson.Null)
+          inspect key n = Store.runStoreIO store (Aggregate.inspectAggregateAt inspector key (StreamVersion n))
+      Right (Right _) <- Store.runStoreIO store (runCommand inspectionRunCommandOptions multiCounterEventStream (Stream.entityStream cat "one") (Add 2))
+      bad <- traverse (shouldBeRight . encodeForAppend counterCodec) [CounterAdded 3, CounterAudited 4]
+      Right _ <- Store.runStoreIO store (Store.appendToStream (StreamName "chain-one") AnyVersion bad)
+      inspect "one" 1 `shouldReturn` Right (Left (Aggregate.AggregateVersionInFlight (StreamVersion 1)))
+      Right (Right settled) <- inspect "one" 2
+      (settled ^. #hydration) `shouldBe` Just (FullReplay NoStateCodec)
+      inspect "one" 4 `shouldReturn` Right (Left (Aggregate.AggregateHydrationFailed (StreamName "chain-one") (HydrationReplayFailed (StreamVersion 4) HydrationQueueMismatch)))
+      appendCounterEvents store (StreamName "chain-broken") [CounterAdded 3]
+      inspect "broken" 1 `shouldReturn` Right (Left (Aggregate.AggregateHydrationFailed (StreamName "chain-broken") (HydrationReplayFailed (StreamVersion 1) HydrationTruncatedChain)))
+
+    it "refuses both empty and gapped truncated prefixes without a seed" $ \store -> do
+      let name = StreamName "hidden-one"
+          inspector = Aggregate.aggregateInspector "counter" counterEventStream (Stream.categoryUnsafe "hidden") (\_ _ -> Aeson.Null)
+      appendCounterEvents store name (map CounterAdded [2, 3, 4])
+      Right (Just _) <- Store.runStoreIO store (Store.setStreamTruncateBefore name (StreamVersion 3))
+      forM_ [StreamVersion 1, StreamVersion 3] $ \version ->
+        Store.runStoreIO store (Aggregate.inspectAggregateAt inspector "one" version)
+          `shouldReturn` Right (Left (Aggregate.AggregatePrefixHidden version (StreamVersion 3)))
+
+    it "requires a covering snapshot when the first visible version is three" $ \store -> do
+      let cat = Stream.categoryUnsafe "covered"
+          codec = defaultStateCodec @SnapshotCounterRegs @CounterState 1
+          inspector = Aggregate.aggregateInspector "counter" snapshotCounterEventStream cat (Aggregate.displayViaStateCodec codec)
+          name = StreamName "covered-one"
+          inspect n = Store.runStoreIO store (Aggregate.inspectAggregateAt inspector "one" (StreamVersion n))
+      forM_ [2, 3, 4] $ \amount -> do
+        Right (Right _) <- Store.runStoreIO store (runCommand inspectionRunCommandOptions snapshotCounterEventStream (Stream.entityStream cat "one") (Add amount))
+        pure ()
+      Right (Just sid) <- Store.runStoreIO store (Store.setStreamTruncateBefore name (StreamVersion 3))
+      before <- Store.runStoreIO store (Store.getStream name)
+      row <- Store.runStoreIO store (SnapshotSchema.lookupSnapshotRow sid)
+      inspect 1 `shouldReturn` Right (Left (Aggregate.AggregatePrefixHidden (StreamVersion 1) (StreamVersion 3)))
+      forM_ [(2, 3 :: Int), (3, 4)] $ \(n, amount) -> do
+        Right (Right bounded) <- inspect n
+        (bounded ^. #hydration) `shouldBe` Just (FromSnapshot (StreamVersion 2))
+        (bounded ^. #state) `shouldBe` Just ((codec ^. #encode) (Counting, RCons (Proxy @"lastAmount") amount RNil))
+      Store.runStoreIO store (Store.getStream name) `shouldReturn` before
+      Store.runStoreIO store (SnapshotSchema.lookupSnapshotRow sid) `shouldReturn` row
 
     it "advances one raw page through rejected rows without losing the look-ahead row" $ \store -> do
       let base = Aggregate.aggregateInspector "counter" counterEventStream (Stream.categoryUnsafe "inspectionpage") (\state _ -> Aeson.String (Text.pack (show state)))
