@@ -1,5 +1,8 @@
 # Bundle Update Log
 
+## 2026-12-25
+* **Addition**: IR-74 requests a bounded aggregate show that folds through a caller-supplied stream version, with typed refusals for a bound that has no settled state, for the keiro-ui aggregate browser.
+
 ## 2026-12-21
 
 * **Completion**: IR-73 completed on master under ExecPlan 367: a `natural-arithmetic` clause, checked `+` and `-` on opted-in wrappers, and `as Type(...)`, with generated execution, replay and solver checks. Unreleased.
