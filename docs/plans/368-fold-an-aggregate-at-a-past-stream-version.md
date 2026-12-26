@@ -44,7 +44,7 @@ outside this plan.
 
 - [x] 2026-12-25. Milestone 1. The three bounds matched independent full replays and selected the expected seeds. All four refusals and the head read passed. The focused inspection, command and snapshot runs passed 7, 51 and 24 examples respectively, including a stale truncation observation and failed seeded replay with and without a visible retry.
 - [x] 2026-12-25. Milestone 2. Four bounded HTTP cases passed, including CLI agreement, exact head JSON, pre-database validation, limits and refusal codes. With `KEIRO_TOPOLOGY_FIXTURES="$PWD/keiro-dsl/test/fixtures/topology"` the full ops, HTTP and Jitsurei suites passed 86, 86 and 29 examples respectively.
-- [ ] Milestone 3. Operators can reproduce the two-version example from the guides and the five ordinary hydration comparisons pass unchanged.
+- [x] 2026-12-25. Milestone 3. Reproduced the guide’s two-version example on a live host. All five median allocation changes were within 0.001% of baseline. Documentation, ADR, re-export and changelog checks and the complete `just verify` run passed.
 
 
 ## Surprises & Discoveries
@@ -58,6 +58,12 @@ embedded CLI dependent on a working database for an invalid version.
 from the test suites. The driver compiled in the Nix shell with the current retention fixture
 and the package IDs from the local Cabal plan. Capture a fresh baseline before editing runtime
 code.
+
+
+2026-12-25. The DSL mutation proofs temporarily change tracked fixtures. The first
+verification overlapped a commit hook that stashed an intentional guard mutation.
+The check unexpectedly stayed green. With commits deferred until verification
+finished, the same proof caught the bypass and restored the fixture.
 
 
 ## Decision Log
@@ -94,6 +100,12 @@ Five alternating pairs per mode used GHC 9.12.4, the recorded compiler flags,
 were 0% for hit, miss, corrupt and no-codec and −0.000306% for long replay.
 Review of the diff confirmed that the ordinary and shared replay workers,
 their store reads, per-event work and diagnostic behavior are unchanged.
+
+The final Nix shell run at `385b9e63` used Z3 4.16.0 and the topology fixtures
+specified in Progress. `just verify` exited zero, including all 13 DSL mutation
+scripts, 1,071 DSL examples and 47 migration examples. `git diff --check`
+was clean. ADR-54 records the exact-version and seed rules. All five IR-74
+criteria are met without changing storage or adding a transport route.
 
 
 ## Context and Orientation
