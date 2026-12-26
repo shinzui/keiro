@@ -2633,10 +2633,36 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       let name = StreamName "hidden-one"
           inspector = Aggregate.aggregateInspector "counter" counterEventStream (Stream.categoryUnsafe "hidden") (\_ _ -> Aeson.Null)
       appendCounterEvents store name (map CounterAdded [2, 3, 4])
+      Right (Just original) <- Store.runStoreIO store (Store.getStream name)
       Right (Just _) <- Store.runStoreIO store (Store.setStreamTruncateBefore name (StreamVersion 3))
-      forM_ [StreamVersion 1, StreamVersion 3] $ \version ->
+      forM_ [StreamVersion 1, StreamVersion 3] $ \version -> do
+        -- Supply the observation from before truncation to force the read-time
+        -- marker recheck for both an empty page and a gap.
+        Right replay <- Store.runStoreIO store (hydrateThroughWithSource original version (unvalidated counterEventStream) (stream "hidden-one"))
+        void replay `shouldBe` Left (PrefixHidden (StreamVersion 3))
         Store.runStoreIO store (Aggregate.inspectAggregateAt inspector "one" version)
           `shouldReturn` Right (Left (Aggregate.AggregatePrefixHidden version (StreamVersion 3)))
+
+    it "retries a bad seed only through visible history and preserves its failure when truncated" $ \store -> do
+      let cat = Stream.categoryUnsafe "retry"
+          codec = defaultStateCodec @SnapshotCounterRegs @CounterState 1
+          inspector = Aggregate.aggregateInspector "counter" guardedSnapshotCounterEventStream cat (Aggregate.displayViaStateCodec codec)
+          target = Stream.entityStream cat "one"
+          name = StreamName "retry-one"
+          inspect = Store.runStoreIO store (Aggregate.inspectAggregateAt inspector "one" (StreamVersion 3))
+          image amount = (codec ^. #encode) (Counting, RCons (Proxy @"lastAmount") amount RNil)
+          failure = HydrationReplayFailed (StreamVersion 3) HydrationNoInvertingEdge
+      -- Each Add must equal the preceding register. The substituted snapshot
+      -- decodes, but makes the third event impossible from its register.
+      replicateM_ 3 $ do
+        Right (Right _) <- Store.runStoreIO store (runCommand inspectionRunCommandOptions guardedSnapshotCounterEventStream target (Add 0))
+        pure ()
+      Right () <- Store.runStoreIO store $ Store.runTransaction $ Tx.statement ("retry-one", image 5) corruptSnapshotStateStmt
+      Right (Right recovered) <- inspect
+      (recovered ^. #state) `shouldBe` Just (image 0)
+      (recovered ^. #hydration) `shouldBe` Just (FullReplay (SeededReplayFailed failure))
+      Right (Just _) <- Store.runStoreIO store (Store.setStreamTruncateBefore name (StreamVersion 3))
+      inspect `shouldReturn` Right (Left (Aggregate.AggregateHydrationFailed name failure))
 
     it "requires a covering snapshot when the first visible version is three" $ \store -> do
       let cat = Stream.categoryUnsafe "covered"

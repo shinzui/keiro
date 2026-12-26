@@ -16,7 +16,7 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
   handle `SnapshotAheadOfBound` in `FullReplayReason` and `HydrationShortRead`
   in `HydrationReplayReason`.
 
-### Added
+### New Features
 
 - `Keiro.Inspection.Aggregate.inspectAggregateAt` returns a settled fold at
   an inclusive stream version. `validateAggregateVersion` and `inspectionErrorCode`

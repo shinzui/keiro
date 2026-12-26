@@ -42,8 +42,8 @@ outside this plan.
 
 ## Progress
 
-- [x] 2026-12-25. Milestone 1. The three bounds matched independent full replays and selected the expected seeds. All four refusals and the head read passed. The focused inspection, command and snapshot runs passed 6, 51 and 24 examples respectively.
-- [ ] Milestone 2. Mounted CLI and HTTP reads agree on the bounded view and refusal codes, reject invalid versions before database work and preserve the unbounded response.
+- [x] 2026-12-25. Milestone 1. The three bounds matched independent full replays and selected the expected seeds. All four refusals and the head read passed. The focused inspection, command and snapshot runs passed 7, 51 and 24 examples respectively, including a stale truncation observation and failed seeded replay with and without a visible retry.
+- [x] 2026-12-25. Milestone 2. Four bounded HTTP cases passed, including CLI agreement, exact head JSON, pre-database validation, limits and refusal codes. With `KEIRO_TOPOLOGY_FIXTURES="$PWD/keiro-dsl/test/fixtures/topology"` the full ops, HTTP and Jitsurei suites passed 86, 86 and 29 examples respectively.
 - [ ] Milestone 3. Operators can reproduce the two-version example from the guides and the five ordinary hydration comparisons pass unchanged.
 
 
@@ -79,6 +79,21 @@ parse errors and ordinary 422 failures without adding HTTP-specific dispatch.
 
 
 ## Outcomes & Retrospective
+
+2026-12-25. The live demo order `snapshot-20261226000943164101000000` showed
+`placed` at 1 on the CLI and HTTP, `paid` at the unbounded head 2 without
+`at_version`, and HTTP 400 `aggregate_version_above_head` at 3. An existing
+container owned port 9092, so the demo used `just jitsurei-ops-http --port 19092`
+and matching loopback URLs. The existing PostgreSQL server remained running.
+
+The ordinary hydration comparison used baseline `a67356a23d1e5d18e588c38cf4b56cf4e0ff3977`
+and library candidate `e13737b03d4e7e1e3e8f15a1a367d7318ee482fc` with an empty
+runtime diff. Raw pairs and both drivers are in `$HOME/keiro-hydration.jyvtPztE`.
+Five alternating pairs per mode used GHC 9.12.4, the recorded compiler flags,
+`-N2 -T`, 20 warmups and 200 operations per leg. Median allocation changes
+were 0% for hit, miss, corrupt and no-codec and −0.000306% for long replay.
+Review of the diff confirmed that the ordinary and shared replay workers,
+their store reads, per-event work and diagnostic behavior are unchanged.
 
 
 ## Context and Orientation

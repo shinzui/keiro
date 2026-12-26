@@ -1,10 +1,12 @@
 -- | Read-only adapters over the application's aggregate catalog.
-module Keiro.Ops.Aggregate (Command (..), ShowOptions (..), ListOptions (..), commandParser, validateCommand, isMutation, runCommand) where
+module Keiro.Ops.Aggregate (Command (..), ShowOptions (..), ListOptions (..), commandParser, validateCommand, isMutation, inspectionFailure, runCommand) where
 
 import Data.Aeson (object, (.=))
 import Data.Aeson qualified as Aeson
 import Data.Aeson.KeyMap qualified as KeyMap
+import Data.Char (isDigit)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Effectful (Eff, IOE)
@@ -12,7 +14,7 @@ import Effectful.Error.Static (Error)
 import Keiro.Inspection.Aggregate qualified as Aggregate
 import Keiro.Inspection.Cursor (InspectionCursor, decodeCursor)
 import Keiro.Ops.Env (OpsEnv (..))
-import Keiro.Ops.Parse (cursorReader, positiveIntReader)
+import Keiro.Ops.Parse (cursorReader, positiveIntReader, readBoundedIntegral)
 import Keiro.Ops.Render
 import Kiroku.Store.Effect (Store, runStoreIO)
 import Kiroku.Store.Error (StoreError)
@@ -26,14 +28,14 @@ data ShowOptions = ShowOptions {name :: !Text, aggregateId :: !Text}
 data ListOptions = ListOptions {name :: !Text, limit :: !Int, after :: !(Maybe InspectionCursor)}
   deriving stock (Eq, Show)
 
-data Command = Types | Show !ShowOptions | Snapshot !ShowOptions | List !ListOptions
+data Command = Types | Show !ShowOptions | ShowAt !ShowOptions !StreamVersion | Snapshot !ShowOptions | List !ListOptions
   deriving stock (Eq, Show)
 
 commandParser :: Parser Command
 commandParser =
   hsubparser
     ( Opt.command "types" (Opt.info (pure Types) (progDesc "List mounted aggregate kinds"))
-        <> Opt.command "show" (Opt.info (Show <$> showOptions) (progDesc "Inspect folded aggregate state"))
+        <> Opt.command "show" (Opt.info showCommand (progDesc "Inspect folded aggregate state"))
         <> Opt.command "snapshot" (Opt.info (Snapshot <$> showOptions) (progDesc "Inspect aggregate snapshot health"))
         <> Opt.command "list" (Opt.info (List <$> listOptions) (progDesc "Read one aggregate page"))
     )
@@ -41,6 +43,18 @@ commandParser =
     textOption key label = Text.pack <$> strOption (long key <> metavar label)
     nameOption = textOption "name" "NAME"
     showOptions = ShowOptions <$> nameOption <*> textOption "id" "ID"
+    showCommand =
+      (\opts -> maybe (Show opts) (ShowAt opts))
+        <$> showOptions
+        <*> optional (option versionReader (long "at-version" <> metavar "N" <> help "Fold through stream version N (inclusive)"))
+    versionReader = eitherReader $ \raw ->
+      let (digits, literal) = case raw of
+            '-' : rest -> (rest, raw)
+            '+' : rest -> (rest, rest)
+            _ -> (raw, raw)
+       in case readBoundedIntegral literal of
+            Just n | all isDigit digits -> Right (StreamVersion n)
+            _ -> Left "expected a signed 64-bit decimal stream version"
     listOptions = ListOptions <$> nameOption <*> option positiveIntReader (long "limit" <> Opt.value 50 <> metavar "N") <*> optional (option cursorReader (long "after" <> metavar "CURSOR"))
 
 isMutation :: Command -> Bool
@@ -52,6 +66,9 @@ validateCommand :: Command -> Either (Text, Text) ()
 validateCommand = \case
   Types -> Right ()
   Show options -> validateId options
+  ShowAt options version -> case Aggregate.validateAggregateVersion version of
+    Left err -> Left (fromMaybe "invalid_request" (Aggregate.inspectionErrorCode err), Aggregate.inspectionErrorText err)
+    Right () -> validateId options
   Snapshot options -> validateId options
   List options
     | options.limit < 1 || options.limit > Aggregate.maxAggregatePageSize -> Left ("invalid_page_size", "page size must be 1..500")
@@ -77,14 +94,10 @@ runCommand env catalog command = case command of
               (object ["items" .= map Aggregate.aggregateTypeJson (Aggregate.listAggregateTypes catalog)])
           )
       )
-  Show options -> case Map.lookup options.name catalog of
-    Nothing -> pure (Failed ("unknown aggregate kind: " <> options.name))
-    Just (Aggregate.SomeAggregateInspector inspector) ->
-      runAction env (Aggregate.inspectAggregate inspector options.aggregateId) $ \view ->
-        OpsResult
-          ["name", "aggregate_id", "stream_version", "state"]
-          [[view.name, view.aggregateId, versionText view.streamVersion, maybe "" id view.stateLabel]]
-          (Aggregate.aggregateViewJson view)
+  Show options -> showAggregate env catalog options Nothing
+  ShowAt options bound -> case validateCommand command of
+    Left (code, message) -> pure (InspectionFailed code message)
+    Right () -> showAggregate env catalog options (Just bound)
   Snapshot options -> case Map.lookup options.name catalog of
     Nothing -> pure (Failed ("unknown aggregate kind: " <> options.name))
     Just (Aggregate.SomeAggregateInspector inspector) ->
@@ -102,19 +115,34 @@ runCommand env catalog command = case command of
           [[item.aggregateId, nameText item.streamName, versionText item.streamVersion] | item <- page.items]
           (Aggregate.aggregateListPageJson page)
 
+showAggregate :: OpsEnv -> Aggregate.AggregateInspectors -> ShowOptions -> Maybe StreamVersion -> IO OpsOutcome
+showAggregate env catalog options bound = case Map.lookup options.name catalog of
+  Nothing -> pure (Failed ("unknown aggregate kind: " <> options.name))
+  Just (Aggregate.SomeAggregateInspector inspector) ->
+    let inspect = case bound of
+          Nothing -> Aggregate.inspectAggregate inspector options.aggregateId
+          Just version -> Aggregate.inspectAggregateAt inspector options.aggregateId version
+     in runAction env inspect $ \view ->
+          OpsResult
+            ["name", "aggregate_id", "stream_version", "state"]
+            [[view.name, view.aggregateId, versionText view.streamVersion, maybe "" id view.stateLabel]]
+            (Aggregate.aggregateViewJson view)
+
 runAction :: OpsEnv -> Eff '[Store, Error StoreError, IOE] (Either Aggregate.AggregateInspectionError a) -> (a -> OpsResult) -> IO OpsOutcome
 runAction env action render = do
   result <- runStoreIO env.store action
   pure $ case result of
     Left err -> InternalFailure (Text.pack (show err))
-    Right (Left err) -> case err of
-      Aggregate.InvalidPageSize _ -> InspectionFailed "invalid_page_size" (Aggregate.inspectionErrorText err)
-      Aggregate.InvalidCursor _ -> InspectionFailed "invalid_cursor" (Aggregate.inspectionErrorText err)
-      Aggregate.ResultTooLarge -> InspectionFailed "inspection_result_too_large" (Aggregate.inspectionErrorText err)
-      Aggregate.AggregateHydrationFailed _ commandError
-        | commandErrorCarriesStoreDetail commandError -> InternalFailure (Aggregate.inspectionErrorText err)
-      _ -> Failed (Aggregate.inspectionErrorText err)
+    Right (Left err) -> inspectionFailure err
     Right (Right value) -> Succeeded (render value)
+
+inspectionFailure :: Aggregate.AggregateInspectionError -> OpsOutcome
+inspectionFailure err = case err of
+  Aggregate.AggregateHydrationFailed _ commandError
+    | commandErrorCarriesStoreDetail commandError -> InternalFailure message
+  _ -> maybe (Failed message) (`InspectionFailed` message) (Aggregate.inspectionErrorCode err)
+  where
+    message = Aggregate.inspectionErrorText err
 
 versionText :: StreamVersion -> Text
 versionText (StreamVersion version) = Text.pack (show version)

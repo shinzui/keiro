@@ -198,6 +198,8 @@ commandParser hooks =
             (info (Rebuild <$> Rebuild.commandParser) (progDesc "Inspect and operate the mounted projection catalog"))
 
 runInvocation :: AppHooks -> OpsInvocation -> IO Exit.ExitCode
+runInvocation _ OpsInvocation {opsCommand = Aggregate command@Aggregate.ShowAt {}}
+  | Left (code, message) <- Aggregate.validateCommand command = operationalFailure (code <> ": " <> message)
 runInvocation hooks OpsInvocation {globalOptions, opsCommand} = do
   connectionString <- resolveConnectionString globalOptions.databaseUrl
   verified <- verifyExpectedSchema (Settings.connectionString connectionString)

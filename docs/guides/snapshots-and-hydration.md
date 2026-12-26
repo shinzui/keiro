@@ -1,7 +1,7 @@
 ---
 type: Tutorial
 title: Snapshots And Hydration
-timestamp: 2026-10-27T21:15:00Z
+timestamp: 2026-12-25T23:58:47Z
 description: Add advisory snapshots to aggregate hydration while preserving event-log authority.
 docId: DOC-21
 tags: [keiro, snapshots, hydration, tutorial]
@@ -156,3 +156,19 @@ full replay reports no codec, a missing/unusable snapshot, or failed seeded
 replay. The state version is the version actually folded, while history metadata
 records a separately observed head. Ordinary `hydrate` continues to return only
 its existing result, without source diagnostics or inspection tasks.
+
+### Inspect an earlier version
+
+After the snapshot demo, use the [two-version example](serve-keiro-ops-over-http.md#inspect-an-order-before-payment)
+to compare the order at placement and payment. `inspectAggregateAt inspector orderId
+(StreamVersion 1)` replays the first event using the deployed transducer, decoders
+and upcasters (conversions from older event formats). A previous build may have
+interpreted that same event differently.
+
+Only one snapshot is retained. If it decodes at version 2, a request for 1
+reports `full_replay` with reason `snapshot_ahead_of_bound` and `snapshot_version: 2`.
+Even a short historical query may have to start from the beginning. At 2 the
+same snapshot supplies the state directly. Later bounds replay only the tail
+after an eligible snapshot. If truncation hides events needed by that replay,
+the read fails with `aggregate_prefix_hidden`. Inspection never refreshes the row.
+The folded state, stream head and snapshot describe separate observations.

@@ -2,7 +2,7 @@
 type: Runbook
 title: Serve Keiro Ops Over HTTP
 description: Mount bounded HTTP inspection and explicitly confirmed operator actions using the supported Keiro command tree.
-timestamp: 2026-12-12T03:10:00Z
+timestamp: 2026-12-25T23:58:47Z
 docId: DOC-30
 tags: [keiro, operations, http, inspection]
 generated:
@@ -203,6 +203,34 @@ process-manager response has `name: "jitsurei-fulfillment"`, `correlation_id`,
 folded `state`, `last_reaction`, and a `pending_timers` page. The host uses the
 database selected by `JITSUREI_DATABASE` (default `jitsurei`) and remains
 read-only unless explicitly started with `--enable-mutations`.
+
+### Inspect an order before payment
+
+With `just jitsurei-ops-http` running, open a second Nix shell in the repository
+root. Run the snapshot demo, then paste the ID printed after
+`running snapshot demo for` at the `read` prompt.
+
+```bash
+just jitsurei-snapshots
+read -r ID
+url="host=${PGHOST:-$PWD/db} dbname=${JITSUREI_DATABASE:-jitsurei} user=${PGUSER:-$(whoami)}"
+cabal run jitsurei-demo -- ops --database-url "$url" aggregate show --name order --id "$ID" --at-version 1 --json
+base="http://127.0.0.1:9092/aggregate/show?name=order&id=$ID"
+curl -fsS "$base&at_version=1"
+curl -fsS "$base"
+curl -sS -i "$base&at_version=3"
+```
+
+The CLI and first GET show `placed` at 1 with `history.head_version` 2. The only
+snapshot is at 2, so `hydration.reason` is `snapshot_ahead_of_bound`. The second
+GET shows `paid` at 2 and omits `at_version`. The last GET returns HTTP 400 with
+`error.code` set to `aggregate_version_above_head` and names head 2. Other HTTP
+400 refusals are `invalid_aggregate_version` for a nonpositive bound,
+`aggregate_version_in_flight` for an unfinished command output, and
+`aggregate_prefix_hidden` for missing history after truncation. Malformed
+or overflowing integers fail parsing with `invalid_request`.
+
+### Inspect named registers
 
 To inspect real named registers, run `just jitsurei-registers` from the Nix
 shell. Each invocation creates a fresh credit-limit id and runs `AdjustCredit

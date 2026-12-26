@@ -1,5 +1,11 @@
 # Keiro Guides Log
 
+## 2026-12-25
+
+* **Update**: Show the at_version query and its refusal codes.
+
+* **Update**: Explain how a version bound affects snapshot selection.
+
 ## 2026-12-12
 
 * **Update**: DOC-33 is written in the past tense for 0.28.0.0. It marks `--deny DeprecatedLanguageVersion` as a 0.27.0.0 command, links the open bugs, and adds the stored-data preflight and the operator changes (migration `0034` lock, the `outbox list` column shift, the removed projection-lag gauge). The guide index now repeats its current description.

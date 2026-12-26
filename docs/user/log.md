@@ -1,5 +1,11 @@
 # Keiro User Documentation Log
 
+## 2026-12-25
+
+* **Update**: Describe inspectAggregateAt and bounded aggregate views.
+
+* **Update**: Show how to inspect an order before payment.
+
 ## 2026-12-21
 
 * **Update**: DOC-27, DOC-26, DOC-23 and DOC-28 document checked arithmetic on `Natural` wrappers: the `natural-arithmetic` clause, the witness and its binding laws, the `as Type(...)` write, the refusals, replay identity, and the keiro-dsl release and keiki series it needs (plan 367).

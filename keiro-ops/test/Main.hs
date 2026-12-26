@@ -34,10 +34,12 @@ import Hasql.Statement qualified as HasqlStatement
 import Hasql.Transaction qualified as Tx
 import Keiro.DeadLetter
 import Keiro.Inbox qualified as Inbox
+import Keiro.Inspection.Aggregate qualified as Aggregate
 import Keiro.Inspection.Cursor (InspectionCursor (..))
 import Keiro.Integration.Event
 import Keiro.Ops (AppHooks (..))
 import Keiro.Ops qualified as Ops
+import Keiro.Ops.Aggregate qualified as OpsAggregate
 import Keiro.Ops.Env
 import Keiro.Ops.Inbox qualified as OpsInbox
 import Keiro.Ops.Outbox qualified as OpsOutbox
@@ -170,6 +172,38 @@ spec fixture = do
       isParseSuccess (parseOps embeddedHooks ["outbox", "list", "--source", "ops-source", "--status", "rejected"]) `shouldBe` True
       isParseFailure (parseOps embeddedHooks ["rebuild", "retire-external-read", "counter_reader", "0"]) `shouldBe` True
       isParseFailure (parseOps embeddedHooks ["rebuild", "reproject-stream", "ops-group", "ops-projection", "orders-1", "--page-size", "0"]) `shouldBe` True
+
+    it "parses a signed 64-bit decimal bound only on mounted aggregate show" do
+      let options = ["--name", "counter", "--id", "one"]
+          args = ["aggregate", "show"] <> options
+          bounded n = args <> ["--at-version", n]
+      isParseFailure (parseOps Ops.emptyAppHooks (bounded "1")) `shouldBe` True
+      isParseFailure (parseOps embeddedHooks (["aggregate", "snapshot"] <> options <> ["--at-version", "1"])) `shouldBe` True
+      isParseFailure (parseOps embeddedHooks ["pm", "show", "--name", "test", "--correlation", "one", "--at-version", "1"]) `shouldBe` True
+      forM_ ["abc", "1.5", "0x10", "9223372036854775808", "-9223372036854775809"] $ \raw ->
+        isParseFailure (parseOps embeddedHooks (bounded raw)) `shouldBe` True
+      forM_ [minBound, -1, 0, 1, maxBound :: Int64] $ \n ->
+        case parseOps embeddedHooks (bounded (show n)) of
+          Optparse.Success invocation -> do
+            let command = invocation.opsCommand
+            case command of
+              Ops.Aggregate parsed -> parsed `shouldBe` OpsAggregate.ShowAt (OpsAggregate.ShowOptions "counter" "one") (StreamVersion n)
+              _ -> expectationFailure "expected aggregate show"
+            Ops.isMutation command `shouldBe` False
+            if n > 0
+              then Ops.validateCommand command `shouldBe` Right ()
+              else Ops.validateCommand command `shouldBe` Left ("invalid_aggregate_version", Aggregate.inspectionErrorText (Aggregate.InvalidAggregateVersion (StreamVersion n)))
+          _ -> expectationFailure ("failed to parse " <> show n)
+
+    it "reports a distinct inspection failure for each refused prefix" do
+      let n = StreamVersion 7
+      forM_
+        [ (Aggregate.InvalidAggregateVersion (StreamVersion 0), "invalid_aggregate_version"),
+          (Aggregate.AggregateVersionAboveHead n (StreamVersion 6), "aggregate_version_above_head"),
+          (Aggregate.AggregateVersionInFlight n, "aggregate_version_in_flight"),
+          (Aggregate.AggregatePrefixHidden n (StreamVersion 4), "aggregate_prefix_hidden")
+        ]
+        $ \(err, code) -> OpsAggregate.inspectionFailure err `shouldBe` InspectionFailed code (Aggregate.inspectionErrorText err)
 
     it "parses a complete versioned start and rejects malformed generation identities" do
       let versionedStart =

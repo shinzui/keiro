@@ -9,6 +9,13 @@ All notable changes to `keiro-ops` are recorded here. The format follows
 ### Breaking Changes
 
 - Requires `keiki >=0.10 && <0.11`. The previous bounds excluded 0.10.
+- Exhaustive `Keiro.Ops.Aggregate.Command` matches must handle
+  `ShowAt ShowOptions StreamVersion`. Existing `Show` and `Snapshot` calls are unchanged.
+
+### New Features
+
+- Mounted `aggregate show` accepts `--at-version N` (`at_version=N` over HTTP).
+  `Keiro.Ops.Aggregate.inspectionFailure` maps typed refusals to stable codes.
 
 ## 0.28.0.0 — 2026-12-12
 

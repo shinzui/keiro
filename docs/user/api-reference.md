@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: API Reference
-timestamp: 2026-12-13T04:10:00Z
+timestamp: 2026-12-25T23:58:47Z
 description: Map Keiro's public modules and their user-facing interfaces.
 docId: DOC-2
 tags: [keiro, api, modules, reference]
@@ -1035,10 +1035,27 @@ The ordinary `hydrate` entry point keeps its result type and constructs no sourc
 report. `Keiro.Snapshot.Schema.observeSnapshotRow` adds a database clock to the
 inspection lookup; runtime snapshot lookup is unchanged.
 
+`inspectAggregateAt inspector aggregateId (StreamVersion n)` asks for an
+inclusive, positive bound. On live success, `AggregateView.atVersion` is
+`Just (StreamVersion n)`. JSON `at_version`, `state_version` and `stream_version`
+all equal `n`, even at the head. Head reads via `inspectAggregate` omit
+`at_version`. For a deleted stream any positive bound is echoed alongside
+the observed stream version and null state, state version, label and hydration.
+
+`Keiro.Command.hydrateThroughWithSource` only uses a compatible, decodable
+seed at or below the bound. A newer seed produces `SnapshotAheadOfBound`
+on full replay. The deployed transducer, decoders and upcasters determine
+the result. `validateAggregateVersion` rejects nonpositive bounds before
+lookup. `inspectionErrorCode` gives stable [refusal codes](operations.md#inspecting-aggregates)
+for invalid, above-head, unfinished and hidden prefixes. Replay failures
+at the actual head remain hydration failures.
+
 With `AppHooks.aggregates = Just catalog`, ops mounts `aggregate types`,
-`aggregate list --name NAME [--limit N] [--after CURSOR]`, and
-`aggregate show|snapshot --name NAME --id ID`. All four are read-only. The HTTP
-sister package derives their GET routes from this same grammar.
+`aggregate list --name NAME [--limit N] [--after CURSOR]`,
+`aggregate snapshot --name NAME --id ID` and
+`aggregate show --name NAME --id ID [--at-version N]`. All four are read-only.
+The last command maps to `GET /aggregate/show?name=NAME&id=ID&at_version=N`
+when bounded.
 
 ## `Keiro.Ops` (package `keiro-ops`)
 

@@ -32,8 +32,13 @@ import Hasql.Pool.Observation qualified as Observation
 import Hasql.Session qualified as Session
 import Hasql.Statement qualified as Statement
 #ifdef KEIRO_OPS_HTTP_COMPOSE_EXAMPLE
+import Jitsurei qualified as Demo
 import Jitsurei.Inspection (jitsureiProcessManagerInspectors)
 import Jitsurei.ReadModels (orderCatalogOperations)
+import Keiro.Command qualified as Command
+import Keiro.Inspection.Aggregate qualified as Aggregate
+import Keiro.Ops.Aggregate qualified as OpsAggregate
+import Kiroku.Store.Lifecycle (setStreamTruncateBefore)
 #endif
 import Keiro.Inspection.Consumers qualified as Consumers
 import Keiro.Ops qualified as Ops
@@ -66,7 +71,7 @@ import Kiroku.Store.Connection
 import Kiroku.Store.Effect (runStoreIO)
 import Kiroku.Store.Read (getStream)
 import Kiroku.Store.Transaction (runTransaction)
-import Kiroku.Store.Types hiding (id)
+import Kiroku.Store.Types
 import Network.HTTP.Client qualified as Client
 import Network.HTTP.Types
 import Network.Socket qualified as Socket
@@ -1042,6 +1047,7 @@ spec fixture = do
           response <- call allowed methodGet "/wf/list" ""
           simpleStatus response `shouldBe` status200
           lookup "Keiro-Ops-Schema-Drift" (simpleHeaders response) `shouldBe` Just "1"
+    boundedAggregateSpec
     describe "CLI agreement" $ do
       it "agrees with executable JSON across the database-only command domains" $ \url ->
         withStore (defaultConnectionSettings url) $ \store -> do
@@ -1057,6 +1063,163 @@ spec fixture = do
             -- fields while retaining the timestamp/age shape checks in ops.
             fmap stableObservation (Aeson.eitherDecode (simpleBody response)) `shouldBe` (fmap stableObservation (Aeson.eitherDecode (LazyByteString.fromStrict (Char8.pack out))) :: Either String Value)
             err `shouldBe` ""
+
+boundedAggregateSpec :: SpecWith Text
+#ifdef KEIRO_OPS_HTTP_COMPOSE_EXAMPLE
+boundedAggregateSpec = describe "bounded aggregate show" $ do
+  it "agrees with the embedded CLI and preserves the entire head response" $ \url ->
+    withStore (defaultConnectionSettings url) $ \store -> do
+      seedOrder store
+      Right (Just info) <- runStoreIO store (getStream (StreamName "order-snapshot-100"))
+      Right (Just row) <- runStoreIO store (Snapshot.lookupSnapshotRow info.id)
+      app <- opsApplication defaultOpsHttpConfig (Demo.jitsureiOpsHooks Nothing) store
+      forM_ [True, False] $ \bounded -> do
+        let args = if bounded then ["--at-version", "1"] else []
+            query = if bounded then "&at_version=1" else ""
+        (exit, out, err) <- orderCLI (Text.unpack url) args
+        (exit, err) `shouldBe` (ExitSuccess, "")
+        cli <- either fail pure (Aeson.eitherDecodeStrict (Text.encodeUtf8 (Text.pack out)))
+        response <- call app methodGet (orderPath <> query) ""
+        simpleStatus response `shouldBe` status200
+        stableCLI <- stableOrder cli
+        stableHTTP <- stableOrder (body response)
+        stableHTTP `shouldBe` stableCLI
+        stableCLI `shouldBe` expectedOrder info row bounded
+  it "rejects invalid versions before borrowing, dispatch or CLI database resolution" $ \url ->
+    withStore (defaultConnectionSettings url) $ \store -> do
+      calls <- newIORef (0 :: Int)
+      let observe = \case Observation.ConnectionObservation _ Observation.InUseConnectionStatus -> atomicModifyIORef' calls (\n -> (n + 1, ())); _ -> pure ()
+          settings = (defaultConnectionSettings url) {observationHandler = Just observe}
+          mounted = Demo.jitsureiOpsHooks Nothing
+      withOpsInspectionPool defaultInspectionLimits settings $ \pool -> do
+        app <- opsApplication defaultOpsHttpConfig mounted store {pool}
+        initial <- readIORef calls
+        forM_ ["0", "-1"] $ \raw -> do
+          invalid <- call app methodGet (orderPath <> "&at_version=" <> raw) ""
+          assertError invalid status400 "invalid_aggregate_version"
+        malformed <- call app methodGet (orderPath <> "&at_version=9223372036854775808") ""
+        assertError malformed status400 "invalid_request"
+        readIORef calls `shouldReturn` initial
+        let invalid = OpsAggregate.ShowAt (OpsAggregate.ShowOptions "unknown" "one") (StreamVersion 0)
+        OpsAggregate.runCommand (OpsEnv store Json False [] False) Map.empty invalid
+          `shouldReturn` OpsAggregate.inspectionFailure (Aggregate.InvalidAggregateVersion (StreamVersion 0))
+        (exit, _, err) <- orderCLI "host=/nonexistent dbname=invalid" ["--at-version", "0"]
+        exit `shouldBe` ExitFailure 1
+        err `shouldContain` "keiro-ops: invalid_aggregate_version:"
+        unknown <- call app methodGet "/aggregate/show?name=unknown&id=one&at_version=1" ""
+        assertError unknown status422 "command_failed"
+        readIORef calls >>= (`shouldSatisfy` (> initial))
+        standalone <- opsApplication defaultOpsHttpConfig Ops.emptyAppHooks store
+        absent <- call standalone methodGet (orderPath <> "&at_version=1") ""
+        assertError absent status400 "invalid_request"
+
+  it "reports the observed head and truncation marker as distinct refusals on both transports" $ \url ->
+    withStore (defaultConnectionSettings url) $ \store -> do
+      seedOrder store
+      app <- opsApplication defaultOpsHttpConfig (Demo.jitsureiOpsHooks Nothing) store
+      let refused raw code = do
+            response <- call app methodGet (orderPath <> "&at_version=" <> raw) ""
+            assertError response status400 code
+            Just (String message) <- pure (field "error" (body response) >>= field "message")
+            message `shouldSatisfy` Text.isInfixOf raw
+            message `shouldSatisfy` Text.isInfixOf "2"
+            (exit, _, err) <- orderCLI (Text.unpack url) ["--at-version", Text.unpack raw]
+            exit `shouldBe` ExitFailure 1
+            err `shouldContain` Text.unpack (code <> ": " <> message)
+      refused "3" "aggregate_version_above_head"
+      Right (Just _) <- runStoreIO store (setStreamTruncateBefore (StreamName "order-snapshot-100") (StreamVersion 2))
+      refused "1" "aggregate_prefix_hidden"
+
+  it "maps an unfinished output to HTTP 400 and applies admission and byte limits to valid reads" $ \url ->
+    withStore (defaultConnectionSettings url) $ \store -> do
+      seedOrder store
+      let path = orderPath <> "&at_version=1"
+          mounted = Demo.jitsureiOpsHooks Nothing
+          config = defaultOpsHttpConfig {inspectionLimits = defaultInspectionLimits {maxConcurrentReads = 1, maxResponseBytes = 512}}
+          failure = OpsAggregate.inspectionFailure (Aggregate.AggregateVersionInFlight (StreamVersion 1))
+          operations = OpsHttpOperations (pure (Right [])) (\_ _ -> pure failure)
+      budget <- newInspectionBudget config.inspectionLimits
+      simulated <- opsApplicationWithOperations config budget mounted store operations
+      unfinished <- call simulated methodGet path ""
+      assertError unfinished status400 "aggregate_version_in_flight"
+      app <- opsApplicationWithBudget config budget mounted store
+      Right busy <- withInspectionAdmission budget (call app methodGet path "")
+      assertError busy status503 "inspection_busy"
+      oversized <- call app methodGet path ""
+      assertError oversized status413 "inspection_result_too_large"
+
+orderPath :: Text
+orderPath = "/aggregate/show?name=order&id=snapshot-100"
+
+orderCLI :: String -> [String] -> IO (ExitCode, String, String)
+orderCLI url args =
+  readProcessWithExitCode "jitsurei-demo" (["ops", "--database-url", url, "aggregate", "show", "--name", "order", "--id", "snapshot-100"] <> args <> ["--json"]) ""
+
+seedOrder :: KirokuStore -> IO ()
+seedOrder store = do
+  let key = Demo.OrderId "snapshot-100"
+      place = Demo.PlaceOrder (Demo.PlaceOrderData key (Demo.Sku "SKU-RED-MUG") (Demo.Quantity 3))
+      pay = Demo.ApprovePayment (Demo.ApprovePaymentData key (Demo.PaymentRef "pay_123"))
+  forM_ [place, pay] $ \command -> do
+    Right (Right _) <- runStoreIO store (Command.runCommand Command.defaultRunCommandOptions Demo.snapshotOrderEventStream (Demo.orderStream key) command)
+    pure ()
+
+-- Only the observation clock and derived age may differ across requests.
+stableOrder :: Value -> IO Value
+stableOrder (Object fields) = do
+  Just (Object snapshot) <- pure (KeyMap.lookup "snapshot" fields)
+  Just (String _) <- pure (KeyMap.lookup "observed_at" snapshot)
+  Just (Object stored) <- pure (KeyMap.lookup "stored" snapshot)
+  Just (Number _) <- pure (KeyMap.lookup "age_seconds" stored)
+  let stable = KeyMap.insert "stored" (Object (KeyMap.delete "age_seconds" stored)) (KeyMap.delete "observed_at" snapshot)
+  pure (Object (KeyMap.insert "snapshot" (Object stable) fields))
+stableOrder other = fail ("expected aggregate object, got " <> show other)
+
+expectedOrder :: StreamInfo -> Snapshot.SnapshotRow -> Bool -> Value
+expectedOrder info row bounded =
+  let version = Number (if bounded then 1 else 2)
+      label = String (if bounded then "placed" else "paid")
+      name = String "order-snapshot-100"
+      identifiers =
+        [ "state_codec_version" .= Number 1,
+          "regfile_shape_hash" .= row.regfileShapeHash,
+          "state_shape_hash" .= row.stateShapeHash
+        ]
+      stored =
+        object $
+          identifiers
+            <> [ "stream_version" .= Number 2,
+                 "created_at" .= row.createdAt,
+                 "updated_at" .= row.updatedAt,
+                 "events_since" .= Number 0,
+                 "ahead_of_observed_head" .= False,
+                 "compatibility" .= String "compatible",
+                 "mismatched" .= ([] :: [Text])
+               ]
+      hydration =
+        if bounded
+          then object ["source" .= String "full_replay", "reason" .= String "snapshot_ahead_of_bound", "snapshot_version" .= Number 2]
+          else object ["source" .= String "snapshot", "snapshot_version" .= Number 2]
+   in object $
+        [ "name" .= String "order",
+          "category" .= String "order",
+          "aggregate_id" .= String "snapshot-100",
+          "stream_name" .= name,
+          "stream_version" .= version,
+          "state_version" .= version,
+          "created_at" .= info.createdAt,
+          "deleted_at" .= Null,
+          "truncate_before" .= Number 0,
+          "hydration" .= hydration,
+          "state_label" .= label,
+          "state" .= object ["state" .= label, "registers" .= object []],
+          "snapshot" .= object ["status" .= String "present", "configured" .= object (("policy" .= String "every:2") : identifiers), "stored" .= stored],
+          "history" .= object ["owner" .= String "kiroku", "stream_name" .= name, "head_version" .= Number 2]
+        ]
+          <> ["at_version" .= version | bounded]
+#else
+boundedAggregateSpec = pure ()
+#endif
 
 stableObservation :: Value -> Value
 stableObservation (Object fields) = Object (KeyMap.map stableObservation (foldr KeyMap.delete fields ["observed_at", "lease_age_seconds", "due_in_seconds"]))
@@ -1112,7 +1275,7 @@ call :: Application -> Method -> Text -> LazyByteString.ByteString -> IO SRespon
 call app method path payload = runSession (srequest (SRequest ((setPath localRequest (Text.encodeUtf8 path)) {requestMethod = method, requestHeaders = (hHost, "localhost") : [(hContentType, "application/json")]}) payload)) app
 
 body :: SResponse -> Value
-body response = either error id (Aeson.eitherDecode (simpleBody response))
+body response = either error Prelude.id (Aeson.eitherDecode (simpleBody response))
 
 field :: Aeson.Key -> Value -> Maybe Value
 field key (Object value) = KeyMap.lookup key value

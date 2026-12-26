@@ -2,7 +2,7 @@
 type: Runbook
 title: Operations
 description: Deploy and operate Keiro applications, workers, rebuilds, retries, and production checks.
-timestamp: 2026-12-12T06:00:00Z
+timestamp: 2026-12-25T23:58:47Z
 docId: DOC-15
 tags: [keiro, operations, deployment, runbook]
 generated:
@@ -938,6 +938,27 @@ jitsurei-demo ops aggregate list --name order --limit 50 --json
 jitsurei-demo ops aggregate show --name order --id ORDER_ID --json
 jitsurei-demo ops aggregate snapshot --name order --id ORDER_ID --json
 ```
+
+To see the order after placement and before payment, use the ID printed by
+`just jitsurei-snapshots` with the [demo host](../guides/serve-keiro-ops-over-http.md#inspect-an-order-before-payment)
+and point the CLI at the same database.
+
+```bash
+jitsurei-demo ops aggregate show --name order --id "$ID" --at-version 1 --json
+curl -fsS "http://127.0.0.1:9092/aggregate/show?name=order&id=$ID&at_version=1"
+```
+
+Both return `placed` at version 1. Omit the bound to see `paid` at 2.
+A historical read uses today's application code and may replay from the
+beginning if the retained snapshot is newer. CLI errors and HTTP 400
+responses distinguish four cases.
+
+| Code | What to check |
+| --- | --- |
+| `invalid_aggregate_version` | Stream versions start at 1. |
+| `aggregate_version_above_head` | Check the observed head in the message. |
+| `aggregate_version_in_flight` | The command emitted several events. Choose a boundary after the complete output. |
+| `aggregate_prefix_hidden` | Truncation hid required events and no eligible snapshot covers them. |
 
 `list` reads one bounded metadata page without hydration. An empty `items` array
 can carry `next_cursor` when application membership rejects that raw page;
