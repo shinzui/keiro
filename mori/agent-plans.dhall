@@ -144,15 +144,6 @@ in  AgentPlans.AgentPlansCatalog::{
         }
       , AgentPlans.ExposedPlan::{
         , kind = AgentPlans.PlanKind.ExecPlan
-        , file = "docs/plans/370-read-current-workflow-headers-and-selected-steps-in-one-bounded-batch.md"
-        , status = AgentPlans.PlanStatus.NotStarted
-        , owner = None Text
-        , summary = Some
-            "Read exact workflow headers and selected current-generation steps in one bounded batch for IR-75"
-        , dependencies = [] : List AgentPlans.PlanDependency.Type
-        }
-      , AgentPlans.ExposedPlan::{
-        , kind = AgentPlans.PlanKind.ExecPlan
         , file = "docs/plans/369-cancel-only-the-reviewed-workflow-generation.md"
         , status = AgentPlans.PlanStatus.NotStarted
         , owner = None Text
@@ -164,6 +155,15 @@ in  AgentPlans.AgentPlansCatalog::{
             , target = "mori://shinzui/keiro/plans/372-guard-application-transactions-against-workflow-generation-changes"
             }
           ]
+        }
+      , AgentPlans.ExposedPlan::{
+        , kind = AgentPlans.PlanKind.ExecPlan
+        , file = "docs/plans/370-read-current-workflow-headers-and-selected-steps-in-one-bounded-batch.md"
+        , status = AgentPlans.PlanStatus.NotStarted
+        , owner = None Text
+        , summary = Some
+            "Read exact workflow headers and selected current-generation steps in one bounded batch for IR-75"
+        , dependencies = [] : List AgentPlans.PlanDependency.Type
         }
       , AgentPlans.ExposedPlan::{
         , kind = AgentPlans.PlanKind.ExecPlan
