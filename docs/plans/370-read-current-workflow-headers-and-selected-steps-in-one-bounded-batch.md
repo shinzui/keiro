@@ -10,6 +10,18 @@ provenance:
     model: "gpt-6.3-astra"
     harness: "codex-cli"
     at: 2026-12-27T20:19:56Z
+  reviews:
+    - model: "gpt-6.3-astra"
+      harness: "codex-cli"
+      at: 2026-12-27T22:56:30Z
+      verdict: "changes-requested"
+      note: "M1 needs to distinguish malformed headers from misses before Compose collapses nulls. M3 must separate prepared BEGIN and COMMIT from point-read counts."
+  revisions:
+    - model: "gpt-6.3-astra"
+      harness: "codex-cli"
+      at: 2026-12-27T23:29:03Z
+      mode: "update"
+      note: "Require malformed headers to fail decoding and distinguish transaction control from point reads while counting every batch statement."
 ---
 
 # Read current workflow headers and selected steps in one bounded batch
@@ -59,6 +71,12 @@ keys   header reads   step reads   total
 This establishes the current cost for matching instances. Missing or rejected
 instances can short-circuit the consumer. This probe did not exercise the new
 API, large journals or application policy.
+
+On 2026-12-27 a review probe found that the existing `Compose` decoder
+returns `Nothing` both when all required columns are SQL null and when
+only one is null. The same probe measured two header reads, eight step
+reads and one execution each of `BEGIN` and `COMMIT` for one key. Counting
+all twelve as reads would inflate the baseline.
 
 
 ## Decision Log
@@ -144,11 +162,12 @@ as in the existing header examples. Write two steps through
 second absent key, repeat the first key and request one present, one absent
 and one null label. Compare each slot with the point APIs on stable data.
 Run the focused command below. First the export should be missing. By the
-end of M1 the public example, input boundaries and one oversized-result
-example must pass on PostgreSQL.
+end of M1 the public example, input boundaries, malformed header check
+and one oversized-result example must pass on PostgreSQL.
 
 Add the types and checked session in `keiro/src/Keiro/Workflow/Instance.hs`
-beside `lookupInstanceSession` to reuse the private `instanceFields` decoder.
+beside `lookupInstanceSession`. Follow `instanceFields` for column order,
+types and required fields, preserving each column's nullability until validation.
 Re-export the checked interface from `keiro/src/Keiro/Workflow/Inspection.hs`.
 Keep SQL and internal row shapes private. Follow the signatures below. Validate
 counts by looking for a first excess element in each list. Check key count,
@@ -192,14 +211,28 @@ once within that statement.
 4. On success return rows ordered by key position, one header with a
    `jsonb[]` of results ordered by label position per key. Construct the
    array from the gated step rows, preserving null slots. Use an empty
-   typed array for zero labels or a missing header. Decode the optional header with the
-   `Compose` pattern in `inspectionInstanceStatement` and the result array
-   with `D.listArray (D.nullable D.jsonb)`. Allow the array column itself
-   to be null only for the refusal row. SQL null in a slot means absent and JSON
-   null decodes to `Just Null`. Verify the refusal flag, positions, required
-   fields and array lengths before returning values in label order.
-   Treat inconsistent row shapes as a decoding failure. Never silently
-   shorten a response with `zip` or merge duplicate labels into a map.
+   typed array for zero labels or a missing header. Decode the array with
+   `D.listArray (D.nullable D.jsonb)` inside a nullable column. SQL null in
+   a slot means absent and JSON null decodes to `Just Null`.
+
+Decode all 14 header columns individually with `D.column (D.nullable …)`
+into a private row. Use `Hasql.Statement.refineResult` to validate the
+whole result before constructing the public response. Accept a refusal
+only as a single flagged row with all header columns and the array SQL
+null. Otherwise require one unflagged row per key in consecutive position
+order. Only an entirely null header with an empty array represents a miss.
+For a hit, require the requested name and id, every required field from
+`instanceFields` and exactly one array slot per label. Preserve optional
+nulls and use `statusFromText` as in the point decoder. Reject every other
+shape through Hasql's outer error channel. Never silently shorten a response
+with `zip` or merge duplicate labels into a map.
+
+Test the distinction in a dedicated disposable clone. Read a present and
+an absent key together with zero labels, then drop the `NOT NULL` constraint
+on `keiro.keiro_workflows.attempts` in that clone and set the present row's
+`attempts` to SQL null. Repeat the same call. Assert that `Pool.use` reports
+the header decoding failure for the entire batch. Zero labels ensure that
+an array length mismatch cannot mask a decoder that silently returns a miss.
 
 ### M2. Prove snapshot, failure and boundary behavior
 
@@ -252,20 +285,28 @@ select every tenth id and reverse the selection. Populate eight distinguishable
 results per selected owner. Include real unrelated history via
 `appendJournalEntry` with a fixed fixture, for example 1,024 distinct 8 KiB
 steps on an unselected owner and a ninth step larger than the response
-budget on a selected owner. Keep setup and reference reads outside the
-measurement. On stable data, reproduce the two header passes and eight
-point reads per present key, comparing every header and optional result
-with the new call. Include a one-label control and a header-only request.
+budget on a selected owner. Keep setup outside the measurements. On stable
+data, measure the point baseline and the batch call separately. For the
+baseline read all headers, run eight step lookups per present key in one
+read-only repeatable-read transaction, then reread all headers. Compare
+every header and optional result with the batch. Include a one-label
+control and a header-only request.
 
 Follow `scripts/workflow-counts-query-evidence.hs` and
 `keiro/bench/ProducerIdentityBench.hs` for the PostgreSQL counters. In a
 single `Pool.use` session snapshot `pg_prepared_statements` immediately
 before and after each call. Take the difference of `generic_plans +
 custom_plans` for each statement, treating a new entry as starting at zero.
-Exclude only the measurement query. Assert one execution of the marked
-batch statement and no other prepared reads. Inspect the session code for
-unprepared scripts that the counters cannot see. Require zero executions
-for empty or rejected input and one for a database-side size refusal.
+Exclude the counter query from both measurements. For the point baseline
+only, report the transaction's `BEGIN` and `COMMIT` separately from the
+two header reads and eight step reads per key. Fail on any unexplained
+execution. Measure the batch directly without a transaction wrapper.
+Require exactly one execution of the marked statement and no other
+executions, including transaction control, for valid nonempty input
+even on a database-side size refusal. Require zero executions for empty
+keys or rejected input. Inspect the session code for unprepared scripts
+that the counters cannot see.
+
 Use `EXPLAIN (ANALYZE, BUFFERS) EXECUTE` with the actual prepared name and
 fixture parameters outside the counters. Check the plan for access by
 paired key and all four step coordinates, no journal scan and no unbounded
@@ -338,18 +379,21 @@ the path to this file, no IR-75 findings and no whitespace errors.
 
 ## Validation and Acceptance
 
-**AC-1.** Reproduce the point-read totals above for the fully populated
-fixture. With 1, 20 and 100 nonadjacent keys and eight labels, require 1,
-1 and 1 batch executions respectively, and equal results on stable data.
+**AC-1.** With 1, 20 and 100 nonadjacent keys and eight labels, reproduce
+10, 200 and 1,000 point reads respectively, accounting separately for one
+`BEGIN` and one `COMMIT` per baseline run. Each batch must execute only the
+marked statement once and return equal results on stable data.
 Changing label count or unrelated history must leave the statement count
 unchanged. The 100-key case must compare all 800 slots.
 
 **AC-2.** For keys A, missing, A and labels absent, recorded-null,
 recorded-null, the outer list contains two identical hits around one miss.
 Each hit has the observed header and `[Nothing, Just Null, Just Null]`.
-With zero labels the hit still contains its header. Two owners sharing an id
-remain distinct. The race must never produce mixed generations across
-owners, stale values on a newer header, or cross-owner values.
+With zero labels the hit still contains its header. A partially populated
+header missing a required field fails the entire call with an outer decoding
+error. Two owners sharing an id remain distinct. The race must never
+produce mixed generations across owners, stale values on a newer header,
+or cross-owner values.
 
 **AC-3.** At each limit the complete answer succeeds, subject to the other
 limits. One over returns the corresponding typed refusal. Verify zero
@@ -363,8 +407,9 @@ and the query must have no queue or lease side effects.
 
 All writes in the tests belong to disposable database clones. Recreate
 fixtures for retries, release any blocked writer in cleanup and let the
-suite close its own pools. Use a fresh clone for the intentional storage
-failure. Do not rename tables in a shared database. If a race fails, retain
+suite close its own pools. Use separate fresh clones for the malformed
+header and the intentional storage failure. Never relax constraints or
+rename tables in a shared database. If a race fails, retain
 the observed header and label positions and check the writer's commit
 boundary before changing expectations. If counts differ, verify the counters
 and measured call used the same connection. Retry a refused large batch in
@@ -416,3 +461,7 @@ nor a heap estimate. Preserve database, connection and decoding errors in
 the existing Hasql error channel outside the inner `Either`. Use the
 existing dependencies and exposed modules in `keiro/keiro.cabal`.
 No new package, version bound, schema object or parent plan is required.
+
+Revision on 2026-12-27. Preserve header nulls until validation so malformed
+rows cannot appear absent. Separate transaction control from baseline
+reads so the comparison keeps the one-statement batch guarantee explicit.
