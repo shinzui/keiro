@@ -555,6 +555,18 @@ gh release create keiro-<version> --title "keiro <version>" --notes-file "$S/rel
   `gh release view keiro-<version> --json tagName,isDraft,url`
 - Report the GitHub release URL when done.
 
+### 8. Mori release record (automatic)
+
+The registered `release` automation (`automation/release.dhall`) records the
+release in Mori when it observes the pushed `keiro-<version>` tag. It runs
+`./scripts/record-release.sh keiro-<version>`, which sends version
+`<version>`, the tag's time, `git-tag:keiro-<version>`, the commit, the
+comparison link, and the root `CHANGELOG.md` section read from the tagged
+commit. Finalize that section before tagging. Mori keeps recorded notes
+permanently, so they must hold no secret. Check the result with
+`mori registry release show shinzui/keiro <version>`. If it is missing, the
+release is already out: run the same command by hand. Running it again is safe.
+
 ## Important
 
 - Obtain **one initial confirmation of the proposed version bump** before edits.
