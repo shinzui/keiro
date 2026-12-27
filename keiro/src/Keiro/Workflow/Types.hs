@@ -58,6 +58,7 @@ module Keiro.Workflow.Types
     awakeableStepPrefix,
     awakeableAllocStepPrefix,
     childStepPrefix,
+    childResultStepName,
     patchStepPrefix,
     patchSetStepName,
     patchStepName,
@@ -359,6 +360,11 @@ awakeableAllocStepPrefix = "awkid:"
 -- completion. Integration contract: EP-43 must use exactly this string.
 childStepPrefix :: Text
 childStepPrefix = "child:"
+
+-- | The reserved /result/ step name the parent awaits and the child's
+-- completion is propagated under: @child:\<childId\>:result@.
+childResultStepName :: WorkflowId -> Text
+childResultStepName wid = childStepPrefix <> unWorkflowId wid <> ":result"
 
 -- | Reserved step-name prefix EP-49 uses to journal a 'patch' decision. A patch
 -- decision is journaled as an ordinary 'StepRecorded' event whose 'stepName' is

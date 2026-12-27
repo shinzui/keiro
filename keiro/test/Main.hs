@@ -446,6 +446,7 @@ import ProjectionReplaySpec qualified
 import ReactionExample qualified
 import ReadModelSpec qualified
 import RetiredStoredDataSpec qualified
+import ReviewedCancellationSpec qualified
 import Shibuya.Adapter (Adapter (..), AdapterTelemetry (traceCorrelation), TraceCorrelation (..), defaultAdapterTelemetry)
 import Shibuya.Adapter.Kiroku (defaultKirokuAdapterConfig, kirokuAdapter)
 import Shibuya.Core.Ack (AckDecision (..), DeadLetterReason (..), HaltReason (..), RetryDelay (..), deadLetterCodeText, deadLetterReasonCode, deadLetterReasonDetail, renderDeadLetterReason)
@@ -483,6 +484,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
   ProjectionReplaySpec.spec fixture
   ReadModelSpec.spec
   CurrentEventReplaySpec.spec fixture
+  ReviewedCancellationSpec.spec fixture
   WorkflowContinuationSpec.spec fixture
   WorkflowStreamCollisionSpec.spec fixture
   RetiredStoredDataSpec.spec fixture
@@ -15576,7 +15578,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
       reported <- waitForTwoPasses `finally` killThread worker
       reported `shouldBe` Just ()
       messages <- readIORef logged
-      messages `shouldSatisfy` all ("stay eligible" `Text.isInfixOf`)
+      messages `shouldSatisfy` all ("check outstanding GC claims" `Text.isInfixOf`)
 
 -- | One resume pass over four candidates that exercise every outcome a pass
 -- can report: one that completes, one that suspends, one whose name is absent

@@ -102,6 +102,7 @@ import Keiro.Workflow
     WorkflowRunOptions,
     appendJournalEntryTraced,
     awaitStep,
+    childResultStepName,
     childStepPrefix,
     currentGeneration,
     currentWorkflow,
@@ -116,7 +117,7 @@ import Keiro.Workflow.Child.Schema
   ( ChildStatus (..),
     lookupChild,
     markChildResultTx,
-    registerChildTx,
+    tryRegisterChildTx,
   )
 import Keiro.Workflow.Identity (renderStoredIdentityProblem)
 import Keiro.Workflow.Instance (WorkflowStatus (..), lookupInstance, upsertInstanceTx)
@@ -147,11 +148,6 @@ data ChildHandle a = ChildHandle
 -- journal: @child:\<childId\>@ (uses EP-38's 'childStepPrefix').
 childSpawnStepName :: WorkflowId -> Text
 childSpawnStepName wid = childStepPrefix <> unWorkflowId wid
-
--- | The reserved /result/ step name the parent awaits and the child's
--- completion is propagated under: @child:\<childId\>:result@.
-childResultStepName :: WorkflowId -> Text
-childResultStepName wid = childStepPrefix <> unWorkflowId wid <> ":result"
 
 -- ---------------------------------------------------------------------------
 -- Errors
@@ -207,20 +203,13 @@ spawnChild childNm childWid _childDef = do
   -- this body, and the ON CONFLICT DO NOTHING register collapses on re-run.
   _ <-
     step spawnStep $ do
-      runTransaction $
-        registerChildTx
-          (unWorkflowId childWid)
-          (unWorkflowName childNm)
-          (unWorkflowId parentWid)
-          (unWorkflowName parentNm)
-          resultStep
-          *> upsertInstanceTx
-            (unWorkflowId childWid)
-            (unWorkflowName childNm)
-            0
-            WfRunning
-            Nothing
-      pure ()
+      registered <- runTransaction $ do
+        let cid = unWorkflowId childWid
+            cname = unWorkflowName childNm
+        tryRegisterChildTx cid cname (unWorkflowId parentWid) (unWorkflowName parentNm) resultStep >>= \case
+          Left reason -> pure (Left reason)
+          Right () -> Right () <$ upsertInstanceTx cid cname 0 WfRunning Nothing
+      either (throwIO . WorkflowJournalAppendError) pure registered
   pure (ChildHandle childNm childWid)
 
 -- | Suspend the parent until the child completes, then return the child's

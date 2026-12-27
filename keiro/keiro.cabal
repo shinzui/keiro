@@ -138,6 +138,7 @@ library
     Keiro.Workflow.Inspection.Query
     Keiro.Workflow.Instance.Schema
     Keiro.Workflow.Journal
+    Keiro.Workflow.ReviewedCancel
     Keiro.Workflow.StreamShare
     Paths_keiro
 
@@ -222,6 +223,7 @@ test-suite keiro-test
     ReactionExample
     ReadModelSpec
     RetiredStoredDataSpec
+    ReviewedCancellationSpec
     VersionedRebuildSpec
     VersionedTargetPostgresSpec
     WorkflowContinuationSpec

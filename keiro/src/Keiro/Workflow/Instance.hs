@@ -38,6 +38,7 @@ module Keiro.Workflow.Instance
     inspectionInstanceRows,
     inspectionInstanceCounts,
     cancelWorkflow,
+    module Keiro.Workflow.ReviewedCancel,
     StoredWorkflow (..),
     lookupStoredWorkflow,
     cancelParkedWorkflow,
@@ -113,6 +114,7 @@ import Keiro.Workflow.Journal
   ( JournalAppendOutcome (..),
     prepareJournalAppend,
   )
+import Keiro.Workflow.ReviewedCancel
 import Keiro.Workflow.Schema
   ( WorkflowStepRow (..),
     currentGeneration,
@@ -1051,6 +1053,7 @@ reviveFailedInstanceStmt =
     WHERE workflow_id = $1
       AND workflow_name = $2
       AND status = 'failed'
+      AND NOT gc_started
       AND stream_share = 0
     """
     ( contrazip2

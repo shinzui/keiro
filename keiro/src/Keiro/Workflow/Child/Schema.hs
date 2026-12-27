@@ -39,6 +39,8 @@ module Keiro.Workflow.Child.Schema
 
     -- * Storage (run inside the caller's transaction)
     registerChildTx,
+    tryRegisterChildTx,
+    lockChildRegistrationTx,
     markChildResultTx,
     markChildCancelledTx,
     markChildFailedTx,
@@ -62,6 +64,7 @@ import Hasql.Decoders qualified as D
 import Hasql.Encoders qualified as E
 import Hasql.Statement (Statement, preparable)
 import Keiro.Prelude
+import Keiro.Workflow.Schema (lockWorkflowStepTx)
 import Kiroku.Store.Effect (Store)
 import Kiroku.Store.Transaction (runTransaction)
 import "hasql-transaction" Hasql.Transaction qualified as Tx
@@ -133,7 +136,32 @@ data ChildRow = ChildRow
 -- 'Keiro.Workflow.Awakeable.Schema.registerAwakeableTx').
 registerChildTx :: Text -> Text -> Text -> Text -> Text -> Tx.Transaction ()
 registerChildTx cid cname pid pname awaitStep =
-  Tx.statement (cid, cname, pid, pname, awaitStep) registerChildStmt
+  void (tryRegisterChildTx cid cname pid pname awaitStep)
+
+-- | Serialize a new link with the assertion that this child is a root.
+-- The lookup must get a new Read Committed snapshot after the lock.
+lockChildRegistrationTx :: Text -> Text -> Tx.Transaction ()
+lockChildRegistrationTx cid cname = lockWorkflowStepTx ("keiro:register-child:" <> cname <> ":" <> cid)
+
+tryRegisterChildTx :: Text -> Text -> Text -> Text -> Text -> Tx.Transaction (Either Text ())
+tryRegisterChildTx cid cname pid pname awaitStep = do
+  lockChildRegistrationTx cid cname
+  Tx.statement (cid, cname) lookupChildStmt >>= \case
+    Just _ -> pure (Right ())
+    Nothing -> do
+      refused <-
+        Tx.statement (cid, cname) $
+          preparable
+            """
+            SELECT CASE WHEN gc_started THEN 'collection started' ELSE status END
+            FROM keiro.keiro_workflows WHERE workflow_id=$1 AND workflow_name=$2
+              AND (gc_started OR status NOT IN ('running','suspended'))
+            """
+            (contrazip2 (E.param (E.nonNullable E.text)) (E.param (E.nonNullable E.text)))
+            (D.rowMaybe (D.column (D.nonNullable D.text)))
+      case refused of
+        Just why -> pure (Left ("cannot register child " <> cname <> "/" <> cid <> ": " <> why))
+        Nothing -> Right () <$ Tx.statement (cid, cname, pid, pname, awaitStep) registerChildStmt
 
 -- | Transition a @running@ child to @completed@, storing @result@ and the
 -- completion time, inside the caller's transaction. The @status = 'running'@

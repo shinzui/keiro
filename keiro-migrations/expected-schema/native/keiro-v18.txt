@@ -269,6 +269,21 @@ column	keiro_timers.timer_id	uuid not null
 column	keiro_timers.traceparent	text
 column	keiro_timers.tracestate	text
 column	keiro_timers.updated_at	timestamp with time zone not null default now()
+column	keiro_workflow_cancellation_receipts.attribution	text not null
+column	keiro_workflow_cancellation_receipts.await_step	text
+column	keiro_workflow_cancellation_receipts.delivery	text not null
+column	keiro_workflow_cancellation_receipts.marker_id	uuid not null
+column	keiro_workflow_cancellation_receipts.operation_id	uuid not null
+column	keiro_workflow_cancellation_receipts.parent_generation	integer
+column	keiro_workflow_cancellation_receipts.parent_id	text
+column	keiro_workflow_cancellation_receipts.parent_incarnation	uuid
+column	keiro_workflow_cancellation_receipts.parent_name	text
+column	keiro_workflow_cancellation_receipts.recorded_at	timestamp with time zone not null
+column	keiro_workflow_cancellation_receipts.target_generation	integer not null
+column	keiro_workflow_cancellation_receipts.target_id	text not null
+column	keiro_workflow_cancellation_receipts.target_incarnation	uuid not null
+column	keiro_workflow_cancellation_receipts.target_name	text not null
+column	keiro_workflow_cancellation_receipts.withheld_reason	text
 column	keiro_workflow_children.await_step	text not null
 column	keiro_workflow_children.child_id	text not null
 column	keiro_workflow_children.child_name	text not null
@@ -289,7 +304,10 @@ column	keiro_workflow_steps.workflow_name	text not null
 column	keiro_workflows.attempts	integer not null default 0
 column	keiro_workflows.completed_at	timestamp with time zone
 column	keiro_workflows.created_at	timestamp with time zone not null default now()
+column	keiro_workflows.gc_owner	uuid
+column	keiro_workflows.gc_started	boolean not null default false
 column	keiro_workflows.generation	integer not null default 0
+column	keiro_workflows.incarnation	uuid not null default gen_random_uuid()
 column	keiro_workflows.last_error	text
 column	keiro_workflows.lease_expires_at	timestamp with time zone
 column	keiro_workflows.leased_by	text
@@ -572,6 +590,22 @@ constraint	keiro_timers.keiro_timers_resume_ownership	CHECK ((((resume_claim_tok
 constraint	keiro_timers.keiro_timers_status_not_null	NOT NULL status
 constraint	keiro_timers.keiro_timers_timer_id_not_null	NOT NULL timer_id
 constraint	keiro_timers.keiro_timers_updated_at_not_null	NOT NULL updated_at
+constraint	keiro_workflow_cancellation_receipts.cancellation_delivery	CHECK ((((delivery = 'no_parent'::text) AND (num_nonnulls(parent_name, parent_id, parent_incarnation, parent_generation, await_step) = 0)) OR ((delivery = ANY (ARRAY['delivered'::text, 'already_present'::text, 'withheld'::text])) AND (num_nonnulls(parent_name, parent_id, parent_incarnation, parent_generation, await_step) = 5))))
+constraint	keiro_workflow_cancellation_receipts.cancellation_one_winner	UNIQUE (target_name, target_id, target_incarnation, target_generation)
+constraint	keiro_workflow_cancellation_receipts.cancellation_reason	CHECK ((((delivery <> 'withheld'::text) AND (withheld_reason IS NULL)) OR ((delivery = 'withheld'::text) AND (withheld_reason IS NOT NULL) AND (withheld_reason = ANY (ARRAY['failed'::text, 'cancelled'::text])))))
+constraint	keiro_workflow_cancellation_receipts.keiro_workflow_cancellation_receipt_target_incarnation_not_null	NOT NULL target_incarnation
+constraint	keiro_workflow_cancellation_receipts.keiro_workflow_cancellation_receipts_attribution_check	CHECK ((attribution <> ''::text))
+constraint	keiro_workflow_cancellation_receipts.keiro_workflow_cancellation_receipts_attribution_not_null	NOT NULL attribution
+constraint	keiro_workflow_cancellation_receipts.keiro_workflow_cancellation_receipts_delivery_not_null	NOT NULL delivery
+constraint	keiro_workflow_cancellation_receipts.keiro_workflow_cancellation_receipts_marker_id_not_null	NOT NULL marker_id
+constraint	keiro_workflow_cancellation_receipts.keiro_workflow_cancellation_receipts_operation_id_not_null	NOT NULL operation_id
+constraint	keiro_workflow_cancellation_receipts.keiro_workflow_cancellation_receipts_parent_generation_check	CHECK ((parent_generation >= 0))
+constraint	keiro_workflow_cancellation_receipts.keiro_workflow_cancellation_receipts_pkey	PRIMARY KEY (operation_id)
+constraint	keiro_workflow_cancellation_receipts.keiro_workflow_cancellation_receipts_recorded_at_not_null	NOT NULL recorded_at
+constraint	keiro_workflow_cancellation_receipts.keiro_workflow_cancellation_receipts_target_generation_check	CHECK ((target_generation >= 0))
+constraint	keiro_workflow_cancellation_receipts.keiro_workflow_cancellation_receipts_target_generation_not_null	NOT NULL target_generation
+constraint	keiro_workflow_cancellation_receipts.keiro_workflow_cancellation_receipts_target_id_not_null	NOT NULL target_id
+constraint	keiro_workflow_cancellation_receipts.keiro_workflow_cancellation_receipts_target_name_not_null	NOT NULL target_name
 constraint	keiro_workflow_children.keiro_workflow_children_await_step_not_null	NOT NULL await_step
 constraint	keiro_workflow_children.keiro_workflow_children_child_id_not_null	NOT NULL child_id
 constraint	keiro_workflow_children.keiro_workflow_children_child_name_not_null	NOT NULL child_name
@@ -591,7 +625,10 @@ constraint	keiro_workflow_steps.keiro_workflow_steps_workflow_id_not_null	NOT NU
 constraint	keiro_workflow_steps.keiro_workflow_steps_workflow_name_not_null	NOT NULL workflow_name
 constraint	keiro_workflows.keiro_workflows_attempts_not_null	NOT NULL attempts
 constraint	keiro_workflows.keiro_workflows_created_at_not_null	NOT NULL created_at
+constraint	keiro_workflows.keiro_workflows_gc_claim	CHECK (((gc_owner IS NULL) OR gc_started))
+constraint	keiro_workflows.keiro_workflows_gc_started_not_null	NOT NULL gc_started
 constraint	keiro_workflows.keiro_workflows_generation_not_null	NOT NULL generation
+constraint	keiro_workflows.keiro_workflows_incarnation_not_null	NOT NULL incarnation
 constraint	keiro_workflows.keiro_workflows_pkey	PRIMARY KEY (workflow_id, workflow_name)
 constraint	keiro_workflows.keiro_workflows_status_chk	CHECK ((status = ANY (ARRAY['running'::text, 'suspended'::text, 'completed'::text, 'cancelled'::text, 'failed'::text])))
 constraint	keiro_workflows.keiro_workflows_status_not_null	NOT NULL status
@@ -600,6 +637,7 @@ constraint	keiro_workflows.keiro_workflows_stream_share_not_null	NOT NULL stream
 constraint	keiro_workflows.keiro_workflows_updated_at_not_null	NOT NULL updated_at
 constraint	keiro_workflows.keiro_workflows_workflow_id_not_null	NOT NULL workflow_id
 constraint	keiro_workflows.keiro_workflows_workflow_name_not_null	NOT NULL workflow_name
+index	cancellation_one_winner	CREATE UNIQUE INDEX cancellation_one_winner ON keiro.keiro_workflow_cancellation_receipts USING btree (target_name, target_id, target_incarnation, target_generation)
 index	keiro_awakeables_owner_idx	CREATE INDEX keiro_awakeables_owner_idx ON keiro.keiro_awakeables USING btree (owner_workflow_name, owner_workflow_id)
 index	keiro_awakeables_pending_idx	CREATE INDEX keiro_awakeables_pending_idx ON keiro.keiro_awakeables USING btree (status) WHERE (status = 'pending'::text)
 index	keiro_awakeables_pkey	CREATE UNIQUE INDEX keiro_awakeables_pkey ON keiro.keiro_awakeables USING btree (awakeable_id)
@@ -653,6 +691,7 @@ index	keiro_subscription_shards_owner_idx	CREATE INDEX keiro_subscription_shards
 index	keiro_subscription_shards_pkey	CREATE UNIQUE INDEX keiro_subscription_shards_pkey ON keiro.keiro_subscription_shards USING btree (subscription_name, bucket)
 index	keiro_timers_due_idx	CREATE INDEX keiro_timers_due_idx ON keiro.keiro_timers USING btree (status, fire_at, process_manager_name) WHERE (status = ANY (ARRAY['scheduled'::text, 'firing'::text]))
 index	keiro_timers_pkey	CREATE UNIQUE INDEX keiro_timers_pkey ON keiro.keiro_timers USING btree (timer_id)
+index	keiro_workflow_cancellation_receipts_pkey	CREATE UNIQUE INDEX keiro_workflow_cancellation_receipts_pkey ON keiro.keiro_workflow_cancellation_receipts USING btree (operation_id)
 index	keiro_workflow_children_parent_idx	CREATE INDEX keiro_workflow_children_parent_idx ON keiro.keiro_workflow_children USING btree (parent_id, parent_name)
 index	keiro_workflow_children_pkey	CREATE UNIQUE INDEX keiro_workflow_children_pkey ON keiro.keiro_workflow_children USING btree (child_id, child_name)
 index	keiro_workflow_children_running_idx	CREATE INDEX keiro_workflow_children_running_idx ON keiro.keiro_workflow_children USING btree (status) WHERE (status = 'running'::text)
@@ -685,6 +724,7 @@ table	keiro_read_models	kind=r
 table	keiro_snapshots	kind=r
 table	keiro_subscription_shards	kind=r
 table	keiro_timers	kind=r
+table	keiro_workflow_cancellation_receipts	kind=r
 table	keiro_workflow_children	kind=r
 table	keiro_workflow_steps	kind=r
 table	keiro_workflows	kind=r

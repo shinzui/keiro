@@ -9,6 +9,7 @@ module Keiro.Workflow.Instance.Schema
     statusToText,
     statusFromText,
     upsertInstanceTx,
+    updateReviewedInstanceTx,
     upsertSuspendedInstanceTx,
     parkInstanceTx,
   )
@@ -16,6 +17,7 @@ where
 
 import Contravariant.Extras (contrazip3, contrazip5, contrazip6)
 import Data.Int (Int32)
+import Data.UUID (UUID)
 import Hasql.Decoders qualified as D
 import Hasql.Encoders qualified as E
 import Hasql.Statement (Statement, preparable)
@@ -50,6 +52,24 @@ statusFromText = \case
 upsertInstanceTx :: Text -> Text -> Int32 -> WorkflowStatus -> Maybe Text -> Tx.Transaction ()
 upsertInstanceTx wid name gen status mLastError =
   Tx.statement (wid, name, gen, statusToText status, mLastError) upsertInstanceStmt
+
+-- | The two reviewed writes mirror an ordinary same-generation upsert:
+-- cancellation clears the trace hint, a wake retains it. Never insert a row.
+-- Completed parents keep their summary and are checked separately.
+updateReviewedInstanceTx :: Text -> Text -> Int32 -> UUID -> WorkflowStatus -> Tx.Transaction Bool
+updateReviewedInstanceTx wid name gen token status =
+  Tx.statement (wid, name, gen, token, statusToText status) $
+    preparable
+      """
+      UPDATE keiro.keiro_workflows
+      SET status=$5, last_error=NULL, updated_at=now(),
+          completed_at=CASE WHEN $5='cancelled' THEN COALESCE(completed_at,now()) ELSE completed_at END,
+          trace_awaited_step=CASE WHEN $5='cancelled' THEN NULL ELSE trace_awaited_step END
+      WHERE workflow_id=$1 AND workflow_name=$2 AND generation=$3 AND incarnation=$4
+        AND stream_share=0 AND NOT gc_started AND status IN ('running','suspended')
+      """
+      (contrazip5 textParam textParam intParam (E.param (E.nonNullable E.uuid)) textParam)
+      ((== 1) <$> D.rowsAffected)
 
 -- | Suspension holds the awaited step lock before setting this advisory hint.
 upsertSuspendedInstanceTx :: Text -> Text -> Int32 -> WorkflowStatus -> Maybe Text -> Tx.Transaction ()

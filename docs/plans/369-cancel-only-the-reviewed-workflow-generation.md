@@ -22,6 +22,11 @@ provenance:
       at: 2026-12-27T23:28:50Z
       mode: "update"
       note: "Require collection reservations, guard late registration, check the canonical result step and tie resume failure reporting to committed markers."
+    - model: "gpt-6.3-astra"
+      harness: "codex-cli"
+      at: 2026-12-27T23:38:10Z
+      mode: "implement"
+      note: "Implement reviewed cancellation, exclusive collection claims, durable receipts and PostgreSQL race coverage."
 ---
 
 # Cancel only the reviewed workflow generation
@@ -48,8 +53,8 @@ library operation for one target. It leaves CLI and HTTP behavior unchanged.
 
 ## Progress
 
-- [ ] Milestone 1. Preview distinguishes replacements at generation zero, excludes collection in progress and verifies the step the parent awaits.
-- [ ] Milestone 2. Top-level cancellation stops only the reviewed execution, handles concurrent child registration and recovers its receipt after restart.
+- [x] 2026-12-27. Milestone 1. All 48 migration and three focused PostgreSQL examples passed, including populated lock-timeout retry and failed cleanup recovery. Preview distinguishes replacements at generation zero, excludes collection in progress and verifies the step the parent awaits.
+- [x] 2026-12-27. Milestone 2. Eight focused examples passed, including both observed spawn orders, resumption and receipt replay after replacement. Top-level cancellation stops only the reviewed execution, handles concurrent child registration and recovers its receipt after restart.
 - [ ] Milestone 3. Linked cancellation, parent delivery, receipts and resume failure reporting agree with the lifecycle winner under contention.
 - [ ] Milestone 4. The full PostgreSQL race and rollback tests pass alongside the existing API and migration checks, with a documented caller example.
 
@@ -86,6 +91,12 @@ can recover a historical decision throughout cleanup.
 to that terminal instance. Preserve reattachment to an existing link because
 its recorded result may still be needed on replay.
 
+
+2026-12-27. Adopt Plan 372’s exclusive collector claim in migration 0036.
+A reservation bit alone lets a concurrent pass repeat a live deletion by name
+after another collector removes the row and somebody reuses the stream.
+Release the owner after a definitive failure. Preserve an uncertain claim until
+operators drain the fleet and verify the original deletion has stopped.
 
 ## Outcomes & Retrospective
 
@@ -183,17 +194,17 @@ cannot safely precede journal appends. Share the identity, keeping the write
 protocol below independent. Reuse the shared columns and collection protocol
 where present. Add any missing columns to `keiro.keiro_workflows` with
 `incarnation uuid NOT NULL DEFAULT gen_random_uuid()` and
-`gc_started boolean NOT NULL DEFAULT false`. Implement the reservation below
+`gc_started boolean NOT NULL DEFAULT false`, with a nullable `gc_owner uuid`. Implement the reservation below
 if it has not landed with Plan 372. Give every existing
 and future row a fresh incarnation. Keep it unchanged on updates, claims,
 rotation and resurrection. Ordinary upserts must never reset either column.
 
 In `keiro/src/Keiro/Workflow/Gc.hs`, privately carry each candidate's incarnation.
 Before deleting even a snapshot, lock the instance for update, recheck that
-incarnation and the full eligibility query, set `gc_started` and commit. Skip
+incarnation and the full eligibility query, set `gc_started`, claim a fresh `gc_owner` and commit. Exclude claimed rows before the batch limit. Skip
 replaced or ineligible candidates. Keep the flag set on partial failure so a
 later collection pass can resume. Before final cleanup lock and verify the same
-reserved incarnation again and qualify its deletion by incarnation. Preserve
+reserved incarnation again and qualify its deletion by incarnation and owner. Preserve
 the existing shared-stream exclusions. Require `NOT gc_started` in
 `reviveFailedInstanceStmt` in `keiro/src/Keiro/Workflow/Instance.hs` so revival
 cannot expose a partially collected journal.
@@ -630,6 +641,9 @@ journal format, application table access or external service is required.
 
 
 ## Revision Notes
+
+2026-12-27. Added exclusive collection ownership to the shared reservation to
+close the overlap race identified during the review of Plan 372.
 
 2026-12-27. Revised the protocol and PostgreSQL acceptance criteria to prevent
 writes during partial collection, late running links, misdirected parent results

@@ -4,6 +4,8 @@ module Keiro.Workflow.Journal
   ( resolveStoredIdentity,
     JournalAppendOutcome (..),
     prepareJournalAppend,
+    prepareJournalAppendWithWriter,
+    lockLifecycleTx,
     prepareJournalAppendWithMetadata,
     appendJournalWithMetadata,
     appendJournalTraced,
@@ -90,22 +92,35 @@ prepareJournalAppend = prepareJournalAppendWithMetadata Nothing
 
 -- | Metadata is captured in the effect layer, before constructing SQL.
 prepareJournalAppendWithMetadata :: (IOE :> es) => Maybe Aeson.Value -> WorkflowName -> WorkflowId -> Int -> WorkflowJournalEvent -> Eff es (Tx.Transaction JournalAppendOutcome)
-prepareJournalAppendWithMetadata metadata name wid gen event = do
+prepareJournalAppendWithMetadata metadata name wid gen event =
+  let (status, mLastError) = instanceStatusForEvent event
+      write = upsertInstanceTx (unWorkflowId wid) (unWorkflowName name) (fromIntegral gen) status mLastError
+   in fmap (fmap fst) (prepareJournalAppendWithWriter metadata name wid gen event write)
+
+lockLifecycleTx :: WorkflowName -> WorkflowId -> Int -> Tx.Transaction ()
+lockLifecycleTx name wid gen =
+  lockWorkflowStepTx (workflowStepLockKey (unWorkflowId wid) (unWorkflowName name) gen "__keiro_lifecycle__")
+
+-- | Run the supplied summary write only on a fresh append, after the store
+-- lock and step insert. The checked caller must condemn a failed comparison.
+prepareJournalAppendWithWriter ::
+  (IOE :> es) =>
+  Maybe Aeson.Value ->
+  WorkflowName ->
+  WorkflowId ->
+  Int ->
+  WorkflowJournalEvent ->
+  Tx.Transaction a ->
+  Eff es (Tx.Transaction (JournalAppendOutcome, Maybe a))
+prepareJournalAppendWithWriter metadata name wid gen event write = do
   let key = journalKey event
       entryId = deterministicJournalId name wid gen key
       requestedEntryId = case event of
         WorkflowFailed {} -> Nothing
         _ -> Just entryId
       row = journalRow name wid gen event
-      (status, mLastError) = instanceStatusForEvent event
       journalName = workflowGenerationStreamName name wid gen
       lockKey = workflowStepLockKey (unWorkflowId wid) (unWorkflowName name) gen key
-      lifecycleLockKey =
-        workflowStepLockKey
-          (unWorkflowId wid)
-          (unWorkflowName name)
-          gen
-          "__keiro_lifecycle__"
       refusingMarker = case event of
         StepRecorded {} ->
           listToMaybe
@@ -120,25 +135,20 @@ prepareJournalAppendWithMetadata metadata name wid gen event = do
   prepared <- prepareEventsIO [entry]
   now <- liftIO getCurrentTime
   pure $ do
-    unless (isOrdinaryStep event) (lockWorkflowStepTx lifecycleLockKey)
+    unless (isOrdinaryStep event) (lockLifecycleTx name wid gen)
     lockWorkflowStepTx lockKey
     lookupStepResultTx (unWorkflowId wid) (unWorkflowName name) gen key >>= \case
-      Just stored -> pure (JournalAlreadyPresent stored)
+      Just stored -> pure (JournalAlreadyPresent stored, Nothing)
       Nothing ->
         refusingMarker >>= \case
-          Just marker -> pure (JournalRefusedTerminal marker)
+          Just marker -> pure (JournalRefusedTerminal marker, Nothing)
           Nothing ->
             appendToStreamTx journalName AnyVersion prepared now >>= \case
-              Left err -> pure (JournalAppendConflict err)
-              Right appendResult ->
-                JournalAppended appendResult
-                  <$ recordStepTx row
-                  <* upsertInstanceTx
-                    (unWorkflowId wid)
-                    (unWorkflowName name)
-                    (fromIntegral gen)
-                    status
-                    mLastError
+              Left err -> pure (JournalAppendConflict err, Nothing)
+              Right appendResult -> do
+                recordStepTx row
+                applied <- write
+                pure (JournalAppended appendResult, Just applied)
 
 isOrdinaryStep :: WorkflowJournalEvent -> Bool
 isOrdinaryStep = \case

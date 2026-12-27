@@ -84,7 +84,7 @@ main = hspec $ do
             componentNameText keiroName `shouldBe` "keiro"
             dependencyName <- requireRight (componentName "kiroku")
             keiroDependencies `shouldBe` Set.singleton dependencyName
-            length keiroEntries `shouldBe` 35
+            length keiroEntries `shouldBe` 36
         actual -> expectationFailure ("unexpected plan description: " <> show actual)
       validateHistoryMappingTargets plan frameworkCoddHistoryMappings `shouldBe` Right ()
 
@@ -173,7 +173,7 @@ main = hspec $ do
         [("9999-fixture.sql", "-- Never set search_path in a migration.\nSELECT 1;")]
         `shouldBe` []
 
-    it "passes all 35 embedded native bodies" $ do
+    it "passes all 36 embedded native bodies" $ do
       lintViolations config (toList embeddedMigrationEntries) `shouldBe` []
 
   describe "startup handshake" $ do
@@ -187,7 +187,7 @@ main = hspec $ do
             plan
             >>= requireRight
         Keiro.pendingMigrations handshake `shouldBe` planMigrationIds plan
-        length (Keiro.pendingMigrations handshake) `shouldBe` 52
+        length (Keiro.pendingMigrations handshake) `shouldBe` 53
         Keiro.ledgerIssues handshake `shouldBe` []
         handshakePassed handshake `shouldBe` False
 
@@ -213,7 +213,7 @@ main = hspec $ do
         handshake <-
           missingMigrations defaultRunOptions provider plan >>= requireRight
         Keiro.pendingMigrations handshake `shouldBe` drop 17 (planMigrationIds plan)
-        length (Keiro.pendingMigrations handshake) `shouldBe` 35
+        length (Keiro.pendingMigrations handshake) `shouldBe` 36
         Keiro.ledgerIssues handshake `shouldBe` []
         handshakePassed handshake `shouldBe` False
 
@@ -460,12 +460,12 @@ main = hspec $ do
         assertSchema connection
         let provider = providerFor connection
         rerun <- runMigrationPlanWith defaultRunOptions provider plan >>= requireRight
-        reportOutcomes rerun `shouldBe` replicate 52 AlreadyApplied
+        reportOutcomes rerun `shouldBe` replicate 53 AlreadyApplied
         verified <- verifyMigrationPlanWith defaultRunOptions provider plan >>= requireRight
         case verified of
           VerificationReport verificationIssues applied pending unknown -> do
             verificationIssues `shouldBe` []
-            length applied `shouldBe` 52
+            length applied `shouldBe` 53
             pending `shouldBe` []
             unknown `shouldBe` []
       either (expectationFailure . show) pure result
@@ -514,7 +514,7 @@ main = hspec $ do
             (runMigrationPlan defaultRunOptions settings plan >>= requireRight)
             (runMigrationPlan defaultRunOptions settings plan >>= requireRight)
         sort [reportOutcomes first, reportOutcomes second]
-          `shouldBe` sort [replicate 52 AppliedNow, replicate 52 AlreadyApplied]
+          `shouldBe` sort [replicate 53 AppliedNow, replicate 53 AlreadyApplied]
 
     it "upgrades singleton read-model rows into deterministic rebuild groups" $ do
       fullPlan <- requirePlan
@@ -534,7 +534,7 @@ main = hspec $ do
           useSession connection (Session.script legacyReadModelFixtureSql)
         report <- runMigrationPlan defaultRunOptions settings fullPlan >>= requireRight
         Prelude.drop (length (planMigrationIds priorPlan)) (reportOutcomes report)
-          `shouldBe` replicate 14 AppliedNow
+          `shouldBe` replicate 15 AppliedNow
         withConnection settings $ \connection -> do
           rows <- useSession connection (Session.statement () legacyGroupUpgradeStatement)
           rows
@@ -561,7 +561,7 @@ main = hspec $ do
           useSession connection (Session.script preCanonicalRebuildFixtureSql)
         report <- runMigrationPlan defaultRunOptions settings fullPlan >>= requireRight
         Prelude.drop (length (planMigrationIds priorPlan)) (reportOutcomes report)
-          `shouldBe` replicate 12 AppliedNow
+          `shouldBe` replicate 13 AppliedNow
         withConnection settings $ \connection -> do
           rows <- useSession connection (Session.statement () preCanonicalRebuildShapeStatement)
           rows
@@ -587,7 +587,7 @@ main = hspec $ do
           useSession connection (Session.script preStatusContractFixtureSql)
         report <- runMigrationPlan defaultRunOptions settings fullPlan >>= requireRight
         Prelude.drop (length (planMigrationIds priorPlan)) (reportOutcomes report)
-          `shouldBe` replicate 10 AppliedNow
+          `shouldBe` replicate 11 AppliedNow
         withConnection settings $ \connection -> do
           facts <- useSession connection (Session.statement () preStatusContractFactsStatement)
           facts `shouldBe` ("unmanaged", 0, "unmanaged", True, True)
@@ -611,7 +611,7 @@ main = hspec $ do
             useSession connection (Session.statement () guardFunctionOidStatement)
         report <- runMigrationPlan defaultRunOptions settings fullPlan >>= requireRight
         Prelude.drop (length (planMigrationIds priorPlan)) (reportOutcomes report)
-          `shouldBe` replicate 6 AppliedNow
+          `shouldBe` replicate 7 AppliedNow
         withConnection settings $ \connection -> do
           (afterOid, epochFenced, publicRevoked) <-
             useSession connection (Session.statement () upgradedGuardFactsStatement)
@@ -637,7 +637,7 @@ main = hspec $ do
           useSession connection (Session.script preRejectionOutboxFixtureSql)
         report <- runMigrationPlan defaultRunOptions settings fullPlan >>= requireRight
         Prelude.drop (length (planMigrationIds priorPlan)) (reportOutcomes report)
-          `shouldBe` replicate 5 AppliedNow
+          `shouldBe` replicate 6 AppliedNow
         withConnection settings $ \connection -> do
           useSession connection (Session.script validRejectionAuditSql)
           missingAudit <- Connection.use connection (Session.script missingRejectionAuditSql)
@@ -752,7 +752,7 @@ main = hspec $ do
             Session.script
               "INSERT INTO keiro.keiro_workflows (workflow_id, workflow_name, status, leased_by, lease_expires_at, wake_after, completed_at, last_error) VALUES ('x', 'order-fulfillment', 'running', 'worker-1', now(), now(), NULL, NULL), ('fulfillment-x', 'order', 'completed', NULL, NULL, NULL, now(), 'kept'), ('y', 'order', 'running', NULL, NULL, NULL, NULL, NULL)"
         report <- runMigrationPlan defaultRunOptions settings fullPlan >>= requireRight
-        Prelude.drop (length (planMigrationIds priorPlan)) (reportOutcomes report) `shouldBe` [AppliedNow]
+        Prelude.drop (length (planMigrationIds priorPlan)) (reportOutcomes report) `shouldBe` replicate 2 AppliedNow
         withConnection settings $ \connection -> do
           let rowsStatement =
                 Statement.preparable
@@ -798,6 +798,37 @@ main = hspec $ do
                   (Decoders.singleRow (Decoders.column (Decoders.nonNullable Decoders.int8)))
           useSession connection (Session.statement () columnCount) `shouldReturn` 0
 
+    it "0036 retries after lock timeout and assigns distinct incarnations to existing rows" $ do
+      fullPlan <- requirePlan
+      kiroku <- requireRight Kiroku.kirokuMigrations
+      priorKeiro <- requireRight (migrationComponentFromEmbeddedSql "keiro" (Set.singleton "kiroku") (NonEmpty.fromList (take 35 (toList embeddedMigrationEntries))))
+      priorPlan <- requireRight (frameworkMigrationPlan kiroku priorKeiro)
+      withKeiroPg $ \database -> do
+        let settings = Pg.connectionSettings database
+        _ <- runMigrationPlan defaultRunOptions settings priorPlan >>= requireRight
+        withConnection settings $ \holder -> do
+          useSession holder (Session.script "BEGIN; INSERT INTO keiro.keiro_workflows (workflow_id, workflow_name) VALUES ('held', 'order'), ('other', 'order'); COMMIT; BEGIN; SELECT 1 FROM keiro.keiro_workflows WHERE workflow_id = 'held' FOR UPDATE")
+          started <- getMonotonicTime
+          attempt <- runMigrationPlan defaultRunOptions settings fullPlan
+          elapsed <- subtract started <$> getMonotonicTime
+          show attempt `shouldSatisfy` Text.isInfixOf "55P03" . Text.pack
+          elapsed `shouldSatisfy` (< 10)
+          useSession holder (Session.script "ROLLBACK")
+        withConnection settings $ \connection -> do
+          let columnCount =
+                Statement.preparable
+                  "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'keiro' AND table_name = 'keiro_workflows' AND column_name = 'incarnation'"
+                  Encoders.noParams
+                  (Decoders.singleRow (Decoders.column (Decoders.nonNullable Decoders.int8)))
+          useSession connection (Session.statement () columnCount) `shouldReturn` 0
+          _ <- runMigrationPlan defaultRunOptions settings fullPlan >>= requireRight
+          let upgraded =
+                Statement.preparable
+                  "SELECT count(DISTINCT incarnation) FROM keiro.keiro_workflows WHERE NOT gc_started"
+                  Encoders.noParams
+                  (Decoders.singleRow (Decoders.column (Decoders.nonNullable Decoders.int8)))
+          useSession connection (Session.statement () upgraded) `shouldReturn` 2
+
     it "0033 preserves legacy timer/workflow rows with nullable advisory trace fields" $ do
       fullPlan <- requirePlan
       kiroku <- requireRight Kiroku.kirokuMigrations
@@ -811,7 +842,7 @@ main = hspec $ do
             Session.script
               "INSERT INTO keiro.keiro_timers (timer_id,process_manager_name,correlation_id,fire_at,payload,status,attempts) VALUES ('00000000-0000-0000-0000-000000000001','legacy','legacy',now(),'{\"work\":1}','scheduled',7); INSERT INTO keiro.keiro_workflows (workflow_id,workflow_name,generation,status) VALUES ('legacy','legacy',2,'suspended')"
         report <- runMigrationPlan defaultRunOptions settings fullPlan >>= requireRight
-        Prelude.drop (length (planMigrationIds priorPlan)) (reportOutcomes report) `shouldBe` replicate 3 AppliedNow
+        Prelude.drop (length (planMigrationIds priorPlan)) (reportOutcomes report) `shouldBe` replicate 4 AppliedNow
         withConnection settings $ \connection -> do
           preserved <-
             useSession connection $
@@ -983,7 +1014,7 @@ main = hspec $ do
           `shouldBe` replicate 7 AlreadyApplied
             <> replicate 10 AppliedNow
             <> replicate 16 AlreadyApplied
-            <> replicate 19 AppliedNow
+            <> replicate 20 AppliedNow
 
         verifiedAfterUp <-
           verifyMigrationPlan defaultRunOptions settings plan >>= requireRight
@@ -1420,12 +1451,12 @@ importFixture sourceSchema = do
       `shouldBe` replicate 7 AlreadyApplied
         <> replicate 10 AppliedNow
         <> replicate 16 AlreadyApplied
-        <> replicate 19 AppliedNow
+        <> replicate 20 AppliedNow
     verifiedAfterCanaries <- verifyMigrationPlan defaultRunOptions settings plan >>= requireRight
     case verifiedAfterCanaries of
       VerificationReport verificationIssues _ _ _ -> verificationIssues `shouldBe` []
     rerun <- runMigrationPlan defaultRunOptions settings plan >>= requireRight
-    reportOutcomes rerun `shouldBe` replicate 52 AlreadyApplied
+    reportOutcomes rerun `shouldBe` replicate 53 AlreadyApplied
     second <-
       importCoddHistory defaultImportOptions config provider plan frameworkCoddHistoryMappings
         >>= requireRight
@@ -1435,7 +1466,7 @@ importFixture sourceSchema = do
       sourceRows <- useSession connection (Session.statement () (sourceRowCountStatement sourceSchema))
       sourceRows `shouldBe` 23
       facts <- useSession connection (Session.statement () importFactsStatement)
-      facts `shouldBe` (52, 23, True)
+      facts `shouldBe` (53, 23, True)
 
 postCoddImportPendingIssues :: IO [VerificationIssue]
 postCoddImportPendingIssues =
@@ -1473,7 +1504,8 @@ postCoddImportPendingIssues =
         ("keiro", "0032"),
         ("keiro", "0033"),
         ("keiro", "0034"),
-        ("keiro", "0035")
+        ("keiro", "0035"),
+        ("keiro", "0036")
       ]
 
 assertPoisonedLedger :: Settings.Settings -> Expectation
@@ -1521,7 +1553,8 @@ nativeMigrationFiles =
     "0032.sql",
     "0033.sql",
     "0034.sql",
-    "0035.sql"
+    "0035.sql",
+    "0036.sql"
   ]
 
 findMigrationsDirectory :: IO FilePath
