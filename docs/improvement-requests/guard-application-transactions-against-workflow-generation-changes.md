@@ -4,13 +4,15 @@ title: Guard application transactions against workflow generation changes
 description: >-
   Allow an embedded owner to commit its own state only while a bounded set of reviewed
   workflow instances still matches.
-timestamp: 2026-12-27T20:03:27Z
+timestamp: 2026-12-27T20:22:23Z
 generated:
   by: codex-cli/gpt-6.3-astra
   at: 2026-12-27T20:03:27Z
 requestId: IR-76
 status: proposed
 origin: mori://shinzui/shikigami
+plan: docs/plans/372-guard-application-transactions-against-workflow-generation-changes.md
+targetPlan: mori://shinzui/keiro/plans/372-guard-application-transactions-against-workflow-generation-changes
 relatedPlans:
   - mori://shinzui/shikigami/plans/171-control-agent-work-through-attributed-commands-and-durable-receipts
 reviews:
@@ -26,6 +28,21 @@ reviews:
     context: >-
       Author check against currentGenerationTx, lookupInstanceSession and lifecycle lock ownership in the journal
       at a44124e4. This proposal has no implementation or independent review yet.
+  - kind: model
+    reviewer: codex-cli
+    reviewed_at: 2026-12-27T20:22:23Z
+    document_timestamp: 2026-12-27T20:03:27Z
+    scope: technical-accuracy
+    outcome: approved
+    provider: openai
+    model: gpt-6.3-astra
+    effort: unspecified
+    context: >-
+      Verified the gap at d004ceb4 against the lookup, rotation and collection paths.
+      In a two-session PostgreSQL 18.6 SQL reproduction, a root lock allowed a generation
+      update before the original receipt and effect committed. A missing instance reported
+      generation one with retained steps and zero without them. A delete and reinsert
+      could reproduce every header field. This verifies the need for the guard only.
 acceptanceCriteria:
   - id: AC-1
     statement: A missing or replaced member prevents guarded publication.
@@ -47,6 +64,8 @@ acceptanceCriteria:
 ---
 
 # Guard application transactions against workflow generation changes
+
+[ExecPlan 372](../plans/372-guard-application-transactions-against-workflow-generation-changes.md) covers this request. Implementation is pending.
 
 A resource root belongs to the application. Stopping fresh admissions
 requires a locked recheck of all affected runs. The root lock orders

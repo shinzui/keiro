@@ -8,6 +8,9 @@
 * **Review**: Verified IR-78 against the runtime and PostgreSQL tests and linked [Plan 371](../plans/371-resolve-a-pending-awakeable-under-its-reviewed-workflow-guard.md). The request remains proposed.
 
 
+* **Review**: Verified IR-76 with two PostgreSQL sessions and linked [Plan 372](../plans/372-guard-application-transactions-against-workflow-generation-changes.md). The request remains proposed.
+
+
 * **Review**: Verified IR-77 against PostgreSQL and linked [Plan 369](../plans/369-cancel-only-the-reviewed-workflow-generation.md). The request remains proposed.
 
 
