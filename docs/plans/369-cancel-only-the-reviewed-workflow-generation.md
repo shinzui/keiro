@@ -10,6 +10,18 @@ provenance:
     model: "gpt-6.3-astra"
     harness: "codex-cli"
     at: 2026-12-27T20:19:55Z
+  reviews:
+    - model: "gpt-6.3-astra"
+      harness: "codex-cli"
+      at: 2026-12-27T22:55:30Z
+      verdict: "changes-requested"
+      note: "Require collection fencing, handle registration after a root cancellation, validate the parent result step and report only winning resume failures."
+  revisions:
+    - model: "gpt-6.3-astra"
+      harness: "codex-cli"
+      at: 2026-12-27T23:28:50Z
+      mode: "update"
+      note: "Require collection reservations, guard late registration, check the canonical result step and tie resume failure reporting to committed markers."
 ---
 
 # Cancel only the reviewed workflow generation
@@ -36,13 +48,22 @@ library operation for one target. It leaves CLI and HTTP behavior unchanged.
 
 ## Progress
 
-- [ ] Milestone 1. A public preview distinguishes a replacement at generation zero and captures the exact parent and result step for a linked child.
-- [ ] Milestone 2. A top-level cancellation stops only the reviewed execution and recovers its original receipt after restart.
-- [ ] Milestone 3. A linked cancellation, its parent result and the receipt agree with the lifecycle winner under contention.
+- [ ] Milestone 1. Preview distinguishes replacements at generation zero, excludes collection in progress and verifies the step the parent awaits.
+- [ ] Milestone 2. Top-level cancellation stops only the reviewed execution, handles concurrent child registration and recovers its receipt after restart.
+- [ ] Milestone 3. Linked cancellation, parent delivery, receipts and resume failure reporting agree with the lifecycle winner under contention.
 - [ ] Milestone 4. The full PostgreSQL race and rollback tests pass alongside the existing API and migration checks, with a documented caller example.
 
 
 ## Surprises & Discoveries
+
+2026-12-27. `deleteWorkflow` in `keiro/src/Keiro/Workflow/Gc.hs` deletes each
+journal stream before its final transaction removes the index, links and instance.
+A completed parent can still look intact after its journal has gone. Delivering an
+ordinary result at that point could recreate the stream.
+
+2026-12-27. `spawnChild` inserts a running link before its instance upsert, which
+leaves a terminal instance unchanged. Serializing those writes behind cancellation
+alone would still let a parent wait forever on a cancelled child.
 
 
 ## Decision Log
@@ -55,6 +76,15 @@ without changing replay data or exposing an application transaction to the appen
 2026-12-27. Bind the link, parent incarnation, parent generation and awaited step at
 preview. A child link outlives journal rotation. Resolving the parent again at delivery
 could publish an unreviewed result even when the child itself has not changed.
+
+2026-12-27. Require the collection reservation shared with Plan 372 before
+enabling reviewed cancellation. The reservation protects both sides of a link
+across the collector's separate commits. Keep receipt lookup first so a retry
+can recover a historical decision throughout cleanup.
+
+2026-12-27. When root cancellation wins, refuse a subsequent new running link
+to that terminal instance. Preserve reattachment to an existing link because
+its recorded result may still be needed on replay.
 
 
 ## Outcomes & Retrospective
@@ -109,6 +139,9 @@ freezes the event ID derivation. Leave the codec and ID seeds unchanged.
 the child's instance. The link in `keiro/src/Keiro/Workflow/Child/Schema.hs` stores
 the parent coordinates, result step and child status. A **wake** records a result
 that a waiting parent can consume and makes it discoverable again.
+`awaitChild` derives its key from `childResultStepName childWid`, which yields
+`child:<childId>:result`. The database stores `await_step` as unrestricted text.
+Agreement between two reads of that column alone cannot prove delivery.
 `ensureChildCancelled` in `keiro/src/Keiro/Workflow/Child/Cancel.hs` resolves both
 generations before its transaction and supports repair of older cancellations.
 [ADR-6](../adr/0006-workflow-wake-source-rows-govern-exposure-and-terminal-races.md)
@@ -147,11 +180,29 @@ Check what has landed before allocating a migration. Reuse the same
 `WorkflowExpectation` value (name and ID, generation as `Int32`, incarnation as
 a UUID, a 128-bit identifier) if available. The read guard takes row locks that
 cannot safely precede journal appends. Share the identity, keeping the write
-protocol below independent. If this lands first add `incarnation uuid NOT NULL
-DEFAULT gen_random_uuid()` to `keiro.keiro_workflows`. Assign a fresh value to
-every existing and future row. Leave it unchanged on updates, claims, rotation
-and resurrection. If Plan 372's `gc_started` column is present, exclude rows
-reserved for collection at preview and reject them as stale on execution.
+protocol below independent. Reuse the shared columns and collection protocol
+where present. Add any missing columns to `keiro.keiro_workflows` with
+`incarnation uuid NOT NULL DEFAULT gen_random_uuid()` and
+`gc_started boolean NOT NULL DEFAULT false`. Implement the reservation below
+if it has not landed with Plan 372. Give every existing
+and future row a fresh incarnation. Keep it unchanged on updates, claims,
+rotation and resurrection. Ordinary upserts must never reset either column.
+
+In `keiro/src/Keiro/Workflow/Gc.hs`, privately carry each candidate's incarnation.
+Before deleting even a snapshot, lock the instance for update, recheck that
+incarnation and the full eligibility query, set `gc_started` and commit. Skip
+replaced or ineligible candidates. Keep the flag set on partial failure so a
+later collection pass can resume. Before final cleanup lock and verify the same
+reserved incarnation again and qualify its deletion by incarnation. Preserve
+the existing shared-stream exclusions. Require `NOT gc_started` in
+`reviveFailedInstanceStmt` in `keiro/src/Keiro/Workflow/Instance.hs` so revival
+cannot expose a partially collected journal.
+
+Refuse preview with `CollectionStarted` if either side is reserved. For a
+linked child require the stored step to equal `childResultStepName childWid`
+or refuse with inconsistent evidence. Move that pure function to
+`keiro/src/Keiro/Workflow/Types.hs` and re-export it from the child module
+so preview, spawn and await share one definition without an import cycle.
 Reject both nonzero `stream_share` values and ambiguous stored identities on
 either side without parking or repairing anything. Exercise the defaults through
 both the claim insert and the normal append upsert. Keep the existing
@@ -177,8 +228,10 @@ Create `keiro/test/ReviewedCancellationSpec.hs`, register it under `keiro-test` 
 The first proof is a caller using only exports to preview a root and a freshly
 spawned zero-step child, encode each review, decode it and compare all fields.
 Show that rotation changes only the generation of the rotating identity, deletion
-and recreation change its incarnation, and missing rows with retained steps yield
-no usable preview. Run the migration and focused tests in Concrete Steps.
+and recreation change its incarnation, and missing rows with retained steps,
+reserved rows and malformed link steps yield no usable preview. Prove that
+revival before reservation prevents collection and reservation first prevents
+revival. Run the migration and focused tests in Concrete Steps.
 
 
 ### Milestone 2. Commit a top-level cancellation with its receipt
@@ -199,23 +252,35 @@ including every optional parent field and attribution. Never compare the newly
 prepared timestamp. A different UUID starts a separate attempt.
 
 Take the same generation lifecycle lock as `prepareJournalAppendWithMetadata`.
-Factor the derivation into a common internal helper if necessary. Read the exact
-instance again after any wait, protect its lifetime through commit and check the
-link shape as described in milestone 3. Use the actual row as proof of existence.
+Factor the derivation into a common internal helper if necessary. Implement the
+root lock order in milestone 3 now, including the registration lock on both
+paths. Read the exact instance and link again after waiting. Use the actual
+row as proof of existence.
 Return `Missing` for an absent target and `Stale` for replacement, generation
-change or a continued-as-new marker, even when the successor has terminated.
+change, collection reservation, a newly present link or a continued-as-new
+marker, even when the successor has terminated.
 Reject unsafe identities and inconsistent evidence. For the same execution,
 map the current completion, failure or cancellation winner to `AlreadyTerminal`.
 A runnable or suspended instance with no lifecycle marker is eligible.
+
+In `keiro/src/Keiro/Workflow/Child/Schema.hs`, share the registration lock and
+decision between `registerChildTx` and a result-returning helper for
+`spawnChild`. After acquiring the lock in a separate statement, check for an
+existing link first and retain its idempotent behavior. For a new link, read
+the target instance again. A terminal or collecting instance must receive no
+running link. Preserve registration for a new child with no instance. Keep the
+existing unit-returning wrapper source compatible. In `spawnChild` skip the
+upsert on refusal and raise `WorkflowJournalAppendError` with the reason inside
+the spawn step's action, before recording success or returning a handle.
 
 Factor the private prepared append in `keiro/src/Keiro/Workflow/Journal.hs`
 so its instance write can be supplied by the checked path. Reuse the existing
 encoding, locks, conflict handling and step indexing. For this cancellation
 use a conditional update in `keiro/src/Keiro/Workflow/Instance/Schema.hs`
-after the store append. Match name, ID, incarnation, generation, safe ownership
-and running or suspended status. Apply the normal cancelled summary, completion
-time and trace clearing. Require exactly one returned row. Zero rows means
-roll back the entire attempt and classify the original target again. This
+after the store append. Match name, ID, incarnation, generation, safe ownership,
+`NOT gc_started` and running or suspended status. Apply the normal cancelled
+summary, completion time and trace clearing. Require exactly one returned row.
+If no row matches, roll back and classify the original target again. This
 prevents the usual insert-or-update operation from recreating a missing row.
 Share this private facility with [Plan 371](371-resolve-a-pending-awakeable-under-its-reviewed-workflow-guard.md)
 if it already exists. Keep ordinary append callers unchanged.
@@ -232,15 +297,16 @@ into an acceptance. Ordinary refusals do not reserve a key or write a receipt.
 
 Run the focused group. Require a generation-zero success, exact retry through a
 new store, a different key observing cancellation, and stale refusal after a real
-rotation. Verify the workflow returns `Cancelled` on resumption and any step
-already in flight retains its existing right to finish. This proves the entire
-public request and recovery path before adding parent delivery.
+rotation. Prove both registration orders in AC-1. Verify the workflow returns
+`Cancelled` on resumption and any step already in flight retains its existing
+right to finish. This proves the public request and recovery path before
+adding parent delivery.
 
 
 ### Milestone 3. Keep the child transition and parent delivery together
 
 Prepare both the child cancellation and a parent `StepRecorded` at the reviewed
-generations. Use the link's exact `await_step` and the existing JSON envelope
+generations. Use `childResultStepName childWid` and the existing JSON envelope
 `{"cancelled":true}`. Share preparation with `keiro/src/Keiro/Workflow/Child/Cancel.hs`
 where practical. Do not call `ensureChildCancelled` from the checked path. It owns
 its own transaction and can repair prior effects. A new command cannot claim a repair.
@@ -256,10 +322,12 @@ locks in separate statements before reading the protected state. The existing
 append helper can reacquire its own locks in this transaction.
 
 Re-read both instances, the child link and current markers. If a root gained a
-link, a child lost or changed its link, or its expected parent disappeared, changed
-incarnation or rotated, return `Stale` before publishing anything. Never downgrade
-an orphan to a root. Require the recorded parent coordinates and await step, even
-if another parent has the same generation number. Check the target winner before
+link, a child lost or changed its link, either side entered collection or the
+expected parent disappeared, changed incarnation or rotated, return `Stale`
+before publishing anything. Never downgrade an orphan to a root. Require the
+recorded parent coordinates. Compare the stored step with the reviewed step
+and independently with the derived key. A changed step is stale. Matching
+noncanonical steps are inconsistent evidence. Check the target winner before
 requiring a running link. Completion can commit before its separate link update.
 Use the terminal link as evidence too when the marker is absent. Conflicting
 terminal evidence must fail closed and be reported as inconsistent.
@@ -271,12 +339,20 @@ locks make an initial comparison, then run the child append and require
 `markChildCancelledTx` to transition exactly the matching running link. With
 the link locked, check its coordinates again. Run the parent append only for
 that winner. Use the same conditional instance writer for a fresh parent
-wake, matching the reviewed parent and applying ordinary running bookkeeping,
-including the trace hint. Preserve a completed parent's terminal summary.
-For an unchanged parent (including refused delivery), take a fresh locking read
-after the child append and verify the parent identity and generation through
-commit. The conditional updates already hold the rows they changed. Recheck
-the link or its absence before inserting the receipt, even for a root.
+wake, matching the reviewed parent and `NOT gc_started` and applying ordinary
+running bookkeeping, including the trace hint. Preserve a completed parent's
+terminal summary. For an unchanged parent (including refused delivery, an
+existing result or a completed parent), take a fresh locking read after the
+last append and verify the parent identity, generation and `NOT gc_started`
+through commit. If collection won during the append, roll back both appends
+and return stale. Avoid waiting on a collector that holds the parent row and
+needs the child link for final cleanup. Use `FOR SHARE SKIP LOCKED` for this
+last read. On an empty result roll back, then recheck the parent in a separate
+transaction without holding the link. Return stale for a missing, changed or
+reserved parent. For a busy parent wait for a shared lock there, release it
+and retry the original request from receipt lookup. The conditional updates
+already hold the rows they changed. Recheck the link or its absence before
+inserting the receipt, even for a root.
 Condemn the entire transaction on any mismatch, lost link transition or
 append conflict, rolling back even a newly inserted instance. Classify a lost
 transition from fresh evidence against the original review after rollback.
@@ -296,8 +372,19 @@ Exercise the other writers. In `keiro/src/Keiro/Workflow/Resume.hs`,
 `appendFailedChildAndWakeParent` currently proceeds to the link update and
 parent append even if the child append was refused. Gate those writes on the
 child failure actually winning. Preserve legitimate repairs using stored evidence.
-Distinguish refusal of the child marker from refusal of the parent's wake. Check
-`childCompletionHookWithMetadata` in `keiro/src/Keiro/Workflow/Child.hs` and
+Distinguish refusal of the child marker from refusal of the parent's wake.
+
+Return the child marker outcome to `handleAttempt` after commit. For a root,
+replace the outcome-discarding `appendJournalEntryTraced` call at the retry
+limit with `appendJournalTraced` at the resolved generation. Preserve tracing
+and propagate append conflicts on both paths. Only a fresh committed failure
+marker emits `ResumeWorkflowMarkedFailed`, calls `recordWorkflowFailed` and
+increments `ResumeSummary.failed`, even when parent delivery was withheld.
+On refusal or replay keep the crash log and count the re-invocation in
+`resumed`. Count `advanced` once if this invocation committed a fresh append,
+including an earlier step, and never for another writer's marker.
+
+Check `childCompletionHookWithMetadata` in `keiro/src/Keiro/Workflow/Child.hs` and
 the original child cancellation helper for the same losing-writer problem.
 Keep their existing valid retry and repair paths. Prove the fix with the real
 resume failure and child completion paths, including a failure that arrives
@@ -315,7 +402,9 @@ Complete the tests in Validation and Acceptance. In `docs/user/durable-workflows
 show how to preview, persist a request before sending, submit, retry unchanged
 after a lost reply and obtain a fresh review after staleness. Explain when to
 choose the existing follow-current API, what a withheld wake means and how to
-retain receipts. Document the migration lock and rollout in `docs/user/migrations.md`.
+retain receipts. Explain refusal of a late spawn and how an existing link
+remains replayable. Document the migration lock, collector upgrade and rollout
+in `docs/user/migrations.md`.
 Update the guides' timestamps and `docs/user/log.md`, then
 `keiro/CHANGELOG.md` and `keiro-migrations/CHANGELOG.md`. Extend ADR-27
 with the two cancellation policies, the ordering and the receipt lifetime.
@@ -396,10 +485,33 @@ Verify no cancellation marker in either generation, no link mutation, no
 parent result on either generation, no changed parent discovery state and no
 receipt. Compare with the state produced by rotation alone. When target
 cancellation wins first, rotation leaves no next seed. Also remove and recreate
-each side with the same names, IDs and generation zero, change the link or
-await step, and race link registration against a root preview. Check absence
-with and without retained steps, shared journals and unsafe stored identities.
+each side with the same names, IDs and generation zero and change the link.
+Change the await step after preview to an unrelated unused key and require
+`Stale` with neither key written. Seed the bad key before preview too and
+require inconsistent evidence. Check absence with and without retained steps,
+shared journals and unsafe stored identities.
 None may cause a replacement, parked cancellation or accidental wake.
+
+Race a real `spawnChild` against reviewed root cancellation. Pause the link
+insert first and prove registration commits, the review becomes stale and
+the child stays runnable without a receipt. Reverse the order by pausing
+the cancellation marker first. The waiting spawn must fail without a link,
+spawn step or result. Verify one cancelled instance, marker and receipt.
+Separately reattach to an already linked terminal child and recover the
+stored outcome without inserting a new link.
+
+Preview a root that then fails and a running child whose parent completes.
+For each terminal instance force final cleanup to fail with a test trigger
+after stream deletion. Verify the reservation survives, preview refuses,
+the old request is stale and the command leaves the stream absent, the link
+unchanged and the receipt table empty.
+Remove the fault and retry collection. In a fresh fixture pause a linked
+cancellation after the child append and let collection reserve the completed
+parent before delivery. Pause cleanup just after reservation so the row is
+still present. Require stale refusal and full rollback. Reverse the order by
+pausing receipt insertion and show reservation waits for the locked parent
+through receipt commit. An exact retry must still recover the receipt during
+partial cleanup and after deletion.
 
 **AC-2.** Race completion, exhausted retry failure and two different cancellation
 keys on roots and children. Force each writer to win in separate cases as well
@@ -412,6 +524,17 @@ discovery and replay, including an already stopped parent. A changed generation
 returns stale and an absent target returns missing. Include a failed and then
 resurrected workflow so immutable failure history cannot block a valid later
 cancellation. Keep the ordinary follow-current and historical repair tests green.
+
+For both a root and a child set `maxAttempts` to one and block the resume
+worker's `logEvent` hook at `ResumeWorkflowCrashed`. This places cancellation
+after the crash record and before the failure append. Commit cancellation,
+release the hook and inspect the pass summary, captured logs and the
+`keiro.workflow.failed` counter. Follow the in-memory exporter and flush
+example in `keiro/test/Main.hs` for `keiro.workflow.resumed`. With no earlier
+fresh step expect one resume, zero advances, zero failures, no marked-failed
+log and no failure counter increase. Repeat with failure winning and require
+one advance, failure, log and counter increment, including when a stopped
+parent refuses delivery. A repeated marker or repair must not count twice.
 
 **AC-3.** Use `withFreshDatabase` and two successive `Store.withStore` scopes
 on its connection string. Persist the serialized review, key and attribution.
@@ -441,13 +564,16 @@ definitive stale result obtain a new review and key. An uncommitted attempt
 leaves no key binding. A receipt proves a historical commit even if the
 workflow has since disappeared.
 
-Use disposable databases for fault injection. Back up the database and drain
-writers before the schema upgrade. A lock timeout rolls back the migration.
+Use disposable databases for fault injection. Back up the database, drain
+writers and collectors and resolve earlier partial collections before the
+schema upgrade. A lock timeout rolls back the migration.
 Retry the same bytes after contention clears. Never edit applied migrations,
 purge receipts or reset workflow history to recover. Deploy the migration
-before enabling checked callers. Upgrade all link writers to the registration
-lock protocol before accepting reviews. If a rollback is needed, disable those calls
-and keep the schema and receipts intact. Use a schema-compatible build to
+before enabling checked callers. Upgrade every collector, revival path, link
+writer and resume worker before accepting reviews. Older collectors can delete
+streams without reserving their instances. Never clear a reservation by hand.
+If a rollback is needed, disable checked calls and keep the schema and
+receipts intact. Use a schema-compatible build to
 recover outstanding requests. Check live-schema verification before starting
 an older binary.
 
@@ -485,7 +611,7 @@ nonnegative generation, plus either explicit top-level ownership or the same
 four coordinates for the parent and the exact await step. Provide a versioned
 JSON encoding and checked decoder that reject malformed or incomplete shapes.
 A review grants no authority. `ReviewRefusal` distinguishes a missing target,
-unavailable parent, unsafe identity and inconsistent evidence. A
+unavailable parent, collection started, unsafe identity and inconsistent evidence. A
 `CancellationRequest` binds the review, a caller-generated UUID unique across
 this store's cancellation operations and a nonempty opaque attribution reference.
 A `CancellationReceipt` includes the original request, recorded time, target
@@ -501,3 +627,10 @@ and generation to prevent competing winners. Do not use the deterministic
 event ID as that constraint because a later incarnation can reuse the same
 coordinates. Use no cascading foreign key to collectible rows. No new dependency,
 journal format, application table access or external service is required.
+
+
+## Revision Notes
+
+2026-12-27. Revised the protocol and PostgreSQL acceptance criteria to prevent
+writes during partial collection, late running links, misdirected parent results
+and false failure reports.
