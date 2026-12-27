@@ -4,13 +4,15 @@ title: Cancel only the reviewed workflow generation
 description: >-
   Provide generation-checked cancellation with a recoverable operation identity for
   top-level and linked workflows.
-timestamp: 2026-12-27T20:03:27Z
+timestamp: 2026-12-27T20:21:46Z
 generated:
   by: codex-cli/gpt-6.3-astra
   at: 2026-12-27T20:03:27Z
 requestId: IR-77
 status: proposed
 origin: mori://shinzui/shikigami
+plan: docs/plans/369-cancel-only-the-reviewed-workflow-generation.md
+targetPlan: mori://shinzui/keiro/plans/369-cancel-only-the-reviewed-workflow-generation
 relatedPlans:
   - mori://shinzui/shikigami/plans/171-control-agent-work-through-attributed-commands-and-durable-receipts
 reviews:
@@ -26,6 +28,22 @@ reviews:
     context: >-
       Author check against the continued-as-new retry and linked-child paths in cancelWorkflow
       at a44124e4. This proposal has no implementation or independent review yet.
+  - kind: model
+    reviewer: codex-cli
+    reviewed_at: 2026-12-27T20:21:46Z
+    document_timestamp: 2026-12-27T20:03:27Z
+    scope: technical-accuracy
+    outcome: approved
+    provider: openai
+    model: gpt-6.3-astra
+    effort: unspecified
+    context: >-
+      Verified the need at d004ceb4. In PostgreSQL, previewed generation 0 and ran
+      continueAsNew before cancelWorkflow for a top-level workflow and a linked child.
+      Both wrote the cancellation marker only on generation 1. The child link became
+      ChildCancelled and the parent received the cancellation result. Both retries
+      returned WorkflowAlreadyTerminal WfCancelled without an operation identity.
+      This review covers the request. Plan 369 still needs implementation and race tests.
 acceptanceCriteria:
   - id: AC-1
     statement: A stale target cannot affect a successor or its parent.

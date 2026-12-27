@@ -142,5 +142,19 @@ in  AgentPlans.AgentPlansCatalog::{
             "Generate a validated aggregate inspector catalog for every keiro-dsl aggregate and release it"
         , dependencies = [] : List AgentPlans.PlanDependency.Type
         }
+      , AgentPlans.ExposedPlan::{
+        , kind = AgentPlans.PlanKind.ExecPlan
+        , file = "docs/plans/369-cancel-only-the-reviewed-workflow-generation.md"
+        , status = AgentPlans.PlanStatus.NotStarted
+        , owner = None Text
+        , summary = Some
+            "Cancel only the reviewed workflow generation and recover the winning operation for IR-77"
+        , dependencies =
+          [ AgentPlans.PlanDependency::{
+            , kind = AgentPlans.DependencyKind.Integration
+            , target = "mori://shinzui/keiro/plans/372-guard-application-transactions-against-workflow-generation-changes"
+            }
+          ]
+        }
       ]
     }

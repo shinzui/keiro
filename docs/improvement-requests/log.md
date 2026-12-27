@@ -2,6 +2,9 @@
 
 ## 2026-12-27
 
+* **Review**: Verified IR-77 against PostgreSQL and linked [Plan 369](../plans/369-cancel-only-the-reviewed-workflow-generation.md). The request remains proposed.
+
+
 * **Addition**: IR-78 proposes to resolve a pending awakeable under its reviewed workflow guard for Shikigami.
 
 * **Addition**: IR-77 proposes to cancel only the reviewed workflow generation for Shikigami.
