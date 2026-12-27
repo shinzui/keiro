@@ -1,5 +1,15 @@
 # Bundle Update Log
 
+## 2026-12-27
+
+* **Addition**: IR-78 proposes to resolve a pending awakeable under its reviewed workflow guard for Shikigami.
+
+* **Addition**: IR-77 proposes to cancel only the reviewed workflow generation for Shikigami.
+
+* **Addition**: IR-76 proposes to guard application transactions against workflow generation changes for Shikigami.
+
+* **Addition**: IR-75 proposes to read current workflow headers and selected steps in one bounded batch for Shikigami.
+
 ## 2026-12-25
 * **Addition**: IR-74 requests a bounded aggregate show that folds through a caller-supplied stream version, with typed refusals for a bound that has no settled state, for the keiro-ui aggregate browser.
 
