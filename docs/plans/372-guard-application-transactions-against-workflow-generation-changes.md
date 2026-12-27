@@ -10,6 +10,18 @@ provenance:
     model: "gpt-6.3-astra"
     harness: "codex-cli"
     at: 2026-12-27T20:20:54Z
+  reviews:
+    - model: "gpt-6.3-astra"
+      harness: "codex-cli"
+      at: 2026-12-27T23:34:09Z
+      verdict: "changes-requested"
+      note: "A second collector can erase a replacement stream before the final identity check. Separate guard success from commit and make refusal and overlap tests decisive."
+  revisions:
+    - model: "gpt-6.3-astra"
+      harness: "codex-cli"
+      at: 2026-12-27T23:34:35Z
+      mode: "update"
+      note: "Specify exclusive GC claims and recovery, reuse shared migration work, and distinguish policy, guard and commit outcomes in the race tests."
 ---
 
 # Guard application transactions against workflow generation changes
@@ -26,8 +38,9 @@ resource. Between review and confirmation, one run might start its next generati
 collected and replaced under the same name and id. Today the application can commit the
 stop and its receipt against an obsolete review. Give the owner one transaction in which
 to check every reviewed run, inspect selected recorded steps and publish both writes.
-If any check fails, the publication code never runs. If all pass, the checked identities
-remain valid until commit or rollback.
+If a guard check fails, the application callback never runs. Inside that callback the
+owner checks its own policy before writing. A successful guard holds the checked
+identities until the transaction commits or rolls back.
 
 This addresses [IR-76](../improvement-requests/guard-application-transactions-against-workflow-generation-changes.md)
 for `mori://shinzui/shikigami/plans/171-control-agent-work-through-attributed-commands-and-durable-receipts`.
@@ -39,7 +52,7 @@ PostgreSQL tests. No consumer checkout is required.
 ## Progress
 
 - [ ] Milestone 1. PostgreSQL assigns a stable identity to each instance lifetime, including upgraded rows, and distinguishes identical replacements.
-- [ ] Milestone 2. The public transaction API protects an application receipt and effect for a complete bounded set, including during collection.
+- [ ] Milestone 2. The public transaction API protects an application receipt and effect for a complete bounded set, including during collection by competing workers.
 - [ ] Milestone 3. Real rotation, collection, rollback and overlapping-set races demonstrate the documented contract, and existing workflow checks pass.
 
 
@@ -66,6 +79,18 @@ writer made `FOR SHARE SKIP LOCKED` return zero rows. A database-generated UUID
 changed on reinsertion. These are SQL observations. The real Keiro operations and
 their transaction boundaries still need the tests below.
 
+2026-12-27. A second collector can mistake a live collector for a failed one.
+The store resolves the stream by name inside its own deletion transaction. In
+a PostgreSQL 18.6 probe with a stand-in stream table, two successive reservations
+of the same incarnation both returned true. After B finished and the key was
+reused, A deleted the replacement stream before checking the old incarnation.
+Requiring an unowned row for each claim closed that interleaving in the probe.
+
+```text
+flag alone      A and B both admitted, replacement streams left 0, old rows matched 0
+exclusive claim A admitted, B refused, fresh claim after release, stale delete refused
+```
+
 
 ## Decision Log
 
@@ -84,6 +109,12 @@ collector removes journal data in several transactions before the final delete.
 The consumer needs 100. Reject duplicates and larger or empty requests so a truncated
 review can never silently authorize publication. Keep membership, authorization,
 audit and command retries with the owner.
+
+2026-12-27. Separate the permanent collection decision (`gc_started`) from the
+single collector currently authorized to delete by name (`gc_owner`). Keep the
+claim across store calls. A timed takeover could let a paused worker resume
+after key reuse. Retry confirmed failures automatically and require a drained
+collector fleet before recovering an abandoned claim.
 
 
 ## Outcomes & Retrospective
@@ -116,12 +147,14 @@ marker is already prepared. The guard must never acquire step or lifecycle locks
 after obtaining instance locks.
 
 In `keiro/src/Keiro/Workflow/Gc.hs`, `gcWorkflowsOnce` selects old terminal rows.
-`deleteWorkflow` deletes snapshots and calls the store's `hardDeleteStream` per
+The cleanup path deletes snapshots and calls the store's `hardDeleteStream` per
 generation before one final transaction removes steps, awakeables, child links,
 sleep timers and the instance. A lock at that last delete alone leaves a window
-for partial collection. The collector isolates failures and retries survivors.
+for partial collection. The collector isolates failures and retries eligible survivors.
 `resurrectFailedWorkflow` in `keiro/src/Keiro/Workflow/Instance.hs` can also return
-a failed row to running. Order both paths against the start of collection.
+a failed row to running. The in-progress cancellation changes add an exclusive
+claim in `reserveStmt` and a revival check. Verify these paths in the implementation
+checkout and fill only gaps in the protocol below.
 
 The following local architecture decisions constrain the work.
 [ADR-27](../adr/0027-workflow-lifecycle-markers-are-append-only-and-first-writer-wins.md)
@@ -135,6 +168,9 @@ keeps sleep cleanup with GC and allows missing-row recovery on the fire path.
 preserves failed history and permits revival of intact failed instances.
 [ADR-9](../adr/0009-keiro-owns-live-schema-verification-under-pg-migrate.md) requires
 both migration history and live PostgreSQL 18 schema checks.
+[ADR-25](../adr/0025-worker-loops-isolate-failures-per-pass-and-per-item-and-report-partial-progress.md)
+requires GC to isolate failed items, report actual deletions and propagate
+asynchronous cancellation.
 [ADR-28](../adr/0028-operator-commands-wrap-supported-library-apis-and-respect-schema-ownership.md)
 leaves workflow SQL in Keiro, stream operations in the owning store library and
 application tables with their owner.
@@ -147,48 +183,58 @@ stream name to recover the pair. Batch inspection (IR-75) is separate.
 Coordinate the shared columns with
 [reviewed cancellation](369-cancel-only-the-reviewed-workflow-generation.md)
 and [reviewed awakeable resolution](371-resolve-a-pending-awakeable-under-its-reviewed-workflow-guard.md).
-Whichever lands first supplies the common incarnation. Those operations need their
-own mutation protocols. They can hold lifecycle and store locks before updating a
-row, so an owner holding this guard must never append to the store.
+Whichever lands first supplies the common incarnation and collection marker.
+Reuse the same `WorkflowExpectation` type if already public. Verify the exclusive
+collector claim below even when the marker already exists. Those operations have
+their own mutation protocols. They can hold lifecycle and store locks before
+updating a row, so an owner holding this guard must never append to the store.
 
 
 ## Plan of Work
 
 ### Milestone 1. Give each instance a durable identity
 
-Create `keiro-migrations/migrations/0036.sql` if 0035 is still the last entry. If
-another migration landed, use the next free number consistently in the commands,
-fixtures and inventories. Reuse an existing token with the same lifetime if one
-has landed. A UUID is a 128-bit identifier. Generate a fresh random one in PostgreSQL
-for every inserted row, including each existing row during upgrade. Use this migration
-when neither column exists.
+Check the manifest and working tree first. At review time the cancellation work
+in `keiro-migrations/migrations/0036.sql` included all three columns and the
+constraint below. With that baseline reuse the migration and extend its tests.
+No new migration is needed. If definitions are missing, add only those in the
+next free migration under `keiro-migrations/migrations/` (0036 if starting from
+0035 alone). Never overwrite a concurrent migration. A UUID is a 128-bit
+identifier. PostgreSQL generates a fresh one for every inserted row, including
+each existing row during the upgrade that introduces `incarnation`.
 
 ```sql
 SELECT set_config('lock_timeout', '5s', true);
 ALTER TABLE keiro.keiro_workflows
   ADD COLUMN incarnation uuid NOT NULL DEFAULT gen_random_uuid(),
-  ADD COLUMN gc_started boolean NOT NULL DEFAULT false;
+  ADD COLUMN gc_started boolean NOT NULL DEFAULT false,
+  ADD COLUMN gc_owner uuid,
+  ADD CONSTRAINT keiro_workflows_gc_claim CHECK (gc_owner IS NULL OR gc_started);
 ```
 
-Keep both columns out of conflict-update assignments and ordinary header projections.
+Keep all three columns out of conflict-update assignments and ordinary header projections.
 No new index is needed because the primary key finds the row first. Inspect
 `ensureInstanceStmt`, both upserts, child creation and journal writes. Never pass an
 old token on reinsertion. Keep deterministic event ids and stream names unchanged.
 Account for the per-insert default on conflict, but add no SQL round trip to an
 ordinary append. The volatile default rewrites the table under an exclusive lock.
-The five seconds limit lock acquisition only. Budget space and downtime for the
-rewrite and index rebuilds.
+The five-second timeout limits lock acquisition only. Budget space and downtime for the
+rewrite and index rebuilds when adding the incarnation. Adding only the nullable
+owner and check still requires a table lock and constraint validation.
 
-Append the filename to `keiro-migrations/migrations/manifest` and its checksum to
-`keiro-migrations/migrations.native.lock`. Leave `keiro-migrations/migrations.lock`
-and old SQL frozen. In `keiro-migrations/test/Main.hs` update `nativeMigrationFiles`,
+Only for a new migration, append the filename to `keiro-migrations/migrations/manifest`
+and its checksum to `keiro-migrations/migrations.native.lock`. Leave
+`keiro-migrations/migrations.lock` and old SQL frozen. When the count changes,
+in `keiro-migrations/test/Main.hs` update `nativeMigrationFiles`,
 the ordered plan ids, handshake, lint, concurrent-run and upgrade outcome counts.
 Keep each historical starting prefix fixed, including the 0035 upgrade from 34.
 Use the adjacent `withKeiroPg` and `migrationComponentFromEmbeddedSql` examples to
 upgrade a populated 0035 database with two equal timestamps. Assert distinct tokens,
-false collection flags and unchanged prior data. Repeat migration and an ordinary
+false collection flags, null owners and unchanged prior data. If adding ownership
+separately, also preserve existing UUIDs, a true marker and any receipts.
+Reject a non-null owner on an unmarked row. Repeat migration and an ordinary
 conflict update, then delete and recreate a key with its old timestamps and generation.
-Only the replacement changes token. Regenerate
+Only the replacement changes token. For new SQL regenerate
 `keiro-migrations/expected-schema/native/keiro-v18.txt` and inspect the diff.
 The migration suite in Concrete Steps must pass on fresh and upgraded databases.
 
@@ -208,8 +254,11 @@ the root, enumerate the two keys, obtain locked observations, inspect the select
 ingest step and save the reviewed expectations outside the transaction. In a new
 transaction lock the same root, re-enumerate and compare exact membership, confirm
 those saved expectations and read the step again before writing both rows. Check
-creation against admission separately. Persist the UUID in the review alongside the
-key and generation. A consumer currently comparing only creation time and generation
+that generation is zero and creation is no later than first admission for this
+example. Bind the selected ingest value to the review and compare it again.
+These are application rules. The guard itself also supports later generations.
+Persist the UUID alongside the key and generation.
+A consumer currently comparing only creation time and generation
 must extend its saved review. Exercise a changed second member immediately and require
 zero writes. This is the first integration check before expanding the test matrix.
 
@@ -219,7 +268,8 @@ including its UTF-8 byte length, before encoding SQL parameters. Use the existin
 `mkWorkflowIdentity` and `storedIdentityProblem` checks, refuse embedded zero bytes,
 and cap each component at 512 bytes. This is a guard input bound, independent of
 the store's limit on the complete stream name. Count bytes on a bounded prefix
-after rejecting more than 512 characters. Refuse every repeated pair, even identical
+after rejecting more than 512 characters. Perform these size checks before any
+full text scan, comparison or sort. Refuse every repeated pair, even identical
 expectations. Reject negative generations. Preserve key boundaries and spelling.
 Sort the pairs by Haskell `Ord` on name then id. Never sort by a concatenated name,
 a database locale or a token.
@@ -242,9 +292,12 @@ FOR SHARE SKIP LOCKED
 A shared lock permits overlapping guards but conflicts with even a non-key update
 and with deletion. `SKIP LOCKED` returns no row for an incompatible row lock. Treat
 an absent result as `Unavailable`, covering missing and busy alike. Never continue
-with a subset. Check the returned pair exactly, reject marked or collecting rows,
-and compare the actual UUID and generation with the supplied expectations. Use a
-separate statement after locking for the step index. Require `currentGenerationTx`
+with a subset. Reject an unexpected pair or nonzero `stream_share` as
+`AmbiguousIdentity`, then `gc_started` as `GuardCollectionStarted`. Reject a
+negative stored generation as `InconsistentHistory`. On confirmation compare
+UUID first (`InstanceReplaced`), then generation (`GenerationChanged`).
+Check history in separate statements after locking and return
+`InconsistentHistory` on disagreement. Require `currentGenerationTx`
 to agree with the locked generation, and reject a current generation that already
 has `continuedAsNewStepName` or a positive generation missing `continueSeedStepName`.
 Use the indexed SQL pattern of `stepExistsStmt` in
@@ -262,23 +315,42 @@ the continuation. A typed refusal skips the continuation and leaves the transact
 under owner control. Earlier locks persist until transaction end. Do no provisional
 publication outside the continuation. The owner can record a refusal or use
 `Tx.condemn` to roll back all earlier work. SQL errors must propagate. Do not swallow
-a timeout, retry a subset or run an inner transaction.
+a timeout, retry a subset or run an inner transaction. Distinguish a guard
+refusal from an owner policy refusal inside the callback. In the example return
+`Right (Left policyError)` for the latter and write neither row. A successful
+callback result can still come back from a condemned transaction. Acknowledge
+publication only after commit, resolving uncertain outcomes by matching the
+durable receipt to the command and saved review.
 
 Close the GC window in `keiro/src/Keiro/Workflow/Gc.hs`. Keep the public candidate
 and preview shape. Use a private projection including the incarnation for actual
 collection. Before touching any snapshot, stream or step, in a short transaction
 lock the exact candidate row for update, recheck incarnation and the existing
-eligibility predicate including cutoff, parent and stream-sharing exclusions,
-and set `gc_started` true. Commit this reservation before starting the existing
-cleanup. A prior shared guard delays this first write. Once reserved, the instance
-is unavailable even to a fresh preview. Absent, replaced or newly ineligible rows
-must cause no deletion. Preserve the representative-last and duplicate-without-stream
-rules. At final cleanup lock and verify the same reserved incarnation again before
-deleting any related rows, and qualify the final delete by that identity. Keep
-`deleted` truthful when a candidate disappears.
+eligibility predicate including cutoff, parent and stream-sharing exclusions
+in a fresh statement after the lock. Require `gc_owner IS NULL` both when
+listing candidates before the limit and in the conditional update. Set
+`gc_started = true, gc_owner = gen_random_uuid()` together and use
+`RETURNING gc_owner`. Only the caller that received and committed this new
+claim may enter cleanup. A prior shared guard delays the reservation. Once
+reserved, the instance is unavailable even to a fresh guard preview. Absent,
+replaced, owned or newly ineligible rows must cause no deletion.
 
-Keep the marker on partial failure. Retry already marked terminal survivors in
-subsequent GC passes using the existing idempotent cleanup. In
+Hold this claim across every snapshot and stream operation. Preserve the rule
+that duplicates skip stream deletion and their representative is collected last.
+In the final transaction lock and verify the same key, incarnation, marker
+and owner before deleting related rows. Require exactly one matching instance
+delete with those predicates or roll back the related deletes. Count only
+committed deletions in `deleted`. Update the summary comments and worker log
+to distinguish a shortfall from guaranteed retry of every scanned candidate.
+Adjust the log assertion in `keiro/test/Main.hs` to match.
+
+Keep `gc_started` true on partial failure. On a known finished failure such as
+`StreamNameTooLong`, a retention refusal or a confirmed rollback, release only
+`gc_owner` in a new transaction matching key, incarnation, marker and owner.
+Then a later pass can claim the marked row and repeat already completed cleanup
+safely. Handle errors inside `deleteWorkflowIsolated` so other candidates still
+run. If a call might still execute, the process dies or release fails, leave
+the claim for the recovery procedure below. Never steal it on a timeout. In
 `keiro/src/Keiro/Workflow/Instance.hs` require `NOT gc_started` in
 `reviveFailedInstanceStmt` so a partially erased failed workflow cannot re-enter
 execution. If revival wins first the eligibility recheck skips it. If collection
@@ -295,7 +367,8 @@ unchanged.
 
 ### Milestone 3. Prove the transaction boundary under contention
 
-Use `withFreshResourceStoresSameDatabaseWithConnection` and the helpers in
+Use `withFreshResourceStoresSameDatabaseWithConnection` from
+`keiro-test-support/src/Keiro/Test/Postgres.hs` and the helpers in
 `keiro/test/GuardedCatalogSpec.hs`. Use separate connections for the owner, the
 contender and an observer. Have the observer hold an unrelated test advisory lock.
 After confirmation returns, but inside the owner transaction, set a local application
@@ -319,7 +392,19 @@ instance, and hold an incompatible update open on the last member. The first cas
 refuse the old review. The busy row must refuse without waiting for its release.
 Run two shared guards from different roots over `[a,b,c]` and `[c,b]` simultaneously.
 Pause the first and show the second can finish. An unrelated workflow must still
-advance. Check that commit and rollback both release every lock on pooled connections.
+advance. Run that independent append while only the guards are active. A blocked
+rotation may already hold the store's global `$all` stream row lock. Check that
+commit and rollback both release every lock on pooled connections.
+
+For competing collectors, adapt `countStoreReads` in
+`keiro/test/ProjectionReplaySpec.hs` to pause a real store operation before
+forwarding it. First pause A after forwarding the candidate query but before
+returning its result. Let B collect, recreate the key with a journal and a
+snapshot, then release A. Separately pause A at its first
+`HardDeleteStream` after reservation. Let B finish a pass against the same
+terminal row before A proceeds. Count calls by collector and bound both waits.
+Use the same interception point to inject a known failure after one generation
+has been deleted, then retry on the next pass.
 
 Document the call sequence, limits, isolation, timeouts, refusal handling and a
 working two-member example in `docs/user/durable-workflows.md`. Document the
@@ -354,18 +439,26 @@ at `0035.sql` and the rotation, GC and stream collision baseline passed.
 Test suite keiro-test: PASS
 ```
 
-For Milestone 1, copy the printed checksum line once into the native lock in
-manifest order. Review the generated schema before rerunning without regeneration.
+For Milestone 1, skip the following block when reusing the migration. For new
+SQL confirm the last manifest entry is the new file you just added. Copy its
+printed checksum line once into the native lock in manifest order before
+regenerating the schema.
 
 ```bash
-nix develop -c bash -c 'cd keiro-migrations/migrations && shasum -a 256 0036.sql'
+nix develop -c bash -ec 'cd keiro-migrations/migrations && shasum -a 256 "$(tail -1 manifest)"'
 nix develop -c env KEIRO_REGENERATE_EXPECTED_SCHEMA=1 cabal test keiro-migrations:keiro-migrations-test --test-options='--match "checked-in snapshot"'
 git diff -- keiro-migrations/expected-schema/native/keiro-v18.txt
+```
+
+Expect only the new columns, defaults, non-null constraints and owner check
+relative to the chosen baseline. Always run the migration suite without regeneration.
+Expect zero failures, including the populated upgrade and checked-in snapshot.
+
+```bash
 nix develop -c cabal test keiro-migrations:keiro-migrations-test --test-show-details=direct
 ```
 
-Expect only the planned columns, defaults and associated non-null constraints in
-the snapshot diff. For Milestones 2 and 3 use the exact Hspec group name
+For Milestones 2 and 3 use the exact Hspec group name
 `workflow generation guard`. Run the focused group first, then the whole suite.
 
 ```bash
@@ -404,8 +497,11 @@ changes the generation. Recreation changes the UUID. For every mismatch assert t
 specific refusal, no execution of the publication continuation and zero rows in
 both application tables. For guard refusals repeat with a continuation that would
 raise a database error if called. Key-set changes are rejected by the application
-before the guard. Check that a genuinely missing step differs from JSON null and that a
-policy refusing a missing ingest step writes nothing.
+before the guard. Round-trip the saved expectations through the owner's storage.
+Check that a missing step differs from JSON null. With matching workflow
+expectations, separately omit or change the ingest value and move first admission
+before creation. In each case observe a policy refusal inside the callback and
+zero writes. Test success at a positive generation independently of that policy.
 
 **AC-2 — Transaction lifetime.** For both contenders in Milestone 3 require evidence
 of the lock wait before release, a successful contender after release, and the
@@ -418,23 +514,43 @@ owner rolls back -> receipts 0, effects 0, then rotation or removal finishes
 contender first  -> old expectation refused, receipts 0, effects 0
 ```
 
-Fail the second application insert after the first succeeds and verify rollback
-of both. Fail a collection after reservation but before final deletion and require
-both preview and confirmation to refuse it until cleanup finishes. Repeat with
-a stale GC candidate after replacement and check the new instance survives.
-Check Read Committed success and typed refusal of read-only, Repeatable Read and
-Serializable transactions. Verify settings are unchanged on the next pool use.
+In the rollback arm return the successful callback value after `Tx.condemn`.
+Verify the owner reports no committed stop. Also fail the second application
+insert after the first succeeds and verify the SQL error and rollback of both.
+Check Read Committed success and `UnsupportedTransaction` for read-only,
+Repeatable Read and Serializable transactions. Call the guard directly before
+any root lock in these negative tests so a read-only violation cannot mask the
+result. Reuse the same connection and verify its original settings.
+
+When revival wins before reservation, require zero deletions and intact
+history. When reservation wins, require unsuccessful revival with the failure
+marker intact and `GuardCollectionStarted` from preview and confirmation
+between cleanup transactions. After a known partial failure require the
+marker to remain set, the owner to be null and a later pass to finish cleanup.
+With a claim held, B must issue no hard delete and report zero deletions for
+that key. A alone completes. In the stale-candidate case A must issue no hard
+delete, and the replacement's UUID, steps, snapshot and stream must survive.
+Simulate an abandoned claim, exercise recovery below and prove a stale owner
+cannot release or finalize the new claim.
 
 **AC-3 — Bounds and ordinary behavior.** Accept 1 and 100 distinct members,
 including the same id under different names and valid hyphenated definition names.
-Reject 0, 101, duplicate and conflicting repeated keys before any workflow lock.
+Reject 0, 101, duplicate and conflicting repeated keys and negative expectations
+before any workflow lock.
 Use a list with an unevaluated tail after item 101 to catch an unbounded length
 check. Exercise multibyte input at and beyond the byte cap, an id ending in
 `#1`, a colon, a zero byte, both shared-stream flags, generation disagreement,
-a missing row with and without retained steps and an unmarked step-free zero.
+a current continuation marker, a missing positive-generation seed, a missing row
+with and without retained steps and an unmarked step-free zero. To test rejected
+coordinates that public constructors cannot build, insert a legacy row and
+use `lookupStoredWorkflow` in `keiro/src/Keiro/Workflow/Instance.hs`. For the
+zero byte use `mkWorkflowId` in memory. Never send it to PostgreSQL.
 Prove structural errors take no row locks by holding the transaction open while
 another connection updates an otherwise valid first key. Prove refusal on a busy
-last member, reverse-order overlap and subsequent reuse. Existing continuation,
+last member, reverse-order overlap and subsequent reuse. Give two distinct
+keys stale expectations in both input orders and require the same first failing
+key by name then id. After refusal on a busy last member, show a third connection
+cannot update the earlier locked row until owner exit. Existing continuation,
 replay, discovery, cancellation, revival, sleep, GC failure isolation and shared
 stream tests must still pass. The guard never cancels, wakes, claims, appends to
 or repairs any workflow.
@@ -446,8 +562,9 @@ Use the test harness's fresh stores for each run. Never apply scratch data or
 schema regeneration to an application database. Back up before a deployed upgrade,
 stop workflow writers and collectors, finish or investigate any earlier partial
 collection, then apply the forward migration with the normal migration runner.
-Verify the ledger and the live schema before enabling the guard. Old collectors
-do not reserve rows. Do not mix them with enabled guards. If lock acquisition
+Verify the ledger and the live schema before enabling the guard. Drain every
+old collector, including versions that only set the boolean marker, and every
+revival writer that ignores the marker. If lock acquisition
 times out, release the competing work through its owner and rerun the migration.
 Do not rewrite an applied migration, reseed tokens, manually clear a collection
 flag or repair the ledger by hand. Keep the feature disabled on an incompatible
@@ -457,9 +574,23 @@ A busy member can be retried in a new transaction with the original review.
 Changed identity or generation requires a fresh review. Never silently replace
 an expectation. After a connection loss, resolve the application command id and
 its receipt before retrying. Keep external actions out of retryable transactions.
-A failed collection leaves a terminal row for the next pass. Repair its underlying
-failure before retrying cleanup. If a review is rejected because of inconsistent
-history, investigate the data separately. Guard code never repairs it.
+If a review is rejected because of inconsistent history, investigate the data
+separately. Guard code never repairs it.
+
+A non-null `gc_owner` blocks automatic retries. For an abandoned claim stop
+all collectors, including one-shot operator jobs. Verify the original worker
+cannot resume and drain its database sessions and in-flight deletions. If this
+cannot be established, keep the claim. Otherwise use a controlled maintenance
+transaction with the observed name, id, incarnation and owner UUID. Require
+exactly one affected row and leave `gc_started` true. A zero count means the
+state changed and requires investigation. Repair the failure before restarting
+collection. Use this parameterized statement in the recovery test and runbook.
+
+```sql
+UPDATE keiro.keiro_workflows SET gc_owner = NULL
+WHERE workflow_name = $1 AND workflow_id = $2
+  AND incarnation = $3 AND gc_started AND gc_owner = $4;
+```
 
 
 ## Interfaces and Dependencies
@@ -470,6 +601,11 @@ generation and the existing UUID and UTC time types. The expectation is a value
 an owner can persist and reconstruct, independent of any connection. It grants
 no authority. The locked observation adds creation time for admission checks.
 
+The cancellation work in `keiro/src/Keiro/Workflow/ReviewedCancel.hs` defines
+`WorkflowKey` and `WorkflowExpectation` with JSON instances for the latter.
+Re-export these same types if present. The declarations below describe their
+shape. Keep the guard refusal distinct from cancellation's `CollectionStarted`.
+
 ```haskell
 type WorkflowKey = (WorkflowName, WorkflowId)
 
@@ -479,16 +615,16 @@ data WorkflowExpectation = WorkflowExpectation
   , incarnation :: UUID
   }
 
-data WorkflowObservation = WorkflowObservation
-  { expectation :: WorkflowExpectation
-  , createdAt :: UTCTime
-  }
+data WorkflowObservation = WorkflowObservation WorkflowExpectation UTCTime
+
+expectation :: WorkflowObservation -> WorkflowExpectation
+createdAt :: WorkflowObservation -> UTCTime
 
 data WorkflowGuardFailure
   = EmptyReview | TooManyMembers | InvalidCoordinate | InvalidGeneration
   | DuplicateMember WorkflowKey | UnsupportedTransaction
   | Unavailable WorkflowKey | AmbiguousIdentity WorkflowKey
-  | CollectionStarted WorkflowKey | InconsistentHistory WorkflowKey
+  | GuardCollectionStarted WorkflowKey | InconsistentHistory WorkflowKey
   | InstanceReplaced WorkflowKey | GenerationChanged WorkflowKey
 
 type WorkflowReview = Map WorkflowKey WorkflowObservation
@@ -506,8 +642,10 @@ lookupReviewedStepTx
   :: WorkflowObservation -> StepName -> Tx.Transaction (Maybe Value)
 ```
 
-Expose observation accessors and keep its constructor private. The step helper
-uses the supplied generation, never follows rotation and acquires no new locks.
+Keep the observation constructor private. Expose the two read-only functions
+`expectation` and `createdAt`. The step helper unwraps the id, name and step label and
+converts the locked generation to `Int` for `lookupStepResultTx`. It never
+follows rotation and takes no additional row or advisory locks.
 Use it on the observations returned in the current transaction. A saved value
 outside that transaction has no locking power. The guard guarantees instance and
 generation stability. A step read reports the indexed value at that statement.
@@ -519,16 +657,23 @@ same root protocol in every membership writer, and finish acquiring contended
 application locks before invoking one guard over the whole set. Compare exact
 membership before confirmation. Inside the guard use plain selected step reads
 and application-owned writes following the same order. Never call a workflow
-mutation, take a later root lock, or chain guards to exceed the bound. Keep the
-transaction short. Shared locks can delay ordinary instance updates. Skipping
+mutation, take a later root lock, or chain guards to exceed the bound. Never
+publish using a result after rolling back to a savepoint before acquisition.
+Keep the transaction short. Shared locks can delay ordinary instance updates. Skipping
 locked rows bounds row contention only. The owner sets appropriate statement
 and transaction deadlines for schema locks and other work.
 
 Use `Hasql.Transaction` and `Hasql.Transaction.Sessions` from
 `mori://hasql/hasql/packages/hasql-transaction`. The owner runs the whole transaction
 with `ReadCommitted` and `Write`, for example through `Kiroku.Store.Transaction.runTransaction`
-from `mori://shinzui/kiroku/packages/kiroku-store`. Use `transactionNoRetry` for
-the controlled multi-connection tests. A normal runner may retry an entire
+from `mori://shinzui/kiroku/packages/kiroku-store`. Use `runTransactionNoRetry`
+for the controlled owner through the store, or `transactionNoRetry` through a
+Hasql session for explicit isolation and mode tests. Exercise real contenders
+with their normal runners. A normal runner may retry an entire
 transaction. Returning `Left` alone does not roll back prior writes. `Tx.condemn`
 marks the transaction for rollback at exit. Use the existing package dependencies.
 No new service, CLI, HTTP endpoint or public advisory-lock key is required.
+
+Revision 2026-12-27. Require exclusive cleanup ownership across store calls to
+protect reused keys. Reuse the cancellation migration and expectation where
+available, and test guard refusal, policy refusal and rollback separately.
