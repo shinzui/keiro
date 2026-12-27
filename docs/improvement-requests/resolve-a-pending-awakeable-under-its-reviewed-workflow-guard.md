@@ -4,13 +4,15 @@ title: Resolve a pending awakeable under its reviewed workflow guard
 description: >-
   Let an embedded resolver atomically bind one decision receipt to a still eligible wait
   and the winning wake.
-timestamp: 2026-12-27T20:03:27Z
+timestamp: 2026-12-27T20:22:38Z
 generated:
   by: codex-cli/gpt-6.3-astra
   at: 2026-12-27T20:03:27Z
 requestId: IR-78
 status: proposed
 origin: mori://shinzui/shikigami
+plan: docs/plans/371-resolve-a-pending-awakeable-under-its-reviewed-workflow-guard.md
+targetPlan: mori://shinzui/keiro/plans/371-resolve-a-pending-awakeable-under-its-reviewed-workflow-guard
 relatedPlans:
   - mori://shinzui/shikigami/plans/172-list-and-resolve-pending-agent-approvals-under-operator-authority
 reviews:
@@ -26,6 +28,22 @@ reviews:
     context: >-
       Author check against signalAwakeableFromTraced and its terminal append refusal handling
       at a44124e4. This proposal has no implementation or independent review yet.
+  - kind: model
+    reviewer: codex-cli
+    reviewed_at: 2026-12-27T20:22:38Z
+    document_timestamp: 2026-12-27T20:03:27Z
+    scope: technical-accuracy
+    outcome: approved
+    provider: openai
+    model: gpt-6.3-astra
+    effort: unspecified
+    context: >-
+      Verified the gap at d004ceb4 against the signal, journal and suspension paths
+      and the consumer's resolver and timeout handler. The existing PostgreSQL test
+      for a failed owner returns True with a completed promise and no wake step.
+      The pending update checks only id and status. Neither the stored payload nor
+      the deterministic event id identifies the winning caller. This validates the
+      request. Plan 371 covers the new guard and its race and recovery tests.
 acceptanceCriteria:
   - id: AC-1
     statement: Only a currently eligible wait can acquire a winning receipt.

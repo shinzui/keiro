@@ -5,6 +5,9 @@
 * **Review**: Verified the point-read cost for IR-75 against PostgreSQL and linked [Plan 370](../plans/370-read-current-workflow-headers-and-selected-steps-in-one-bounded-batch.md). The request remains proposed.
 
 
+* **Review**: Verified IR-78 against the runtime and PostgreSQL tests and linked [Plan 371](../plans/371-resolve-a-pending-awakeable-under-its-reviewed-workflow-guard.md). The request remains proposed.
+
+
 * **Review**: Verified IR-77 against PostgreSQL and linked [Plan 369](../plans/369-cancel-only-the-reviewed-workflow-generation.md). The request remains proposed.
 
 

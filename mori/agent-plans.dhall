@@ -165,5 +165,19 @@ in  AgentPlans.AgentPlansCatalog::{
             }
           ]
         }
+      , AgentPlans.ExposedPlan::{
+        , kind = AgentPlans.PlanKind.ExecPlan
+        , file = "docs/plans/371-resolve-a-pending-awakeable-under-its-reviewed-workflow-guard.md"
+        , status = AgentPlans.PlanStatus.NotStarted
+        , owner = None Text
+        , summary = Some
+            "Bind a winning operation receipt to the reviewed awakeable and its journal wake for IR-78"
+        , dependencies =
+          [ AgentPlans.PlanDependency::{
+            , kind = AgentPlans.DependencyKind.Integration
+            , target = "mori://shinzui/keiro/plans/372-guard-application-transactions-against-workflow-generation-changes"
+            }
+          ]
+        }
       ]
     }
