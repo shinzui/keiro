@@ -4,13 +4,15 @@ title: Read current workflow headers and selected steps in one bounded batch
 description: >-
   Give embedded readers a set-based lookup of exact workflow identities and named steps
   at each observed generation.
-timestamp: 2026-12-27T20:03:27Z
+timestamp: 2026-12-27T20:23:20Z
 generated:
   by: codex-cli/gpt-6.3-astra
   at: 2026-12-27T20:03:27Z
 requestId: IR-75
 status: proposed
 origin: mori://shinzui/shikigami
+plan: docs/plans/370-read-current-workflow-headers-and-selected-steps-in-one-bounded-batch.md
+targetPlan: mori://shinzui/keiro/plans/370-read-current-workflow-headers-and-selected-steps-in-one-bounded-batch
 relatedPlans:
   - mori://shinzui/shikigami/plans/168-discover-agents-and-follow-authorized-runs-across-the-deployment
 reviews:
@@ -26,6 +28,22 @@ reviews:
     context: >-
       Author check against lookupInstanceSession, lookupStepResultTx and the inspection paging APIs
       at a44124e4. This proposal has no implementation or independent review yet.
+  - kind: model
+    reviewer: codex-cli
+    reviewed_at: 2026-12-27T20:23:20Z
+    document_timestamp: 2026-12-27T20:03:27Z
+    scope: technical-accuracy
+    outcome: approved
+    provider: openai
+    model: gpt-6.3-astra
+    effort: unspecified
+    context: >-
+      Verified the API gap at d004ceb4 and the two header passes around eight
+      point reads in gatherAdmittedBatch at mori://shinzui/shikigami (7b4f5ff5).
+      On a fresh migrated PostgreSQL database, the corresponding Keiro calls
+      executed 10, 200 and 1000 prepared reads for 1, 20 and 100 nonadjacent
+      keys. Inspection pages and counts cannot return this selection. This
+      confirms the need. Implementation and acceptance remain open.
 acceptanceCriteria:
   - id: AC-1
     statement: >-
@@ -47,6 +65,8 @@ acceptanceCriteria:
 ---
 
 # Read current workflow headers and selected steps in one bounded batch
+
+[ExecPlan 370](../plans/370-read-current-workflow-headers-and-selected-steps-in-one-bounded-batch.md) covers this request.
 
 Shikigami selects original admissions before applying access policy. A fleet
 page may contain arbitrary, nonadjacent keys. The existing inspection pages
