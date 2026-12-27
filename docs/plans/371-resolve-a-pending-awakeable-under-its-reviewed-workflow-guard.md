@@ -10,6 +10,18 @@ provenance:
     model: "gpt-6.3-astra"
     harness: "codex-cli"
     at: 2026-12-27T20:20:52Z
+  reviews:
+    - model: "gpt-6.3-astra"
+      harness: "codex-cli"
+      at: 2026-12-27T22:56:14Z
+      verdict: "changes-requested"
+      note: "Require durable receipt confirmation after possible rollback, fence collection against revival, check step insertion, cover timer retirement before acknowledgement, and fix the manifest check."
+  revisions:
+    - model: "gpt-6.3-astra"
+      harness: "codex-cli"
+      at: 2026-12-27T23:29:13Z
+      mode: "update"
+      note: "Require collection protection, checked step insertion and committed receipt verification, cover timer retirement races and correct the migration check."
 ---
 
 # Resolve a pending awakeable under its reviewed workflow guard
@@ -30,15 +42,16 @@ recover the winner even after the workflow has moved on.
 This plan addresses
 [IR-78](../improvement-requests/resolve-a-pending-awakeable-under-its-reviewed-workflow-guard.md).
 Demonstrate it with a PostgreSQL test that parks a real workflow, races two identical
-approvals, rejection and a timer, then compares the winning receipt with the result consumed on
-replay and the event recorded by the timer. Ordinary signals retain their current behavior.
+approvals, rejection and a timer, then compares the committed receipt with the result consumed
+on replay. A fired timer must record that same event id. If the resumed workflow cancels the
+timer first, the receipt still identifies the wake. Ordinary signals retain their current behavior.
 
 
 ## Progress
 
-- [ ] M1. A caller can identify the exact live wait with tracing disabled and a stale review cannot match a replacement.
-- [ ] M2. A guarded signal commits a caller receipt, promise and replayable wake together or leaves all three unchanged under owner, policy and journal races.
-- [ ] M3. Independent resolvers and the timer recover one attributable decision across contention, rollback, lost replies and restart, with documented adoption and legacy behavior.
+- [ ] M1. A caller can identify the exact live wait with tracing disabled. Review excludes replacements and owners reserved for collection.
+- [ ] M2. A guarded signal commits the receipt, promise, journal event, fresh index row and running owner together. A rolled-back attempt cannot report a win.
+- [ ] M3. Independent resolvers and the timer recover the committed winner across lost replies, restart and timer retirement, with documented adoption and legacy behavior.
 
 
 ## Surprises & Discoveries
@@ -47,6 +60,16 @@ The existing regression in `keiro/test/Main.hs` called “completes an awakeable
 failed workflow but journals nothing” expects a successful Boolean, a completed row and an
 absent step. That is deliberate behavior. All 13 focused examples in Concrete Steps passed
 during request verification on 2026-12-27.
+
+The PostgreSQL example “rolls back the append when inline SQL condemns the transaction” in
+`keiro/test/Main.hs` passed during review. The caller receives the callback's value even
+though `Tx.condemn` caused a rollback and the stream is empty. The public transaction API
+does not expose a flag that the prepared action can inspect to detect that rollback.
+
+In `keiro/src/Keiro/Timer.hs`, `runTimerWorkerWith` returns the claimed row and discards
+the Boolean from `markTimerFired`. In `keiro/src/Keiro/Timer/Schema.hs`, `cancelTimer` can
+retire an ordinary timer while it is firing. A successful callback alone cannot establish
+the timer's final state.
 
 
 ## Decision Log
@@ -61,6 +84,16 @@ On 2026-12-27 we chose to require evidence of actual suspension for this opt-in 
 Allocation, notification and timer arming can all precede suspension. The caller can retry an
 early attempt. A missing binding must never cause a guarded request to fall back to an ordinary
 signal.
+
+On 2026-12-27 we made the collection reservation from Plan 372 a prerequisite for M1.
+Garbage collection removes retained workflow data in several transactions. A collector
+that selected a failed workflow before resurrection could otherwise delete a later wake
+from that same incarnation.
+
+On 2026-12-27 we chose to confirm the receipt in a fresh transaction before reporting a
+winner or acknowledging a timer. This detects silent rollback while preserving the
+composable transaction API. Timer retirement and acknowledgement keep their existing
+first-writer behavior. The receipt remains authoritative in either order.
 
 
 ## Outcomes & Retrospective
@@ -144,16 +177,29 @@ matching current wait. Include the incarnation in that target. Compare the exact
 at resolution. Never substitute a fresh target for a stale submission. An application with a
 previously bound incarnation must compare it at review as well.
 
-Coordinate the incarnation with
+Share the incarnation and collection reservation with
 [IR-76](../improvement-requests/guard-application-transactions-against-workflow-generation-changes.md)
 and [Plan 372](372-guard-application-transactions-against-workflow-generation-changes.md).
-Share the instance identity across guarded operations. Coordinate lifecycle lock ordering with
+Reuse each part already in the working tree. If this plan lands first, implement the following
+shared storage and collection changes in M1. Coordinate lifecycle lock ordering with
 [Plan 369](369-cancel-only-the-reviewed-workflow-generation.md) when its guarded cancellation
-lands. If that identity has not landed, introduce its minimal storage and read here. Use
+lands. No multi-owner guard or cancellation implementation is required here. Use
 `incarnation uuid NOT NULL DEFAULT gen_random_uuid()`, a database-generated identifier unique
 to each insertion, stable across updates and rotation, with distinct values for existing rows.
-Never derive it from timestamps or a generation. Reuse an equivalent established identity if
-present. No multi-owner guard or cancellation implementation is required here.
+Add `gc_started boolean NOT NULL DEFAULT false` for the durable reservation. Keep both
+columns out of ordinary conflict updates. Never derive identity from timestamps or a generation.
+
+In `keiro/src/Keiro/Workflow/Gc.hs` carry the selected incarnation privately through
+collection. Before deleting any snapshot, stream or row, lock the instance for update,
+recheck that incarnation and the full eligibility query including retention cutoff, parent
+and shared-stream rules, and commit `gc_started = true`. Skip vanished, replaced or
+ineligible candidates without deleting anything. Preserve the existing deletion order and
+shared-stream exclusions. At final cleanup lock and verify the same reserved incarnation
+again before deleting related rows and qualify the instance delete by that identity.
+Retain the reservation on partial failure so another pass can finish cleanup. In
+`keiro/src/Keiro/Workflow/Instance.hs` require `NOT gc_started` in `reviveFailedInstanceStmt`.
+If resurrection wins, collection must skip the now-active instance. If reservation wins,
+leave the failure marker intact and refuse resurrection.
 
 Add a nullable `awaiting_awakeable_id` UUID on `keiro.keiro_workflows` in the next native
 migration. Leave older waits unknown. Do not populate from trace hints, pending rows or journal
@@ -167,7 +213,7 @@ semantics alone.
 
 Use an exact joined observation of the owner, promise and allocation/result keys in the owning
 schema modules. Require the suspended, unparked, unshared owner, no collection in progress
-(`gc_started` if present), matching generation and awaited id, the pending row with exact name
+(`NOT gc_started`), matching generation and awaited id, the pending row with exact name
 and id, the expected allocation value and no result or lifecycle marker. Read stored
 coordinates via `keiro/src/Keiro/Workflow/Identity.hs`. Reject ambiguous identities, including
 either member of a shared stream marked by `keiro-migrations/migrations/0035.sql`. Validate
@@ -180,6 +226,7 @@ fresh stores. Under “guarded awakeable” allocate A and B, pause before await
 neither qualifies. After suspension only B qualifies, with tracing off and on. Compare the
 target across ordinary rereads, another wait, rotation and deletion followed by recreation at
 generation zero. Check an upgraded row without a binding still accepts the ordinary signal.
+Prove both collection orders in AC-1 through review before adding delivery in M2.
 Pass the migration and focused M1 checks below.
 
 
@@ -187,18 +234,18 @@ Pass the migration and focused M1 checks below.
 
 In `keiro/src/Keiro/Workflow/Awakeable.hs` expose the prepared transaction described in
 Interfaces and Dependencies. First prove the public path with an untraced workflow, a test
-application row and a unique receipt. In one call record operation A, approve, verify the
-running owner and resume to the approved value. Repeat with a denied callback and require an
-untouched pending wait. This proves the application can compose with the actual store
-transaction before adding the other contenders.
+application row and a unique receipt. In one call record operation A, approve, confirm its
+receipt as described below, verify the running owner and resume to the approved value.
+Repeat with a denied callback and require an untouched pending wait. This proves the
+application can compose with the actual store transaction before adding the other contenders.
 
 Use `journalTraceMetadata`, the reviewed generation and the ordinary `StepRecorded` encoding.
 Prepare the event outside the transaction once. Compute its id with
 `deterministicJournalId name wid gen key`, where `key` is the result step. Keep receipt data
 out of the payload and id. Factor the existing preparation in
-`keiro/src/Keiro/Workflow/Journal.hs` so the guarded path shares encoding, append, index and
-metadata handling but can conditionally update the owner instead of doing an unconditional
-upsert. Preserve the existing public append outcomes and ordinary callers.
+`keiro/src/Keiro/Workflow/Journal.hs` so both paths share encoding, event metadata, store
+append and construction of the step row. Give the guarded path checked writes for the index
+and owner. Preserve the existing public append outcomes and ordinary callers.
 
 Run at PostgreSQL Read Committed, where each new statement sees commits made while earlier
 statements waited. Use this lock order. The caller first serializes on its application decision
@@ -230,17 +277,36 @@ refusal, an append conflict or a lost conditional write rolls everything back wi
 `Tx.condemn`. Return a typed failure. Let database errors abort normally. Never catch an error
 and report delivery.
 
+In `keiro/src/Keiro/Workflow/Schema.hs`, `recordStepTx` uses `ON CONFLICT DO NOTHING` and
+discards the affected row count. Keep that public behavior for ordinary callers. For guarded
+delivery use a private insert in `keiro/src/Keiro/Workflow/Journal.hs` with the same columns,
+values and conflict target, decoding the count with `D.rowsAffected`. After the store append
+and before the owner update require exactly one inserted result row. On zero rows condemn
+and return an index conflict even when the stored payload is identical. A pre-read cannot
+detect an uncommitted competing insert.
+
 Keep the instance write after the store append. An ordinary append holds the shared store
 append lock until commit and then updates the instance. Taking the instance first here could
 deadlock against that order. In the guarded variant use a single conditional
 `UPDATE ... RETURNING` in `keiro/src/Keiro/Workflow/Instance/Schema.hs` in place of the normal
 instance upsert. Match the exact coordinates, incarnation, generation, suspended status,
-pending wait identity and safe owner conditions again. Transition to running, clearing the
-current wait, preserving the trace hint and matching normal running bookkeeping. Never recreate
+pending wait identity, `NOT gc_started` and safe owner conditions again. Transition to running,
+clearing the wait and preserving the trace hint and usual running bookkeeping. Never recreate
 an absent row. On zero rows condemn the transaction, including the tentative journal append.
 Keep work under the store lock short. If time can expire during append, let the application
 supply a final short veto on its already locked facts before commit, measured at that final
 check. No network work belongs in either callback.
+
+Give each application call a fresh attempt id outside the store retry loop. Keep it stable
+through automatic retries and store it with the receipt. The operation key stays the same
+across separate calls retrying the same request. After the outer transaction ends, confirm
+any tentative win in a new Read Committed transaction on the same primary database. Read the
+receipt by operation key and by target, verify they identify the same row, and compare actor,
+immutable inputs, decision, exact target and event id. Only a matching attempt id proves this
+call won. A matching operation from another attempt is a replay. Classify other committed
+rows under M3. If confirmation fails or no receipt exists, withhold success and timer
+acknowledgement. Recover using the same operation key. Exercise this check with both a
+successful transaction and a silently condemned one before expanding the race tests.
 
 Use `withFreshResourceStoresSameDatabaseWithConnection` from
 `keiro-test-support/src/Keiro/Test/Postgres.hs` and the blocking checks in
@@ -261,7 +327,8 @@ rejection and rollback cases in Validation and Acceptance.
 In `keiro/test/GuardedAwakeableSpec.hs` build a consumer in a separate test schema on the same
 database. A receipt is a durable record of the winning request. Use a stable operation key
 unique across requests and a second unique constraint on (incarnation, generation, awakeable
-id). Store the actor, immutable inputs, decision, bound target and wake event id. Protect the
+id). Store the attempt id from M2, actor, immutable inputs, decision, bound target and wake
+event id. Keep receipts independent of collectible workflow rows. Protect the
 application decision row even before a receipt exists. Use an insert that cannot replace the
 winner. Resolve same-key contention across targets without committing a second wake. The
 winning insert and the wake must share one commit.
@@ -271,22 +338,30 @@ pending wait. An identical retry returns the committed receipt, including after 
 rotation. Changed input, actor or coordinates under the same key are a conflict. A different
 key for a resolved target loses and can observe the original winner as policy allows. If
 ordinary completion has no receipt, report an unattributed settlement. Never manufacture a
-receipt during repair. Recheck read authority before disclosing a receipt. Preserve it through
-the application's retry and timer recovery window.
+receipt during repair. Perform the M2 confirmation for every externally reported winner,
+including a replay or a competing winner. For a competing winner verify its own stored
+operation and decision against the bound request. Recheck read authority before disclosure.
+Preserve the receipt through the application's retry and timer recovery window.
 
 Drive a real decision timer through `runTimerWorkerWith` in `keiro/src/Keiro/Timer.hs`, using a
 stable timeout operation key and matching application binding. Keep the expected timer id,
 deadline and private wake id in the application's bound request. Compare the claimed timer's
-owner, id and payload with that binding before any resolution or acknowledgement. Validate
+owner, id, `fireAt` and payload with that binding before any resolution or acknowledgement. Validate
 human eligibility before the deadline and timeout eligibility at or after it. Race a local and
 a remote approval with identical payloads, rejection and the timer. Force each possible winner
-in controlled runs. A valid timeout attempt that wins, replays or finds another winner returns
-`Just` the receipt's event id for that same wait. The worker records it as `firedEventId` via
-`keiro/src/Keiro/Timer/Schema.hs`. No second append or generation lookup is needed. Without a
-proven wake, never invent an id. Return `Nothing` for a retryable early fire and use existing
-timer cancellation for a definitively abandoned binding. Verify recovery after committing the
-wake but before marking the timer fired by requeuing the stale firing and running the callback
-again.
+in controlled runs. A valid timeout attempt that wins, replays or finds another winner
+returns `Just` the confirmed receipt's event id for that same wait. No second append or
+generation lookup is needed. Return `Nothing` for a retryable early fire or unconfirmed
+delivery. Use existing timer cancellation for a definitively abandoned binding.
+
+Model the consumer's deadline cleanup by calling `cancelTimer` after the resumed workflow
+consumes the decision. Pause the fire callback after receipt confirmation and before it
+returns the id to the worker. In one run release the callback and let the worker finish
+before resumption. In another resume and cancel the firing timer before releasing the
+callback. Read `lookupTimer` on a fresh connection after both finish. Require the exact
+outcomes in AC-2. In a separate crash case leave the timer firing after wake commit,
+requeue the stale firing before cleanup and rerun the worker. The callback must recover
+the same receipt even after the workflow has moved on.
 
 Document this integration, operator-visible outcomes and mixed-version restrictions in
 `docs/user/durable-workflows.md` and `docs/user/api-reference.md`. Update their timestamps and
@@ -315,6 +390,13 @@ completes an awakeable owned by a failed workflow but journals nothing
 13 examples, 0 failures
 ```
 
+Check the existing rollback, collection and timer behavior separately. Expect three
+examples and zero failures.
+
+```bash
+nix develop -c cabal test keiro:keiro-test --test-show-details=direct --test-options='--match "rolls back the append when inline SQL condemns the transaction" --match "isolates a failing deletion" --match "finds a firing timer with findStuckTimers"'
+```
+
 For M1 inspect the manifest, then follow `keiro-migrations/README.md` once for the new
 migration. If the manifest still ends at 0035, the expected file is
 `keiro-migrations/migrations/0036.sql`. If the next number is taken, use the actual new
@@ -329,12 +411,14 @@ Edit that file, using the bounded lock acquisition pattern in
 `keiro-migrations/migrations/0035.sql`. From the checksum command below copy only the new line
 into `keiro-migrations/migrations.native.lock` in manifest order. Update the ordered filenames,
 plan ids, counts and upgrade fixtures in `keiro-migrations/test/Main.hs`. Keep historical
-starting points fixed. Test upgrading populated rows and applying again. Regenerate the native
-snapshot and inspect only the intended column changes.
+starting points fixed. Test upgrading populated rows and applying again. Expect distinct
+incarnations for existing owners when introduced here, false initial reservations and
+unknown waits. Preserve any existing tokens and reservations from earlier migrations.
+Regenerate the native snapshot and inspect only the intended column changes.
 
 ```bash
 (cd keiro-migrations/migrations && shasum -a 256 "$(tail -1 manifest)")
-nix develop -c cabal run keiro-migrate -- check keiro-migrations/migrations/manifest
+nix develop -c cabal run keiro-migrate -- check --manifest keiro-migrations/migrations/manifest
 nix develop -c env KEIRO_REGENERATE_EXPECTED_SCHEMA=1 cabal test keiro-migrations:keiro-migrations-test --test-options='--match "checked-in snapshot"'
 git diff -- keiro-migrations/expected-schema/native/keiro-v18.txt
 nix develop -c cabal test keiro-migrations:keiro-migrations-test --test-show-details=direct
@@ -374,14 +458,30 @@ durable state before and after each refusal on a fresh connection. Only the comp
 transaction's own writes may appear. A cancelled promise stays cancelled, an untouched one
 stays pending, and the guarded caller gains no receipt, result or running transition.
 
+Start with a reviewed wait, fail its owner and pause collection after candidate selection.
+Resurrect the owner and suspend again on the pending promise. In M1 resume the stale
+collector and verify that the stream, allocation, promise and instance survive review.
+In M2 repeat, commit guarded delivery before releasing the collector, then verify the
+receipt and replay the result. Reverse the order by committing the reservation first and
+interrupting cleanup. Require failed resurrection, a retained failure marker, refused review
+and refusal of the old target. Retry cleanup and check that a stale collector cannot delete
+a replacement at the same coordinates.
+
 **AC-2, attribution.** Give operations A and B identical approval JSON, C a rejection and T a
 timeout. Start them independently against one reviewed id. Use controlled lock release and test
 deadlines to cover a human winner and a timeout winner without relying on short sleeps. Assert
 one receipt with the actual key and actor, one completed payload, one matching
 generation-specific step and one event with the exact deterministic id. Read the stream through
 the store API and decode it. Check discovery before resuming, then resume and compare the
-consumed value. Check the timer's stored id even when T loses. Verify a second key cannot
-report a fresh win and changing a winning key's input or coordinates cannot replay it.
+consumed value. Verify a second key cannot report a fresh win and changing a winning key's
+input or coordinates cannot replay it.
+
+For both human and timeout winners, let acknowledgement win first. Require `Fired` with
+the receipt's event id and a subsequent `cancelTimer` result of `False`. When workflow
+cleanup wins first, require `cancelTimer` to return `True` and the row to remain
+`Cancelled` with no `firedEventId` after the worker finishes. Never requeue a cancelled
+timer or invent an acknowledgement. In both orders verify the callback returned the
+confirmed id and the original receipt and single wake are unchanged.
 
 **AC-3, atomic failure and recovery.** Force a receipt constraint failure and a late veto after
 the tentative append. Exercise an actual append failure by reserving the candidate event id on
@@ -389,12 +489,25 @@ a disposable unrelated stream through the public store API. A duplicate may surf
 error. Also drive the explicit `JournalAppendConflict` branch using a test-only injected append
 outcome if the real error bypasses it. Check from another connection that no tentative receipt,
 completed promise, new journal event, step or owner change survived. Use fresh fixtures for
-intentional conflicts. Finally commit a winner, discard the reply, reopen the store and retry
-from persisted inputs with no in-memory winner. Require the original receipt and event id,
-including after moving to a new generation. In a separate case explicitly condemn a tentative
-win in the outer transaction and confirm a fresh attempt can then win. Replaying the timer must
-leave one effective wake. This guarantee covers durable delivery, not exactly-once execution of
-arbitrary application effects.
+intentional conflicts.
+
+Force a late index conflict on a disposable fixture. On a second connection insert the
+result key with `recordStepTx` without acquiring the advisory lock and leave it uncommitted.
+Start the guarded call, observe it blocked on that insert via `pg_blocking_pids`, then
+commit the competing row. Require a typed index conflict and the same rollback checks,
+allowing only the competing row to survive. Repeat with equal and unequal JSON.
+
+Run three rollback cases. Call `Tx.condemn` in the first callback after receipt insertion,
+in the final callback, or in the outer transaction after a tentative win. Return success
+from the condemning code in each case. Require no committed receipt or wake, no
+reported win and no timer acknowledgement. A fresh attempt can then win. Also let another
+attempt with the same operation key commit before the first caller confirms. Only the
+committing attempt may report a fresh win.
+
+Finally commit a winner, discard the reply, reopen the store and retry from persisted inputs
+with no in-memory winner. Require the original receipt and event id, including after moving
+to a new generation. Recover the interrupted firing without retirement and require `Fired`
+with that id and one effective wake. Arbitrary application effects may execute more than once.
 
 
 ## Idempotence and Recovery
@@ -403,17 +516,20 @@ Reuse an already allocated migration when resuming work. Never edit released mig
 rewrite history or recycle an operation key. If adding the random default, budget an exclusive
 table rewrite and space for rebuilt indexes. A lock timeout limits acquisition only. Verify the
 ledger before retrying a failed deployment. Deploy the additive schema before new writers.
-Enable guarded review only once all writers maintain the new field and all resolvers for newly
-bound waits use the guarded path. Keep a durable application version distinction for legacy
+Drain old collectors before enabling review. Require every collector and resurrection path
+to honor the reservation, all writers to maintain the wait field and all resolvers for newly
+bound waits to use the guarded path. Keep a durable application version distinction for legacy
 waits. A missing field on a new wait is a refusal.
 
 On rollback disable new guarded admissions and drain writers first. Retain schema and receipts.
 Older binaries can leave stale suspension evidence, so invalidate that evidence with writers
 stopped before re-enabling and require fresh authoritative suspension and review. Never
-downgrade a bound wait to legacy handling. After an uncertain commit, query the receipt under
-the same operation key. Retry only when no winner exists and the target still qualifies. A
-transaction may be retried by the store. Keep its callbacks database-only, with all external
-notifications after commit.
+downgrade a bound wait to legacy handling. Complete reserved cleanups with a compatible
+collector before reverting collection or resurrection code. After an uncertain commit or
+failed confirmation, query the receipt by operation key and target on the primary. Retry
+delivery only when a successful read finds no winner and the target still qualifies. The
+store may retry the transaction. Keep callbacks database-only and defer success notifications
+until receipt confirmation.
 
 
 ## Interfaces and Dependencies
@@ -423,8 +539,8 @@ intended division of responsibility. `ReviewedAwakeable` holds name, id, incarna
 generation, label and awakeable id. `WakeCandidate` carries that target, encoded result and
 prospective event id. The application closes over its operation key and authenticated input.
 The first callback checks eligibility and writes the provisional receipt. The second checks any
-time-sensitive condition just before return. A callback returns `Left` to veto. Do not allow a
-callback to silently condemn and return success.
+time-sensitive condition just before return. Callbacks should veto with `Left`. Keiro
+condemns on veto. The caller must handle silent rollback even if both return `Right`.
 
 ```haskell
 reviewAwakeable ::
@@ -442,12 +558,17 @@ prepareGuardedAwakeableSignal ::
 
 Use typed reasons for missing, busy, unsafe owner, stale identity or generation, wrong wait,
 terminal owner, cancelled or completed promise and inconsistent index. Distinguish caller veto
-and journal conflict from those reasons. A transaction result is provisional until the
-surrounding `runTransaction` succeeds. Return the event id only for a fresh delivery. The test
-application wraps the prepared action with its receipt lookup and reports won, replayed, lost,
-conflicting key or refused. Read the winner again outside a rolled-back transaction if needed.
+and journal conflict from those reasons. The prepared action returns a provisional event id
+only after all fresh writes and the final check succeed. Even a successful `runTransaction`
+return requires M2's separate receipt confirmation. The test application owns that read
+and reports won, replayed, lost, conflicting key, refused or unconfirmed. An unconfirmed
+outcome cannot authorize a success response or supply the timer's event id.
 
 Use the existing `Hasql.Transaction` library interface and the `Kiroku.Store.Transaction` API
 from `mori://shinzui/kiroku/packages/kiroku-store`. Keep private helpers in the existing
 workflow modules and preserve ordinary APIs. No new package, external service,
 application-specific table in Keiro or separate publication worker is required.
+
+Revision 2026-12-27. Applied review findings to prevent stale collection, silent rollback
+and skipped index writes from producing a false win. Specified both timer retirement orders
+and corrected the migration check to use `--manifest`.
