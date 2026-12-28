@@ -52,7 +52,7 @@ header with steps from a different generation.
 
 - [x] M1 (2026-12-28 UTC). The public session returns ordered headers and selected steps. Five focused PostgreSQL examples passed, including point parity, count and UTF-8 limits, a malformed header and the 4 MiB header boundary.
 - [x] M2 (2026-12-28 UTC). All 11 examples passed on migrated clones, including the two-pool rotation, real continue-as-new, exact escaped JSON sizing, read-only state comparison and missing storage. The session issues only the SELECT against the two workflow tables.
-- [ ] M3. Measurements demonstrate constant statement counts and point-read parity at all requested sizes. The published library guidance and request record describe the verified contract.
+- [x] M3 (2026-12-28 UTC). All 12 batch examples and all 932 library examples passed. One execution matched 10, 200 and 1,000 point reads. The guide example compiled, strict document and changelog checks passed, and IR-75 records the unreleased implementation.
 
 
 ## Surprises & Discoveries
@@ -136,6 +136,17 @@ All headers and slots matched. The 100-key, eight-label case also took
 one statement before adding the unrelated history. Selecting the oversized
 result took one execution. Empty keys and each input refusal took zero.
 The session contains no script or additional unprepared commands.
+
+The single statement keeps the observation consistent without a writer lock.
+The byte decision limits what crosses the connection while PostgreSQL must
+still size selected JSON. ADR-28 and the durable workflow guide retain this
+boundary. This is an unreleased library change. Downstream adoption and
+release remain separate work.
+
+Mori resolved this plan as complete and IR-75 as completed with its gate
+cleared. The request validator repeated exactly the two pre-change errors,
+IR-5 missing `supersededBy` and the unresolved origin of IR-41.
+
 
 ## Context and Orientation
 

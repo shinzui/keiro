@@ -1,5 +1,8 @@
 # Keiro User Documentation Log
 
+## 2026-12-28
+* **Update**: Document bounded reads of current workflow headers and selected steps.
+
 ## 2026-12-27
 * **Update**: Explain reviewed workflow cancellation and the migration 0036 rollout in DOC-8 and DOC-14.
 

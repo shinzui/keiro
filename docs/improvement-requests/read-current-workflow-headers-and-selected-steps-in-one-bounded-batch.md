@@ -4,12 +4,21 @@ title: Read current workflow headers and selected steps in one bounded batch
 description: >-
   Give embedded readers a set-based lookup of exact workflow identities and named steps
   at each observed generation.
-timestamp: 2026-12-27T20:23:20Z
+timestamp: 2026-12-28T03:32:27Z
 generated:
   by: codex-cli/gpt-6.3-astra
   at: 2026-12-27T20:03:27Z
 requestId: IR-75
-status: proposed
+status: completed
+completedAt: 2026-12-28T03:32:27Z
+resolution: >-
+  Plan 370 added lookupCurrentWorkflowsSession to Keiro.Workflow.Inspection.
+  In keiro/test/WorkflowInspectionSpec.hs one statement matched 10, 200 and
+  1,000 point reads for 1, 20 and 100 keys with eight labels, including all
+  800 slots at capacity. Two independent pools observed only complete old or
+  new generations. The tests distinguish missing data from JSON null, verify
+  the 256 KiB input and 4 MiB result limits, and exercise read-only success,
+  whole-batch refusal and storage errors. This change is unreleased.
 origin: mori://shinzui/shikigami
 plan: docs/plans/370-read-current-workflow-headers-and-selected-steps-in-one-bounded-batch.md
 targetPlan: mori://shinzui/keiro/plans/370-read-current-workflow-headers-and-selected-steps-in-one-bounded-batch

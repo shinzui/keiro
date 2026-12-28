@@ -18,6 +18,11 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 
 ### New Features
 
+- `Keiro.Workflow.Inspection.lookupCurrentWorkflowsSession` reads up to 100
+  ordered headers and eight shared step labels at their current generations
+  in one statement. `validateWorkflowBatch` checks input before SQL.
+  `WorkflowBatchError` reports whole-batch refusals, including the 256 KiB
+  input and 4 MiB result limits. No migration is required.
 - `Keiro.Workflow` and `Keiro.Workflow.Instance` expose
   `previewWorkflowCancellation` and `cancelReviewedWorkflow` with serializable
   requests and replayable receipts. Apply migration `0036` and upgrade workers

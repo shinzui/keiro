@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Operator commands wrap supported library APIs and respect schema ownership
 description: Keiro operator commands preserve library invariants, schema ownership, destructive previews, and the standalone-versus-embedded capability boundary.
-timestamp: 2026-11-05T15:15:59Z
+timestamp: 2026-12-28T03:30:23Z
 docId: ADR-28
 status: Accepted
 date: 2026-08-08
@@ -137,6 +137,20 @@ the canonical encoders. Header inspection performs only the instance read;
 legacy whole reads may drain pages. Matching index and runtime write-cost
 evidence remains required before automatic feed or release acceptance.
 
+For embedded callers with known keys, `lookupCurrentWorkflowsSession` in
+`Keiro.Workflow.Inspection` observes exact pairs and their selected steps in
+one statement snapshot. Each header supplies the generation for its own step
+lookups. Positions distinguish missing instances, absent steps and recorded
+JSON nulls. Partial headers fail decoding. This read grants no authorization
+and cannot guard subsequent writes.
+
+A call accepts up to 100 keys, eight shared labels and 256 KiB of UTF-8
+input. The database checks 4 MiB across returned header text and selected
+JSON rendered as PostgreSQL text before building result arrays. Duplicate
+occurrences count and a refusal covers the whole call. These limits apply
+only to this read. Hosts own pool and time limits because sizing selected
+values still consumes database resources.
+
 The owning instance module also exposes a bounded conditional header session.
 It compares an exact image of every header field in the current database
 snapshot before allowing reuse of pure presentation. The image includes lookup
@@ -252,6 +266,8 @@ failures remain failures rather than partial or zero-valued success.
   schema-changing projection rebuilds.
 - [ExecPlan 275](../plans/275-add-cursor-paged-workflow-inspection-reads-for-the-http-surface.md)
   records workflow page, write-cost, key-domain and manual-query evidence.
+- [ExecPlan 370](../plans/370-read-current-workflow-headers-and-selected-steps-in-one-bounded-batch.md)
+  records statement counts, generation consistency and byte limits for exact batches.
 
 Application-owned `processManagers` hooks mount `pm show` and `pm list`, wrapping
 `Keiro.ProcessManager.Inspect`. Database-only `timer pending list`, `shard list`

@@ -1,5 +1,8 @@
 # Bundle Update Log
 
+## 2026-12-28
+* **Update**: Clarify the embedded workflow batch contract in ADR-28.
+
 ## 2026-12-27
 * **Update**: Record the reviewed cancellation transaction, receipt retention and collection claims in ADR-27.
 

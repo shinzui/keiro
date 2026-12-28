@@ -1,5 +1,8 @@
 # Bundle Update Log
 
+## 2026-12-28
+* **Completion**: IR-75 completed under Plan 370 with one bounded workflow read per batch.
+
 ## 2026-12-27
 
 * **Complete**: IR-77 now has PostgreSQL evidence for rotation, contention and receipt recovery in Plan 369.

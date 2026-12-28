@@ -7,7 +7,7 @@ tags: [keiro, workflows, durability, reference]
 generated:
   by: human:nadeem
   at: 2026-08-14T15:06:34Z
-timestamp: 2026-12-27T23:49:15Z
+timestamp: 2026-12-28T03:30:23Z
 ---
 
 # Durable Workflows
@@ -467,6 +467,58 @@ compatibility commands can drain many pages. Browser tools should use the
 bounded subtree: header inspection reads only the instance row. The
 [HTTP runbook](../guides/serve-keiro-ops-over-http.md) documents deadlines,
 byte caps, and host policy.
+
+### Current headers and selected steps
+
+When you already know the workflow identities, pass exact name/id pairs and
+a shared list of step labels to `lookupCurrentWorkflowsSession`. Each nonempty
+valid call reads the headers and the selected results at each header's
+generation in one PostgreSQL statement. For example, given a Hasql pool
+and the `OverloadedStrings` extension, you can inspect two approvals together.
+
+```haskell
+import qualified Hasql.Pool as Pool
+import Keiro.Workflow.Inspection (lookupCurrentWorkflowsSession)
+import Keiro.Workflow.Types (mkWorkflowIdentity)
+
+readApprovals pool = do
+  keys <- either (fail . show) pure $
+    traverse (mkWorkflowIdentity "approval") ["wf-1", "wf-9"]
+  Pool.use pool (lookupCurrentWorkflowsSession keys ["review", "decision"])
+```
+
+On `Right (Right rows)`, each key has one slot in input order. A missing
+instance yields `Nothing`. A hit yields `Just (CurrentWorkflow header selectedResults)`,
+including suspended and terminal workflows. Each label has one result slot
+in order. `Nothing` means no step at this generation and `Just Null` means
+the step recorded JSON null. Pass `[]` for labels to read headers alone.
+Duplicate keys and labels retain their positions and consume the same
+budgets as any other occurrence.
+
+| Limit | Maximum | Refusal |
+| --- | ---: | --- |
+| `maxWorkflowBatchKeys` | 100 pairs | `TooManyWorkflowKeys` |
+| `maxWorkflowBatchLabels` | 8 labels | `TooManyWorkflowLabels` |
+| `maxWorkflowBatchInputBytes` | 262,144 bytes | `WorkflowBatchInputTooLarge` |
+| `maxWorkflowBatchResultBytes` | 4,194,304 bytes | `WorkflowBatchResultTooLarge` |
+
+`validateWorkflowBatch` checks counts and the total UTF-8 bytes of names,
+ids and labels. A zero character gives `InvalidWorkflowBatchText`. The
+session always checks inputs, even with no keys. Invalid inputs and a valid
+empty key list issue no SQL. The latter returns `Right (Right [])` through
+the pool.
+
+PostgreSQL counts the UTF-8 bytes of id, name, status, last error and lease
+owner once per hit, plus each present result rendered as `jsonb::text`.
+SQL null costs zero and JSON null costs four bytes. The cap excludes fixed
+fields, array metadata and protocol framing. Rendering large values takes
+server work. Set pool limits and statement and read deadlines in the host.
+
+`Right (Left refusal)` rejects the whole batch without returning any rows.
+An outer `Left` reports a pool, storage or decoding failure. Split large
+requests by keys or labels if separate snapshots are acceptable. Even one
+header or result may exceed the cap. The application owns authorization
+and interpretation. A read cannot guard a later write against rotation.
 
 ### Exact status counts
 
