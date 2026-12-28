@@ -182,7 +182,7 @@ in  AgentPlans.AgentPlansCatalog::{
       , AgentPlans.ExposedPlan::{
         , kind = AgentPlans.PlanKind.ExecPlan
         , file = "docs/plans/372-guard-application-transactions-against-workflow-generation-changes.md"
-        , status = AgentPlans.PlanStatus.NotStarted
+        , status = AgentPlans.PlanStatus.Complete
         , owner = None Text
         , summary = Some
             "Hold reviewed workflow instances and generations through application commit for IR-76"

@@ -58,7 +58,7 @@ PostgreSQL tests. No consumer checkout is required.
 
 - [x] 2026-12-28 UTC. Milestone 1. All 49 migration examples passed, including the populated 0035 upgrade, claim constraint, rerun, conflict update and equal-timestamp replacement.
 - [x] 2026-12-28 UTC. Milestone 2. All 34 focused PostgreSQL examples passed. The owner stored and rechecked two members, refused stale, malformed and busy sets, distinguished policy failure and preserved ownership across partial cleanup.
-- [ ] Milestone 3. Real rotation, collection, rollback and overlapping-set races demonstrate the documented contract, and existing workflow checks pass.
+- [x] 2026-12-28 UTC. Milestone 3. Rotation and GC waited through both owner outcomes, overlapping readers progressed, and stale claims could neither release nor finalize a new claim. All 1,020 runtime examples and the full Nix verification gate passed. Documented rollout and recovery, recorded ADR-73 and closed IR-76.
 
 
 ## Surprises & Discoveries
@@ -139,6 +139,17 @@ and store use different schema search paths, so the fixture explicitly
 qualifies all owner tables in `app`. The documentation example type-checked
 with GHC 9.12.4. [ADR-73](../adr/0073-application-publication-holds-shared-workflow-instance-locks.md)
 records the lock ordering and collection boundary.
+
+On 2026-12-28 UTC, `nix develop -c just verify` exited zero, including the
+DSL mutation proofs, runtime and downstream suites and all 49 migration
+examples. The observer saw neither staged write while the owner blocked
+rotation or GC. Commit preserved both writes with the original review.
+Rollback preserved neither, even though the callback returned success.
+The same guard refused publication between cleanup transactions and after
+a known partial failure. No new migration, dependency or hot-path query was
+needed. Deployment still requires the coordinated 0036 rollout and fresh
+reviews for any application that previously saved only timestamps and
+generations.
 
 
 ## Context and Orientation

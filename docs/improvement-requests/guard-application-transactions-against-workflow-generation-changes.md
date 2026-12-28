@@ -4,12 +4,20 @@ title: Guard application transactions against workflow generation changes
 description: >-
   Allow an embedded owner to commit its own state only while a bounded set of reviewed
   workflow instances still matches.
-timestamp: 2026-12-27T20:22:23Z
+timestamp: 2026-12-28T06:07:53Z
 generated:
   by: codex-cli/gpt-6.3-astra
   at: 2026-12-27T20:03:27Z
 requestId: IR-76
-status: proposed
+status: completed
+completedAt: 2026-12-28T06:07:53Z
+resolution: >-
+  Plan 372 added Keiro.Workflow.Guard for 1–100 reviewed instances in one
+  read-write Read Committed transaction. All 34 PostgreSQL examples in
+  keiro/test/WorkflowGuardSpec.hs passed, including replacement, rotation,
+  partial collection, rollback, overlapping guards and refusal before
+  publication. The full repository verification passed. This change uses
+  migration 0036 and is unreleased.
 origin: mori://shinzui/shikigami
 plan: docs/plans/372-guard-application-transactions-against-workflow-generation-changes.md
 targetPlan: mori://shinzui/keiro/plans/372-guard-application-transactions-against-workflow-generation-changes
@@ -65,7 +73,10 @@ acceptanceCriteria:
 
 # Guard application transactions against workflow generation changes
 
-[ExecPlan 372](../plans/372-guard-application-transactions-against-workflow-generation-changes.md) covers this request. Implementation is pending.
+[ExecPlan 372](../plans/372-guard-application-transactions-against-workflow-generation-changes.md) implements this request.
+See [Guarding application writes](../user/durable-workflows.md#guarding-application-writes)
+for the transaction example and [ADR-73](../adr/0073-application-publication-holds-shared-workflow-instance-locks.md)
+for the lock order.
 
 A resource root belongs to the application. Stopping fresh admissions
 requires a locked recheck of all affected runs. The root lock orders
