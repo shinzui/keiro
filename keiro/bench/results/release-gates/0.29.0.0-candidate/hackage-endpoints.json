@@ -1,0 +1,85 @@
+{
+  "checked_at": "2026-12-28T08:36:42.927361+00:00",
+  "packages": {
+    "keiro-core": {
+      "package": {
+        "url": "https://hackage.haskell.org/package/keiro-core-0.29.0.0",
+        "status": 200
+      },
+      "documentation": {
+        "url": "https://hackage.haskell.org/package/keiro-core-0.29.0.0/docs/doc-index.html",
+        "status": 200
+      }
+    },
+    "keiro": {
+      "package": {
+        "url": "https://hackage.haskell.org/package/keiro-0.29.0.0",
+        "status": 200
+      },
+      "documentation": {
+        "url": "https://hackage.haskell.org/package/keiro-0.29.0.0/docs/doc-index.html",
+        "status": 200
+      }
+    },
+    "keiro-pgmq": {
+      "package": {
+        "url": "https://hackage.haskell.org/package/keiro-pgmq-0.29.0.0",
+        "status": 200
+      },
+      "documentation": {
+        "url": "https://hackage.haskell.org/package/keiro-pgmq-0.29.0.0/docs/doc-index.html",
+        "status": 200
+      }
+    },
+    "keiro-migrations": {
+      "package": {
+        "url": "https://hackage.haskell.org/package/keiro-migrations-0.29.0.0",
+        "status": 200
+      },
+      "documentation": {
+        "url": "https://hackage.haskell.org/package/keiro-migrations-0.29.0.0/docs/doc-index.html",
+        "status": 200
+      }
+    },
+    "keiro-test-support": {
+      "package": {
+        "url": "https://hackage.haskell.org/package/keiro-test-support-0.29.0.0",
+        "status": 200
+      },
+      "documentation": {
+        "url": "https://hackage.haskell.org/package/keiro-test-support-0.29.0.0/docs/doc-index.html",
+        "status": 200
+      }
+    },
+    "keiro-dsl": {
+      "package": {
+        "url": "https://hackage.haskell.org/package/keiro-dsl-0.29.0.0",
+        "status": 200
+      },
+      "documentation": {
+        "url": "https://hackage.haskell.org/package/keiro-dsl-0.29.0.0/docs/doc-index.html",
+        "status": 200
+      }
+    },
+    "keiro-ops": {
+      "package": {
+        "url": "https://hackage.haskell.org/package/keiro-ops-0.29.0.0",
+        "status": 200
+      },
+      "documentation": {
+        "url": "https://hackage.haskell.org/package/keiro-ops-0.29.0.0/docs/doc-index.html",
+        "status": 200
+      }
+    },
+    "keiro-ops-http": {
+      "package": {
+        "url": "https://hackage.haskell.org/package/keiro-ops-http-0.29.0.0",
+        "status": 200
+      },
+      "documentation": {
+        "url": "https://hackage.haskell.org/package/keiro-ops-http-0.29.0.0/docs/doc-index.html",
+        "status": 200
+      }
+    }
+  }
+}

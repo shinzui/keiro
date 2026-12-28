@@ -1,0 +1,35 @@
+{
+    "metadata": {
+        "data": {
+            "artifacts": [],
+            "breaking": null,
+            "channel": "stable",
+            "migration_url": null,
+            "prerelease": false,
+            "source_control": {
+                "commit": "17a7234d110bdb7422fa38c4136011702b020e64",
+                "compare_url": "https://github.com/shinzui/keiro/compare/keiro-0.28.0.0...keiro-0.29.0.0",
+                "tag": "keiro-0.29.0.0"
+            },
+            "work": null
+        },
+        "metadata_event_id": "b093fb2f-26e3-5917-a96e-446c991df331",
+        "previous_event_id": "4078f45d-3813-5f43-8cb1-8738a0189263",
+        "recorded_at": "2026-12-28T08:41:27.763869Z"
+    },
+    "note": {
+        "body": "### Breaking Changes\n\n- **keiro**, **keiro-core**, **keiro-ops** and **keiro-dsl** require\n  `keiki >=0.10 && <0.11` (and `keiki-codec-json` from the same series where\n  used). The previous bounds excluded 0.10.\n- **keiro-dsl** freezes the Language 6 front end:\n  - The language registry, grammar and diagnostic codes lose their predecessor\n    and lifecycle machinery, and the ID-domain selectors are total.\n  - `--deny` of a retired diagnostic code prints a notice and is ignored for\n    one release.\n  - Generated code and every committed corpus are byte-identical.\n\n  See the [keiro-dsl changelog](keiro-dsl/CHANGELOG.md) and\n  [ADR-71](docs/adr/0071-the-language-6-surface-is-frozen-and-its-capabilities-are-the-profile-floor.md).\n- **keiro-dsl** `scaffold` no longer migrates output trees from before\n  0.15.0.0. `--apply-name-migrations` and `--apply-generated-haskell-edition`\n  are removed. A retired ledger format or sidecar name is refused before\n  anything is written, with its line and reason and a pointer to 0.27.0.0.\n  Twenty named modules form the supported library interface. See\n  [ADR-72](docs/adr/0072-the-keiro-dsl-library-is-a-named-module-list-and-scaffold-ledgers-are-a-frozen-row-contract.md).\n- **keiro-dsl** adds constructors and fields to exported types for the feature\n  below, including `LanguageFeature.NaturalWrapperSyntax` and `Expr.EWriteAs`.\n  The [keiro-dsl changelog](keiro-dsl/CHANGELOG.md) lists them.\n- **keiro** adds `atVersion` to `AggregateView` and new constructors to\n  `AggregateInspectionError`, `FullReplayReason` and `HydrationReplayReason`.\n  **keiro-ops** adds `ShowAt` to `Keiro.Ops.Aggregate.Command`. Update\n  exhaustive matches and set `atVersion = Nothing` when constructing a head\n  view. See the [0.29.0.0 upgrade edge](blueprints/keiro-upgrade/migrations/0.28.0.0-to-0.29.0.0.md).\n\n### New Features\n\n- **keiro-dsl** aggregate writes can add and subtract one-field `Natural`\n  records that declare `natural-arithmetic`, and can write a difference as a\n  second declared type with `as Type(...)`. Differences are floored at zero.\n  This is one addition to Language 6: earlier releases refuse a source that\n  uses it, and other sources keep their output. See\n  [Natural wrapper arithmetic](docs/user/keiro-dsl-aggregates.md#natural-wrapper-arithmetic).\n- **keiro**, **keiro-ops** and **keiro-ops-http** can inspect an aggregate at\n  a settled stream version through `inspectAggregateAt`, mounted\n  `aggregate show --at-version N` or `GET /aggregate/show?at_version=N`.\n- **keiro** adds bounded current workflow reads, reviewed cancellation with\n  durable receipts, application transaction guards for reviewed generations\n  and atomic delivery to a reviewed awakeable suspension. **keiro-migrations**\n  adds `0036` and `0037` for workflow incarnations, exclusive collection\n  claims, cancellation receipts and exact awakeable bindings. Rehearse the\n  upgrade and drain old collectors and writers before enabling the guarded\n  APIs. See the [migration runbook](docs/user/migrations.md#reviewed-workflow-cancellation-and-collection).\n\n### Bug Fixes\n\n- **keiro** reports resume failures after the durable marker commits and\n  refuses new child links to terminal or collecting workflows. Collection\n  claims one workflow incarnation before deleting streams.\n- **keiro-dsl** accepts bindings, fixtures and initial values in the same\n  module that defines the consumer type. `check` and `scaffold` used to fail\n  with `HaskellSelfImport`.\n\n### Other Changes\n\n- Release verification retains reviewed concurrency and performance\n  evidence. The optional Buck2 developer workflow must use current inputs\n  and preserve proof coverage. See the [performance policy](docs/adr/0058-benchmark-release-gates-require-isolated-fixed-workloads-and-attributed-baselines.md).\n",
+        "note_event_id": "67c9bc1d-f584-536c-8f31-3177d174cf02",
+        "previous_event_id": "4078f45d-3813-5f43-8cb1-8738a0189263",
+        "recorded_at": "2026-12-28T08:41:27.850119Z",
+        "title": "keiro 0.29.0.0"
+    },
+    "release": {
+        "project_id": "proj_01kqt94cqce9es95b55gzcsw7h",
+        "project_reference": "mori://shinzui/keiro",
+        "released_at": "2026-12-28T08:35:59Z",
+        "source": "git-tag:keiro-0.29.0.0",
+        "source_event_id": "4078f45d-3813-5f43-8cb1-8738a0189263",
+        "version": "0.29.0.0"
+    }
+}
