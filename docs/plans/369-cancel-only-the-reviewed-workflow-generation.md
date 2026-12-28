@@ -56,7 +56,7 @@ library operation for one target. It leaves CLI and HTTP behavior unchanged.
 - [x] 2026-12-27. Milestone 1. All 48 migration and three focused PostgreSQL examples passed, including populated lock-timeout retry and failed cleanup recovery. Preview distinguishes replacements at generation zero, excludes collection in progress and verifies the step the parent awaits.
 - [x] 2026-12-27. Milestone 2. Eight focused examples passed, including both observed spawn orders, resumption and receipt replay after replacement. Top-level cancellation stops only the reviewed execution, handles concurrent child registration and recovers its receipt after restart.
 - [x] 2026-12-27. Milestone 3. All 52 focused examples passed, including forced and simultaneous lifecycle winners, resume metrics, stopped parents, rotation, overlapping collection and injected rollback. Linked cancellation, parent delivery, receipts and resume failure reporting agree with the lifecycle winner under contention.
-- [ ] Milestone 4. The full PostgreSQL race and rollback tests pass alongside the existing API and migration checks, with a documented caller example.
+- [x] 2026-12-27. Milestone 4. Published the caller example, rollout and recovery instructions, and updated ADR-27. All 920 library examples and 48 migration examples passed. Strict ADR, user guide and improvement request validation passed. With Z3 4.16.0 available, `nix develop -c just verify` exited successfully.
 
 
 ## Surprises & Discoveries
@@ -105,8 +105,16 @@ without a second preview, including while a parent is partially collected.
 An uncommitted wake or receipt leaves both journals untouched. The existing
 follow-current API still advances to the successor when rotation wins.
 The migration suite covers a fresh installation, populated upgrade, lock
-timeout and retry. All 920 library examples passed, including 52 reviewed cancellation cases
-covering historical evidence, busy rows and collection races.
+timeout and retry. The 52 reviewed cancellation cases cover historical
+evidence, busy rows, collection races and failure reporting. The CLI and
+HTTP interfaces remain unchanged.
+
+The receipt belongs to the operation and survives workflow collection.
+It has no automatic expiry. Migration 0036 also gives each collector an
+exclusive claim so a delayed pass cannot erase a replacement. An uncertain
+claim requires operator recovery. The [migration guide](../user/migrations.md)
+documents the exclusive table lock, the coordinated worker upgrade and how
+to check that a deletion has stopped before releasing its claim.
 
 
 ## Context and Orientation
