@@ -562,10 +562,16 @@ release in Mori when it observes the pushed `keiro-<version>` tag. It runs
 `./scripts/record-release.sh keiro-<version>`, which sends version
 `<version>`, the tag's time, `git-tag:keiro-<version>`, the commit, the
 comparison link, and the root `CHANGELOG.md` section read from the tagged
-commit. Finalize that section before tagging. Mori keeps recorded notes
+commit. It marks the release breaking when that section has a **Breaking
+Changes** heading, and links the upgrade guide
+`blueprints/keiro-upgrade/migrations/*-to-<version>.md` when one exists.
+Finalize that section before tagging. Mori keeps recorded notes
 permanently, so they must hold no secret. Check the result with
 `mori registry release show shinzui/keiro <version>`. If it is missing, the
 release is already out: run the same command by hand. Running it again is safe.
+If the upgrade guide is pushed after the tag, run
+`./scripts/record-release.sh --backfill` once it is on the default branch; it
+adds the missing migration link.
 
 ## Important
 
