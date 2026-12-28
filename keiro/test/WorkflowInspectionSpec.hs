@@ -9,8 +9,10 @@ import Control.Monad (forM, forM_, replicateM)
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson (Value (..))
 import Data.Aeson qualified as Aeson
+import Data.Int (Int64)
 import Data.List (nub, sort)
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.Encoding (encodeUtf8)
@@ -18,8 +20,11 @@ import Data.Time (UTCTime)
 import Data.UUID qualified as UUID
 import Effectful (Eff, IOE)
 import Effectful.Error.Static (Error)
+import Hasql.Decoders qualified as D
+import Hasql.Encoders qualified as E
 import Hasql.Pool qualified as Pool
 import Hasql.Session qualified as Session
+import Hasql.Statement qualified as Statement
 import Hasql.Transaction.Sessions qualified as Transactions
 import Keiro.Inspection.Cursor
 import Keiro.Test.Postgres
@@ -174,6 +179,44 @@ spec fixture = describe "Keiro.Workflow.Inspection" $ do
         case result of
           Left err -> show err `shouldContain` "42P01"
           Right _ -> expectationFailure "storage failure became a batch response"
+      it "checks statement counts against point reads with unrelated journal history" $ \store -> do
+        let number = Text.pack . show
+            keys = [workflowKey "batch" (number n) | n <- [1000, 990 .. 10 :: Int]]
+            labels = map number [1 .. 8 :: Int]
+            compareReads selected wanted = do
+              (((points, final), baseline), (result, executions)) <- use store $ do
+                baseline <- measure (pointReads selected wanted)
+                batch <- measure (lookupCurrentWorkflowsSession selected wanted)
+                pure (baseline, batch)
+              expectPointCounts (length selected) (length wanted) baseline
+              expectOneBatch executions
+              map (fmap (.header)) points `shouldBe` final
+              result `shouldBe` Right points
+              map (fmap (.selectedResults)) points
+                `shouldBe` [Just [Just (String (unWorkflowId wid <> "/" <> label)) | label <- wanted] | (_, wid) <- selected]
+        sql
+          store
+          """
+          INSERT INTO keiro.keiro_workflows(workflow_name,workflow_id,status)
+          SELECT 'batch', n::text, 'running' FROM generate_series(1,1000) n;
+          INSERT INTO keiro.keiro_workflow_steps(workflow_name,workflow_id,step_name,result)
+          SELECT 'batch', n::text, l::text, to_jsonb(n || '/' || l)
+          FROM generate_series(10,1000,10) n CROSS JOIN generate_series(1,8) l
+          """
+        compareReads keys labels
+        clock <- expectStore store Schema.inspectionObservedAt
+        let record wid label value = expectStore store (appendJournalEntry (requireWorkflowName "batch") (requireWorkflowId wid) (StepRecorded label (String value) clock))
+        forM_ [1 .. 1024 :: Int] $ \n -> record "1" (number n) (Text.replicate 8192 "x")
+        record "1000" "large" (Text.replicate 4194305 "x")
+        sql store "ANALYZE keiro.keiro_workflows; ANALYZE keiro.keiro_workflow_steps"
+        forM_ [1, 20, 100] $ \size -> compareReads (take size keys) labels
+        compareReads keys ["1"]
+        compareReads keys []
+        (overflow, executions) <- use store (measure (lookupCurrentWorkflowsSession keys ["large"]))
+        overflow `shouldBe` Left WorkflowBatchResultTooLarge
+        expectOneBatch executions
+        forM_ [([], labels, Right []), (keys <> keys, labels, Left TooManyWorkflowKeys), ([], "extra" : labels, Left TooManyWorkflowLabels), (keys, ["\0"], Left InvalidWorkflowBatchText), (keys, [Text.replicate 262145 "x"], Left WorkflowBatchInputTooLarge)] $ \(selected, wanted, expected) ->
+          use store (measure (lookupCurrentWorkflowsSession selected wanted)) `shouldReturn` (expected, [])
     it "observes one side of an atomic two-owner rotation across independent pools" $
       withFreshResourceStoresSameDatabase fixture $ \((reader, _), (writer, _)) -> do
         sql
@@ -449,6 +492,41 @@ spec fixture = describe "Keiro.Workflow.Inspection" $ do
       _ <- expectStore store (appendToStream (workflowGenerationStreamName (requireWorkflowName "corrupt") (requireWorkflowId "owner") 0) AnyVersion [EventData Nothing (EventType "StepRecorded") (String "invalid") Nothing Nothing Nothing])
       expectStore store (readWorkflowJournalPage (requireWorkflowName "corrupt") (requireWorkflowId "owner") (DetailPageQuery Nothing 2 Nothing))
         `shouldThrow` (\case WorkflowJournalDecodeError _ -> True; _ -> False)
+
+-- Deltas are per prepared name on one connection. Include newly prepared
+-- statements and transaction control, skipping only the sampler itself.
+type Executions = [(Text, Text, Int64)]
+
+measure :: Session.Session a -> Session.Session (a, Executions)
+measure action = do
+  initial <- counters
+  result <- action
+  final <- counters
+  let previous = Map.fromList [(name, count) | (name, _, count) <- initial]
+  pure (result, [(name, query, delta) | (name, query, count) <- final, query /= sampler, let delta = count - Map.findWithDefault 0 name previous, delta /= 0])
+  where
+    sampler = "SELECT name, statement, generic_plans + custom_plans FROM pg_prepared_statements"
+    counters = Session.statement () (Statement.preparable sampler E.noParams (D.rowList ((,,) <$> textColumn <*> textColumn <*> D.column (D.nonNullable D.int8))))
+    textColumn = D.column (D.nonNullable D.text)
+
+batchMarker :: Text
+batchMarker = "/* keiro-workflow-batch-v1 */"
+
+expectOneBatch :: Executions -> Expectation
+expectOneBatch executions = case executions of
+  [(_, query, 1)] -> query `shouldSatisfy` Text.isPrefixOf batchMarker
+  _ -> expectationFailure ("unexpected executions " <> show executions)
+
+expectPointCounts :: Int -> Int -> Executions -> Expectation
+expectPointCounts keyCount labelCount executions = do
+  let classify query
+        | "BEGIN" `Text.isPrefixOf` query = "begin"
+        | "COMMIT" `Text.isPrefixOf` query = "commit"
+        | "FROM keiro.keiro_workflows" `Text.isInfixOf` query = "headers"
+        | "FROM keiro.keiro_workflow_steps" `Text.isInfixOf` query = "steps"
+        | otherwise = query
+      counts = Map.fromListWith (+) [(classify q, n) | (_, q, n) <- executions]
+  counts `shouldBe` Map.filter (> 0) (Map.fromList [("begin", 1), ("commit", 1), ("headers", fromIntegral (2 * keyCount)), ("steps", fromIntegral (keyCount * labelCount))])
 
 workflowKey :: Text -> Text -> (WorkflowName, WorkflowId)
 workflowKey name wid = either (error . show) id (mkWorkflowIdentity name wid)

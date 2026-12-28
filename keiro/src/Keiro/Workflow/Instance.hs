@@ -364,21 +364,25 @@ lookupCurrentWorkflowsSession keys labels = case validateWorkflowBatch keys labe
           (refineResult (decodeBatch keys (length labels)) workflowBatchStmt)
 
 -- The two materialized selections are bounded by 100 and 800 rows.
--- The decision drives the outer join so refusal yields one all-null
--- payload. CASE keeps array construction behind the combined byte check.
+-- OFFSET 0 keeps the lateral lookups correlated so PostgreSQL can probe
+-- both primary keys instead of hashing unrelated rows. The decision gates
+-- the array aggregate and drives the outer join for one null refusal row.
 workflowBatchStmt :: Statement ([Text], [Text], [Text], Int64) [BatchRow]
 workflowBatchStmt =
   preparable
     """
     /* keiro-workflow-batch-v1 */
     WITH headers AS MATERIALIZED (
-      SELECT k.pos, w.workflow_id, w.workflow_name, w.generation, w.status,
-             w.attempts, w.last_error, w.next_attempt_at, w.wake_after,
-             w.leased_by, w.lease_expires_at, w.created_at, w.updated_at,
-             w.completed_at, w.stream_share
+      SELECT k.pos, w.*
       FROM unnest($1::text[], $2::text[]) WITH ORDINALITY AS k(name, id, pos)
-      LEFT JOIN keiro.keiro_workflows w
-        ON w.workflow_id = k.id AND w.workflow_name = k.name
+      LEFT JOIN LATERAL (
+        SELECT workflow_id, workflow_name, generation, status, attempts,
+               last_error, next_attempt_at, wake_after, leased_by, lease_expires_at,
+               created_at, updated_at, completed_at, stream_share
+        FROM keiro.keiro_workflows
+        WHERE workflow_id = k.id AND workflow_name = k.name
+        OFFSET 0
+      ) w ON true
     ), steps AS MATERIALIZED (
       SELECT h.pos, l.ord, s.result
       FROM headers h
@@ -399,12 +403,15 @@ workflowBatchStmt =
                        FROM headers), 0)
            + coalesce((SELECT sum(octet_length(result::text)::bigint) FROM steps), 0)
            > $4::bigint AS refused
+    ), selected AS (
+      SELECT pos, array_agg(result ORDER BY ord) AS results
+      FROM steps WHERE NOT (SELECT refused FROM decision)
+      GROUP BY pos
     )
     SELECT d.refused, h.*,
-           CASE WHEN NOT d.refused THEN ARRAY(
-             SELECT result FROM steps WHERE pos = h.pos ORDER BY ord
-           ) END
+           CASE WHEN NOT d.refused THEN coalesce(s.results, ARRAY[]::jsonb[]) END
     FROM decision d LEFT JOIN headers h ON NOT d.refused
+    LEFT JOIN selected s ON s.pos = h.pos
     ORDER BY h.pos
     """
     (contrazip4 texts texts texts (E.param (E.nonNullable E.int8)))

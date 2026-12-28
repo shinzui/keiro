@@ -83,6 +83,16 @@ only one is null. The same probe measured two header reads, eight step
 reads and one execution each of `BEGIN` and `COMMIT` for one key. Counting
 all twelve as reads would inflate the baseline.
 
+On 2026-12-28 UTC, the first implementation used a hash join over all
+1,000 headers and scanned the 800 selected step rows 100 times to build
+arrays. With both tables analyzed, `EXPLAIN (ANALYZE, BUFFERS) EXECUTE`
+on the revised, driver-prepared statement showed 100 primary-key searches
+by id and name and 800 step primary-key searches by id, name, generation
+and label. The array aggregate consumed the selected rows in one pass
+after the byte check. Selecting the oversized ninth label instead returned
+one row and PostgreSQL reported the array aggregate as `never executed`.
+Neither plan visited a journal or queue.
+
 
 ## Decision Log
 
@@ -99,9 +109,33 @@ duplicate inputs from bypassing the budget. Propose 256 KiB of input text and
 limits allow about 2.5 KiB per key and 5 KiB per result at full occupancy,
 shared across the batch. They are read limits, never writer constraints.
 
+On 2026-12-28 UTC, keep both exact lookups correlated with `LATERAL`
+and `OFFSET 0`. Group selected results by key position once, ordering each
+array by label position. A one-time condition on the materialized byte
+decision gates the aggregate. This avoids repeated scans of selected
+payloads and preserves the single all-null refusal row.
+
 
 ## Outcomes & Retrospective
 
+The PostgreSQL counter test measured the following deltas after appending
+1,024 unrelated 8 KiB steps and one oversized unselected result. Point reads
+include both header passes. Each point run also executed one BEGIN and one
+COMMIT. The batch executed no transaction control.
+
+```text
+keys   labels   point reads   batch executions   compared result slots
+   1        8            10                  1                       8
+  20        8           200                  1                     160
+ 100        8          1000                  1                     800
+ 100        1           300                  1                     100
+ 100        0           200                  1                       0
+```
+
+All headers and slots matched. The 100-key, eight-label case also took
+one statement before adding the unrelated history. Selecting the oversized
+result took one execution. Empty keys and each input refusal took zero.
+The session contains no script or additional unprepared commands.
 
 ## Context and Orientation
 
