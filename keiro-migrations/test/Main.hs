@@ -848,13 +848,50 @@ main = hspec $ do
                   Encoders.noParams
                   (Decoders.singleRow (Decoders.column (Decoders.nonNullable Decoders.int8)))
           useSession connection (Session.statement () columnCount) `shouldReturn` 0
+          useSession connection (Session.script "CREATE TEMP TABLE original AS TABLE keiro.keiro_workflows")
           _ <- runMigrationPlan defaultRunOptions settings fullPlan >>= requireRight
-          let upgraded =
-                Statement.preparable
-                  "SELECT count(DISTINCT incarnation) FROM keiro.keiro_workflows WHERE NOT gc_started"
-                  Encoders.noParams
-                  (Decoders.singleRow (Decoders.column (Decoders.nonNullable Decoders.int8)))
-          useSession connection (Session.statement () upgraded) `shouldReturn` 2
+          let check sql =
+                useSession connection $
+                  Session.statement () $
+                    Statement.preparable
+                      sql
+                      Encoders.noParams
+                      (Decoders.singleRow (Decoders.column (Decoders.nonNullable Decoders.bool)))
+              preserved =
+                check
+                  """
+                  SELECT count(DISTINCT w.incarnation) = 2 AND count(DISTINCT w.created_at) = 1
+                    AND bool_and(NOT w.gc_started AND w.gc_owner IS NULL AND to_jsonb(w) @> to_jsonb(o))
+                  FROM keiro.keiro_workflows w JOIN original o USING (workflow_id, workflow_name)
+                  """
+          preserved `shouldReturn` True
+          invalid <- Connection.use connection (Session.script "UPDATE keiro.keiro_workflows SET gc_owner=gen_random_uuid()")
+          show invalid `shouldSatisfy` Text.isInfixOf "keiro_workflows_gc_claim" . Text.pack
+          useSession connection (Session.script "CREATE TEMP TABLE upgraded AS TABLE keiro.keiro_workflows")
+          _ <- runMigrationPlan defaultRunOptions settings fullPlan >>= requireRight
+          useSession connection $
+            Session.script
+              """
+              INSERT INTO keiro.keiro_workflows (workflow_id, workflow_name) VALUES ('held', 'order')
+              ON CONFLICT (workflow_id, workflow_name) DO UPDATE
+                SET generation = GREATEST(keiro_workflows.generation, EXCLUDED.generation)
+              """
+          check "SELECT count(*) = 2 FROM keiro.keiro_workflows JOIN upgraded USING (workflow_id, workflow_name, incarnation)"
+            `shouldReturn` True
+          useSession connection $
+            Session.script
+              """
+              DELETE FROM keiro.keiro_workflows WHERE workflow_id = 'held';
+              INSERT INTO keiro.keiro_workflows (workflow_id, workflow_name, generation, created_at, updated_at)
+              SELECT workflow_id, workflow_name, generation, created_at, updated_at FROM upgraded WHERE workflow_id = 'held'
+              """
+          preserved `shouldReturn` True
+          check
+            """
+            SELECT bool_and((w.incarnation <> u.incarnation) = (w.workflow_id = 'held'))
+            FROM keiro.keiro_workflows w JOIN upgraded u USING (workflow_id, workflow_name)
+            """
+            `shouldReturn` True
 
     it "0033 preserves legacy timer/workflow rows with nullable advisory trace fields" $ do
       fullPlan <- requirePlan

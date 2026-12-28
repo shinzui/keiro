@@ -22,6 +22,11 @@ provenance:
       at: 2026-12-27T23:34:35Z
       mode: "update"
       note: "Specify exclusive GC claims and recovery, reuse shared migration work, and distinguish policy, guard and commit outcomes in the race tests."
+    - model: "gpt-6.3-astra"
+      harness: "codex-cli"
+      at: 2026-12-28T05:13:28Z
+      mode: "implement"
+      note: "Reuse migration 0036 and the exclusive collector protocol, implement and verify the application transaction guard."
 ---
 
 # Guard application transactions against workflow generation changes
@@ -51,12 +56,19 @@ PostgreSQL tests. No consumer checkout is required.
 
 ## Progress
 
-- [ ] Milestone 1. PostgreSQL assigns a stable identity to each instance lifetime, including upgraded rows, and distinguishes identical replacements.
+- [x] 2026-12-28 UTC. Milestone 1. All 49 migration examples passed, including the populated 0035 upgrade, claim constraint, rerun, conflict update and equal-timestamp replacement.
 - [ ] Milestone 2. The public transaction API protects an application receipt and effect for a complete bounded set, including during collection by competing workers.
 - [ ] Milestone 3. Real rotation, collection, rollback and overlapping-set races demonstrate the documented contract, and existing workflow checks pass.
 
 
 ## Surprises & Discoveries
+
+2026-12-28 UTC. At `6bebaa55` the manifest ends at 0037. Migration 0036,
+reviewed cancellation and GC already implement the shared types, exclusive
+ownership, conditional revival and shortfall logging. Reuse them unchanged.
+Both ordinary and suspension upserts omit the three columns on update.
+The baseline rotation, failure isolation and collision selection passed all
+12 examples with Z3 4.16.0 in the development shell.
 
 2026-12-27. Verified the request at `d004ceb4`. In a disposable PostgreSQL 18.6
 cluster with the repository's workflow table migrations, session A locked an application
