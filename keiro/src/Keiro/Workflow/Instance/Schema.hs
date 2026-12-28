@@ -12,6 +12,7 @@ module Keiro.Workflow.Instance.Schema
     updateReviewedInstanceTx,
     upsertSuspendedInstanceTx,
     recordSuspensionTx,
+    wakeReviewedInstanceTx,
     parkInstanceTx,
   )
 where
@@ -71,6 +72,25 @@ updateReviewedInstanceTx wid name gen token status =
       """
       (contrazip5 textParam textParam intParam (E.param (E.nonNullable E.uuid)) textParam)
       ((== 1) <$> D.rowsAffected)
+
+-- The instance is deliberately the last Keiro write, after the store lock.
+-- Preserve lease, pacing, sleep and trace fields just like a running upsert.
+wakeReviewedInstanceTx :: Text -> Text -> Int32 -> UUID -> UUID -> Tx.Transaction Bool
+wakeReviewedInstanceTx wid name gen token aid =
+  Tx.statement (wid, name, gen, token, aid) $
+    preparable
+      """
+      UPDATE keiro.keiro_workflows
+      SET status='running', awaiting_awakeable_id=NULL, last_error=NULL, updated_at=now()
+      WHERE workflow_id=$1 AND workflow_name=$2 AND generation=$3 AND incarnation=$4
+        AND awaiting_awakeable_id=$5 AND status='suspended'
+        AND stream_share=0 AND NOT gc_started AND NOT COALESCE(last_error LIKE 'parked: %',false)
+      RETURNING true
+      """
+      (contrazip5 textParam textParam intParam uuidParam uuidParam)
+      (isJust <$> D.rowMaybe (D.column (D.nonNullable D.bool)))
+  where
+    uuidParam = E.param (E.nonNullable E.uuid)
 
 -- | Suspension holds the awaited step lock before setting this advisory hint.
 upsertSuspendedInstanceTx :: Text -> Text -> Int32 -> WorkflowStatus -> Maybe Text -> Tx.Transaction ()

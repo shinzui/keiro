@@ -55,7 +55,7 @@ timer first, the receipt still identifies the wake. Ordinary signals retain thei
 ## Progress
 
 - [x] M1 (2026-12-28 UTC). Migration 0037 and the exact review passed all 49 migration examples and five PostgreSQL examples covering both trace modes, stale generations, legacy delivery, revival, reservation and replacement.
-- [ ] M2. A guarded signal commits the receipt, promise, journal event, fresh index row and running owner together. A rolled-back attempt cannot report a win.
+- [x] M2 (2026-12-28 UTC). All 43 focused examples passed, including both orders against eight concurrent writers, late index and owner conflicts, receipt and store errors, three silent rollbacks and same-key attempt confirmation.
 - [ ] M3. Independent resolvers and the timer recover the committed winner across lost replies, restart and timer retirement, with documented adoption and legacy behavior.
 
 
@@ -80,6 +80,11 @@ In `keiro/src/Keiro/Timer.hs`, `runTimerWorkerWith` returns the claimed row and 
 the Boolean from `markTimerFired`. In `keiro/src/Keiro/Timer/Schema.hs`, `cancelTimer` can
 retire an ordinary timer while it is firing. A successful callback alone cannot establish
 the timer's final state.
+
+
+A soft-deleted stream makes the real store return a typed append conflict.
+This exercises the conflict branch alongside a duplicate event ID error
+without a test-only append implementation.
 
 
 ## Decision Log

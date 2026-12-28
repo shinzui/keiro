@@ -70,6 +70,9 @@ module Keiro.Workflow.Awakeable
     ReviewedAwakeable (..),
     GuardRefusal (..),
     reviewAwakeable,
+    WakeCandidate (..),
+    GuardFailure (..),
+    prepareGuardedAwakeableSignal,
 
     -- * Errors
     WorkflowAwakeableCancelled (..),
@@ -108,7 +111,7 @@ import Keiro.Workflow
     unWorkflowId,
     unWorkflowName,
   )
-import Keiro.Workflow.Awakeable.Guard (GuardRefusal (..), observeWaitTx)
+import Keiro.Workflow.Awakeable.Guard (GuardRefusal (..), completeOwnedPromiseTx, lockPromiseTx, observeWaitTx)
 import Keiro.Workflow.Awakeable.Schema
   ( AwakeableRow,
     AwakeableStatus (..),
@@ -120,11 +123,12 @@ import Keiro.Workflow.Awakeable.Schema
   )
 import Keiro.Workflow.Identity (readStoredWorkflowIdentity, renderStoredIdentityProblem)
 import Keiro.Workflow.Instance (WorkflowStatus (..), upsertInstanceTx)
-import Keiro.Workflow.Instance.Schema (parkInstanceTx)
-import Keiro.Workflow.Journal (journalTraceMetadata, prepareJournalAppendWithMetadata, resolveStoredIdentity)
-import Keiro.Workflow.Schema (lockWorkflowStepTx, workflowStepLockKey)
+import Keiro.Workflow.Instance.Schema (parkInstanceTx, wakeReviewedInstanceTx)
+import Keiro.Workflow.Journal (deterministicJournalId, insertFreshStepTx, journalTraceMetadata, lockLifecycleTx, prepareJournalAppendWithIndex, prepareJournalAppendWithMetadata, resolveStoredIdentity)
+import Keiro.Workflow.Schema (lockWorkflowStepTx, lookupStepResultTx, workflowLifecycleMarkersTx, workflowStepLockKey)
 import Kiroku.Store.Effect (Store)
-import Kiroku.Store.Transaction (runTransaction)
+import Kiroku.Store.Transaction (AppendConflict, runTransaction)
+import Kiroku.Store.Types (EventId)
 import "hasql-transaction" Hasql.Transaction qualified as Tx
 
 -- ---------------------------------------------------------------------------
@@ -172,6 +176,92 @@ reviewAwakeable :: (Store :> es) => WorkflowName -> WorkflowId -> Int -> StepNam
 reviewAwakeable name wid gen label aid = do
   observed <- runTransaction (observeWaitTx name wid gen label (awakeableIdToUuid aid) Nothing)
   pure $ (\token -> ReviewedAwakeable (WorkflowExpectation (name, wid) (fromIntegral gen) token) label aid) <$> observed
+
+-- | Provisional facts for a receipt. The event id names the step, so it
+-- cannot by itself identify which operation supplied the decision.
+data WakeCandidate = WakeCandidate
+  { reviewed :: !ReviewedAwakeable,
+    encodedResult :: !Value,
+    wakeEventId :: !EventId
+  }
+  deriving stock (Generic, Eq, Show)
+
+data GuardFailure refusal
+  = GuardRejected !GuardRefusal
+  | GuardVeto !refusal
+  | GuardJournalConflict !AppendConflict
+  | GuardIndexConflict
+  | GuardPromiseChanged
+  | GuardOwnerChanged
+  deriving stock (Eq, Show)
+
+-- | Prepare once, then run at Read Committed after locking the application's
+-- decision and policy rows and checking for prior receipts. Do not hold an
+-- instance row lock. Both callbacks must be retry-safe SQL only. The first
+-- must reserve the application's unique operation and target receipt. The
+-- second can veto on time-sensitive facts after the append. Any Left
+-- condemns the entire transaction.
+--
+-- A Right is provisional even after 'runTransaction' returns: 'Tx.condemn'
+-- rolls back without changing the return value. Confirm the receipt on the
+-- primary in a new transaction by operation and target, including immutable
+-- inputs, actor, event and a per-call attempt id, before reporting success.
+prepareGuardedAwakeableSignal ::
+  (IOE :> es, ToJSON a) =>
+  Maybe Tracer ->
+  ReviewedAwakeable ->
+  a ->
+  (WakeCandidate -> Tx.Transaction (Either refusal ())) ->
+  Tx.Transaction (Either refusal ()) ->
+  Eff es (Tx.Transaction (Either (GuardFailure refusal) EventId))
+prepareGuardedAwakeableSignal tracer target@(ReviewedAwakeable (WorkflowExpectation (name, wid) generation token) label aid) answer reserve finalCheck = do
+  now <- liftIO getCurrentTime
+  metadata <- journalTraceMetadata tracer
+  let gen = fromIntegral generation
+      key = awakeableStepPrefix <> awakeableIdText aid
+      payload = toJSON answer
+      entryId = deterministicJournalId name wid gen key
+      candidate = WakeCandidate target payload entryId
+      n = unWorkflowName name
+      w = unWorkflowId wid
+      uuid = awakeableIdToUuid aid
+      reject reason = Tx.condemn >> pure (Left reason)
+      write row = do
+        inserted <- insertFreshStepTx row
+        if inserted
+          then do
+            updated <- wakeReviewedInstanceTx w n generation token uuid
+            pure (if updated then Right () else Left GuardOwnerChanged)
+          else pure (Left GuardIndexConflict)
+  append <- prepareJournalAppendWithIndex metadata name wid gen (StepRecorded key payload now) write
+  let deliver = do
+        transitioned <- completeOwnedPromiseTx uuid n w payload now
+        if not transitioned
+          then reject GuardPromiseChanged
+          else
+            append >>= \case
+              (JournalAppended _, Just (Right ())) -> finalCheck >>= either (reject . GuardVeto) (const (pure (Right entryId)))
+              (JournalAppended _, Just (Left reason)) -> reject reason
+              (JournalAppendConflict conflict, _) -> reject (GuardJournalConflict conflict)
+              (JournalRefusedTerminal _, _) -> reject (GuardRejected TerminalOwner)
+              (JournalRefusedParked _, _) -> reject (GuardRejected UnsafeOwner)
+              _ -> reject GuardIndexConflict
+      checkIndex = do
+        markers <- workflowLifecycleMarkersTx w n gen
+        allocation <- lookupStepResultTx w n gen (awakeableAllocStepPrefix <> unStepName label)
+        result <- lookupStepResultTx w n gen key
+        if not (null markers)
+          then reject (GuardRejected TerminalOwner)
+          else
+            if allocation /= Just (toJSON aid) || isJust result
+              then reject (GuardRejected InconsistentIndex)
+              else reserve candidate >>= either (reject . GuardVeto) (const deliver)
+  pure $ do
+    lockLifecycleTx name wid gen
+    lockWorkflowStepTx (workflowStepLockKey w n gen key)
+    lockPromiseTx uuid >>= \case
+      Left reason -> reject (GuardRejected reason)
+      Right () -> observeWaitTx name wid gen label uuid (Just token) >>= either (reject . GuardRejected) (const checkIndex)
 
 -- ---------------------------------------------------------------------------
 -- Errors

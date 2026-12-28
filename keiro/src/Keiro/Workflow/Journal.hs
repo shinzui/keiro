@@ -5,6 +5,8 @@ module Keiro.Workflow.Journal
     JournalAppendOutcome (..),
     prepareJournalAppend,
     prepareJournalAppendWithWriter,
+    prepareJournalAppendWithIndex,
+    insertFreshStepTx,
     lockLifecycleTx,
     prepareJournalAppendWithMetadata,
     appendJournalWithMetadata,
@@ -20,7 +22,7 @@ module Keiro.Workflow.Journal
   )
 where
 
-import Contravariant.Extras (contrazip4)
+import Contravariant.Extras (contrazip4, contrazip6)
 import Data.Aeson qualified as Aeson
 import Data.Int (Int32)
 import Data.Maybe (listToMaybe)
@@ -112,7 +114,36 @@ prepareJournalAppendWithWriter ::
   WorkflowJournalEvent ->
   Tx.Transaction a ->
   Eff es (Tx.Transaction (JournalAppendOutcome, Maybe a))
-prepareJournalAppendWithWriter metadata name wid gen event write = do
+prepareJournalAppendWithWriter metadata name wid gen event write =
+  prepareJournalAppendWithIndex metadata name wid gen event (\row -> recordStepTx row >> write)
+
+-- The guarded path must detect an insert skipped after the pre-read. Keep
+-- the same column order and conflict key as recordStepTx.
+insertFreshStepTx :: WorkflowStepRow -> Tx.Transaction Bool
+insertFreshStepTx (WorkflowStepRow wid name gen key value recorded) =
+  Tx.statement (wid, name, fromIntegral gen :: Int32, key, value, recorded) $
+    preparable
+      """
+      INSERT INTO keiro.keiro_workflow_steps
+        (workflow_id, workflow_name, generation, step_name, result, recorded_at)
+      VALUES ($1, $2, $3, $4, $5, $6)
+      ON CONFLICT (workflow_id, workflow_name, generation, step_name) DO NOTHING
+      """
+      (contrazip6 (param E.text) (param E.text) (param E.int4) (param E.text) (param E.jsonb) (param E.timestamptz))
+      ((== 1) <$> D.rowsAffected)
+  where
+    param codec = E.param (E.nonNullable codec)
+
+prepareJournalAppendWithIndex ::
+  (IOE :> es) =>
+  Maybe Aeson.Value ->
+  WorkflowName ->
+  WorkflowId ->
+  Int ->
+  WorkflowJournalEvent ->
+  (WorkflowStepRow -> Tx.Transaction a) ->
+  Eff es (Tx.Transaction (JournalAppendOutcome, Maybe a))
+prepareJournalAppendWithIndex metadata name wid gen event write = do
   let key = journalKey event
       entryId = deterministicJournalId name wid gen key
       requestedEntryId = case event of
@@ -146,8 +177,7 @@ prepareJournalAppendWithWriter metadata name wid gen event write = do
             appendToStreamTx journalName AnyVersion prepared now >>= \case
               Left err -> pure (JournalAppendConflict err, Nothing)
               Right appendResult -> do
-                recordStepTx row
-                applied <- write
+                applied <- write row
                 pure (JournalAppended appendResult, Just applied)
 
 isOrdinaryStep :: WorkflowJournalEvent -> Bool

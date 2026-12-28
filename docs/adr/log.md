@@ -2,6 +2,9 @@
 
 ## 2026-12-28
 
+* **Update**: Distinguish guarded awakeable delivery and committed receipt confirmation in ADR-6.
+
+
 * **Update**: Record authoritative awakeable suspension evidence and legacy rollout in ADR-23.
 
 * **Update**: Clarify the embedded workflow batch contract in ADR-28.

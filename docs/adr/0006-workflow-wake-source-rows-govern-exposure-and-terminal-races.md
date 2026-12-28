@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Workflow wake-source rows govern exposure and terminal races
 description: Wake-source rows are the durable authority for exposure and terminal lifecycle while generation-scoped journal entries deliver their results.
-timestamp: 2026-08-08T23:02:27Z
+timestamp: 2026-12-28T04:10:38Z
 docId: ADR-6
 status: Accepted
 date: 2026-07-23
@@ -60,7 +60,7 @@ The workflow's own terminal state governs delivery in the same way. The
 journal-append transaction declines an ordinary step append into a generation
 that already carries a stopping terminal marker — `__workflow_cancelled__` or
 `__workflow_failed__` — and reports the refusal as `JournalRefusedTerminal`
-rather than an error. A refused wake source still settles its own durable row:
+rather than an error. An ordinary refused wake source still settles its own durable row:
 a signalled promise completes, a fired timer is marked fired, a finished child
 records its result. Delivery is what is withheld, never the source's own
 lifecycle transition, because the row is the durable authority and a workflow
@@ -71,6 +71,27 @@ lifecycle outcomes under the shared generation lock defined by
 An idempotent retry of the winning marker remains accepted as already present;
 a different lifecycle marker is refused, so the journal and derived instance
 row cannot disagree about which lifecycle transition won.
+
+
+Reviewed awakeable delivery is an opt-in exception. The application locks
+its decision and authority rows first and checks for an existing receipt.
+Keiro takes the generation lifecycle lock, the result step lock and a
+nonblocking promise lock, in that order. An ordinary signal can already
+hold the promise while waiting for the step. A skipped row therefore
+requires a retry. At Read Committed, fresh reads must still identify the
+same pending allocation, incarnation, generation and suspension under
+[ADR 23](0023-workflow-discovery-is-exact-and-the-instance-row-is-the-complete-wake-ledger.md).
+Any ending marker excludes delivery. Only a fresh journal append, a fresh
+index insertion and a conditional running transition after the store lock
+can commit the promise and application receipt. A refusal rolls back both.
+
+The application confirms the immutable receipt in a separate primary
+transaction before disclosing the winner or returning an event ID to a
+timer. An explicit rollback can still return the callback value. The
+deterministic event ID identifies a step shared by all contenders. Only
+the receipt identifies the operation and committing attempt. If workflow
+cleanup cancels a firing timer before acknowledgement, the receipt still
+proves the wake and the cancelled timer has no fired event ID.
 
 
 ## Consequences

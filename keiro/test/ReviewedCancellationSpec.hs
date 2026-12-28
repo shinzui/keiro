@@ -1,7 +1,7 @@
 {-# LANGUAGE BlockArguments #-}
 {-# LANGUAGE OverloadedRecordDot #-}
 
-module ReviewedCancellationSpec (spec, run, sql, rotate, collect, failCleanup, competing, worker, bounded, terminate, afterTransaction, journal, instanceStatus, ordered, stepIs, blocked) where
+module ReviewedCancellationSpec (spec, run, sql, rotate, collect, failCleanup, competing, worker, bounded, terminate, afterTransaction, journal, instanceStatus, ordered, orderedOn, stepIs, blocked) where
 
 import Control.Concurrent (forkFinally)
 import Control.Concurrent.MVar
@@ -676,8 +676,11 @@ stepIs k = "NEW.step_name='" <> k <> "'"
 -- The observer holds the barrier. Wait for a chain of two actual waiters
 -- before releasing it. Every worker reports synchronous exceptions too.
 ordered :: Pool.Pool -> Text -> Text -> IO a -> IO b -> IO (a, b)
-ordered controller table predicate first second = do
-  script controller ("CREATE FUNCTION hold_insert() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_advisory_xact_lock(369); RETURN NEW; END $$; CREATE TRIGGER hold_insert BEFORE INSERT ON keiro." <> table <> " FOR EACH ROW WHEN (" <> predicate <> ") EXECUTE FUNCTION hold_insert(); SELECT pg_advisory_lock(369)")
+ordered controller table = orderedOn controller ("INSERT ON keiro." <> table)
+
+orderedOn :: Pool.Pool -> Text -> Text -> IO a -> IO b -> IO (a, b)
+orderedOn controller trigger predicate first second = do
+  script controller ("CREATE FUNCTION hold_insert() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_advisory_xact_lock(369); RETURN NEW; END $$; CREATE TRIGGER hold_insert BEFORE " <> trigger <> " FOR EACH ROW WHEN (" <> predicate <> ") EXECUTE FUNCTION hold_insert(); SELECT pg_advisory_lock(369)")
   let release = script controller "SELECT pg_advisory_unlock(369)"
   firstDone <- worker first
   secondDone <-

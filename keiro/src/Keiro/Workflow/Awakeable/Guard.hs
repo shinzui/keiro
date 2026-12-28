@@ -3,10 +3,12 @@
 module Keiro.Workflow.Awakeable.Guard
   ( GuardRefusal (..),
     observeWaitTx,
+    lockPromiseTx,
+    completeOwnedPromiseTx,
   )
 where
 
-import Contravariant.Extras (contrazip6)
+import Contravariant.Extras (contrazip5, contrazip6)
 import Data.Int (Int32)
 import Data.UUID (UUID)
 import Data.UUID qualified as UUID
@@ -14,6 +16,7 @@ import Hasql.Decoders qualified as D
 import Hasql.Encoders qualified as E
 import Hasql.Statement (preparable)
 import Keiro.Prelude
+import Keiro.Workflow.Awakeable.Schema (lookupAwakeableStatusTx)
 import Keiro.Workflow.Identity (readStoredWorkflowIdentity)
 import Keiro.Workflow.Types
 import "hasql-transaction" Hasql.Transaction qualified as Tx
@@ -97,3 +100,33 @@ observeWaitTx name wid gen (StepName label) aid expected
     param value = E.param (E.nonNullable value)
     col value = D.column (D.nonNullable value)
     optionalCol value = D.column (D.nullable value)
+
+-- Ordinary signalling takes the promise before the step lock. Never wait
+-- for that row while holding the step lock in the opposite order.
+lockPromiseTx :: UUID -> Tx.Transaction (Either GuardRefusal ())
+lockPromiseTx aid = do
+  locked <-
+    Tx.statement aid $
+      preparable
+        "SELECT true FROM keiro.keiro_awakeables WHERE awakeable_id=$1 FOR UPDATE SKIP LOCKED"
+        (E.param (E.nonNullable E.uuid))
+        (D.rowMaybe (D.column (D.nonNullable D.bool)))
+  case locked of
+    Just _ -> pure (Right ())
+    Nothing -> do
+      visible <- lookupAwakeableStatusTx aid
+      pure (Left (if isJust visible then PromiseBusy else PromiseMissing))
+
+completeOwnedPromiseTx :: UUID -> Text -> Text -> Value -> UTCTime -> Tx.Transaction Bool
+completeOwnedPromiseTx aid name wid payload now =
+  Tx.statement (aid, name, wid, payload, now) $
+    preparable
+      """
+      UPDATE keiro.keiro_awakeables
+      SET status='completed', payload=$4, completed_at=$5, updated_at=now()
+      WHERE awakeable_id=$1 AND owner_workflow_name=$2 AND owner_workflow_id=$3 AND status='pending'
+      """
+      (contrazip5 (param E.uuid) (param E.text) (param E.text) (param E.jsonb) (param E.timestamptz))
+      ((== 1) <$> D.rowsAffected)
+  where
+    param value = E.param (E.nonNullable value)
