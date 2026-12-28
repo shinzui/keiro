@@ -15,7 +15,9 @@ All notable changes to `keiro-migrations` are recorded here. The format follows
 - Migration `0036` adds workflow incarnation UUIDs, collection reservations
   and exclusive claims, plus durable cancellation receipts. Allow for an
   exclusive lock and table rewrite. Drain old writers and collectors before
-  upgrading. See the [migration runbook](../docs/user/migrations.md).
+  upgrading. The application transaction guard uses the same columns.
+  Upgrades assign distinct UUIDs even to rows with equal creation times.
+  See the [migration runbook](../docs/user/migrations.md).
 
 ## 0.28.0.0 — 2026-12-12
 

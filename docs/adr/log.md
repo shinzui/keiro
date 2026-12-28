@@ -2,6 +2,9 @@
 
 ## 2026-12-28
 
+* **Update**: Record shared workflow locks through application commit and the collection boundary in ADR-73.
+
+
 * **Update**: Distinguish guarded awakeable delivery and committed receipt confirmation in ADR-6.
 
 

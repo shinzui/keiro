@@ -2,6 +2,9 @@
 
 ## 2026-12-28
 
+* **Update**: Document guarded workflow publication in DOC-8 and abandoned collector recovery in DOC-14.
+
+
 * **Update**: Explain reviewed awakeable delivery, receipt confirmation and timer recovery in DOC-2 and DOC-8.
 
 * **Update**: Document bounded reads of current workflow headers and selected steps.

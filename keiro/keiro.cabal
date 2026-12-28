@@ -110,6 +110,7 @@ library
     Keiro.Workflow.Child
     Keiro.Workflow.Child.Schema
     Keiro.Workflow.Gc
+    Keiro.Workflow.Guard
     Keiro.Workflow.Inspection
     Keiro.Workflow.Instance
     Keiro.Workflow.Recording
@@ -229,6 +230,7 @@ test-suite keiro-test
     VersionedRebuildSpec
     VersionedTargetPostgresSpec
     WorkflowContinuationSpec
+    WorkflowGuardSpec
     WorkflowInspectionSpec
     WorkflowStreamCollisionSpec
 

@@ -462,6 +462,7 @@ import Test.Hspec
 import VersionedRebuildSpec qualified
 import VersionedTargetPostgresSpec qualified
 import WorkflowContinuationSpec qualified
+import WorkflowGuardSpec qualified
 import WorkflowInspectionSpec qualified
 import WorkflowStreamCollisionSpec qualified
 import "hasql-transaction" Hasql.Transaction qualified as Tx
@@ -488,6 +489,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
   CurrentEventReplaySpec.spec fixture
   ReviewedCancellationSpec.spec fixture
   WorkflowContinuationSpec.spec fixture
+  WorkflowGuardSpec.spec fixture
   WorkflowStreamCollisionSpec.spec fixture
   RetiredStoredDataSpec.spec fixture
 

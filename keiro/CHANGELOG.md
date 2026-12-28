@@ -18,6 +18,13 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 
 ### New Features
 
+- `Keiro.Workflow.Guard` adds `lockWorkflowInstancesTx`,
+  `withExpectedWorkflowsTx` and `lookupReviewedStepTx`. An owner can check
+  1–100 reviewed workflow incarnations and generations through its own
+  read-write Read Committed transaction. Apply migration `0036` and upgrade
+  all collectors and revival writers before use. See the
+  [transaction example](../docs/user/durable-workflows.md#guarding-application-writes).
+
 - `Keiro.Workflow.Awakeable` adds `reviewAwakeable` and
   `prepareGuardedAwakeableSignal` for atomic application receipts and
   delivery to the reviewed suspension. Apply migration `0037` and upgrade

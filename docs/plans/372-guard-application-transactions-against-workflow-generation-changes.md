@@ -57,7 +57,7 @@ PostgreSQL tests. No consumer checkout is required.
 ## Progress
 
 - [x] 2026-12-28 UTC. Milestone 1. All 49 migration examples passed, including the populated 0035 upgrade, claim constraint, rerun, conflict update and equal-timestamp replacement.
-- [ ] Milestone 2. The public transaction API protects an application receipt and effect for a complete bounded set, including during collection by competing workers.
+- [x] 2026-12-28 UTC. Milestone 2. All 34 focused PostgreSQL examples passed. The owner stored and rechecked two members, refused stale, malformed and busy sets, distinguished policy failure and preserved ownership across partial cleanup.
 - [ ] Milestone 3. Real rotation, collection, rollback and overlapping-set races demonstrate the documented contract, and existing workflow checks pass.
 
 
@@ -130,6 +130,15 @@ collector fleet before recovering an abandoned claim.
 
 
 ## Outcomes & Retrospective
+
+2026-12-28 UTC. The two-member owner first passed both unchanged publication
+and second-member rotation. The expanded group observed real PostgreSQL
+blocking through commit and rollback, checked both application tables from
+a separate session and counted store deletions by collector. The controller
+and store use different schema search paths, so the fixture explicitly
+qualifies all owner tables in `app`. The documentation example type-checked
+with GHC 9.12.4. [ADR-73](../adr/0073-application-publication-holds-shared-workflow-instance-locks.md)
+records the lock ordering and collection boundary.
 
 
 ## Context and Orientation

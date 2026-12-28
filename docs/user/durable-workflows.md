@@ -7,7 +7,7 @@ tags: [keiro, workflows, durability, reference]
 generated:
   by: human:nadeem
   at: 2026-08-14T15:06:34Z
-timestamp: 2026-12-28T04:12:05Z
+timestamp: 2026-12-28T05:20:31Z
 ---
 
 # Durable Workflows
@@ -159,6 +159,117 @@ newtype PatchId = PatchId { unPatchId :: Text }
 Changing a journaled step-result type in place makes resume fail. See
 [Deploy Ordering](deploy-ordering.md#8-treat-workflow-step-results-as-permanent)
 for the rollout and current recovery boundary.
+
+## Guarding application writes
+
+Suppose an operator reviews two runs before stopping admissions to a resource.
+Use `Keiro.Workflow.Guard` when both runs must still match at application
+commit. First follow the [migration 0036 rollout](migrations.md#reviewed-workflow-cancellation-and-collection).
+A review saves each exact name, ID, generation and incarnation UUID. Rotation
+keeps the UUID. Recreating a collected key changes it, even at generation zero
+with identical timestamps. Refresh any review that lacks this UUID.
+
+Run preview and confirmation as **separate read-write Read Committed
+transactions** on the primary, for example with
+`Kiroku.Store.Transaction.runTransaction`. In each one, lock the application
+roots in stable order, recheck authorization and enumerate membership under
+those locks. Every admission and membership writer must follow that protocol.
+Finish taking contended application locks before making one guard call for
+the entire set. Never chain calls to split a large request.
+
+Here the owner supplies `lockAndList`, which locks the resource and reads
+first admission time and all keys, and `writeBoth`, which inserts a command
+receipt bound to the saved review and the stop record. The example accepts
+two distinct runs at generation zero created by first admission. It requires
+a recorded ingest step for each and compares the exact values on confirmation.
+Other policies may accept later generations.
+
+```haskell
+{-# LANGUAGE OverloadedStrings #-}
+module StopAdmissions where
+
+import Data.Aeson (Value)
+import Data.List (sort)
+import Data.Map.Strict qualified as Map
+import Data.Time (UTCTime)
+import Hasql.Transaction qualified as Tx
+import Keiro.Workflow (StepName(..))
+import Keiro.Workflow.Guard
+
+type Members = Tx.Transaction (UTCTime, [WorkflowKey])
+type Saved = [(WorkflowExpectation, Value)]
+
+facts :: UTCTime -> WorkflowReview -> Tx.Transaction (Maybe Saved)
+facts admitted rows = sequence <$> traverse readOne (Map.elems rows)
+  where
+    readOne row
+      | createdAt row > admitted || generation (expectation row) /= 0 =
+          pure Nothing
+      | otherwise = do
+          result <- lookupReviewedStepTx row (StepName "ingest")
+          pure (fmap (\v -> (expectation row, v)) result)
+
+preview :: Members -> Tx.Transaction (Either WorkflowGuardFailure (Maybe Saved))
+preview lockAndList = do
+  (admitted, keys) <- lockAndList
+  locked <- lockWorkflowInstancesTx keys
+  traverse (\rows -> if Map.size rows == 2
+                     then facts admitted rows else pure Nothing) locked
+
+confirm :: Members -> Saved -> (Saved -> Tx.Transaction ())
+        -> Tx.Transaction (Either WorkflowGuardFailure Bool)
+confirm lockAndList saved writeBoth = do
+  (admitted, keys) <- lockAndList
+  if length keys /= 2 || sort keys /= map (key . fst) saved
+    then pure (Right False)
+    else withExpectedWorkflowsTx (map fst saved) $ \rows -> do
+      current <- facts admitted rows
+      if current == Just saved
+        then writeBoth saved >> pure True
+        else pure False
+```
+
+Store only a successful `Right (Just saved)` preview in trusted application
+storage. The expectation has JSON instances. Pass that saved value to
+`confirm`. A membership mismatch returns `Right False` before the guard.
+A guard refusal returns `Left` and skips the callback. A policy mismatch
+inside it returns `Right False` without writes. The runnable PostgreSQL
+example in [WorkflowGuardSpec](../../keiro/test/WorkflowGuardSpec.hs) includes
+the root, membership, JSON storage and both inserts.
+
+**Confirm commit before reporting a stop.** Even `Right True` can come back
+after `Tx.condemn`. A typed refusal leaves earlier writes and locks in the
+transaction. Condemn it to roll them back, or commit only intended audit
+work. Never rely on locks after rolling back to an earlier savepoint.
+Let SQL errors propagate. A runner may retry the whole transaction, so keep
+external actions out. After connection loss, resolve the command against
+the durable receipt and exact review in a fresh transaction before retrying.
+
+### Bounds and refusals
+
+- Supply 1–100 distinct name and ID pairs. Each component must pass identity
+  validation, contain no zero byte and fit in 512 UTF-8 bytes. The store's
+  stream-name limit applies separately. Empty, oversized, duplicate and
+  malformed input and negative expectations fail before locking.
+- Read-only, Repeatable Read and Serializable return `UnsupportedTransaction`.
+  The guard requires fresh statement views after locking each instance.
+- Shared locks are acquired in name then ID order. `Unavailable` means a
+  missing or writer-locked row. Retry a busy review unchanged in a fresh
+  transaction. For `InstanceReplaced` or `GenerationChanged`, review again.
+  Never substitute a fresh expectation automatically.
+- A terminal row is eligible until collection starts. Stop on
+  `GuardCollectionStarted`. Investigate `AmbiguousIdentity` (including
+  legacy shared streams) and `InconsistentHistory` separately. The guard
+  never repairs history. A step-free generation zero is valid.
+
+Keep transactions short and set statement, lock and transaction timeouts.
+Skipping busy rows does not bound schema waits. Overlapping readers can
+proceed, but shared locks can delay ordinary workflow updates. Inside the
+guard, use selected reads and application writes only. Never append to the
+store, mutate a workflow or take another root lock. A step read observes
+the indexed value at that statement in the locked generation. `Nothing`
+differs from `Just Null` and an absent step may appear later. Observations
+carry no locks outside the transaction.
 
 ## Cancelling a reviewed execution
 

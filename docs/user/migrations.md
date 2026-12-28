@@ -2,7 +2,7 @@
 type: Runbook
 title: Database Migrations
 description: Install, upgrade, and verify Keiro framework database migrations.
-timestamp: 2026-12-27T23:49:15Z
+timestamp: 2026-12-28T05:19:42Z
 docId: DOC-14
 tags: [keiro, migrations, database, operations]
 generated:
@@ -53,12 +53,21 @@ foreign key and survive collection. Retain them for as long as callers can retry
 
 Back up the database and rehearse on a restored copy. Drain writers and
 collectors and resolve partial deletions from earlier versions first. Budget an
-exclusive lock and a possible table rewrite to assign the per-row UUIDs.
+exclusive lock, downtime and enough disk space for the table rewrite and
+index rebuilds. The volatile UUID default runs once per existing row.
 The five-second local lock timeout bounds lock acquisition. A timeout rolls
 back the migration. Clear contention and retry the same migration unchanged.
 
-Apply and verify the schema before starting the new binaries. Upgrade every
-collector, revival path, child link writer and resume worker before enabling
+Apply the full migration plan and verify both the ledger and the live
+PostgreSQL schema before starting the new binaries. The
+[application transaction guard](durable-workflows.md#guarding-application-writes)
+uses these same columns. Keep it disabled until every writer understands
+the reservation and every collector uses exclusive ownership. Drain any
+one-shot jobs and older collectors that set only the boolean marker. Never
+reseed existing UUIDs. Repeat previews that lack an incarnation.
+
+Upgrade every collector, revival path, child link writer and resume worker
+before enabling
 [reviewed cancellation](durable-workflows.md#cancelling-a-reviewed-execution).
 Old collectors can delete streams without marking the row. To roll back,
 disable new requests, preserve the schema and recover outstanding requests
@@ -74,6 +83,22 @@ database administrator clear **only** `gc_owner` on that reserved row, matching
 all four values and checking one row changed. Restart collection to finish.
 Never expire claims on a timer. A delayed collector could delete a replacement
 stream with the same name.
+
+For an abandoned claim, establish that the original worker cannot resume.
+If uncertain, leave the claim in place. Once drained, bind the observed
+name, ID, incarnation and owner in that order in a maintenance transaction.
+
+```sql
+UPDATE keiro.keiro_workflows SET gc_owner = NULL
+WHERE workflow_name = $1 AND workflow_id = $2
+  AND incarnation = $3 AND gc_started AND gc_owner = $4;
+```
+
+Commit only for exactly one affected row. A zero count means state changed.
+Roll back and investigate. Repair the cause before restarting collectors.
+A shortfall between scanned and deleted counts can also reflect a lost
+claim or changed eligibility. Check outstanding claims before assuming a
+later pass will finish cleanup.
 
 
 ## Outbox enqueue order in 0.28.0.0
