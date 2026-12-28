@@ -159,7 +159,7 @@ in  AgentPlans.AgentPlansCatalog::{
       , AgentPlans.ExposedPlan::{
         , kind = AgentPlans.PlanKind.ExecPlan
         , file = "docs/plans/370-read-current-workflow-headers-and-selected-steps-in-one-bounded-batch.md"
-        , status = AgentPlans.PlanStatus.NotStarted
+        , status = AgentPlans.PlanStatus.InProgress
         , owner = None Text
         , summary = Some
             "Read exact workflow headers and selected current-generation steps in one bounded batch for IR-75"

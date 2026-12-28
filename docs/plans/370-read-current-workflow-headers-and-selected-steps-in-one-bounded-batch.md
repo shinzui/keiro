@@ -22,6 +22,11 @@ provenance:
       at: 2026-12-27T23:29:03Z
       mode: "update"
       note: "Require malformed headers to fail decoding and distinguish transaction control from point reads while counting every batch statement."
+    - model: "gpt-6.3-astra"
+      harness: "codex-cli"
+      at: 2026-12-28T03:27:00Z
+      mode: "implement"
+      note: "Implement the bounded current workflow session, PostgreSQL acceptance tests and library guidance."
 ---
 
 # Read current workflow headers and selected steps in one bounded batch
@@ -45,7 +50,7 @@ header with steps from a different generation.
 
 ## Progress
 
-- [ ] M1. A public session read returns exact ordered headers and selected step values in one statement, with typed input and output limits.
+- [x] M1 (2026-12-28 UTC). The public session returns ordered headers and selected steps. Five focused PostgreSQL examples passed, including point parity, count and UTF-8 limits, a malformed header and the 4 MiB header boundary.
 - [ ] M2. PostgreSQL tests prove consistent generations, distinct absence cases, whole-batch refusals and read-only behavior under failure and rotation.
 - [ ] M3. Measurements demonstrate constant statement counts and point-read parity at all requested sizes. The published library guidance and request record describe the verified contract.
 

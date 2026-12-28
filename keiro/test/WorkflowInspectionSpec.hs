@@ -15,6 +15,8 @@ import Data.UUID qualified as UUID
 import Effectful (Eff, IOE)
 import Effectful.Error.Static (Error)
 import Hasql.Pool qualified as Pool
+import Hasql.Session qualified as Session
+import Hasql.Transaction.Sessions qualified as Transactions
 import Keiro.Inspection.Cursor
 import Keiro.Test.Postgres
 import Keiro.Workflow (appendJournalEntry, continueAsNew, runWorkflow)
@@ -36,6 +38,61 @@ import "hasql-transaction" Hasql.Transaction qualified as Tx
 
 spec :: Fixture -> Spec
 spec fixture = describe "Keiro.Workflow.Inspection" $ do
+  describe "current workflow batch" $ do
+    around (withFreshStore fixture) $ do
+      it "preserves ordered hits, misses, absent labels and recorded JSON nulls" $ \store -> do
+        let a@(name, wid) = workflowKey "test" "owner"
+            keys = [a, workflowKey "test" "missing", a]
+        clock <- expectStore store Schema.inspectionObservedAt
+        forM_ [("present", String "value"), ("null", Null)] $ \(label, value) ->
+          expectStore store (appendJournalEntry name wid (StepRecorded label value clock))
+        row <- expectStore store (Instance.lookupInstance name wid) >>= maybe (fail "missing fixture") pure
+        forM_ [(["present", "missing", "null"], [Just (String "value"), Nothing, Just Null]), (["missing", "null", "null"], [Nothing, Just Null, Just Null]), ([], [])] $ \(labels, values) -> do
+          let hit = Just (CurrentWorkflow row values)
+          checkParity store keys labels `shouldReturn` [hit, Nothing, hit]
+      it "checks counts before text, including duplicate inputs and empty keys" $ \store -> do
+        let key = workflowKey "a" "b"
+            keys = replicate 100 key
+            labels = replicate 8 "label"
+            batch ks ls = use store (lookupCurrentWorkflowsSession ks ls)
+        batch keys labels `shouldReturn` Right (replicate 100 Nothing)
+        batch (key : keys) labels `shouldReturn` Left TooManyWorkflowKeys
+        batch keys ("label" : labels) `shouldReturn` Left TooManyWorkflowLabels
+        batch [] labels `shouldReturn` Right []
+        batch [] ("label" : labels) `shouldReturn` Left TooManyWorkflowLabels
+        batch [] ["bad\0label"] `shouldReturn` Left InvalidWorkflowBatchText
+        forM_ [workflowKey "a\0" "b", workflowKey "a" "b\0"] $ \bad ->
+          batch [bad] [] `shouldReturn` Left InvalidWorkflowBatchText
+        validateWorkflowBatch (repeat key) (repeat "\0") `shouldBe` Left TooManyWorkflowKeys
+        validateWorkflowBatch [key] (repeat "\0") `shouldBe` Left TooManyWorkflowLabels
+      it "counts UTF-8 bytes across all occurrences up to 256 KiB" $ \store -> do
+        let keys = replicate 2 (workflowKey "界" "a")
+            label = Text.replicate 65534 "é"
+            batch suffix = use store (lookupCurrentWorkflowsSession keys [label, label <> suffix])
+        batch "" `shouldReturn` Right [Nothing, Nothing]
+        batch "x" `shouldReturn` Left WorkflowBatchInputTooLarge
+      it "fails the whole read on a partially null header even with no labels" $ \store -> do
+        sql store "INSERT INTO keiro.keiro_workflows(workflow_name,workflow_id,status) VALUES ('test','owner','running')"
+        let keys = [workflowKey "test" "owner", workflowKey "test" "absent"]
+        _ <- checkParity store keys []
+        sql store "ALTER TABLE keiro.keiro_workflows ALTER COLUMN attempts DROP NOT NULL; UPDATE keiro.keiro_workflows SET attempts=NULL"
+        result <- Pool.use store.pool (lookupCurrentWorkflowsSession keys [])
+        case result of
+          Left err -> show err `shouldContain` "Invalid workflow batch header"
+          Right _ -> expectationFailure "accepted a malformed header"
+      it "charges the complete header and refuses even one excess byte" $ \store -> do
+        sql
+          store
+          """
+          INSERT INTO keiro.keiro_workflows(workflow_name,workflow_id,status,leased_by)
+          VALUES ('界','owner','running','worker');
+          UPDATE keiro.keiro_workflows SET last_error = repeat('x',
+            4194304 - octet_length(workflow_name || workflow_id || status || leased_by))
+          """
+        let keys = [workflowKey "界" "owner"]
+        _ <- checkParity store keys []
+        sql store "UPDATE keiro.keiro_workflows SET last_error=last_error || 'x'"
+        use store (lookupCurrentWorkflowsSession keys []) `shouldReturn` Left WorkflowBatchResultTooLarge
   describe "opaque cursors" $ do
     it "round-trips Unicode and exact timestamps, rejects foreign kinds and oversized tokens" $ do
       let payload = ("承認" :: Text, "workflow/1" :: Text, read "2026-10-20 01:02:03.123456 UTC" :: UTCTime)
@@ -265,6 +322,31 @@ spec fixture = describe "Keiro.Workflow.Inspection" $ do
       _ <- expectStore store (appendToStream (workflowGenerationStreamName (requireWorkflowName "corrupt") (requireWorkflowId "owner") 0) AnyVersion [EventData Nothing (EventType "StepRecorded") (String "invalid") Nothing Nothing Nothing])
       expectStore store (readWorkflowJournalPage (requireWorkflowName "corrupt") (requireWorkflowId "owner") (DetailPageQuery Nothing 2 Nothing))
         `shouldThrow` (\case WorkflowJournalDecodeError _ -> True; _ -> False)
+
+workflowKey :: Text -> Text -> (WorkflowName, WorkflowId)
+workflowKey name wid = either (error . show) id (mkWorkflowIdentity name wid)
+
+use :: KirokuStore -> Session.Session a -> IO a
+use store session = Pool.use store.pool session >>= right
+
+-- Stable fixtures only. Point reads before and after the step transaction
+-- reproduce the consumer's observation and its round-trip cost.
+pointReads :: [(WorkflowName, WorkflowId)] -> [Text] -> Session.Session ([Maybe CurrentWorkflow], [Maybe Instance.WorkflowInstanceRow])
+pointReads keys labels = do
+  let headers = traverse (uncurry Instance.lookupInstanceSession) keys
+  initial <- headers
+  rows <- Transactions.transaction Transactions.RepeatableRead Transactions.Read $
+    forM initial $
+      traverse $ \row ->
+        CurrentWorkflow row <$> traverse (Schema.lookupStepResultTx row.workflowId row.workflowName (fromIntegral row.generation)) labels
+  (rows,) <$> headers
+
+checkParity :: KirokuStore -> [(WorkflowName, WorkflowId)] -> [Text] -> IO [Maybe CurrentWorkflow]
+checkParity store keys labels = do
+  (expected, final) <- use store (pointReads keys labels)
+  map (fmap (.header)) expected `shouldBe` final
+  use store (lookupCurrentWorkflowsSession keys labels) `shouldReturn` Right expected
+  pure expected
 
 seed :: KirokuStore -> Int -> IO ()
 seed store count = sql store ("INSERT INTO keiro.keiro_workflows(workflow_id,workflow_name,status,created_at,updated_at) SELECT 'w-'||lpad(n::text,3,'0'),'name-'||(n%3),'running','2026-10-01 00:00:00+00'::timestamptz+(n/2)*interval '1 minute','2026-10-01 00:00:00+00'::timestamptz FROM generate_series(1," <> Text.pack (show count) <> ") n")

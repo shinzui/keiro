@@ -11,6 +11,14 @@ module Keiro.Workflow.Inspection
     classStatus,
     InspectionError (..),
     maxInspectionPageSize,
+    WorkflowBatchError (..),
+    CurrentWorkflow (..),
+    maxWorkflowBatchKeys,
+    maxWorkflowBatchLabels,
+    maxWorkflowBatchInputBytes,
+    maxWorkflowBatchResultBytes,
+    validateWorkflowBatch,
+    lookupCurrentWorkflowsSession,
     WorkflowListOrdering (..),
     WorkflowListQuery (..),
     defaultWorkflowListQuery,
@@ -64,7 +72,18 @@ import Keiro.Workflow.Awakeable.Schema qualified as Awakeable
 import Keiro.Workflow.Child.Schema qualified as Child
 import Keiro.Workflow.Identity (WorkflowId (WorkflowId), WorkflowName (WorkflowName))
 import Keiro.Workflow.Inspection.Query
-import Keiro.Workflow.Instance (WorkflowInstanceRow, WorkflowStatus (..))
+import Keiro.Workflow.Instance
+  ( CurrentWorkflow (..),
+    WorkflowBatchError (..),
+    WorkflowInstanceRow,
+    WorkflowStatus (..),
+    lookupCurrentWorkflowsSession,
+    maxWorkflowBatchInputBytes,
+    maxWorkflowBatchKeys,
+    maxWorkflowBatchLabels,
+    maxWorkflowBatchResultBytes,
+    validateWorkflowBatch,
+  )
 import Keiro.Workflow.Instance qualified as Instance
 import Keiro.Workflow.Schema (WorkflowStepRow)
 import Keiro.Workflow.Schema qualified as Schema

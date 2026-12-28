@@ -30,6 +30,14 @@ module Keiro.Workflow.Instance
     lookupTraceAwaitedStep,
     lookupInstance,
     lookupInstanceSession,
+    WorkflowBatchError (..),
+    CurrentWorkflow (..),
+    maxWorkflowBatchKeys,
+    maxWorkflowBatchLabels,
+    maxWorkflowBatchInputBytes,
+    maxWorkflowBatchResultBytes,
+    validateWorkflowBatch,
+    lookupCurrentWorkflowsSession,
     WorkflowHeaderKey,
     workflowHeaderKeyBytes,
     WorkflowHeaderObservation (..),
@@ -68,6 +76,7 @@ import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, mapMaybe)
 import Data.Text qualified as Text
+import Data.Text.Encoding (encodeUtf8)
 import Data.Time (NominalDiffTime, UTCTime (..), addDays, addUTCTime, fromGregorian)
 import Data.Traversable (for)
 import Data.UUID (UUID)
@@ -77,7 +86,7 @@ import Effectful.Exception (throwIO)
 import Hasql.Decoders qualified as D
 import Hasql.Encoders qualified as E
 import Hasql.Session qualified as Session
-import Hasql.Statement (Statement, preparable)
+import Hasql.Statement (Statement, preparable, refineResult)
 import Keiro.Prelude
 import Keiro.Workflow.Awakeable.Schema
   ( AwakeableStatus (..),
@@ -295,6 +304,180 @@ lookupInstance (WorkflowName name) (WorkflowId wid) =
 lookupInstanceSession :: WorkflowName -> WorkflowId -> Session.Session (Maybe WorkflowInstanceRow)
 lookupInstanceSession (WorkflowName name) (WorkflowId wid) =
   Session.statement (wid, name) lookupInstanceStmt
+
+-- | Whole-request refusals. Storage and decoding errors stay in Hasql.
+data WorkflowBatchError
+  = TooManyWorkflowKeys
+  | TooManyWorkflowLabels
+  | InvalidWorkflowBatchText
+  | WorkflowBatchInputTooLarge
+  | WorkflowBatchResultTooLarge
+  deriving stock (Eq, Show)
+
+-- | One result per requested label at the header's generation. A missing
+-- step is 'Nothing', distinct from a recorded @Just Null@.
+data CurrentWorkflow = CurrentWorkflow
+  { header :: !WorkflowInstanceRow,
+    selectedResults :: ![Maybe Value]
+  }
+  deriving stock (Eq, Show)
+
+maxWorkflowBatchKeys, maxWorkflowBatchLabels, maxWorkflowBatchInputBytes, maxWorkflowBatchResultBytes :: Int
+maxWorkflowBatchKeys = 100
+maxWorkflowBatchLabels = 8
+maxWorkflowBatchInputBytes = 262144
+maxWorkflowBatchResultBytes = 4194304
+
+-- | Check counts before text. Every occurrence consumes the UTF-8 budget.
+validateWorkflowBatch :: [(WorkflowName, WorkflowId)] -> [Text] -> Either WorkflowBatchError ()
+validateWorkflowBatch keys labels
+  | not (null (drop maxWorkflowBatchKeys keys)) = Left TooManyWorkflowKeys
+  | not (null (drop maxWorkflowBatchLabels labels)) = Left TooManyWorkflowLabels
+  | otherwise = check maxWorkflowBatchInputBytes (concatMap coordinates keys <> labels)
+  where
+    coordinates (name, wid) = [unWorkflowName name, unWorkflowId wid]
+    check _ [] = Right ()
+    check remaining (field : rest)
+      | size > remaining = Left WorkflowBatchInputTooLarge
+      | not (Text.null invalid) = Left InvalidWorkflowBatchText
+      | otherwise = check (remaining - size) rest
+      where
+        -- Even a rejected field only needs a bounded prefix. A zero byte
+        -- after the first excess byte cannot change the refusal.
+        (prefix, invalid) = Text.breakOn "\0" (Text.take (remaining + 1) field)
+        size = ByteString.length (encodeUtf8 prefix)
+
+-- | Read exact pairs in order in one statement snapshot. No SQL for
+-- rejected input or zero keys. A miss occupies its own 'Nothing' slot.
+-- The host owns timeouts and pool capacity.
+lookupCurrentWorkflowsSession ::
+  [(WorkflowName, WorkflowId)] ->
+  [Text] ->
+  Session.Session (Either WorkflowBatchError [Maybe CurrentWorkflow])
+lookupCurrentWorkflowsSession keys labels = case validateWorkflowBatch keys labels of
+  Left refusal -> pure (Left refusal)
+  Right ()
+    | null keys -> pure (Right [])
+    | otherwise ->
+        Session.statement
+          (map (unWorkflowName . fst) keys, map (unWorkflowId . snd) keys, labels, fromIntegral maxWorkflowBatchResultBytes)
+          (refineResult (decodeBatch keys (length labels)) workflowBatchStmt)
+
+-- The two materialized selections are bounded by 100 and 800 rows.
+-- The decision drives the outer join so refusal yields one all-null
+-- payload. CASE keeps array construction behind the combined byte check.
+workflowBatchStmt :: Statement ([Text], [Text], [Text], Int64) [BatchRow]
+workflowBatchStmt =
+  preparable
+    """
+    /* keiro-workflow-batch-v1 */
+    WITH headers AS MATERIALIZED (
+      SELECT k.pos, w.workflow_id, w.workflow_name, w.generation, w.status,
+             w.attempts, w.last_error, w.next_attempt_at, w.wake_after,
+             w.leased_by, w.lease_expires_at, w.created_at, w.updated_at,
+             w.completed_at, w.stream_share
+      FROM unnest($1::text[], $2::text[]) WITH ORDINALITY AS k(name, id, pos)
+      LEFT JOIN keiro.keiro_workflows w
+        ON w.workflow_id = k.id AND w.workflow_name = k.name
+    ), steps AS MATERIALIZED (
+      SELECT h.pos, l.ord, s.result
+      FROM headers h
+      CROSS JOIN unnest($3::text[]) WITH ORDINALITY AS l(label, ord)
+      LEFT JOIN LATERAL (
+        SELECT result FROM keiro.keiro_workflow_steps
+        WHERE workflow_id = h.workflow_id AND workflow_name = h.workflow_name
+          AND generation = h.generation AND step_name = l.label
+        OFFSET 0
+      ) s ON true
+      WHERE h.workflow_id IS NOT NULL
+    ), decision AS MATERIALIZED (
+      SELECT coalesce((SELECT sum(octet_length(workflow_id)::bigint
+                                + octet_length(workflow_name)::bigint
+                                + octet_length(status)::bigint
+                                + coalesce(octet_length(last_error)::bigint, 0)
+                                + coalesce(octet_length(leased_by)::bigint, 0))
+                       FROM headers), 0)
+           + coalesce((SELECT sum(octet_length(result::text)::bigint) FROM steps), 0)
+           > $4::bigint AS refused
+    )
+    SELECT d.refused, h.*,
+           CASE WHEN NOT d.refused THEN ARRAY(
+             SELECT result FROM steps WHERE pos = h.pos ORDER BY ord
+           ) END
+    FROM decision d LEFT JOIN headers h ON NOT d.refused
+    ORDER BY h.pos
+    """
+    (contrazip4 texts texts texts (E.param (E.nonNullable E.int8)))
+    (D.rowList batchRow)
+  where
+    texts = E.param (E.nonNullable (E.foldableArray (E.nonNullable E.text)))
+
+-- Keep every SQL null through refinement. An applicative Maybe alone
+-- would turn a single missing required field into an apparent miss.
+data BatchRow = BatchRow Bool (Maybe Int64) BatchHeader (Maybe [Maybe Value])
+
+data BatchHeader
+  = BatchHeader
+      (Maybe Text)
+      (Maybe Text)
+      (Maybe Int32)
+      (Maybe Text)
+      (Maybe Int32)
+      (Maybe Text)
+      (Maybe UTCTime)
+      (Maybe UTCTime)
+      (Maybe Text)
+      (Maybe UTCTime)
+      (Maybe UTCTime)
+      (Maybe UTCTime)
+      (Maybe UTCTime)
+      (Maybe Int16)
+  deriving stock (Eq)
+
+emptyBatchHeader :: BatchHeader
+emptyBatchHeader = BatchHeader Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
+
+batchRow :: D.Row BatchRow
+batchRow =
+  BatchRow
+    <$> D.column (D.nonNullable D.bool)
+    <*> field D.int8
+    <*> ( BatchHeader
+            <$> field D.text
+            <*> field D.text
+            <*> field D.int4
+            <*> field D.text
+            <*> field D.int4
+            <*> field D.text
+            <*> field D.timestamptz
+            <*> field D.timestamptz
+            <*> field D.text
+            <*> field D.timestamptz
+            <*> field D.timestamptz
+            <*> field D.timestamptz
+            <*> field D.timestamptz
+            <*> field D.int2
+        )
+    <*> field (D.listArray (D.nullable D.jsonb))
+  where
+    field = D.column . D.nullable
+
+decodeBatch :: [(WorkflowName, WorkflowId)] -> Int -> [BatchRow] -> Either Text (Either WorkflowBatchError [Maybe CurrentWorkflow])
+decodeBatch _ _ [BatchRow True Nothing fields Nothing]
+  | fields == emptyBatchHeader = Right (Left WorkflowBatchResultTooLarge)
+decodeBatch keys labelCount rows = Right <$> collect 1 keys rows
+  where
+    collect _ [] [] = Right []
+    collect expected (key : rest) (BatchRow False (Just pos) fields (Just results) : more)
+      | expected == pos = (:) <$> slot key fields results <*> collect (expected + 1) rest more
+    collect _ _ _ = Left "Invalid workflow batch row shape or position"
+
+    slot _ fields [] | fields == emptyBatchHeader = Right Nothing
+    slot (name, wid) (BatchHeader (Just i) (Just n) (Just gen) (Just state) (Just tries) err retry wake owner expiry (Just created) (Just updated) completed (Just share)) results
+      | i == unWorkflowId wid && n == unWorkflowName name && length results == labelCount =
+          let row = WorkflowInstanceRow i n gen (statusFromText state) tries err retry wake owner expiry created updated completed share
+           in Right (Just (CurrentWorkflow row results))
+    slot _ _ _ = Left "Invalid workflow batch header or selected results"
 
 -- | An exact image of all header fields, produced only by the owning query.
 -- It is a representation key, never a timestamp, hash or transaction id.
