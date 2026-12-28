@@ -66,12 +66,19 @@ module Keiro.Workflow.Awakeable
     signalAwakeableFromTraced,
     cancelAwakeable,
 
+    -- * Reviewed completion
+    ReviewedAwakeable (..),
+    GuardRefusal (..),
+    reviewAwakeable,
+
     -- * Errors
     WorkflowAwakeableCancelled (..),
   )
 where
 
 import Control.Exception (Exception)
+import Data.Aeson qualified as A
+import Data.Aeson.KeyMap qualified as KM
 import Data.Text qualified as Text
 import Data.UUID (UUID)
 import Data.UUID qualified as UUID
@@ -85,6 +92,7 @@ import Keiro.Workflow
     StepName (..),
     Workflow,
     WorkflowError (..),
+    WorkflowExpectation (..),
     WorkflowId,
     WorkflowJournalEvent (..),
     WorkflowName,
@@ -100,6 +108,7 @@ import Keiro.Workflow
     unWorkflowId,
     unWorkflowName,
   )
+import Keiro.Workflow.Awakeable.Guard (GuardRefusal (..), observeWaitTx)
 import Keiro.Workflow.Awakeable.Schema
   ( AwakeableRow,
     AwakeableStatus (..),
@@ -137,6 +146,32 @@ awakeableIdToUuid (AwakeableId u) = u
 -- journal step name an awakeable's completion is recorded under.
 awakeableIdText :: AwakeableId -> Text
 awakeableIdText = UUID.toText . awakeableIdToUuid
+
+-- | Bind a request to this entire observation, including the incarnation.
+-- A review is neither permission nor a reservation.
+data ReviewedAwakeable = ReviewedAwakeable
+  { owner :: !WorkflowExpectation,
+    allocationLabel :: !StepName,
+    promiseId :: !AwakeableId
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance ToJSON ReviewedAwakeable where
+  toJSON (ReviewedAwakeable subject (StepName label) aid) =
+    A.object ["version" A..= (1 :: Int), "owner" A..= subject, "label" A..= label, "awakeableId" A..= aid]
+
+instance FromJSON ReviewedAwakeable where
+  parseJSON = A.withObject "ReviewedAwakeable" $ \o -> do
+    version <- o A..: "version"
+    unless (version == (1 :: Int) && KM.size o == 4) (fail "invalid awakeable review")
+    ReviewedAwakeable <$> o A..: "owner" <*> (StepName <$> o A..: "label") <*> o A..: "awakeableId"
+
+-- | Observe an exact, pending suspension. Compare any previously bound
+-- incarnation before accepting this target. Never refresh a stale submission.
+reviewAwakeable :: (Store :> es) => WorkflowName -> WorkflowId -> Int -> StepName -> AwakeableId -> Eff es (Either GuardRefusal ReviewedAwakeable)
+reviewAwakeable name wid gen label aid = do
+  observed <- runTransaction (observeWaitTx name wid gen label (awakeableIdToUuid aid) Nothing)
+  pure $ (\token -> ReviewedAwakeable (WorkflowExpectation (name, wid) (fromIntegral gen) token) label aid) <$> observed
 
 -- ---------------------------------------------------------------------------
 -- Errors

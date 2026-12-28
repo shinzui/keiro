@@ -1,7 +1,7 @@
 # Keiro database migrations
 
 `keiro-migrations` exports a native `pg-migrate` component named `keiro`. The
-component owns thirty-five embedded SQL migrations and declares one dependency,
+component owns thirty-seven embedded SQL migrations and declares one dependency,
 `kiroku`. Applications compose Kiroku first and Keiro second; Keiro never embeds
 or copies Kiroku's SQL.
 
@@ -44,7 +44,7 @@ with the new SQL file:
 cabal run keiro-migrate -- new \
   --manifest keiro-migrations/migrations/manifest \
   --description "add order summary"
-cabal run keiro-migrate -- check keiro-migrations/migrations/manifest
+cabal run keiro-migrate -- check --manifest keiro-migrations/migrations/manifest
 ```
 
 Never edit a migration that has shipped. Add a new forward migration for every

@@ -132,6 +132,7 @@ library
     Keiro.ReadModel.Rebuild.Stream
     Keiro.ReadModel.Rebuild.Versioned
     Keiro.ReplayDigest
+    Keiro.Workflow.Awakeable.Guard
     Keiro.Workflow.Child.Cancel
     Keiro.Workflow.Effect
     Keiro.Workflow.Identity
@@ -212,6 +213,7 @@ test-suite keiro-test
     DurableTracingSpec
     ExternalReadSpec
     GroupRebuildSpec
+    GuardedAwakeableSpec
     GuardedCatalogExample
     GuardedCatalogFixture
     GuardedCatalogSpec

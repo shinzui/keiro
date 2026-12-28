@@ -114,6 +114,7 @@ import Keiro.Workflow.Inspection.Query
 import Keiro.Workflow.Instance.Schema
   ( WorkflowStatus (..),
     parkInstanceTx,
+    recordSuspensionTx,
     statusFromText,
     statusToText,
     upsertInstanceTx,
@@ -271,13 +272,13 @@ markInstanceSuspendedAwaitingTraced traced (WorkflowName nameText) (WorkflowId w
   runTransaction $ do
     lockWorkflowStepTx (workflowStepLockKey widText nameText gen awaitedStep)
     resolved <- lookupStepResultTx widText nameText gen awaitedStep
-    abandoned <- case resolved of
-      Just _ -> pure False
-      Nothing -> case awakeableUuidFromStep awaitedStep of
-        Nothing -> pure False
-        Just aid -> maybe False (/= Pending) <$> lookupAwakeableStatusTx aid
-    let status = if isJust resolved || abandoned then WfRunning else WfSuspended
-    upsertSuspendedInstanceTx widText nameText (fromIntegral gen) status (if traced then Just awaitedStep else Nothing)
+    let promise = awakeableUuidFromStep awaitedStep
+    observed <- case (resolved, promise) of
+      (Nothing, Just aid) -> lookupAwakeableStatusTx aid
+      _ -> pure Nothing
+    let status = if isJust resolved || maybe False (/= Pending) observed then WfRunning else WfSuspended
+        awaiting = if observed == Just Pending then promise else Nothing
+    recordSuspensionTx widText nameText (fromIntegral gen) status (if traced then Just awaitedStep else Nothing) awaiting
 
 -- | Read a generation-qualified attribution hint without loading the instance.
 lookupTraceAwaitedStep :: (Store :> es) => WorkflowName -> WorkflowId -> Int -> Eff es (Maybe Text)
@@ -662,6 +663,7 @@ cancelParkedInstanceStmt =
     """
     UPDATE keiro.keiro_workflows
     SET status = 'cancelled',
+        awaiting_awakeable_id = NULL,
         completed_at = now(),
         last_error = $3,
         wake_after = NULL,
@@ -1232,6 +1234,7 @@ reviveFailedInstanceStmt =
     """
     UPDATE keiro.keiro_workflows
     SET status = 'running',
+        awaiting_awakeable_id = NULL,
         attempts = 0,
         last_error = NULL,
         next_attempt_at = NULL,

@@ -11,11 +11,12 @@ module Keiro.Workflow.Instance.Schema
     upsertInstanceTx,
     updateReviewedInstanceTx,
     upsertSuspendedInstanceTx,
+    recordSuspensionTx,
     parkInstanceTx,
   )
 where
 
-import Contravariant.Extras (contrazip3, contrazip5, contrazip6)
+import Contravariant.Extras (contrazip3, contrazip5, contrazip7)
 import Data.Int (Int32)
 import Data.UUID (UUID)
 import Hasql.Decoders qualified as D
@@ -62,7 +63,7 @@ updateReviewedInstanceTx wid name gen token status =
     preparable
       """
       UPDATE keiro.keiro_workflows
-      SET status=$5, last_error=NULL, updated_at=now(),
+      SET status=$5, awaiting_awakeable_id=NULL, last_error=NULL, updated_at=now(),
           completed_at=CASE WHEN $5='cancelled' THEN COALESCE(completed_at,now()) ELSE completed_at END,
           trace_awaited_step=CASE WHEN $5='cancelled' THEN NULL ELSE trace_awaited_step END
       WHERE workflow_id=$1 AND workflow_name=$2 AND generation=$3 AND incarnation=$4
@@ -74,9 +75,15 @@ updateReviewedInstanceTx wid name gen token status =
 -- | Suspension holds the awaited step lock before setting this advisory hint.
 upsertSuspendedInstanceTx :: Text -> Text -> Int32 -> WorkflowStatus -> Maybe Text -> Tx.Transaction ()
 upsertSuspendedInstanceTx wid name gen status hint =
-  Tx.statement (wid, name, gen, statusToText status, Nothing, hint) $
+  recordSuspensionTx wid name gen status hint Nothing
+
+-- The trace hint can survive a wake. Only the locked suspension path can
+-- provide evidence of an outstanding promise, independent of tracing.
+recordSuspensionTx :: Text -> Text -> Int32 -> WorkflowStatus -> Maybe Text -> Maybe UUID -> Tx.Transaction ()
+recordSuspensionTx wid name gen status hint awaiting =
+  Tx.statement (wid, name, gen, statusToText status, Nothing, hint, awaiting) $
     upsertStatement True $
-      contrazip6 textParam textParam intParam textParam optionalText optionalText
+      contrazip7 textParam textParam intParam textParam optionalText optionalText (E.param (E.nullable E.uuid))
 
 -- | Park a non-terminal instance whose stored identity cannot be replayed
 -- safely: it becomes @suspended@ with no wake hint and no lease, so discovery
@@ -91,7 +98,7 @@ parkInstanceStmt =
   preparable
     """
     UPDATE keiro.keiro_workflows
-    SET status = 'suspended', wake_after = NULL, last_error = $3,
+    SET status = 'suspended', awaiting_awakeable_id = NULL, wake_after = NULL, last_error = $3,
         leased_by = NULL, lease_expires_at = NULL, updated_at = now()
     WHERE workflow_id = $1 AND workflow_name = $2 AND status IN ('running', 'suspended')
     """
@@ -115,17 +122,18 @@ upsertStatement suspension encoder =
   preparable
     ( """
       INSERT INTO keiro.keiro_workflows
-        (workflow_id, workflow_name, generation, status, last_error, completed_at, trace_awaited_step)
+        (workflow_id, workflow_name, generation, status, last_error, completed_at, trace_awaited_step, awaiting_awakeable_id)
       VALUES ($1, $2, $3, $4, $5,
               CASE WHEN $4 IN ('completed', 'cancelled', 'failed') THEN now() ELSE NULL END,
       """
         <> " "
-        <> (if suspension then "$6)" else "NULL)")
+        <> (if suspension then "$6, $7)" else "NULL, NULL)")
         <> " "
         <> """
            ON CONFLICT (workflow_id, workflow_name) DO UPDATE
            SET generation = GREATEST(keiro_workflows.generation, EXCLUDED.generation),
                status = EXCLUDED.status,
+               awaiting_awakeable_id = EXCLUDED.awaiting_awakeable_id,
                last_error = EXCLUDED.last_error,
                trace_awaited_step = CASE
                  WHEN EXCLUDED.generation > keiro_workflows.generation
@@ -144,6 +152,7 @@ upsertStatement suspension encoder =
                END
            WHERE keiro_workflows.status NOT IN ('completed', 'cancelled', 'failed')
            """
+        <> (if suspension then " AND keiro_workflows.generation <= EXCLUDED.generation" else "")
     )
     encoder
     D.noResult

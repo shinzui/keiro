@@ -1,6 +1,9 @@
 # Bundle Update Log
 
 ## 2026-12-28
+
+* **Update**: Record authoritative awakeable suspension evidence and legacy rollout in ADR-23.
+
 * **Update**: Clarify the embedded workflow batch contract in ADR-28.
 
 ## 2026-12-27

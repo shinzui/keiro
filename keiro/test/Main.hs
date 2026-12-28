@@ -48,6 +48,7 @@ import Effectful.Exception qualified as EffException
 import ExternalReadSpec qualified
 import GHC.Conc (ThreadStatus (..), listThreads, threadStatus)
 import GroupRebuildSpec qualified
+import GuardedAwakeableSpec qualified
 import GuardedCatalogSpec qualified
 import GuardedCatalogVersionedSpec qualified
 import Hasql.Decoders qualified as D
@@ -475,6 +476,7 @@ main = withMigratedSuite $ \fixture -> hspec $ do
   CatalogEvolutionSpec.spec fixture
   CatalogOperationsSpec.spec fixture
   GroupRebuildSpec.spec fixture
+  GuardedAwakeableSpec.spec fixture
   GuardedCatalogSpec.spec fixture
   GuardedCatalogVersionedSpec.spec fixture
   ExternalReadSpec.spec fixture

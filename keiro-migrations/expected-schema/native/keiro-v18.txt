@@ -302,6 +302,7 @@ column	keiro_workflow_steps.step_name	text not null
 column	keiro_workflow_steps.workflow_id	text not null
 column	keiro_workflow_steps.workflow_name	text not null
 column	keiro_workflows.attempts	integer not null default 0
+column	keiro_workflows.awaiting_awakeable_id	uuid
 column	keiro_workflows.completed_at	timestamp with time zone
 column	keiro_workflows.created_at	timestamp with time zone not null default now()
 column	keiro_workflows.gc_owner	uuid

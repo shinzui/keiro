@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Workflow discovery is exact and the instance row is the complete wake ledger
 description: A workflow is discovered only when its keiro_workflows row says it has progress to make, so every wake-source lifecycle transition must write that row.
-timestamp: 2026-08-13T15:01:46Z
+timestamp: 2026-12-28T04:02:44Z
 docId: ADR-23
 status: Accepted
 date: 2026-08-06
@@ -78,6 +78,15 @@ the stored payload on the next run. Signal, cancellation, and suspension are
 therefore totally ordered under one lock, and whichever writer runs second
 observes the durable artifact the first committed. This preserves ADR 5's rule
 that only real result data enters the replay-visible step index.
+
+Migration 0037 adds `awaiting_awakeable_id` as evidence for reviewed
+delivery. Only the locked suspension check can set it, on a pending promise
+with no indexed result. Changing waits replaces or clears it. Running,
+parking, termination, revival and rotation clear it. A stale suspension
+cannot overwrite a later generation. The trace hint can outlive a wake and
+never supplies this evidence. Existing rows start unknown. After running
+older writers, clear any stale evidence while writers are stopped and
+require a fresh suspension and review before accepting guarded delivery.
 
 `wake_after` remains what ADR 7 defines: a sleep-only scheduling hint owned by
 the first arm, not a general wake mechanism. No wake source other than a sleep

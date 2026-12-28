@@ -1,7 +1,7 @@
 {-# LANGUAGE BlockArguments #-}
 {-# LANGUAGE OverloadedRecordDot #-}
 
-module ReviewedCancellationSpec (spec) where
+module ReviewedCancellationSpec (spec, run, sql, rotate, collect, failCleanup, competing, worker, bounded, terminate, afterTransaction, journal, instanceStatus, ordered, stepIs, blocked) where
 
 import Control.Concurrent (forkFinally)
 import Control.Concurrent.MVar

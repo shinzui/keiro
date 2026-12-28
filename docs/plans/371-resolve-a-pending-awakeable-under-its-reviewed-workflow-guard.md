@@ -22,6 +22,11 @@ provenance:
       at: 2026-12-27T23:29:13Z
       mode: "update"
       note: "Require collection protection, checked step insertion and committed receipt verification, cover timer retirement races and correct the migration check."
+    - model: "gpt-6.3-astra"
+      harness: "codex-cli"
+      at: 2026-12-28T04:02:44Z
+      mode: "implement"
+      note: "Implement and verify reviewed awakeable delivery, receipt recovery and timer races."
 ---
 
 # Resolve a pending awakeable under its reviewed workflow guard
@@ -49,12 +54,17 @@ timer first, the receipt still identifies the wake. Ordinary signals retain thei
 
 ## Progress
 
-- [ ] M1. A caller can identify the exact live wait with tracing disabled. Review excludes replacements and owners reserved for collection.
+- [x] M1 (2026-12-28 UTC). Migration 0037 and the exact review passed all 49 migration examples and five PostgreSQL examples covering both trace modes, stale generations, legacy delivery, revival, reservation and replacement.
 - [ ] M2. A guarded signal commits the receipt, promise, journal event, fresh index row and running owner together. A rolled-back attempt cannot report a win.
 - [ ] M3. Independent resolvers and the timer recover the committed winner across lost replies, restart and timer retirement, with documented adoption and legacy behavior.
 
 
 ## Surprises & Discoveries
+
+Plan 369 landed first. Migration 0036, the exclusive collection claim and
+the shared lifecycle lock already protect reviewed cancellation. Plan 371
+reuses them and its serializable `WorkflowExpectation`. Migration 0037
+adds only the nullable wait UUID.
 
 The existing regression in `keiro/test/Main.hs` called “completes an awakeable owned by a
 failed workflow but journals nothing” expects a successful Boolean, a completed row and an

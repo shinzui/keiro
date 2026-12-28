@@ -8,6 +8,10 @@ All notable changes to `keiro-migrations` are recorded here. The format follows
 
 ### New Features
 
+- Migration `0037` records the exact pending awakeable at suspension. Existing
+  waits have no binding until a new suspension. Upgrade all writers before
+  enabling guarded delivery.
+
 - Migration `0036` adds workflow incarnation UUIDs, collection reservations
   and exclusive claims, plus durable cancellation receipts. Allow for an
   exclusive lock and table rewrite. Drain old writers and collectors before
