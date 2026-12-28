@@ -11,6 +11,18 @@ provenance:
     model: "gpt-6.3-astra"
     harness: "codex-cli"
     at: 2026-12-28T01:08:37Z
+  reviews:
+    - model: "gpt-6.3-astra"
+      harness: "codex-cli"
+      at: 2026-12-28T04:46:19Z
+      verdict: "changes-requested"
+      note: "Bind suggestions to the exact base and change set with an independent Cabal-only reader."
+  revisions:
+    - model: "gpt-6.3-astra"
+      harness: "codex-cli"
+      at: 2026-12-28T04:51:08Z
+      mode: "update"
+      note: "Define a shared change digest and test conservative selection against staged reversals and stale suggestions."
 ---
 
 # Select performance families from changed files
@@ -63,12 +75,21 @@ numerical rules. Keep development runs out of release receipts and timing caches
 
 ### M1. A deterministic path map covers direct and shared edits
 
-Add `scripts/perf_selection.py` with a versioned map and reasons. Compare the worktree and
-index with HEAD or a supplied `--base REV`, including staged changes, unstaged changes, both
-paths of renames, deletions and nonignored untracked files. Read null-delimited Git output.
-Reject invalid bases. Include both staged and working changes even if one reverses the other.
-Exclude only documented non-executable material such as Markdown plans. Run all eight when the
-diff is empty, ambiguous or unmapped. Keep explicit family requests exact and reject typos.
+Add `scripts/perf_selection.py` with a versioned map and reasons. Default to HEAD or
+accept `--base REV`. Reject invalid bases and include staged and working changes even
+if one reverses the other.
+
+Use the standard-library helper `scripts/dev_changes.py` shared by both selectors. The first
+implementer supplies it and shared test vectors. Resolve the base to a commit. Union
+base-to-HEAD, HEAD-to-index, index-to-disk and nonignored untracked paths using NUL-delimited
+Git output. Include both rename endpoints. Represent each record as an array of path, base,
+HEAD, index and disk states in that order. Each state is null for absence or a pair of Git
+mode string and lowercase SHA-256 of the bytes. Hash link text for symlinks. Sort paths by raw
+bytes, encode paths as lowercase hex and hash the UTF-8 JSON array of base ID, HEAD ID and
+ordered records using sorted keys and compact separators. Unmerged entries or unreadable paths
+make selection uncertain. Keep outputs outside the change set. Recompute before use. Exclude
+only documented non-executable material such as Markdown plans. Run all eight when the diff is
+empty, ambiguous or unmapped. Keep explicit family requests exact and reject typos.
 
 ### M2. Selection drives the real comparison runner and explains fallback
 
@@ -77,17 +98,24 @@ Trace imports and shared fixtures before narrowing the initial all-family defaul
 identity. Include outbox, retained-sent and producer for shared outbox edits, expanding
 further for callers. Cover command, inbox, projection and read-model changes with checked
 examples. Map core, migration, common fixture, build and harness edits to all. Wire
-`--explain` and `--base` into `scripts/perf.py`. Use the exact keys and snapshot digest
-algorithm agreed with the optional graph consumer. Record selected names and reasons with the
-report. Reconcile the live family inventory at startup, refusing to silently omit a new guard.
+`--explain` and `--base` into `scripts/perf.py`. Use `GUARDS` in `scripts/release_workflow.py`
+for ordering. Check CSV membership against `GROUPS` in `scripts/bench_guard.py`. Keep
+explanation read-only without a build, workspace lock or database. Record selected names and
+reasons with the report. Reconcile the live family inventory at startup, refusing to silently
+omit a new guard.
 
 ### M3. Optional graph input can only broaden coverage
 
-Accept a versioned JSON suggestion with snapshot digest, changed paths, target labels,
-families, reasons and completeness. Take the union with the map. Missing optional tooling
-leaves the map usable. Explicitly requested graph output that is stale, incomplete or
-malformed forces all families with an explanation. Test the contract with a fixture and, when
-available, the real graph consumer. Document examples and fallback behavior in
+Accept an optional `--graph FILE` for automatic selection only. Reject its use with explicit
+family names. The JSON object requires `schema=1`, `base`, `head`, `snapshot_sha256`, `paths`
+(the ordered hex paths), `labels`, `families`, `reasons` and boolean `complete`. Labels,
+families and reasons are arrays of strings. Compare the resolved commits, paths and digest
+with an independent local calculation.
+
+Take the union with the map in guard order, deduplicating families. Missing optional tooling
+leaves the map usable. If a requested graph file is missing, stale, incomplete, malformed or
+names unknown families, select all eight and explain why. Test the contract with a fixture
+and, when available, the real graph consumer. Document examples and fallback behavior in
 `keiro/bench/REGRESSION.md`.
 
 
@@ -95,7 +123,7 @@ available, the real graph consumer. Document examples and fallback behavior in
 
 From the repository root, run the following after implementing the indicated commands. Run
 timings on a quiet machine with no concurrent compiler, other suite or shared database
-workload. Use the release workspace lock once per invocation.
+workload. Acquire the release workspace lock once for execution. Explanation alone needs no lock.
 
 ```bash
 nix develop -c python3 -m unittest discover -s scripts/tests -p 'test_perf*.py'
@@ -117,10 +145,12 @@ selection=fallback families=all reason=unmapped
 
 Add `scripts/tests/test_perf_selection.py` with temporary Git repositories. Include mixed
 edits, a deleted migration, spaces and newlines in names, a rename across families, a graph
-missing workflow and a clean checkout. Compare expected selections to actual runner
+missing workflow, identical paths with different content or a different base, a staged edit
+reversed on disk and a clean checkout. Compare expected selections to actual runner
 invocations. Verify a two-family change runs each once in order, report the 30–90 second
-target separately from all-family fallback, and prove the release runner always enumerates all
-eight.
+target separately from all-family fallback, and prove that `Gate.execute` still schedules all
+eight after correctness. An all-family run that exhausts the budget must list every unrun
+family.
 
 
 ## Idempotence and Recovery
@@ -141,3 +171,7 @@ suggestion schema.
 [docs/plans/382-explain-affected-development-targets-with-the-buck2-graph.md](382-explain-affected-development-targets-with-the-buck2-graph.md)
 supplies optional graph results. Whichever lands later must test the real union, an old
 snapshot and a missing Buck2 installation. No generated targets are required by Cabal.
+
+
+Revision 2026-12-27 — Define a shared change digest and test conservative selection against
+staged reversals and stale suggestions.

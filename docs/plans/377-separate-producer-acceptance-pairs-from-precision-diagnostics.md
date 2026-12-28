@@ -11,6 +11,18 @@ provenance:
     model: "gpt-6.3-astra"
     harness: "codex-cli"
     at: 2026-12-28T01:08:37Z
+  reviews:
+    - model: "gpt-6.3-astra"
+      harness: "codex-cli"
+      at: 2026-12-28T04:46:19Z
+      verdict: "comments"
+      note: "Keep one estimator and test each shape independently including exit and inventory failures."
+  revisions:
+    - model: "gpt-6.3-astra"
+      harness: "codex-cli"
+      at: 2026-12-28T04:51:08Z
+      mode: "update"
+      note: "Test the same paired estimator through both entry points and isolate failures by transaction shape."
 ---
 
 # Separate producer acceptance pairs from precision diagnostics
@@ -31,7 +43,7 @@ Keep a working comparison with the existing runner before choosing a release pat
 
 - [ ] M1. The direct entry emits two complete independently checkable records.
 - [ ] M2. Functional coverage and high-precision diagnostics remain available.
-- [ ] M3. Controlled regressions fail under both estimators.
+- [ ] M3. Controlled regressions fail through both entry points.
 
 
 ## Surprises & Discoveries
@@ -73,8 +85,12 @@ one implementation for Tasty and direct use. Expose a direct mode through
 `keiro/bench/Main.hs` with its own migrated fixture, counter and producer store. Call the
 existing workload for each shape, retaining reset, preparation, warm-up, ordering, transaction
 and validation boundaries. Preserve raw nanoseconds, shape, sample order, denominator checks,
-ratio and verdict. Validate both records before reporting success. Keep the attribution probe
-a separate option and reject conflicting modes.
+ratio and verdict. Emit both shapes even when the first ratio exceeds its ceiling. Abort on a
+functional or setup failure and mark the run incomplete. Preserve the existing JSON fields
+`batch`, `pairs_ns_legacy_deterministic`, `median_ratio` and `ceiling`. Each pair stores
+legacy first regardless of execution order. Check exactly 15 finite positive pairs per shape
+and the eighth sorted ratio. Validate both records before reporting success. Keep the
+attribution probe a separate option and reject conflicting modes.
 
 ### M2. Functional coverage and high-precision diagnostics remain available
 
@@ -82,18 +98,26 @@ In `Justfile` provide `perf-producer` under the standard workspace lock with `+R
 Provide `perf-producer-precision` using the exact old command from
 `scripts/bench-regression.sh`. In the fast route run bounded functional coverage for all ten
 current names, including identifier forcing, replay and four trace-policy variants. Avoid
-repeating the paired setup. Validate against a saved name inventory and fail on omissions.
+repeating the paired setup. Reuse the original ten actions in their existing order,
+including `sqlBench` preparation. Run each once after warm-up. Invoke the paired check
+only at the two original `freshBench` sites. Record names, counts and exits, including
+cleanup. Reject ambient smoke settings and verify the exact old precision invocation
+still produces all ten results. Validate against a saved name inventory and fail on omissions.
 Document the distinct outputs in `keiro/bench/REGRESSION.md`. Leave authoritative dispatch
 untouched.
 
-### M3. Controlled regressions fail under both estimators
+### M3. Controlled regressions fail through both entry points
 
 In a disposable checkout reproduce the recorded 20 ms extra deterministic cost within the
 measured workload. Compare old and new modes in alternating order for three clean rounds and
-both delayed transaction shapes. Include historical pairs, borderline ratios at and above
-1.10, malformed records and a deliberately wrong retained count. Report medians, ranges, raw
-paths, assertion parity and disagreements. A missed slowdown or lost assertion prevents
-promotion. Keep the original precision route when results diverge.
+each delayed transaction shape separately. A batch-only delay must fail batch even when
+per-event passes and vice versa. Run both delayed together as a final control. Include
+historical pairs, borderline ratios at and above 1.10, malformed records and a deliberately
+wrong retained count. Report medians, ranges, raw paths, assertion parity and disagreements. A
+missed slowdown or lost assertion prevents promotion. Keep the original precision route when
+results diverge. Hand off a single comparison report with both commands, inputs, raw records
+and the eligibility decision. A negative decision still permits development diagnostics and
+leaves release unchanged.
 
 
 ## Concrete Steps
@@ -148,3 +172,7 @@ retaining a local bracket until its helper is ready.
 consumes the direct command and validates complete pair records. Only
 [docs/plans/378-validate-and-accelerate-the-complete-benchmark-gate.md](378-validate-and-accelerate-the-complete-benchmark-gate.md)
 may change production guard dispatch after equivalence checks.
+
+
+Revision 2026-12-27 — Test the same paired estimator through both entry points and isolate
+failures by transaction shape.
