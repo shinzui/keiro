@@ -1,0 +1,16 @@
+{
+  "manifest": "keiro/bench/results/release-gates/20261228T062500Z-2f41b969-manifest.json",
+  "manifest_sha256": "95791b6b91f308d45b3c718c26c0e73f47210693e9ed7e648d83454b716fb57b",
+  "stages": {
+    "projection": {
+      "classification": "flaky-test",
+      "statement": "The within-run projection assertion failed on a 940 \u00b5s mean with 1.4 ms standard deviation, while a same-source control of the rejected commit passed all 12 unchanged workloads and measured the offending case at 247 and 255 \u00b5s.",
+      "evidence": [
+        "keiro/bench/results/release-gates/20261228T062500Z-2f41b969-projection/candidate.log",
+        "keiro/bench/results/release-gates/20261228T062500Z-2f41b969-projection-same-source/result.json",
+        "keiro/bench/results/release-gates/20261228T062500Z-2f41b969-projection-same-source/candidate.csv",
+        "keiro/bench/results/release-gates/20261228T062500Z-2f41b969-projection-same-source/reference.csv"
+      ]
+    }
+  }
+}

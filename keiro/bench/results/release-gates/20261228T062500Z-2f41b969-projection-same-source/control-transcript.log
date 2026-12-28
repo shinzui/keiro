@@ -1,0 +1,7 @@
+Using saved setting for 'extra-substituters = https://shinzui.cachix.org' from ~/.local/share/nix/trusted-settings.json.
+Using saved setting for 'extra-trusted-public-keys = shinzui.cachix.org-1:QEmAoJrA9WwLP0uxfDgktLi2BRrcvQQWdz8NzcMg4/E=' from ~/.local/share/nix/trusted-settings.json.
++ cabal build keiro:bench:keiro-bench
++ cabal build keiro:bench:keiro-bench
++ /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/benchmark-reference/1da5055cd73a2ff2526139ecdaf173cbb0633197b99a0b390b6a59e5f2d8c3be/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.29.0.0/b/keiro-bench/build/keiro-bench/keiro-bench -p projection -j1 --time-mode wall --hide-progress --stdev 5 --timeout 10s --csv /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/benchmark-reference/1da5055cd73a2ff2526139ecdaf173cbb0633197b99a0b390b6a59e5f2d8c3be/samples-ccf9d23143184499093e7d2be0fd3fcc6d425cd6107dd031f191279cf1a35f49/reference.csv +RTS -N2 -RTS
++ /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.29.0.0/b/keiro-bench/build/keiro-bench/keiro-bench -p projection -j1 --time-mode wall --hide-progress --stdev 5 --timeout 10s --csv /Users/shinzui/Keikaku/bokuno/keiro/keiro/bench/results/release-gates/20261228T062500Z-2f41b969-projection-same-source/candidate.csv --baseline /Users/shinzui/Keikaku/bokuno/keiro/keiro/bench/baseline-projection.csv +RTS -N2 -RTS
+PERFORMANCE(projection)=PASSED cases=12 evidence=/Users/shinzui/Keikaku/bokuno/keiro/keiro/bench/results/release-gates/20261228T062500Z-2f41b969-projection-same-source

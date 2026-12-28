@@ -1,0 +1,13 @@
+Name,Mean (ps),2*Stdev (ps)
+All.projection.inline.legacy.one-target,279327587,50684498
+All.projection.inline.versioned.one-target,270412500,18440136
+All.projection.inline.legacy.three-target,305780078,23283930
+All.projection.inline.versioned.three-target,310300195,30117912
+All.projection.inline.legacy.three-groups,377178613,31849992
+All.projection.inline.versioned.three-groups,354445507,28473180
+All.projection.inline.legacy.many-revisions,255984960,14808708
+All.projection.inline.versioned.many-revisions,255192480,11833034
+All.projection.inline.legacy.mixed-delivery,265716796,14905662
+All.projection.inline.versioned.mixed-delivery,282377636,22690848
+All.projection.async.legacy.mixed-delivery,100731665,5487864
+All.projection.async.versioned.mixed-delivery,112146142,10721442

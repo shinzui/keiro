@@ -1,0 +1,42 @@
+All
+  projection
+    inline
+      legacy
+        one-target:     OK
+          255  μs ±  12 μs
+      versioned
+        one-target:     OK
+          249  μs ± 7.9 μs, 0.98x
+      legacy
+        three-target:   OK
+          289  μs ±  11 μs
+      versioned
+        three-target:   OK
+          286  μs ±  16 μs, 0.99x
+      legacy
+        three-groups:   OK
+          337  μs ±  30 μs
+      versioned
+        three-groups:   OK
+          349  μs ±  27 μs, 1.03x
+      legacy
+        many-revisions: OK
+          251  μs ± 8.0 μs
+      versioned
+        many-revisions: OK
+          247  μs ±  18 μs, 0.98x
+      legacy
+        mixed-delivery: OK
+          265  μs ±  17 μs
+      versioned
+        mixed-delivery: OK
+          273  μs ±  20 μs, 1.03x
+    async
+      legacy
+        mixed-delivery: OK
+          105  μs ± 8.6 μs
+      versioned
+        mixed-delivery: OK
+          107  μs ± 6.6 μs, 1.01x
+
+All 12 tests passed (40.24s)

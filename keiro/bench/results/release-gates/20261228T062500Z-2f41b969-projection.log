@@ -1,0 +1,10 @@
+{"identity": "1ec4eec100ee4e0dcd424bae598b851b5743d3878d20d07e892d7bd3353c8ad7", "command": ["scripts/bench-regression.sh", "projection"]}
+##### guard projection 2026-12-28T08:01:58Z
++ cabal build keiro:bench:keiro-bench
++ /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/benchmark-reference/92de35365f497de8a2c8ec611555476f287ef3523f379fada93eab626c49ad72/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.21.0.0/b/keiro-bench/build/keiro-bench/keiro-bench -p projection -j1 --time-mode wall --hide-progress --stdev 5 --timeout 10s --csv /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/benchmark-reference/92de35365f497de8a2c8ec611555476f287ef3523f379fada93eab626c49ad72/samples-ddffad8984992793bc6e402aa6eb041aaa109ef6a900ebfd8e44aa07801c6002/reference.csv +RTS -N2 -RTS
++ /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.29.0.0/b/keiro-bench/build/keiro-bench/keiro-bench -p projection -j1 --time-mode wall --hide-progress --stdev 5 --timeout 10s --csv /Users/shinzui/Keikaku/bokuno/keiro/keiro/bench/results/release-gates/20261228T062500Z-2f41b969-projection/candidate.csv --baseline /Users/shinzui/Keikaku/bokuno/keiro/keiro/bench/baseline-projection.csv +RTS -N2 -RTS
+PERFORMANCE(projection)=BENCHMARK-ERROR: Benchmark assertion/execution failed: candidate
+##### guard summary 2026-12-28T08:03:52Z
+GUARD(projection)=1
+BENCH_REGRESSION=FAILED
+STAGE_EXIT=1

@@ -1,0 +1,19 @@
+{"identity": "e7e646eaa805d0e438dc793b71ff682088a7fde3ac2dee8253012bafc7d5d926", "command": ["scripts/bench-regression.sh", "outbox"]}
+##### guard outbox 2026-12-28T07:49:48Z
++ cabal build keiro:bench:keiro-bench
++ cabal build keiro:bench:keiro-bench
+From https://github.com/mzabani/codd
+ * [new tag]           v0.1.0     -> v0.1.0
+ * [new tag]           v0.1.2     -> v0.1.2
+ * [new tag]           v0.1.3     -> v0.1.3
+ * [new tag]           v0.1.4     -> v0.1.4
+ * [new tag]           v0.1.5     -> v0.1.5
+ * [new tag]           v0.1.6     -> v0.1.6
+ * [new tag]           v0.1.8     -> v0.1.8
++ /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/benchmark-reference/92de35365f497de8a2c8ec611555476f287ef3523f379fada93eab626c49ad72/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.21.0.0/b/keiro-bench/build/keiro-bench/keiro-bench -p outbox -j1 --time-mode wall --hide-progress --stdev 5 --timeout 10s --csv /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/benchmark-reference/92de35365f497de8a2c8ec611555476f287ef3523f379fada93eab626c49ad72/samples-53098fa3fc2afce1d7d46cc50f98afb7e82ddf03f9aba234674939ba9d5f172d/reference.csv +RTS -N2 -RTS
++ /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.29.0.0/b/keiro-bench/build/keiro-bench/keiro-bench -p outbox -j1 --time-mode wall --hide-progress --stdev 5 --timeout 10s --csv /Users/shinzui/Keikaku/bokuno/keiro/keiro/bench/results/release-gates/20261228T062500Z-2f41b969-outbox/candidate.csv --baseline /Users/shinzui/Keikaku/bokuno/keiro/keiro/bench/baseline-outbox.csv +RTS -N2 -RTS
+PERFORMANCE(outbox)=PASSED cases=3 evidence=/Users/shinzui/Keikaku/bokuno/keiro/keiro/bench/results/release-gates/20261228T062500Z-2f41b969-outbox
+##### guard summary 2026-12-28T07:53:33Z
+GUARD(outbox)=0
+BENCH_REGRESSION=PASSED
+STAGE_EXIT=0

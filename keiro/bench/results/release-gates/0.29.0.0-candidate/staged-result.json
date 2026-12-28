@@ -1,0 +1,25 @@
+{
+  "archives": {
+    "keiro-0.29.0.0.tar.gz": "2545c8e1ec56be3d7b72ca90b0210b9cbdc4cec37c3cb8d16546a141d85c404f",
+    "keiro-core-0.29.0.0.tar.gz": "66788cb02d400cd29744bd6e42a00588f4b14840e2d87e44d716695e31e7b4e1",
+    "keiro-dsl-0.29.0.0.tar.gz": "d0bcf49b6c52a84d0f4a1b4929ea10a752e613020af0d8f2d92934ce61b4e2c1",
+    "keiro-migrations-0.29.0.0.tar.gz": "16da3a252a0153bf4842033b80e82a348bd1263f8c5f4640871f18772b5d706e",
+    "keiro-ops-0.29.0.0.tar.gz": "4caa103a4e3df5834542c6bd0b2da03068281fc94fc3a67c44e6e7fd4cc0ffc2",
+    "keiro-ops-http-0.29.0.0.tar.gz": "cc81b165e95a482f31ab5a5e507505cc86aa2697f34b14cf8b6e70f077d0c402",
+    "keiro-pgmq-0.29.0.0.tar.gz": "84b8ed42e516d28346738de8dfb097635c29536b503276794604f56c62ad1b62",
+    "keiro-test-support-0.29.0.0.tar.gz": "db8e6197f856e1ba5667c147ecabbd968fa85918f00fc87fd7cd901525463a6e"
+  },
+  "finished": 1798446811.281152,
+  "health": {
+    "mutations_enabled": false,
+    "schema_drift": [],
+    "status": "ok"
+  },
+  "log_sha256": "e540057247d79e1b8dd8dfe15c45656d8eb551d80c25548c5983e6d27b4360bb",
+  "migrator": "/Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-migrations-0.29.0.0/x/keiro-migrate/build/keiro-migrate/keiro-migrate",
+  "mode": "staged",
+  "plan_sha256": "1fdfd5a4c30b65c8dc38116b895cf3413e945d6dabb570b9b9914661e31132df",
+  "source": "1af2e710f56c0d990e47d7af21045f5f643168d492ac69076b1aa40c7e145c8e",
+  "status": "passed",
+  "version": "0.29.0.0"
+}

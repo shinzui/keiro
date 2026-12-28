@@ -1,0 +1,11 @@
+{"identity": "4c8356e67bec7127f183791a7dccfe2dac9e1c87b2c39c24dd9d7724bed9b625", "command": ["scripts/bench-regression.sh", "retained-sent"]}
+##### guard retained-sent 2026-12-28T08:08:40Z
++ cabal build keiro:bench:keiro-bench
++ cabal build keiro:bench:keiro-bench
++ /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/benchmark-reference/4aa4a85b4c06f4b97f839ed3937469c042c41820f367ce1c690f08a2f8b07f93/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.28.0.0/b/keiro-bench/build/keiro-bench/keiro-bench -p retained-sent -j1 --time-mode wall --hide-progress --stdev 5 --timeout 10s --csv /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/benchmark-reference/4aa4a85b4c06f4b97f839ed3937469c042c41820f367ce1c690f08a2f8b07f93/samples-beafeb6460380d11984afdc03f3d6dc0c6e97018baaed714027c0101d46465cb/reference.csv +RTS -N2 -RTS
++ /Users/shinzui/Keikaku/bokuno/keiro/dist-newstyle/build/aarch64-osx/ghc-9.12.4/keiro-0.29.0.0/b/keiro-bench/build/keiro-bench/keiro-bench -p retained-sent -j1 --time-mode wall --hide-progress --stdev 5 --timeout 10s --csv /Users/shinzui/Keikaku/bokuno/keiro/keiro/bench/results/release-gates/20261228T062500Z-2f41b969-retained-sent/candidate.csv --baseline /Users/shinzui/Keikaku/bokuno/keiro/keiro/bench/baseline-retained-sent.csv +RTS -N2 -RTS
+PERFORMANCE(retained-sent)=PASSED cases=2 evidence=/Users/shinzui/Keikaku/bokuno/keiro/keiro/bench/results/release-gates/20261228T062500Z-2f41b969-retained-sent
+##### guard summary 2026-12-28T08:11:36Z
+GUARD(retained-sent)=0
+BENCH_REGRESSION=PASSED
+STAGE_EXIT=0

@@ -1,0 +1,18 @@
+{
+  "command": [
+    "scripts/bench-regression.sh",
+    "producer-identity"
+  ],
+  "finished": 1798444187.99157,
+  "identity": "441084843ae6f2ef64f26fc5fd4853f9fce4cd26ee27953ce28de9a9534fb4c5",
+  "load_average": [
+    3.0302734375,
+    3.40478515625,
+    4.20458984375
+  ],
+  "log": "keiro/bench/results/release-gates/20261228T062500Z-2f41b969-producer-identity.log",
+  "log_sha256": "bfe7d350a2ac2e775396161b2a1c5a782ebe51d626277cc3eedfdfa7401e111d",
+  "schema": 1,
+  "started": 1798443753.113036,
+  "status": 0
+}

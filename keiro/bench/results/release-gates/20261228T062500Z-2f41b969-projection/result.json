@@ -1,0 +1,8 @@
+{
+  "error": "Benchmark assertion/execution failed: candidate",
+  "finished": 1798445032.303754,
+  "group": "projection",
+  "schema": 1,
+  "started": 1798444918.2034109,
+  "status": "benchmark-error"
+}
