@@ -11,6 +11,18 @@ provenance:
     model: "gpt-6.3-astra"
     harness: "codex-cli"
     at: 2026-12-28T01:08:37Z
+  reviews:
+    - model: "gpt-6.3-astra"
+      harness: "codex-cli"
+      at: 2026-12-28T04:46:19Z
+      verdict: "changes-requested"
+      note: "Keep witness mutations inside a Git-isolated mirror and require fresh, exact failure evidence."
+  revisions:
+    - model: "gpt-6.3-astra"
+      harness: "codex-cli"
+      at: 2026-12-28T04:51:08Z
+      mode: "update"
+      note: "Protect intentional edits from resynchronization and verify all eight negative cases before expanding coverage."
 ---
 
 # Reuse Buck2 builds for DSL conformance and mutation proofs
@@ -31,7 +43,7 @@ the intentional defect fails for the specified reason and restoration succeeds.
 
 - [ ] M1. The initial-hole proof fails for the exact intended reasons.
 - [ ] M2. Expensive proof families retain their complete diagnostic contracts.
-- [ ] M3. Repeated edits save time without skipping assertions.
+- [ ] M3. Matched edits establish which proof paths save time with all assertions intact.
 
 
 ## Surprises & Discoveries
@@ -72,33 +84,54 @@ their limitations.
 Add `scripts/buck2_proofs.py` and register `proof` with `scripts/buck2_dev.py`. Run the
 original initial-hole proof with Cabal inside a disposable source mirror. Share its mutation
 definitions and expected messages across backends through a small command adapter with Cabal
-defaults. Verify the mirrored path is inside the private checkout before any write. Start with
-a missing witness in
+defaults. Verify the Git top level, working directory and resolved write paths all belong to
+the private mirror. The script ends with a Git diff check. Run it from that Git worktree and
+snapshot the synchronized bytes, including uncommitted edits. Hold one lease across all steps.
+Suspend ordinary source synchronization during a mutation and check each temporary digest
+before running it. Never refresh a mutation away before the test. Start with a missing witness
+in
 `keiro-dsl/test/conformance-history-dependent-holes/HistoryDependentHoles/Assignment/BehaviorHoles.hs`.
 Require the baseline success, a successful compilation, both named failing rows for
-ClearProperty and a restored pass. Then cover every mutation in the script. Record assertions
-and actions for warm repeats.
+ClearProperty and a restored pass. Then cover all eight mutations using the original
+`expect_red` rows, optional diagnostic tags and generated Touch probe. Preserve a fresh log,
+exit status and executed test count per step. Require the same failing rows as Cabal and
+refuse unexpected extra failures, a build failure, a timeout or a reused log. Verify
+restoration against the initial manifest and execute the final passing run even on warm
+repeats.
 
 ### M2. Expensive proof families retain their complete diagnostic contracts
 
-Profile `process-reaction-proof`, `mapped-register-construction-proof`,
-`mapped-structural-enum-equality-proof`, `consumer-enum-literal-proof` and
-`natural-wrapper-writes-proof` from `Justfile`. Include the behavior-complete and no-aggregate
-examples named in `scripts/measure-conformance.py`, especially nested scaffold builds. Use the
-original fixtures, CLI checks, generated files, expected failures and restored runs. Inventory
-each subcommand. Register supported suites incrementally with parity checks, including
-dependencies of nested packages previously excluded by the pilot. Maintain Cabal for
-unsupported operations and label mixed runs. Keep hydration and service-package checks in
-their existing locked areas unless a separately measured adapter preserves their flag and
-package boundaries.
+Start with the measured initial-hole split between build time and actual execution. If
+removable compilation and dispatch account for less than 25% of total time, keep that proof on
+Cabal and report the bound. Profile `process-reaction-proof`,
+`mapped-register-construction-proof`, `mapped-structural-enum-equality-proof`,
+`consumer-enum-literal-proof` and `natural-wrapper-writes-proof` from `Justfile`. Include the
+behavior-complete and no-aggregate examples named in `scripts/measure-conformance.py`,
+especially nested scaffold builds. Use the original fixtures, CLI checks, generated files,
+expected failures and restored runs. Inventory each subcommand. Try mapped-register next when
+the profile supports it. Its `keiro-dsl/test/mapped-register-construction-mutation-test.sh`
+requires both generated runtime failures and separate CLI rejections. Keep the CLI on Cabal
+until matched. Distinguish expected compilation failures in other scripts from required
+runtime failures using the original proof's contract. Reuse existing mutation definitions if
+the [Plan 346 trial](346-evaluate-adopting-heni-for-keiro-dsl-mutation-testing.md) has
+migrated a proof by then. Keep this work independent of that trial. Register supported suites
+incrementally with parity checks, including dependencies of nested packages previously
+excluded by the pilot. Maintain Cabal for unsupported operations and label mixed runs. Keep
+hydration and service-package checks in their existing locked areas unless a separately
+measured adapter preserves their flag and package boundaries.
 
-### M3. Repeated edits save time without skipping assertions
+### M3. Measure repeated edits without skipping assertions
 
 Extend `scripts/measure-conformance.py` with a separate comparison scenario. Measure at least
 three sequential runs per backend on matched cold, warm, single fixture, runtime and package
-metadata changes. Record modules or actions, subprocess times, compilation versus assertion
-cost, and overlapping examples once. Then trial bounded parallel execution of independent
-correctness proofs only, with separate mirrors, clusters and a shared CPU limit. Never overlap
+metadata changes. Alternate backend order, reset the same starting state per edit and match
+compiler, effective flags and CPU budget. Measure command entry through sync, regeneration,
+execution, restoration and cleanup. Use empty local outputs with the dependency store present
+for local cold. Separate bootstrap and report the number of edits needed to repay its cost at
+the observed median saving. Record modules or actions, subprocess times, compilation versus
+assertion cost, and overlapping examples once. Only trial parallel execution after serial
+parity, with independent mirrors, clusters and a shared CPU limit. Compare with the serial
+proof inventory and results. Keep serial operation if parallelism saves no time. Never overlap
 benchmark measurements. Publish per-proof timings, diagnostic comparisons and the support
 matrix in `docs/conformance/buck2-proof-results.md`.
 
@@ -129,7 +162,9 @@ assertions=executed
 
 Use `scripts/tests/test_buck2_proofs.py`. Force an unrelated compiler error, incorrect
 diagnostic, unexpected success and interrupted restore. All must fail the proof. Compare
-actual test counts and failure text to Cabal, including unchanged runs. Verify identical
+actual test counts and failure text to Cabal, including unchanged runs. Check that
+`proof all` lists every requested proof with its actual backend, including Cabal
+fallbacks. Missing, skipped or unexpected outcomes fail the aggregate. Verify identical
 source bytes after restoration and unchanged user files. Recommend only proof paths with
 complete semantic parity, at least 25% median warm edit improvement and no more than 10%
 local-cold regression. Keep the original Cabal recipes operational without pilot tools.
@@ -153,3 +188,7 @@ Consume the accepted registry, snapshot API and private workspace locks. Keep pa
 Hspec tests runnable from a source distribution. The optional proof adapter must never become
 a required dependency of `_verify`. Add per-proof labels and affected fixture paths for graph
 consumers.
+
+
+Revision 2026-12-27 — Protect intentional edits from resynchronization and verify all eight
+negative cases before expanding coverage.

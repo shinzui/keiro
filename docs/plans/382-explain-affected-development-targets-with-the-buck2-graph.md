@@ -11,6 +11,18 @@ provenance:
     model: "gpt-6.3-astra"
     harness: "codex-cli"
     at: 2026-12-28T01:08:37Z
+  reviews:
+    - model: "gpt-6.3-astra"
+      harness: "codex-cli"
+      at: 2026-12-28T04:46:19Z
+      verdict: "changes-requested"
+      note: "Distinguish uncertain selection from unsafe execution and agree on change identity with the selector."
+  revisions:
+    - model: "gpt-6.3-astra"
+      harness: "codex-cli"
+      at: 2026-12-28T04:51:08Z
+      mode: "update"
+      note: "Share the selection contract and distinguish ambiguous changes from a workspace unsafe to execute."
 ---
 
 # Explain affected development targets with the Buck2 graph
@@ -71,27 +83,46 @@ numerical rules. Keep development runs out of release receipts and timing caches
 ### M1. An explanation follows a real edit through the generated graph
 
 Add `scripts/buck2_affected.py` and register `affected` in the shared developer command. Read
-current file changes against HEAD or `--base REV`, including staged, unstaged, deleted,
-renamed and new source files. Map root-relative paths to the synchronized mirror. Query file
-owners and reverse dependencies within the registry of tested targets. Intersect with known
-labels only after walking dependencies. Record a path to each target, including embedded
+current file changes against HEAD or `--base REV`. Reject invalid bases. Use the
+standard-library helper `scripts/dev_changes.py` shared by both selectors. The first
+implementer supplies it and shared test vectors. Resolve the base to a commit. Union
+base-to-HEAD, HEAD-to-index, index-to-disk and nonignored untracked paths using NUL-delimited
+Git output. Include both rename endpoints. Represent each record as an array of path, base,
+HEAD, index and disk states in that order. Each state is null for absence or a pair of Git
+mode string and lowercase SHA-256 of the bytes. Hash link text for symlinks. Sort paths by raw
+bytes, encode paths as lowercase hex and hash the UTF-8 JSON array of base ID, HEAD ID and
+ordered records using sorted keys and compact separators. Unmerged entries or unreadable paths
+make selection uncertain. Keep outputs outside the change set. Recompute before use.
+
+Check the build manifest separately. The graph must correspond to current disk contents even
+when the staged version differs. Map root-relative paths to the synchronized mirror. Query
+file owners and reverse dependencies within the registry of tested targets. Intersect with
+known labels only after walking dependencies. Record a path to each target, including embedded
 compile inputs. Start with a mapped-register fixture and then a shared runtime module. Compare
 both predictions to actual build actions and the Cabal inventory.
 
 ### M2. Uncertain inputs trigger conservative execution
 
 Offer `--explain` without running tests and `--run` for explicit opt-in execution of the
-selected verified suites. Reuse the proof adapter when available. Unresolved owners,
-incomplete coverage, stale generation, package or toolchain changes, deletions lacking old
-ownership, unknown new source, bad queries and an empty changed set expand to the entire
-supported registry. Report components outside the pilot separately and name the Cabal check
-that covers them. Never imply repository-wide verification. Mock a missing registry and stale
-watcher results before testing renamed source in an isolated snapshot.
+selected verified suites. Reuse the proof adapter when available. For a verified workspace,
+unresolved owners, incomplete coverage, package changes, deletions lacking old ownership,
+unknown new source, bad queries and an empty changed set expand to the entire supported set of
+runnable checks. A missing registry, stale generation, changed toolchain or failed parity
+check requires revalidation before execution. If that fails, refuse `--run` and emit an
+incomplete explanation. Never run more targets against an unverified graph. Treat benchmark
+labels as suggestions only. Do not launch timed workloads from `--run`. Report components
+outside the pilot separately and name the Cabal check that covers them. Never imply
+repository-wide verification. Mock a missing registry and stale watcher results before testing
+renamed source in an isolated snapshot.
 
 ### M3. Optional family suggestions integrate without narrowing the path map
 
-Produce a versioned JSON suggestion carrying snapshot digest, changed paths, target labels,
-suggested families, reasons and completeness. If a change reaches the benchmark executable
+With `--json`, send only the suggestion to standard output and diagnostics to standard error.
+The JSON object requires `schema=1`, `base`, `head`, `snapshot_sha256`, `paths` (the ordered
+hex paths), `labels`, `families`, `reasons` and boolean `complete`. Labels, families and
+reasons are arrays of strings. Compare the resolved commits, paths and digest with an
+independent local calculation. Emit `complete=false` for an unavailable benchmark label,
+uncertain coverage or an invalidated workspace. If a change reaches the benchmark executable
 only, report that ambiguity. Use all families where ownership cannot narrow the result safely.
 Delegate precise family mapping to the Cabal-only selector when available. Test a shared
 runtime change and a workflow-only change against an independent expected map. Keep the
@@ -109,8 +140,17 @@ nix develop -c python3 -m unittest discover -s scripts/tests -p 'test_buck2*.py'
 nix develop -c z3 --version
 nix develop -c just buck2-pilot-bootstrap
 nix develop -c just buck2-dev affected --current --explain
-nix develop -c just buck2-dev affected --base HEAD~1 --json
+nix develop -c just buck2-dev affected --current --base HEAD~1 --json
 nix develop -c just buck2-dev affected --current --run
+```
+
+When the performance selector is available, test the handoff in the same checkout.
+Keep the suggestion outside the input set and pass the same base to each side.
+
+```bash
+suggestion=$(mktemp)
+nix develop -c just buck2-dev affected --current --base HEAD --json > "$suggestion"
+nix develop -c just perf-dev --base HEAD --graph "$suggestion" --explain
 ```
 
 The proposed command output should include these lines across the scenarios.
@@ -126,16 +166,23 @@ coverage=pilot release_evidence=false
 Add `scripts/tests/test_buck2_affected.py`. Run fixtures for a leaf edit, shared dependency,
 embedded migration, flag change, missing owner, deleted module and rename. Compare predictions
 to actual recompilation and required tests in both warm and fresh workspaces. Require zero
-missed expected targets across this matrix. Refuse to claim speedups for missing coverage.
-Measure query plus execution against running the full supported set three times. Retain
-explain-only behavior if selection cannot be trusted.
+missed expected targets across this matrix. Use expected targets from Cabal components and
+proof fixtures independently of the query. A warm cache with no compilation actions cannot
+establish coverage. Verify that unsupported components remain visible and a registry that
+fails revalidation executes zero targets. Compare query plus execution with the full supported
+set and the equivalent Cabal checks in at least three alternating trials, including
+synchronization and generation. Apply the 25% median edit improvement and 10% maximum
+local-cold penalty per matched scenario before recommending execution. Retain explain-only
+behavior if selection cannot be trusted.
 
 
 ## Idempotence and Recovery
 
-Run queries against a locked, current snapshot and check it again before launching a target.
-Use argument arrays and correctly escape paths as query literals. Never reuse stale graph
-output. If the pilot is unavailable, report the reason and retain normal Cabal commands.
+Run queries against a locked, current snapshot and check it again before launching a target
+and after execution. Release the graph lease before calling a proof that acquires its own
+workspace and require the same input digest in the consumer. Use argument arrays and correctly
+escape paths as query literals. Never reuse stale graph output. If the pilot is unavailable,
+report the reason and retain normal Cabal commands.
 
 
 ## Interfaces and Dependencies
@@ -153,3 +200,7 @@ adapters supply extra labels.
 owns the path policy. Merge suggestions by union only. The later implementer must show that an
 omitted workflow suggestion cannot remove workflow, a stale supplied result expands coverage,
 and Cabal alone remains usable.
+
+
+Revision 2026-12-27 — Share the selection contract and distinguish ambiguous changes from a
+workspace unsafe to execute.
