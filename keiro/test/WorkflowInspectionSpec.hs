@@ -2,7 +2,11 @@
 
 module WorkflowInspectionSpec (spec) where
 
-import Control.Monad (forM, forM_)
+import Control.Concurrent (forkFinally, killThread)
+import Control.Concurrent.MVar
+import Control.Exception (bracket, throwIO)
+import Control.Monad (forM, forM_, replicateM)
+import Control.Monad.IO.Class (liftIO)
 import Data.Aeson (Value (..))
 import Data.Aeson qualified as Aeson
 import Data.List (nub, sort)
@@ -33,6 +37,7 @@ import Kiroku.Store.Effect (Store, runStoreIO)
 import Kiroku.Store.Error (StoreError)
 import Kiroku.Store.Transaction (runTransaction)
 import Kiroku.Store.Types (EventData (..), EventType (..), ExpectedVersion (..))
+import System.Timeout (timeout)
 import Test.Hspec
 import "hasql-transaction" Hasql.Transaction qualified as Tx
 
@@ -56,6 +61,9 @@ spec fixture = describe "Keiro.Workflow.Inspection" $ do
             labels = replicate 8 "label"
             batch ks ls = use store (lookupCurrentWorkflowsSession ks ls)
         batch keys labels `shouldReturn` Right (replicate 100 Nothing)
+        sql store "INSERT INTO keiro.keiro_workflows(workflow_name,workflow_id,status) VALUES ('a','b','running')"
+        full <- checkParity store keys labels
+        map (fmap (.selectedResults)) full `shouldBe` replicate 100 (Just (replicate 8 Nothing))
         batch (key : keys) labels `shouldReturn` Left TooManyWorkflowKeys
         batch keys ("label" : labels) `shouldReturn` Left TooManyWorkflowLabels
         batch [] labels `shouldReturn` Right []
@@ -93,6 +101,125 @@ spec fixture = describe "Keiro.Workflow.Inspection" $ do
         _ <- checkParity store keys []
         sql store "UPDATE keiro.keiro_workflows SET last_error=last_error || 'x'"
         use store (lookupCurrentWorkflowsSession keys []) `shouldReturn` Left WorkflowBatchResultTooLarge
+      it "uses both coordinates and the header generation, even for retained and parked rows" $ \store -> do
+        sql
+          store
+          """
+          INSERT INTO keiro.keiro_workflows(workflow_name,workflow_id,generation,status,attempts,
+            last_error,next_attempt_at,wake_after,leased_by,lease_expires_at,completed_at,stream_share)
+          VALUES ('支払_%''\\λ','same',2,'suspended',3,'問題',now(),now(),'worker',now(),NULL,0),
+                 ('other','same',0,'completed',0,NULL,NULL,NULL,NULL,NULL,now(),0),
+                 ('other','different',1,'failed',1,'parked',NULL,NULL,NULL,NULL,now(),2);
+          INSERT INTO keiro.keiro_workflow_steps(workflow_name,workflow_id,generation,step_name,result)
+          VALUES ('支払_%''\\λ','same',2,'_%''','1'), ('other','same',0,'_%''','2'),
+                 ('other','different',0,'_%''','3'), ('orphan','gone',0,'_%''','4')
+          """
+        let name = "支払_%'\\λ"
+            keys = [workflowKey name "same", workflowKey "other" "same", workflowKey name "different", workflowKey "other" "different", workflowKey "orphan" "gone"]
+        rows <- checkParity store keys ["_%'"]
+        map (fmap (.selectedResults)) rows `shouldBe` [Just [Just (Number 1)], Just [Just (Number 2)], Nothing, Just [Nothing], Nothing]
+      it "follows continueAsNew even before a selected step is recorded again" $ \store -> do
+        let key@(name, wid) = workflowKey "rotation" "owner"
+            readCurrent = map (fmap (\r -> (r.header.generation, r.selectedResults))) <$> checkParity store [key] ["old"]
+        clock <- expectStore store Schema.inspectionObservedAt
+        expectStore store (appendJournalEntry name wid (StepRecorded "old" Null clock))
+        readCurrent `shouldReturn` [Just (0, [Just Null])]
+        _ <- expectStore store (runWorkflow name wid (continueAsNew () >> pure ()))
+        readCurrent `shouldReturn` [Just (1, [Nothing])]
+      it "sizes escaped JSON and JSON null precisely, ignoring other labels and generations" $ \store -> do
+        sql
+          store
+          """
+          INSERT INTO keiro.keiro_workflows(workflow_name,workflow_id,generation,status)
+          VALUES ('batch','owner',1,'running');
+          INSERT INTO keiro.keiro_workflow_steps(workflow_name,workflow_id,generation,step_name,result)
+          VALUES ('batch','owner',0,'value',to_jsonb(repeat('x',4194305))),
+                 ('batch','owner',1,'other',to_jsonb(repeat('x',4194305))),
+                 ('batch','owner',1,'null','null'),
+                 ('batch','owner',1,'value',to_jsonb(repeat(chr(1),600000)));
+          UPDATE keiro.keiro_workflow_steps s
+          SET result = to_jsonb((s.result #>> '{}') || repeat('x',
+             4194304 - octet_length(w.workflow_id || w.workflow_name || w.status)
+                     - octet_length(s.result::text) - octet_length('null'::jsonb::text)))
+          FROM keiro.keiro_workflows w WHERE s.generation=1 AND s.step_name='value'
+          """
+        let keys = [workflowKey "batch" "owner"]
+            labels = ["value", "null"]
+        _ <- checkParity store keys labels
+        sql store "UPDATE keiro.keiro_workflow_steps SET result=to_jsonb((result #>> '{}') || 'x') WHERE generation=1 AND step_name='value'"
+        use store (lookupCurrentWorkflowsSession keys labels) `shouldReturn` Left WorkflowBatchResultTooLarge
+      it "charges repeated small results together and leaves the header, steps and journal untouched" $ \store -> do
+        let key@(name, wid) = workflowKey "batch" "owner"
+            observe = do
+              row <- expectStore store (Instance.lookupInstance name wid)
+              steps <- expectStore store (loadStepIndexPage name wid (DetailPageQuery Nothing 10 Nothing)) >>= right
+              journal <- expectStore store (readWorkflowJournalPage name wid (DetailPageQuery Nothing 10 Nothing)) >>= right
+              pure (row, steps.items, journal.items)
+            batch count = lookupCurrentWorkflowsSession (replicate count key) (replicate 8 "value")
+        clock <- expectStore store Schema.inspectionObservedAt
+        expectStore store (appendJournalEntry name wid (StepRecorded "value" (String (Text.replicate 5300 "v")) clock))
+        original <- observe
+        (small, large) <- use store $ do
+          Session.script "BEGIN READ ONLY"
+          success <- batch 98
+          overflow <- batch 100
+          Session.script "COMMIT"
+          pure (success, overflow)
+        fmap length small `shouldBe` Right 98
+        large `shouldBe` Left WorkflowBatchResultTooLarge
+        observe `shouldReturn` original
+      it "keeps unavailable step storage in the outer error channel" $ \store -> do
+        sql store "ALTER TABLE keiro.keiro_workflow_steps RENAME TO unavailable_steps"
+        result <- Pool.use store.pool (lookupCurrentWorkflowsSession [workflowKey "test" "owner"] ["value"])
+        case result of
+          Left err -> show err `shouldContain` "42P01"
+          Right _ -> expectationFailure "storage failure became a batch response"
+    it "observes one side of an atomic two-owner rotation across independent pools" $
+      withFreshResourceStoresSameDatabase fixture $ \((reader, _), (writer, _)) -> do
+        sql
+          reader
+          """
+          INSERT INTO keiro.keiro_workflows(workflow_name,workflow_id,status)
+          VALUES ('race','a','running'), ('race','b','running');
+          INSERT INTO keiro.keiro_workflow_steps(workflow_name,workflow_id,step_name,result)
+          SELECT workflow_name, workflow_id, 'value', to_jsonb('old-' || workflow_id)
+          FROM keiro.keiro_workflows
+          """
+        let keys = map (workflowKey "race") ["a", "b"]
+            observe = use reader (lookupCurrentWorkflowsSession keys ["value"]) >>= right
+            signature = map (fmap (\r -> (r.header.generation, r.selectedResults)))
+            expected gen prefix = [Just (gen, [Just (String (prefix <> wid))]) | wid <- ["a", "b"]]
+        ready <- newEmptyMVar
+        release <- newEmptyMVar
+        done <- newEmptyMVar
+        let rotate = use writer $ do
+              Session.script
+                """
+                BEGIN;
+                UPDATE keiro.keiro_workflows SET generation=1;
+                INSERT INTO keiro.keiro_workflow_steps(workflow_name,workflow_id,generation,step_name,result)
+                SELECT workflow_name, workflow_id, generation, 'value', to_jsonb('new-' || workflow_id)
+                FROM keiro.keiro_workflows
+                """
+              liftIO (putMVar ready () >> readMVar release)
+              Session.script "COMMIT"
+            cleanup tid = do
+              _ <- tryPutMVar release ()
+              timeout 5000000 (readMVar done) >>= \case
+                Nothing -> killThread tid
+                Just _ -> pure ()
+        bracket (forkFinally rotate (putMVar done)) cleanup $ \_ -> do
+          outcome <- timeout 15000000 $ do
+            takeMVar ready
+            old <- observe
+            signature old `shouldBe` expected 0 "old-"
+            putMVar release ()
+            samples <- replicateM 20 observe
+            readMVar done >>= either throwIO pure
+            new <- observe
+            signature new `shouldBe` expected 1 "new-"
+            forM_ samples $ \sample -> sample `shouldSatisfy` (\rows -> rows == old || rows == new)
+          outcome `shouldBe` Just ()
   describe "opaque cursors" $ do
     it "round-trips Unicode and exact timestamps, rejects foreign kinds and oversized tokens" $ do
       let payload = ("承認" :: Text, "workflow/1" :: Text, read "2026-10-20 01:02:03.123456 UTC" :: UTCTime)

@@ -51,7 +51,7 @@ header with steps from a different generation.
 ## Progress
 
 - [x] M1 (2026-12-28 UTC). The public session returns ordered headers and selected steps. Five focused PostgreSQL examples passed, including point parity, count and UTF-8 limits, a malformed header and the 4 MiB header boundary.
-- [ ] M2. PostgreSQL tests prove consistent generations, distinct absence cases, whole-batch refusals and read-only behavior under failure and rotation.
+- [x] M2 (2026-12-28 UTC). All 11 examples passed on migrated clones, including the two-pool rotation, real continue-as-new, exact escaped JSON sizing, read-only state comparison and missing storage. The session issues only the SELECT against the two workflow tables.
 - [ ] M3. Measurements demonstrate constant statement counts and point-read parity at all requested sizes. The published library guidance and request record describe the verified contract.
 
 
