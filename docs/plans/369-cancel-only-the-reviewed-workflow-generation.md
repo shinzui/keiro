@@ -55,7 +55,7 @@ library operation for one target. It leaves CLI and HTTP behavior unchanged.
 
 - [x] 2026-12-27. Milestone 1. All 48 migration and three focused PostgreSQL examples passed, including populated lock-timeout retry and failed cleanup recovery. Preview distinguishes replacements at generation zero, excludes collection in progress and verifies the step the parent awaits.
 - [x] 2026-12-27. Milestone 2. Eight focused examples passed, including both observed spawn orders, resumption and receipt replay after replacement. Top-level cancellation stops only the reviewed execution, handles concurrent child registration and recovers its receipt after restart.
-- [ ] Milestone 3. Linked cancellation, parent delivery, receipts and resume failure reporting agree with the lifecycle winner under contention.
+- [x] 2026-12-27. Milestone 3. All 52 focused examples passed, including forced and simultaneous lifecycle winners, resume metrics, stopped parents, rotation, overlapping collection and injected rollback. Linked cancellation, parent delivery, receipts and resume failure reporting agree with the lifecycle winner under contention.
 - [ ] Milestone 4. The full PostgreSQL race and rollback tests pass alongside the existing API and migration checks, with a documented caller example.
 
 
@@ -99,6 +99,14 @@ Release the owner after a definitive failure. Preserve an uncertain claim until
 operators drain the fleet and verify the original deletion has stopped.
 
 ## Outcomes & Retrospective
+
+The PostgreSQL group proves that the request which won can be recovered
+without a second preview, including while a parent is partially collected.
+An uncommitted wake or receipt leaves both journals untouched. The existing
+follow-current API still advances to the successor when rotation wins.
+The migration suite covers a fresh installation, populated upgrade, lock
+timeout and retry. All 920 library examples passed, including 52 reviewed cancellation cases
+covering historical evidence, busy rows and collection races.
 
 
 ## Context and Orientation

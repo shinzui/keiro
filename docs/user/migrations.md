@@ -2,7 +2,7 @@
 type: Runbook
 title: Database Migrations
 description: Install, upgrade, and verify Keiro framework database migrations.
-timestamp: 2026-12-08T23:45:18Z
+timestamp: 2026-12-27T23:49:15Z
 docId: DOC-14
 tags: [keiro, migrations, database, operations]
 generated:
@@ -41,6 +41,40 @@ files. Runtime code contains no second copy of the framework DDL.
 
 The old timestamped Codd files, expected-schema snapshot, and lock manifest are
 retained as historical cutover evidence.
+
+## Reviewed workflow cancellation and collection
+
+Migration `0036` brings the composed plan to 53 migrations (17 Kiroku and
+36 Keiro). It gives every existing and newly inserted workflow a fresh
+`incarnation` UUID, adds collection state and creates
+`keiro.keiro_workflow_cancellation_receipts`. Runtime roles using reviewed
+cancellation need SELECT and INSERT on that table. Receipts have no cascading
+foreign key and survive collection. Retain them for as long as callers can retry.
+
+Back up the database and rehearse on a restored copy. Drain writers and
+collectors and resolve partial deletions from earlier versions first. Budget an
+exclusive lock and a possible table rewrite to assign the per-row UUIDs.
+The five-second local lock timeout bounds lock acquisition. A timeout rolls
+back the migration. Clear contention and retry the same migration unchanged.
+
+Apply and verify the schema before starting the new binaries. Upgrade every
+collector, revival path, child link writer and resume worker before enabling
+[reviewed cancellation](durable-workflows.md#cancelling-a-reviewed-execution).
+Old collectors can delete streams without marking the row. To roll back,
+disable new requests, preserve the schema and recover outstanding requests
+with a compatible binary. Check live schema verification before downgrading.
+
+Collection commits `gc_started` and a unique `gc_owner` before deleting any
+snapshot or stream. A confirmed cleanup failure releases the owner so a
+later pass can retry. Never clear `gc_started`. If a collector dies or a
+database call has an uncertain outcome, the owner claim can remain. Drain all
+collectors, verify that no deletion is still executing on any connection,
+and inspect the exact name, ID, incarnation and claim. Only then may the
+database administrator clear **only** `gc_owner` on that reserved row, matching
+all four values and checking one row changed. Restart collection to finish.
+Never expire claims on a timer. A delayed collector could delete a replacement
+stream with the same name.
+
 
 ## Outbox enqueue order in 0.28.0.0
 

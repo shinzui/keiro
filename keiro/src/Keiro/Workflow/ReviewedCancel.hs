@@ -15,13 +15,13 @@ module Keiro.Workflow.ReviewedCancel
   )
 where
 
-import Contravariant.Extras (contrazip2)
+import Contravariant.Extras (contrazip2, contrazip4)
 import Data.Aeson qualified as A
 import Data.Aeson.KeyMap qualified as KM
 import Data.Functor.Compose (Compose (..))
 import Data.Functor.Contravariant ((>$<))
 import Data.Int (Int16, Int32)
-import Data.List (nub)
+import Data.List (nub, sortOn)
 import Data.Maybe (catMaybes)
 import Data.Text qualified as Text
 import Data.UUID (UUID)
@@ -31,8 +31,9 @@ import Effectful.Exception (throwIO)
 import Hasql.Decoders qualified as D
 import Hasql.Encoders qualified as E
 import Hasql.Statement (preparable)
-import Keiro.Prelude hiding (review)
-import Keiro.Workflow.Child.Schema (lockChildRegistrationTx)
+import Keiro.Prelude hiding (indexed, op, review)
+import Keiro.Workflow.Child.Cancel (cancellationEnvelope)
+import Keiro.Workflow.Child.Schema (lockChildRegistrationTx, markChildCancelledTx)
 import Keiro.Workflow.Identity (readStoredWorkflowIdentity, storedWorkflowCoordinates)
 import Keiro.Workflow.Instance.Schema (WorkflowStatus (..), statusFromText, updateReviewedInstanceTx)
 import Keiro.Workflow.Journal (JournalAppendOutcome (..), deterministicJournalId, lockLifecycleTx, prepareJournalAppendWithWriter)
@@ -324,7 +325,7 @@ insertReceipt req now eid@(EventId marker) result =
 
 -- A retry always starts from receipt lookup against the same request.
 -- No branch follows a new generation or repairs another writer's effects.
-data Decision = Finish !ReviewedCancellationOutcome | Reclassify | Conflict !Text
+data Decision = Finish !ReviewedCancellationOutcome | Reclassify | WaitForParent !WorkflowExpectation | Conflict !Text
 
 type CheckedAppend = Tx.Transaction (JournalAppendOutcome, Maybe Bool)
 
@@ -392,45 +393,107 @@ cancelReviewedWorkflow :: (IOE :> es, Store :> es) => CancellationRequest -> Eff
 cancelReviewedWorkflow req = do
   now <- liftIO getCurrentTime
   append <- prepareChecked subject (WorkflowCancelled now) WfCancelled
+  wake <- traverse (\(p, _) -> prepareChecked p (StepRecorded resultStep cancellationEnvelope now) WfRunning) owner
   let submit rechecking =
-        runTransaction (attempt now append rechecking) >>= \case
+        runTransaction (attempt now append wake rechecking) >>= \case
           Finish outcome -> pure outcome
           Conflict why -> throwIO (WorkflowJournalAppendError why)
           Reclassify -> submit True
+          WaitForParent p -> do
+            -- Never block on a collector with the child link held. After
+            -- rollback we can wait, then start again at receipt lookup.
+            _ <- runTransaction (holdParent False p)
+            submit False
   submit False
   where
     review@(CancellationReview subject owner) = cancellationReview req
     WorkflowExpectation (n, w) g _ = subject
-    gen = fromIntegral g
     op = operationId req
-    eid = deterministicJournalId n w gen cancelledStepName
-    attempt now append rechecking = do
+    resultStep = childResultStepName w
+    eid = deterministicJournalId n w (fromIntegral g) cancelledStepName
+    attempt now append wake rechecking = do
       lockWorkflowStepTx ("keiro:reviewed-cancellation:" <> UUID.toText op)
       lookupReceipt op >>= \case
         Just receipt -> pure . Finish $ if request receipt == req then CancellationReplayed receipt else CancellationKeyConflict
         Nothing
           | not (validAttribution req) -> pure (Finish (CancellationUnsupported ReviewInvalidAttribution))
-          | isJust owner -> pure (Finish inconsistent)
+          | any ((== key subject) . key . fst) owner -> pure (Finish inconsistent)
           | otherwise -> do
-              lockLifecycleTx n w gen
+              let targets = subject : maybe [] (pure . fst) owner
+              for_ (sortOn (\e -> (key e, generation e)) targets) $ \(WorkflowExpectation (name, wid) gen _) ->
+                lockLifecycleTx name wid (fromIntegral gen)
               lockChildRegistrationTx (unWorkflowId w) (unWorkflowName n)
               lockStep subject cancelledStepName
+              for_ owner $ \(p, _) -> lockStep p resultStep
               evidence <- readEvidence (key subject)
               indexed <- markers subject
+              parentIndexed <- maybe (pure []) (markers . fst) owner
               let eligible = do
-                    Evidence row link _ <- compareReview review evidence
+                    Evidence row link parentRow <- compareReview review evidence
+                    parentWinner <- maybe (Right Nothing) (\p -> winner p Nothing parentIndexed) parentRow
                     result <- winner row link indexed
                     for_ result (Left . CancellationAlreadyTerminal)
                     when rechecking (Left inconsistent)
+                    pure parentWinner
               case eligible of
                 Left outcome -> pure (Finish outcome)
-                Right () ->
+                Right parentWinner ->
                   append >>= \case
-                    (JournalAppended _, Just True) -> do
-                      current <- readEvidence (key subject)
-                      case compareReview review current of
-                        Left reason -> rollback (Finish reason)
-                        Right _ -> Finish . CancellationAccepted <$> insertReceipt req now eid NoParent
+                    (JournalAppended _, Just True) -> case (owner, wake) of
+                      (Nothing, Nothing) -> finish now NoParent
+                      (Just (p, _), Just publish) -> do
+                        changed <- markChildCancelledTx (unWorkflowId w) (unWorkflowName n)
+                        if not changed
+                          then rollback Reclassify
+                          else do
+                            current <- readEvidence (key subject)
+                            case compareReview review current of
+                              Right (Evidence _ (Just (Link _ _ "cancelled")) _) ->
+                                deliver now p parentWinner publish
+                              _ -> rollback Reclassify
+                      _ -> rollback (Finish inconsistent)
                     (JournalAppendConflict err, _) -> rollback (Conflict (Text.pack (show err)))
                     (JournalRefusedParked _, _) -> rollback (Finish inconsistent)
                     _ -> rollback Reclassify
+
+    -- A completed parent can accept an ordinary step without changing its
+    -- summary. Failure and cancellation withhold the wake but settle the child.
+    deliver now p parentWinner publish = do
+      outcome <- publish
+      let confirm result = do
+            held <- holdParent True p
+            if held then finish now result else rollback (WaitForParent p)
+      case outcome of
+        (JournalAppended _, Just True) -> finish now Delivered
+        (JournalAppended _, Just False) | parentWinner == Just WfCompleted -> confirm Delivered
+        (JournalAppended _, _) -> rollback Reclassify
+        (JournalAlreadyPresent payload, _) | payload == cancellationEnvelope -> confirm DeliveryAlreadyPresent
+        (JournalRefusedTerminal k, _)
+          | k == failedStepName -> confirm (DeliveryWithheld ParentFailed)
+          | k == cancelledStepName -> confirm (DeliveryWithheld ParentCancelled)
+        (JournalAppendConflict err, _) -> rollback (Conflict (Text.pack (show err)))
+        _ -> rollback (Finish inconsistent)
+
+    finish now result = do
+      current <- readEvidence (key subject)
+      case compareReview review current of
+        Left reason -> rollback (Finish reason)
+        Right (Evidence (InstanceEvidence _ "cancelled" _ _) link _)
+          | all (\(Link _ _ state) -> state == "cancelled") link ->
+              Finish . CancellationAccepted <$> insertReceipt req now eid result
+        _ -> rollback (Finish inconsistent)
+
+-- The lock and the equality check must both survive until receipt commit.
+holdParent :: Bool -> WorkflowExpectation -> Tx.Transaction Bool
+holdParent skip (WorkflowExpectation (n, w) gen token) =
+  Tx.statement (unWorkflowName n, unWorkflowId w, gen, token) $
+    preparable
+      ( """
+        SELECT true FROM keiro.keiro_workflows
+        WHERE workflow_name=$1 AND workflow_id=$2 AND generation=$3 AND incarnation=$4
+          AND stream_share=0 AND NOT gc_started FOR SHARE
+        """
+          <> if skip then " SKIP LOCKED" else ""
+      )
+      (contrazip4 textParam textParam (E.param (E.nonNullable E.int4)) (E.param (E.nonNullable E.uuid)))
+      (isJust <$> D.rowMaybe (col D.bool))

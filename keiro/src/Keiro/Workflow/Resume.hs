@@ -131,6 +131,7 @@ import Keiro.Workflow
     WorkflowRunOptions,
     currentGeneration,
     defaultWorkflowRunOptions,
+    failedStepName,
     findUnfinishedWorkflowIds,
     runWorkflowWith,
     unWorkflowId,
@@ -138,7 +139,7 @@ import Keiro.Workflow
   )
 import Keiro.Workflow.Awakeable.Schema (countPendingAwakeables)
 import Keiro.Workflow.Child (runChildWorkflow)
-import Keiro.Workflow.Child.Schema (ChildRow, lookupChild, markChildFailedTx)
+import Keiro.Workflow.Child.Schema (ChildRow, ChildStatus (ChildFailed), lookupChild, lookupChildTx, markChildFailedTx)
 import Keiro.Workflow.Identity (readStoredWorkflowIdentity, renderStoredIdentityProblem)
 import Keiro.Workflow.Instance
   ( ClaimOutcome (..),
@@ -149,7 +150,8 @@ import Keiro.Workflow.Instance
     releaseInstance,
   )
 import Keiro.Workflow.Instance.Schema (parkInstanceTx)
-import Keiro.Workflow.Journal (appendJournalEntryTraced, journalTraceMetadata, prepareJournalAppendWithMetadata, resolveStoredIdentity)
+import Keiro.Workflow.Journal (appendJournalTraced, journalTraceMetadata, prepareJournalAppendWithMetadata, resolveStoredIdentity)
+import Keiro.Workflow.Schema (lookupStepResult)
 import Kiroku.Store.Connection (KirokuStore)
 import Kiroku.Store.Effect (Store, runStoreIO)
 import Kiroku.Store.Error (StoreError)
@@ -550,7 +552,7 @@ resumeWorkflowsOnceUpTo limit opts registry = do
         let rendered = Text.pack (show err)
         liftIO $ logEvent opts (ResumeTransientError wnameText widText rendered)
         recordWorkflowResumeErrors mMetrics 1
-        pure (acc {resumed = resumed acc + 1, transientErrors = transientErrors acc + 1}, False)
+        pure (crashed {transientErrors = transientErrors acc + 1}, False)
       AdvLeaseLost -> do
         recordWorkflowLeaseSkipped mMetrics 1
         pure (acc {leaseSkipped = leaseSkipped acc + 1}, False)
@@ -567,31 +569,30 @@ resumeWorkflowsOnceUpTo limit opts registry = do
           Nothing -> do
             liftIO $ logEvent opts (ResumeCrashRecordSkipped wnameText widText)
             recordWorkflowResumeErrors mMetrics 1
-            pure (acc {resumed = resumed acc + 1, transientErrors = transientErrors acc + 1}, False)
+            pure (crashed {transientErrors = transientErrors acc + 1}, False)
           Just attempt -> do
             liftIO $ logEvent opts (ResumeWorkflowCrashed wnameText widText (fromIntegral attempt) (maxAttempts opts) rendered)
             if attempt >= fromIntegral (maxAttempts opts :: Int)
               then do
                 now <- liftIO getCurrentTime
                 mChild <- lookupChild widText wnameText
-                case mChild of
-                  Nothing ->
-                    appendJournalEntryTraced (runOptions opts ^. #tracer) name wid (WorkflowFailed rendered now)
+                outcome <- case mChild of
+                  Nothing -> do
+                    gen <- currentGeneration name wid
+                    appendJournalTraced (runOptions opts ^. #tracer) name wid gen (WorkflowFailed rendered now)
                   Just childRow -> do
                     metadata <- journalTraceMetadata (runOptions opts ^. #tracer)
                     appendFailedChildAndWakeParent metadata name wid rendered now childRow
-                liftIO $ logEvent opts (ResumeWorkflowMarkedFailed wnameText widText rendered)
-                recordWorkflowFailed mMetrics 1
-                pure
-                  ( acc
-                      { advanced = advanced acc + 1,
-                        resumed = resumed acc + 1,
-                        failed = failed acc + 1
-                      },
-                    False
-                  )
-              else pure (acc {resumed = resumed acc + 1}, False)
+                throwOnAppendConflict outcome
+                case outcome of
+                  JournalAppended {} -> do
+                    liftIO $ logEvent opts (ResumeWorkflowMarkedFailed wnameText widText rendered)
+                    recordWorkflowFailed mMetrics 1
+                    pure (acc {advanced = advanced acc + 1, resumed = resumed acc + 1, failed = failed acc + 1}, False)
+                  _ -> pure (crashed, False)
+              else pure (crashed, False)
       where
+        crashed = acc {resumed = resumed acc + 1, advanced = advanced acc + if appended then 1 else 0}
         wnameText = unWorkflowName name
         widText = unWorkflowId wid
 
@@ -609,9 +610,13 @@ appendFailedChildAndWakeParent ::
   Text ->
   UTCTime ->
   ChildRow ->
-  Eff es ()
+  Eff es JournalAppendOutcome
 appendFailedChildAndWakeParent metadata childNm childWid reason now childRow = do
   childGen <- currentGeneration childNm childWid
+  previous <- lookupStepResult childNm childWid childGen failedStepName
+  let storedReason = case previous of
+        Just (Aeson.String original) -> original
+        _ -> reason
   childFailTx <- prepareJournalAppendWithMetadata metadata childNm childWid childGen (WorkflowFailed reason now)
   -- A parent whose stored identity cannot be replayed safely receives no
   -- sentinel: it is parked in the same transaction as the child's failure.
@@ -628,19 +633,40 @@ appendFailedChildAndWakeParent metadata childNm childWid reason now childRow = d
         parentGen
         StepRecorded
           { stepName = childRow ^. #awaitStep,
-            result = Aeson.object ["failed" Aeson..= reason],
+            result = Aeson.object ["failed" Aeson..= storedReason],
             recordedAt = now
           }
-  (childOutcome, parentOutcome) <-
-    runTransaction $ do
-      childOutcome <- childFailTx
-      _transitioned <- markChildFailedTx (unWorkflowId childWid) (unWorkflowName childNm) reason
-      parentOutcome <- parentWakeTx
-      condemnOnAppendConflict childOutcome
-      condemnOnAppendConflict parentOutcome
-      pure (childOutcome, parentOutcome)
-  throwOnAppendConflict childOutcome
-  throwOnAppendConflict parentOutcome
+  let cid = unWorkflowId childWid
+      cname = unWorkflowName childNm
+      settle outcome = do
+        _ <- markChildFailedTx cid cname storedReason
+        current <- lookupChildTx cid cname
+        case current of
+          Just actual
+            | actual ^. #status == ChildFailed,
+              actual ^. #failureReason == Just storedReason,
+              actual ^. #parentName == childRow ^. #parentName,
+              actual ^. #parentId == childRow ^. #parentId,
+              actual ^. #awaitStep == childRow ^. #awaitStep -> do
+                wake <- parentWakeTx
+                condemnOnAppendConflict wake
+                pure (Just outcome, Just wake)
+          _ -> (Nothing, Nothing) <$ Tx.condemn
+  (childOutcome, parentOutcome) <- runTransaction $ do
+    outcome <- childFailTx
+    case outcome of
+      JournalAppended {} | reason == storedReason -> settle outcome
+      JournalAppended {} -> (Nothing, Nothing) <$ Tx.condemn
+      -- A retry may repair a missing delivery only with the actual indexed
+      -- reason. A different writer's crash must never replace it.
+      JournalAlreadyPresent (Aeson.String original) | original == storedReason -> settle outcome
+      _ -> do
+        condemnOnAppendConflict outcome
+        pure (Just outcome, Nothing)
+  for_ parentOutcome throwOnAppendConflict
+  case childOutcome of
+    Just outcome -> pure outcome
+    Nothing -> throwIO (WorkflowJournalAppendError "failed child link changed during failure delivery")
 
 -- A refusal is deliberately not condemned: the child's own failure marker and
 -- its child-row transition must commit even when the parent is already terminal

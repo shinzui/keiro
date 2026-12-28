@@ -7,7 +7,7 @@ tags: [keiro, workflows, durability, reference]
 generated:
   by: human:nadeem
   at: 2026-08-14T15:06:34Z
-timestamp: 2026-12-03T23:01:00Z
+timestamp: 2026-12-27T23:49:15Z
 ---
 
 # Durable Workflows
@@ -160,6 +160,61 @@ Changing a journaled step-result type in place makes resume fail. See
 [Deploy Ordering](deploy-ordering.md#8-treat-workflow-step-results-as-permanent)
 for the rollout and current recovery boundary.
 
+## Cancelling a reviewed execution
+
+Use `cancelWorkflow name wid` when the intent follows the current workflow
+through rotation. For a confirmation screen use `previewWorkflowCancellation`
+and `cancelReviewedWorkflow` from `Keiro.Workflow`. A review binds the instance
+UUID (its **incarnation**) and generation. A linked child also binds the parent
+incarnation, generation and exact result step. A review grants no authority.
+Authorize the caller, show the reviewed coordinates, and keep the saved request
+in trusted application storage.
+
+This example uses `Data.Aeson` as `A` and `Data.UUID.V4` as `UUID`.
+`confirm` returns only after approval. `save` durably records the bytes before
+sending. `showRefusal` and `report` are application callbacks.
+
+```haskell
+confirmCancellation name wid = do
+  preview <- previewWorkflowCancellation name wid
+  case preview of
+    Left why -> showRefusal why
+    Right reviewed -> do
+      confirm reviewed
+      op <- liftIO UUID.nextRandom
+      let command = CancellationRequest reviewed op "ticket-1043"
+      save op (A.encode command)
+      cancelReviewedWorkflow command >>= report
+
+recoverCancellation bytes =
+  case A.eitherDecode bytes of
+    Left problem -> invalidSavedRequest problem
+    Right command -> cancelReviewedWorkflow command >>= report
+```
+
+After a timeout or lost reply, retry those exact bytes. `CancellationAccepted`
+and `CancellationReplayed` carry the same receipt, including the original time
+and marker ID. A receipt proves a past commit even after collection or reuse.
+Keep the nonempty attribution free of secrets. Use a fresh UUID per command
+across the store. Keiro retains receipts independently of workflows without
+automatic expiry. Preserve them in backups for the full retry lifetime.
+
+On `CancellationStale`, obtain a fresh review, approval and key. A missing
+target, unsupported review or already terminal workflow leaves the key unbound.
+`CancellationKeyConflict` means that key already identifies another request.
+Check the saved request before proceeding. A different key cannot recover a
+receipt. Treat storage errors as errors and recover using the saved command.
+
+A child cancellation normally delivers the cancellation result to the parent.
+`DeliveryAlreadyPresent` confirms an identical result was indexed earlier.
+`DeliveryWithheld` records that a failed or cancelled parent refused the wake.
+The child still stopped. A completed parent can receive a result and stays
+completed. A new spawn against an unlinked terminal or collecting child raises
+`WorkflowJournalAppendError` before the spawn step succeeds. An existing link
+can still be reattached to recover its recorded outcome. In-flight actions may
+finish. Neither cancellation API cascades to descendants.
+
+
 ## Journal stream and tables
 
 ```haskell
@@ -180,7 +235,7 @@ completions as `StepRecorded` under reserved prefixes — `sleep:`, `awkid:`,
 opaque allocation; `awk:<uuid>` holds its resolved payload. The `patch` decision
 (EP-49) is likewise a `StepRecorded` under the `patch:` prefix, and
 `continueAsNew` (EP-48) adds the one terminal `WorkflowContinuedAsNew` rotation
-marker. The runtime keeps two tables in the `keiro` schema:
+marker. The runtime uses the following tables in the `keiro` schema, alongside the instance and receipt tables.
 `keiro.keiro_workflow_steps` (the step-lookup index that backs replay and
 unfinished-workflow discovery) and `keiro.keiro_awakeables` (pending external
 completions); child links live in `keiro.keiro_workflow_children`.
@@ -211,6 +266,11 @@ positive. A stopped pass with `sleepDue > 0` is waiting for a due sleep's timer
 worker, so run or repair that worker instead of repeating resume passes.
 `runWorkflowResumeWorker` loops on a poll interval. No `wf:` prefix subscription
 is used, so there is no upstream dependency.
+
+At the retry ceiling, only a newly committed failure marker increments
+`failed` and `keiro.workflow.failed` or emits `ResumeWorkflowMarkedFailed`.
+A crash that loses to cancellation still counts as a resume. An earlier fresh
+step in that invocation counts once toward `advanced`.
 
 Set `WorkflowResumeOptions.maxConcurrentAdvances` above its default of `1` to
 advance several discovered workflows at once, so one slow step body does not

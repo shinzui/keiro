@@ -18,6 +18,14 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 
 ### New Features
 
+- `Keiro.Workflow` and `Keiro.Workflow.Instance` expose
+  `previewWorkflowCancellation` and `cancelReviewedWorkflow` with serializable
+  requests and replayable receipts. Apply migration `0036` and upgrade workers
+  before enabling this API. `cancelWorkflow` still follows rotation.
+- Child registration refuses new links to terminal or collecting instances.
+  Resume failure logs, counters and summaries now follow the committed marker.
+  Collection claims one incarnation before deleting streams.
+
 - `Keiro.Inspection.Aggregate.inspectAggregateAt` returns a settled fold at
   an inclusive stream version. `validateAggregateVersion` and `inspectionErrorCode`
   support adapters. `Keiro.Command.hydrateThroughWithSource` reports

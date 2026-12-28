@@ -2,6 +2,7 @@
 -- operator-facing APIs.
 module Keiro.Workflow.Child.Cancel
   ( ensureChildCancelled,
+    cancellationEnvelope,
   )
 where
 
@@ -11,6 +12,7 @@ import Keiro.Prelude
 import Keiro.Workflow.Child.Schema
   ( ChildRow,
     ChildStatus (..),
+    lookupChildTx,
     markChildCancelledTx,
   )
 import Keiro.Workflow.Identity (renderStoredIdentityProblem)
@@ -27,6 +29,9 @@ import Keiro.Workflow.Types
 import Kiroku.Store.Effect (Store)
 import Kiroku.Store.Transaction (runTransaction)
 import "hasql-transaction" Hasql.Transaction qualified as Tx
+
+cancellationEnvelope :: Value
+cancellationEnvelope = Aeson.object ["cancelled" Aeson..= True]
 
 -- | Ensure both durable consequences of cancelling a linked child: the child
 -- journal's terminal marker and the parent's cancelled await sentinel.
@@ -65,7 +70,7 @@ ensureChildCancelled row = do
         parentGen
         StepRecorded
           { stepName = row ^. #awaitStep,
-            result = Aeson.object ["cancelled" Aeson..= True],
+            result = cancellationEnvelope,
             recordedAt = now
           }
   runTransaction $ do
@@ -91,9 +96,19 @@ ensureChildCancelled row = do
           if row ^. #status == Running
             then markChildCancelledTx (row ^. #childId) (row ^. #childName)
             else pure False
-        parentOutcome <- parentAppendTx
-        condemnOnAppendConflict parentOutcome
-        pure (transitioned, childOutcome, parentOutcome)
+        current <- lookupChildTx (row ^. #childId) (row ^. #childName)
+        case current of
+          Just actual
+            | actual ^. #status == ChildCancelled,
+              actual ^. #parentId == row ^. #parentId,
+              actual ^. #parentName == row ^. #parentName,
+              actual ^. #awaitStep == row ^. #awaitStep -> do
+                parentOutcome <- parentAppendTx
+                condemnOnAppendConflict parentOutcome
+                pure (transitioned, childOutcome, parentOutcome)
+          _ -> do
+            Tx.condemn
+            pure (False, childOutcome, JournalAlreadyPresent Aeson.Null)
 
 condemnOnAppendConflict :: JournalAppendOutcome -> Tx.Transaction ()
 condemnOnAppendConflict = \case

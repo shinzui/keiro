@@ -2,6 +2,9 @@
 
 ## 2026-12-27
 
+* **Complete**: IR-77 now has PostgreSQL evidence for rotation, contention and receipt recovery in Plan 369.
+
+
 * **Review**: Verified the point-read cost for IR-75 against PostgreSQL and linked [Plan 370](../plans/370-read-current-workflow-headers-and-selected-steps-in-one-bounded-batch.md). The request remains proposed.
 
 

@@ -104,6 +104,7 @@ import Keiro.Workflow
     awaitStep,
     childResultStepName,
     childStepPrefix,
+    completedStepName,
     currentGeneration,
     currentWorkflow,
     currentWorkflowTracer,
@@ -122,7 +123,8 @@ import Keiro.Workflow.Child.Schema
 import Keiro.Workflow.Identity (renderStoredIdentityProblem)
 import Keiro.Workflow.Instance (WorkflowStatus (..), lookupInstance, upsertInstanceTx)
 import Keiro.Workflow.Instance.Schema (parkInstanceTx)
-import Keiro.Workflow.Journal (appendJournalWithMetadata, journalTraceMetadata, prepareJournalAppendWithMetadata, resolveStoredIdentity)
+import Keiro.Workflow.Journal (appendJournalWithMetadata, journalTraceMetadata, lockLifecycleTx, prepareJournalAppendWithMetadata, resolveStoredIdentity)
+import Keiro.Workflow.Schema (currentGenerationTx, workflowLifecycleMarkersTx)
 import Keiro.Workflow.StreamShare (convertStreamShared)
 import Kiroku.Store.Effect (Store)
 import Kiroku.Store.Error (StoreError)
@@ -390,7 +392,18 @@ childCompletionHookWithMetadata metadata childNm childWid resultValue = do
               }
       appendOutcome <-
         runTransaction $ do
-          transitioned <- markChildResultTx (unWorkflowId childWid) (unWorkflowName childNm) resultValue now
+          -- A direct hook can encounter a historical running link even
+          -- though another marker won. Keep marker-free direct delivery
+          -- and completion repair, but never contradict a stopping marker.
+          let cid = unWorkflowId childWid
+              cname = unWorkflowName childNm
+          generation <- currentGenerationTx childNm childWid
+          lockLifecycleTx childNm childWid generation
+          markers <- workflowLifecycleMarkersTx cid cname generation
+          transitioned <-
+            if all (== completedStepName) markers
+              then markChildResultTx cid cname resultValue now
+              else pure False
           if transitioned
             then do
               appendOutcome <- appendTx

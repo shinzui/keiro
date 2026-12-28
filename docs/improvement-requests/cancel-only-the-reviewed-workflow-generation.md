@@ -4,12 +4,19 @@ title: Cancel only the reviewed workflow generation
 description: >-
   Provide generation-checked cancellation with a recoverable operation identity for
   top-level and linked workflows.
-timestamp: 2026-12-27T20:21:46Z
+timestamp: 2026-12-27T23:51:48Z
 generated:
   by: codex-cli/gpt-6.3-astra
   at: 2026-12-27T20:03:27Z
 requestId: IR-77
-status: proposed
+status: completed
+completedAt: 2026-12-27T23:51:48Z
+resolution: >-
+  Plan 369 added previewWorkflowCancellation and cancelReviewedWorkflow in
+  Keiro.Workflow with a durable operation receipt in migration 0036.
+  keiro/test/ReviewedCancellationSpec.hs exercises stale target and parent
+  rotations, four competing writers, rollback, and exact replay across
+  restart and replacement. This change is unreleased.
 origin: mori://shinzui/shikigami
 plan: docs/plans/369-cancel-only-the-reviewed-workflow-generation.md
 targetPlan: mori://shinzui/keiro/plans/369-cancel-only-the-reviewed-workflow-generation

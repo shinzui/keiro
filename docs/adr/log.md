@@ -1,5 +1,8 @@
 # Bundle Update Log
 
+## 2026-12-27
+* **Update**: Record the reviewed cancellation transaction, receipt retention and collection claims in ADR-27.
+
 ## 2026-12-25
 * **Update**: Document exact bounded aggregate replay and snapshot eligibility in ADR-54.
 

@@ -48,6 +48,7 @@ module Keiro.Workflow.Child.Schema
 
     -- * Read-only lookups
     lookupChild,
+    lookupChildTx,
     lookupChildrenOfParent,
     lookupChildrenOfParentPage,
     childStatus,
@@ -195,7 +196,10 @@ reviveFailedChildTx cid cname =
 -- | Read a child link row by @(child_id, child_name)@. 'Nothing' if absent.
 lookupChild :: (Store :> es) => Text -> Text -> Eff es (Maybe ChildRow)
 lookupChild cid cname =
-  runTransaction (Tx.statement (cid, cname) lookupChildStmt)
+  runTransaction (lookupChildTx cid cname)
+
+lookupChildTx :: Text -> Text -> Tx.Transaction (Maybe ChildRow)
+lookupChildTx cid cname = Tx.statement (cid, cname) lookupChildStmt
 
 -- | Read every child link of a parent @(parent_id, parent_name)@.
 lookupChildrenOfParent :: (Store :> es) => Text -> Text -> Eff es [ChildRow]
