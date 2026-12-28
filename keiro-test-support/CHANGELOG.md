@@ -6,6 +6,12 @@ All notable changes to `keiro-test-support` are recorded here. The format follow
 
 ## [Unreleased]
 
+## 0.29.0.0 — 2026-12-27
+
+### Other Changes
+
+- The `keiro-migrations` dependency aligns with Keiro 0.29.0.0.
+
 ## 0.28.0.0 — 2026-12-12
 
 ### Breaking Changes

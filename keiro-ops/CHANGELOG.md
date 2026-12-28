@@ -6,6 +6,8 @@ All notable changes to `keiro-ops` are recorded here. The format follows
 
 ## [Unreleased]
 
+## 0.29.0.0 — 2026-12-27
+
 ### Breaking Changes
 
 - Requires `keiki >=0.10 && <0.11`. The previous bounds excluded 0.10.

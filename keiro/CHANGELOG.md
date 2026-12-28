@@ -6,6 +6,8 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 
 ## [Unreleased]
 
+## 0.29.0.0 — 2026-12-27
+
 ### Breaking Changes
 
 - Requires `keiki >=0.10 && <0.11` and `keiki-codec-json >=0.10 && <0.11`. The previous bounds excluded 0.10.
@@ -40,15 +42,17 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
   `previewWorkflowCancellation` and `cancelReviewedWorkflow` with serializable
   requests and replayable receipts. Apply migration `0036` and upgrade workers
   before enabling this API. `cancelWorkflow` still follows rotation.
-- Child registration refuses new links to terminal or collecting instances.
-  Resume failure logs, counters and summaries now follow the committed marker.
-  Collection claims one incarnation before deleting streams.
-
 - `Keiro.Inspection.Aggregate.inspectAggregateAt` returns a settled fold at
   an inclusive stream version. `validateAggregateVersion` and `inspectionErrorCode`
   support adapters. `Keiro.Command.hydrateThroughWithSource` reports
   `BoundedHydrationError` (`PrefixHidden` or `BoundedReplayFailed`) on failure.
   Head reads keep their JSON shape.
+
+### Bug Fixes
+
+- Child registration refuses new links to terminal or collecting instances.
+  Resume failure logs, counters and summaries now follow the committed marker.
+  Collection claims one incarnation before deleting streams.
 
 ## 0.28.0.0 — 2026-12-12
 

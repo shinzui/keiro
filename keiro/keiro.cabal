@@ -1,6 +1,6 @@
 cabal-version: 3.0
 name: keiro
-version: 0.28.0.0
+version: 0.29.0.0
 synopsis: Event sourcing framework and workflow engine
 description:
   A library that composes kiroku, keiki, and shibuya into an
@@ -183,7 +183,7 @@ library
     hs-opentelemetry-semantic-conventions >=1.40 && <2,
     keiki >=0.10 && <0.11,
     keiki-codec-json >=0.10 && <0.11,
-    keiro-core ^>=0.28.0.0,
+    keiro-core ^>=0.29.0.0,
     kiroku-store ^>=0.13.0.1,
     lens >=5.2 && <5.4,
     mmzk-typeid >=0.7 && <0.8,
@@ -259,8 +259,8 @@ test-suite keiro-test
     keiki,
     keiki-codec-json,
     keiro,
-    keiro-migrations ^>=0.28.0.0,
-    keiro-test-support ^>=0.28.0.0,
+    keiro-migrations ^>=0.29.0.0,
+    keiro-test-support ^>=0.29.0.0,
     kiroku-store ^>=0.13.0.1,
     process >=1.6 && <1.7,
     shibuya-core ^>=0.13.0.1,
@@ -303,8 +303,8 @@ test-suite keiro-retention
     keiki >=0.10 && <0.11,
     keiki-codec-json >=0.10 && <0.11,
     keiro,
-    keiro-core ^>=0.28.0.0,
-    keiro-test-support ^>=0.28.0.0,
+    keiro-core ^>=0.29.0.0,
+    keiro-test-support ^>=0.29.0.0,
     kiroku-store ^>=0.13.0.1,
     shibuya-core ^>=0.13.0.1,
     shibuya-kiroku-adapter ^>=0.8.0.0,
@@ -360,8 +360,8 @@ benchmark keiro-bench
     hs-opentelemetry-sdk >=1.0 && <1.1,
     keiki >=0.10 && <0.11,
     keiro,
-    keiro-core ^>=0.28.0.0,
-    keiro-test-support ^>=0.28.0.0,
+    keiro-core ^>=0.29.0.0,
+    keiro-test-support ^>=0.29.0.0,
     kiroku-store ^>=0.13.0.1,
     process >=1.6 && <1.7,
     shibuya-core ^>=0.13.0.1,

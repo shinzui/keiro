@@ -6,6 +6,12 @@ All notable changes to `keiro-pgmq` are recorded here. The format follows
 
 ## [Unreleased]
 
+## 0.29.0.0 — 2026-12-27
+
+### Other Changes
+
+- Internal dependency bounds align with Keiro 0.29.0.0.
+
 ## 0.28.0.0 — 2026-12-12
 
 ### Other Changes

@@ -6,6 +6,8 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
 
 ## [Unreleased]
 
+## 0.29.0.0 — 2026-12-27
+
 ### Breaking Changes
 
 - **keiro**, **keiro-core**, **keiro-ops** and **keiro-dsl** require
@@ -29,6 +31,11 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
 - **keiro-dsl** adds constructors and fields to exported types for the feature
   below, including `LanguageFeature.NaturalWrapperSyntax` and `Expr.EWriteAs`.
   The [keiro-dsl changelog](keiro-dsl/CHANGELOG.md) lists them.
+- **keiro** adds `atVersion` to `AggregateView` and new constructors to
+  `AggregateInspectionError`, `FullReplayReason` and `HydrationReplayReason`.
+  **keiro-ops** adds `ShowAt` to `Keiro.Ops.Aggregate.Command`. Update
+  exhaustive matches and set `atVersion = Nothing` when constructing a head
+  view. See the [0.29.0.0 upgrade edge](blueprints/keiro-upgrade/migrations/0.28.0.0-to-0.29.0.0.md).
 
 ### New Features
 
@@ -38,6 +45,31 @@ packages follow the [Haskell Package Versioning Policy](https://pvp.haskell.org/
   This is one addition to Language 6: earlier releases refuse a source that
   uses it, and other sources keep their output. See
   [Natural wrapper arithmetic](docs/user/keiro-dsl-aggregates.md#natural-wrapper-arithmetic).
+- **keiro**, **keiro-ops** and **keiro-ops-http** can inspect an aggregate at
+  a settled stream version through `inspectAggregateAt`, mounted
+  `aggregate show --at-version N` or `GET /aggregate/show?at_version=N`.
+- **keiro** adds bounded current workflow reads, reviewed cancellation with
+  durable receipts, application transaction guards for reviewed generations
+  and atomic delivery to a reviewed awakeable suspension. **keiro-migrations**
+  adds `0036` and `0037` for workflow incarnations, exclusive collection
+  claims, cancellation receipts and exact awakeable bindings. Rehearse the
+  upgrade and drain old collectors and writers before enabling the guarded
+  APIs. See the [migration runbook](docs/user/migrations.md#reviewed-workflow-cancellation-and-collection).
+
+### Bug Fixes
+
+- **keiro** reports resume failures after the durable marker commits and
+  refuses new child links to terminal or collecting workflows. Collection
+  claims one workflow incarnation before deleting streams.
+- **keiro-dsl** accepts bindings, fixtures and initial values in the same
+  module that defines the consumer type. `check` and `scaffold` used to fail
+  with `HaskellSelfImport`.
+
+### Other Changes
+
+- Release verification retains reviewed concurrency and performance
+  evidence. The optional Buck2 developer workflow must use current inputs
+  and preserve proof coverage. See the [performance policy](docs/adr/0058-benchmark-release-gates-require-isolated-fixed-workloads-and-attributed-baselines.md).
 
 ## 0.28.0.0 — 2026-12-12
 

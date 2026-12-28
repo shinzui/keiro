@@ -6,7 +6,7 @@
 > heard of Kiroku — still crosses Kiroku's edges, exactly once, in the right
 > order.
 
-**Version:** `0.17.0`
+**Version:** `0.18.0`
 
 **Kind:** Blueprint migration (run with `seihou agent migrate`, not
 `seihou agent run` — this blueprint declares no baseline and applies no modules)
@@ -18,6 +18,7 @@ Bump the Keiro dependency first, then migrate the source up to it:
 ```sh
 seihou install https://github.com/shinzui/keiro.git   --module keiro-upgrade
 seihou install https://github.com/shinzui/kiroku.git  --module kiroku-upgrade
+seihou install https://github.com/shinzui/keiki.git   --module keiki-upgrade
 
 seihou install https://github.com/shinzui/shibuya-pgmq-adapter.git --module shibuya-pgmq-adapter-upgrade
 seihou install https://github.com/shinzui/kiroku.git --module shibuya-kiroku-adapter-upgrade
@@ -27,10 +28,9 @@ seihou agent migrate keiro-upgrade --from 0.12.0.0           # run
 ```
 
 `--to` is inferred from the [version probe](#version-probe); `--from` is
-inferred from your recorded receipts after the first run. The entailed
-`kiroku-upgrade` blueprint **must be installed** — a run that cannot resolve it
-refuses rather than silently skipping a cohort member, because a half-migrated
-project with no signal is worse than a stopped one.
+inferred from your recorded receipts after the first run. Install the
+blueprints entailed by the edges in your upgrade window. Seihou refuses a
+run when an entailed blueprint is missing.
 
 Start from a clean working tree. Agent edits are not transactional and Seihou
 cannot roll them back; version control is the undo.
@@ -55,6 +55,7 @@ cannot roll them back; version control is the undo.
 | `0.25.1.0` | `0.26.0.0` | — |
 | `0.26.0.0` | `0.27.0.0` | — |
 | `0.27.0.0` | `0.28.0.0` | — |
+| `0.28.0.0` | `0.29.0.0` | [`keiki-upgrade`](mori://shinzui/keiki/blueprints/keiki-upgrade) `0.9.1.0 -> 0.10.0.0` |
 
 Gaps between edges are deliberate and legal: they mean no agent intervention was
 needed in that interval. Edges are append-only — an edge stays correct for as

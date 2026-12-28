@@ -164,6 +164,7 @@ def blueprint_preflight(root=ROOT):
     # Seihou reads installed artifacts, not our checkout. Preview from a disposable
     # project-local module directory; never replace the user's installed copies.
     owners = {
+        "keiki-upgrade": "mori://shinzui/keiki",
         "kiroku-upgrade": "mori://shinzui/kiroku",
         "shibuya-kiroku-adapter-upgrade": "mori://shinzui/kiroku",
         "shibuya-pgmq-adapter-upgrade": "mori://shinzui/shibuya-pgmq-adapter",

@@ -9,6 +9,7 @@ edit. What to edit is in the edge prompt.
 
 | Keiro | `kiroku-store` | `kiroku-store-migrations` | `keiki` | `shibuya-core` |
 |---|---|---|---|---|
+| 0.29.0.0 | `^>=0.13.0.1` | `^>=0.7.3.0` | `>=0.10 && <0.11` | `^>=0.13.0.1` |
 | 0.28.0.0 | `^>=0.13.0.1` | `^>=0.7.3.0` | `>=0.9 && <0.10` | `^>=0.13.0.1` |
 | 0.27.0.0 | `^>=0.13.0.1` | `^>=0.7.3.0` | `>=0.9 && <0.10` | `^>=0.13.0.1` |
 | 0.26.0.0 | `^>=0.13.0.1` | `^>=0.7.3.0` | `>=0.9 && <0.10` | `^>=0.13.0.1` |
@@ -133,3 +134,8 @@ migrations (17 Store and 35 Keiro). Follow the
 [0.28.0.0 upgrade edge](../migrations/0.27.0.0-to-0.28.0.0.md) to run the stored-data
 preflight on 0.27.0.0, cut over outbox publishers to enqueue sequence order, and stop
 workflow processes before `0035` marks journal streams that two identities share.
+
+Keiro 0.29.0.0 adds migrations `0036` and `0037`, bringing the composed plan to
+54 migrations (17 Store and 37 Keiro). The
+[0.29.0.0 upgrade edge](../migrations/0.28.0.0-to-0.29.0.0.md) covers the workflow
+cutover, Language 6 API and ledger changes, and the Keiki 0.10 upgrade.

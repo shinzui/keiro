@@ -6,6 +6,8 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
 
 ## [Unreleased]
 
+## 0.29.0.0 — 2026-12-27
+
 ### Breaking Changes
 
 - Requires `keiki >=0.10 && <0.11`. The previous bounds excluded 0.10.
@@ -312,7 +314,6 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
   diff, workspace composition and topology. `just dsl-api-boundaries` checks
   the supported list, the package description and the internal-module
   headers against each other. See ADR-72.
-
 
 ## 0.28.0.0 — 2026-12-12
 

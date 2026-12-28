@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## 0.29.0.0 — 2026-12-27
+
+### New Features
+
+- Mounted aggregate inspection accepts `at_version=N` and returns the
+  fold at that inclusive stream version when the prefix is available and
+  settled. Requests without the parameter keep the head response shape.
+
+### Other Changes
+
+- With `compose-example` enabled, the test suite declares its
+  `jitsurei-demo` build tool through Cabal.
+
 ## 0.28.0.0 — 2026-12-12
 
 ### Breaking Changes

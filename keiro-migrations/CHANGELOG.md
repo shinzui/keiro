@@ -6,6 +6,8 @@ All notable changes to `keiro-migrations` are recorded here. The format follows
 
 ## [Unreleased]
 
+## 0.29.0.0 — 2026-12-27
+
 ### New Features
 
 - Migration `0037` records the exact pending awakeable at suspension. Existing
