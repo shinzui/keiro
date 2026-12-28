@@ -188,5 +188,202 @@ in  AgentPlans.AgentPlansCatalog::{
             "Hold reviewed workflow instances and generations through application commit for IR-76"
         , dependencies = [] : List AgentPlans.PlanDependency.Type
         }
+      , AgentPlans.ExposedPlan::{
+        , kind = AgentPlans.PlanKind.MasterPlan
+        , file = "docs/masterplans/50-accelerate-performance-feedback-while-preserving-release-evidence.md"
+        , status = AgentPlans.PlanStatus.NotStarted
+        , owner = None Text
+        , summary = Some
+            "Accelerate performance feedback while preserving release evidence"
+        , dependencies = [] : List AgentPlans.PlanDependency.Type
+        }
+      , AgentPlans.ExposedPlan::{
+        , kind = AgentPlans.PlanKind.MasterPlan
+        , file = "docs/masterplans/51-expand-the-optional-buck2-workflow-for-keiro-development.md"
+        , status = AgentPlans.PlanStatus.NotStarted
+        , owner = None Text
+        , summary = Some
+            "Expand the optional Buck2 workflow for Keiro development"
+        , dependencies =
+          [ AgentPlans.PlanDependency::{
+            , kind = AgentPlans.DependencyKind.Integration
+            , target = "mori://shinzui/keiro/masterplans/50-accelerate-performance-feedback-while-preserving-release-evidence"
+            }
+          ]
+        }
+      , AgentPlans.ExposedPlan::{
+        , kind = AgentPlans.PlanKind.ExecPlan
+        , file = "docs/plans/373-measure-benchmark-build-and-execution-costs-separately.md"
+        , status = AgentPlans.PlanStatus.NotStarted
+        , owner = None Text
+        , summary = Some
+            "Measure benchmark build and execution costs separately"
+        , dependencies = [] : List AgentPlans.PlanDependency.Type
+        }
+      , AgentPlans.ExposedPlan::{
+        , kind = AgentPlans.PlanKind.ExecPlan
+        , file = "docs/plans/374-run-smoke-checks-with-isolated-on-demand-benchmark-fixtures.md"
+        , status = AgentPlans.PlanStatus.NotStarted
+        , owner = None Text
+        , summary = Some
+            "Run smoke checks with isolated on-demand benchmark fixtures"
+        , dependencies =
+          [ AgentPlans.PlanDependency::{
+            , kind = AgentPlans.DependencyKind.Hard
+            , target = "mori://shinzui/keiro/plans/373-measure-benchmark-build-and-execution-costs-separately"
+            }
+          , AgentPlans.PlanDependency::{
+            , kind = AgentPlans.DependencyKind.Integration
+            , target = "mori://shinzui/keiro/plans/377-separate-producer-acceptance-pairs-from-precision-diagnostics"
+            }
+          ]
+        }
+      , AgentPlans.ExposedPlan::{
+        , kind = AgentPlans.PlanKind.ExecPlan
+        , file = "docs/plans/375-compare-development-workloads-with-calibrated-local-references.md"
+        , status = AgentPlans.PlanStatus.NotStarted
+        , owner = None Text
+        , summary = Some
+            "Compare development workloads with calibrated local references"
+        , dependencies =
+          [ AgentPlans.PlanDependency::{
+            , kind = AgentPlans.DependencyKind.Hard
+            , target = "mori://shinzui/keiro/plans/374-run-smoke-checks-with-isolated-on-demand-benchmark-fixtures"
+            }
+          , AgentPlans.PlanDependency::{
+            , kind = AgentPlans.DependencyKind.Soft
+            , target = "mori://shinzui/keiro/plans/377-separate-producer-acceptance-pairs-from-precision-diagnostics"
+            }
+          ]
+        }
+      , AgentPlans.ExposedPlan::{
+        , kind = AgentPlans.PlanKind.ExecPlan
+        , file = "docs/plans/376-select-performance-families-from-changed-files.md"
+        , status = AgentPlans.PlanStatus.NotStarted
+        , owner = None Text
+        , summary = Some
+            "Select performance families from changed files"
+        , dependencies =
+          [ AgentPlans.PlanDependency::{
+            , kind = AgentPlans.DependencyKind.Hard
+            , target = "mori://shinzui/keiro/plans/375-compare-development-workloads-with-calibrated-local-references"
+            }
+          ]
+        }
+      , AgentPlans.ExposedPlan::{
+        , kind = AgentPlans.PlanKind.ExecPlan
+        , file = "docs/plans/377-separate-producer-acceptance-pairs-from-precision-diagnostics.md"
+        , status = AgentPlans.PlanStatus.NotStarted
+        , owner = None Text
+        , summary = Some
+            "Separate producer acceptance pairs from precision diagnostics"
+        , dependencies =
+          [ AgentPlans.PlanDependency::{
+            , kind = AgentPlans.DependencyKind.Hard
+            , target = "mori://shinzui/keiro/plans/373-measure-benchmark-build-and-execution-costs-separately"
+            }
+          , AgentPlans.PlanDependency::{
+            , kind = AgentPlans.DependencyKind.Soft
+            , target = "mori://shinzui/keiro/plans/374-run-smoke-checks-with-isolated-on-demand-benchmark-fixtures"
+            }
+          ]
+        }
+      , AgentPlans.ExposedPlan::{
+        , kind = AgentPlans.PlanKind.ExecPlan
+        , file = "docs/plans/378-validate-and-accelerate-the-complete-benchmark-gate.md"
+        , status = AgentPlans.PlanStatus.NotStarted
+        , owner = None Text
+        , summary = Some
+            "Validate and accelerate the complete benchmark gate"
+        , dependencies =
+          [ AgentPlans.PlanDependency::{
+            , kind = AgentPlans.DependencyKind.Hard
+            , target = "mori://shinzui/keiro/plans/374-run-smoke-checks-with-isolated-on-demand-benchmark-fixtures"
+            }
+          , AgentPlans.PlanDependency::{
+            , kind = AgentPlans.DependencyKind.Hard
+            , target = "mori://shinzui/keiro/plans/377-separate-producer-acceptance-pairs-from-precision-diagnostics"
+            }
+          , AgentPlans.PlanDependency::{
+            , kind = AgentPlans.DependencyKind.Soft
+            , target = "mori://shinzui/keiro/plans/375-compare-development-workloads-with-calibrated-local-references"
+            }
+          , AgentPlans.PlanDependency::{
+            , kind = AgentPlans.DependencyKind.Soft
+            , target = "mori://shinzui/keiro/plans/376-select-performance-families-from-changed-files"
+            }
+          ]
+        }
+      , AgentPlans.ExposedPlan::{
+        , kind = AgentPlans.PlanKind.ExecPlan
+        , file = "docs/plans/379-build-current-edits-in-a-verified-buck2-workspace.md"
+        , status = AgentPlans.PlanStatus.NotStarted
+        , owner = None Text
+        , summary = Some
+            "Build current edits in a verified Buck2 workspace"
+        , dependencies = [] : List AgentPlans.PlanDependency.Type
+        }
+      , AgentPlans.ExposedPlan::{
+        , kind = AgentPlans.PlanKind.ExecPlan
+        , file = "docs/plans/380-compare-optimized-keiro-benchmark-builds-with-buck2-and-cabal.md"
+        , status = AgentPlans.PlanStatus.NotStarted
+        , owner = None Text
+        , summary = Some
+            "Compare optimized Keiro benchmark builds with Buck2 and Cabal"
+        , dependencies =
+          [ AgentPlans.PlanDependency::{
+            , kind = AgentPlans.DependencyKind.Hard
+            , target = "mori://shinzui/keiro/plans/379-build-current-edits-in-a-verified-buck2-workspace"
+            }
+          , AgentPlans.PlanDependency::{
+            , kind = AgentPlans.DependencyKind.Integration
+            , target = "mori://shinzui/keiro/plans/374-run-smoke-checks-with-isolated-on-demand-benchmark-fixtures"
+            }
+          , AgentPlans.PlanDependency::{
+            , kind = AgentPlans.DependencyKind.Integration
+            , target = "mori://shinzui/keiro/plans/375-compare-development-workloads-with-calibrated-local-references"
+            }
+          ]
+        }
+      , AgentPlans.ExposedPlan::{
+        , kind = AgentPlans.PlanKind.ExecPlan
+        , file = "docs/plans/381-reuse-buck2-builds-for-dsl-conformance-and-mutation-proofs.md"
+        , status = AgentPlans.PlanStatus.NotStarted
+        , owner = None Text
+        , summary = Some
+            "Reuse Buck2 builds for DSL conformance and mutation proofs"
+        , dependencies =
+          [ AgentPlans.PlanDependency::{
+            , kind = AgentPlans.DependencyKind.Hard
+            , target = "mori://shinzui/keiro/plans/379-build-current-edits-in-a-verified-buck2-workspace"
+            }
+          ]
+        }
+      , AgentPlans.ExposedPlan::{
+        , kind = AgentPlans.PlanKind.ExecPlan
+        , file = "docs/plans/382-explain-affected-development-targets-with-the-buck2-graph.md"
+        , status = AgentPlans.PlanStatus.NotStarted
+        , owner = None Text
+        , summary = Some
+            "Explain affected development targets with the Buck2 graph"
+        , dependencies =
+          [ AgentPlans.PlanDependency::{
+            , kind = AgentPlans.DependencyKind.Hard
+            , target = "mori://shinzui/keiro/plans/379-build-current-edits-in-a-verified-buck2-workspace"
+            }
+          , AgentPlans.PlanDependency::{
+            , kind = AgentPlans.DependencyKind.Soft
+            , target = "mori://shinzui/keiro/plans/380-compare-optimized-keiro-benchmark-builds-with-buck2-and-cabal"
+            }
+          , AgentPlans.PlanDependency::{
+            , kind = AgentPlans.DependencyKind.Soft
+            , target = "mori://shinzui/keiro/plans/381-reuse-buck2-builds-for-dsl-conformance-and-mutation-proofs"
+            }
+          , AgentPlans.PlanDependency::{
+            , kind = AgentPlans.DependencyKind.Integration
+            , target = "mori://shinzui/keiro/plans/376-select-performance-families-from-changed-files"
+            }
+          ]
+        }
       ]
     }
