@@ -56,7 +56,7 @@ timer first, the receipt still identifies the wake. Ordinary signals retain thei
 
 - [x] M1 (2026-12-28 UTC). Migration 0037 and the exact review passed all 49 migration examples and five PostgreSQL examples covering both trace modes, stale generations, legacy delivery, revival, reservation and replacement.
 - [x] M2 (2026-12-28 UTC). All 43 focused examples passed, including both orders against eight concurrent writers, late index and owner conflicts, receipt and store errors, three silent rollbacks and same-key attempt confirmation.
-- [ ] M3. Independent resolvers and the timer recover the committed winner across lost replies, restart and timer retirement, with documented adoption and legacy behavior.
+- [x] M3 (2026-12-28 UTC). All 54 focused and 986 runtime examples passed, including four winners, both timer retirement orders and recovery after restart. Published adoption guidance, updated ADR-6 and ADR-23 and closed IR-78. The complete Nix verification gate passed.
 
 
 ## Surprises & Discoveries
@@ -81,10 +81,15 @@ the Boolean from `markTimerFired`. In `keiro/src/Keiro/Timer/Schema.hs`, `cancel
 retire an ordinary timer while it is firing. A successful callback alone cannot establish
 the timer's final state.
 
-
 A soft-deleted stream makes the real store return a typed append conflict.
 This exercises the conflict branch alongside a duplicate event ID error
 without a test-only append implementation.
+
+Suspension keys are exact text. A different spelling of a UUID can
+identify the same promise but a different result key and advisory lock.
+Only the canonical spelling can install evidence. The suspension path
+also rejects generations outside the PostgreSQL integer range before
+conversion to prevent a wrapped generation from overwriting a live wait.
 
 
 ## Decision Log
@@ -112,6 +117,26 @@ first-writer behavior. The receipt remains authoritative in either order.
 
 
 ## Outcomes & Retrospective
+
+The public operation and a test application now compose one transaction.
+All 54 guarded awakeable examples passed on the final implementation.
+The two approvals wrote identical JSON but distinct actor and operation
+identities. Either approval, rejection or timeout could win. The tests
+decoded one matching event and replayed the same answer. Confirmation
+withheld success on silent rollback, recovered the committing attempt
+and let a restarted worker acknowledge an earlier generation after
+rotation. Workflow cleanup could also leave the timer cancelled without
+erasing attribution. Ordinary signaling remains available for legacy waits.
+
+The application owns authorization, receipt retention, primary confirmation
+and rollout. No downstream application or published package changed.
+
+The manifest check and native schema snapshot passed with one added
+nullable column. All 49 migration examples passed. Strict validation
+covered the ADR, user documentation and improvement request bundles.
+The changelog export check, plan registry type check and `git diff --check`
+passed. With Z3 4.16.0 available, `nix develop -c just verify` exited zero,
+including all 13 DSL mutation scripts.
 
 
 ## Context and Orientation

@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: API Reference
-timestamp: 2026-12-25T23:58:47Z
+timestamp: 2026-12-28T04:12:05Z
 description: Map Keiro's public modules and their user-facing interfaces.
 docId: DOC-2
 tags: [keiro, api, modules, reference]
@@ -815,6 +815,13 @@ modules directly, the same way you import `Keiro.Timer` or `Keiro.Outbox`.
   `signalAwakeable`, `cancelAwakeable`, and opaque `AwakeableId` rendering.
   Fresh ids are allocated randomly, journaled, and must be published from the
   returned value rather than reconstructed from workflow coordinates.
+  For [reviewed decisions](durable-workflows.md#resolving-a-reviewed-awakeable),
+  `reviewAwakeable` returns a serializable `ReviewedAwakeable` or a
+  `GuardRefusal`. `prepareGuardedAwakeableSignal` takes a tracer option, the
+  saved target, a JSON-encodable answer, a `WakeCandidate` receipt callback
+  and a final veto check. The resulting transaction returns a `GuardFailure`
+  or a provisional event ID. Confirm the application receipt in a fresh
+  primary transaction before reporting a winner or acknowledging a timer.
 - `Keiro.Workflow.Child` — `spawnChild`, `awaitChild`, `cancelChild`.
 - `Keiro.Workflow.Resume` — `resumeWorkflowsOnce`, `runWorkflowResumeWorker`,
   `runWorkflowResumeWorkerPush`, `WorkflowResumeOptions (..)`,

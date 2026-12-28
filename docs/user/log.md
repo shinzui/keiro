@@ -1,6 +1,9 @@
 # Keiro User Documentation Log
 
 ## 2026-12-28
+
+* **Update**: Explain reviewed awakeable delivery, receipt confirmation and timer recovery in DOC-2 and DOC-8.
+
 * **Update**: Document bounded reads of current workflow headers and selected steps.
 
 ## 2026-12-27

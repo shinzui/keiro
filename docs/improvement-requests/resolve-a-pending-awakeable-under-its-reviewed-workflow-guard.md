@@ -4,12 +4,21 @@ title: Resolve a pending awakeable under its reviewed workflow guard
 description: >-
   Let an embedded resolver atomically bind one decision receipt to a still eligible wait
   and the winning wake.
-timestamp: 2026-12-27T20:22:38Z
+timestamp: 2026-12-28T04:16:03Z
 generated:
   by: codex-cli/gpt-6.3-astra
   at: 2026-12-27T20:03:27Z
 requestId: IR-78
-status: proposed
+status: completed
+completedAt: 2026-12-28T04:16:03Z
+resolution: >-
+  Plan 371 added reviewAwakeable and prepareGuardedAwakeableSignal in
+  Keiro.Workflow.Awakeable with suspension evidence in migration 0037.
+  All 54 PostgreSQL examples in keiro/test/GuardedAwakeableSpec.hs passed.
+  They exercise lifecycle contention, two identical approvals, rejection,
+  timeout, silent rollback, acknowledgement and cleanup in either order,
+  and receipt recovery after rotation and restart. Applications own the
+  receipt, confirmation and authorization checks. This change is unreleased.
 origin: mori://shinzui/shikigami
 plan: docs/plans/371-resolve-a-pending-awakeable-under-its-reviewed-workflow-guard.md
 targetPlan: mori://shinzui/keiro/plans/371-resolve-a-pending-awakeable-under-its-reviewed-workflow-guard

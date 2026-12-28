@@ -1,6 +1,9 @@
 # Bundle Update Log
 
 ## 2026-12-28
+
+* **Completion**: Close IR-78 under Plan 371 with guarded delivery, receipt recovery and timer race evidence.
+
 * **Completion**: IR-75 completed under Plan 370 with one bounded workflow read per batch.
 
 ## 2026-12-27

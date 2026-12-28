@@ -18,6 +18,12 @@ the [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 
 ### New Features
 
+- `Keiro.Workflow.Awakeable` adds `reviewAwakeable` and
+  `prepareGuardedAwakeableSignal` for atomic application receipts and
+  delivery to the reviewed suspension. Apply migration `0037` and upgrade
+  all writers first. Confirm the receipt in a fresh transaction before
+  reporting success. Ordinary signal and repair behavior is unchanged.
+
 - `Keiro.Workflow.Inspection.lookupCurrentWorkflowsSession` reads up to 100
   ordered headers and eight shared step labels at their current generations
   in one statement. `validateWorkflowBatch` checks input before SQL.

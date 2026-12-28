@@ -7,7 +7,7 @@ tags: [keiro, workflows, durability, reference]
 generated:
   by: human:nadeem
   at: 2026-08-14T15:06:34Z
-timestamp: 2026-12-28T03:30:23Z
+timestamp: 2026-12-28T04:12:05Z
 ---
 
 # Durable Workflows
@@ -213,6 +213,103 @@ completed. A new spawn against an unlinked terminal or collecting child raises
 `WorkflowJournalAppendError` before the spawn step succeeds. An existing link
 can still be reattached to recover its recorded outcome. In-flight actions may
 finish. Neither cancellation API cascades to descendants.
+
+
+## Resolving a reviewed awakeable
+
+Use `Keiro.Workflow.Awakeable` when you need to answer which operator or
+timeout resolved a particular approval. Ordinary `signalAwakeable` remains
+available for early signals, legacy waits and repair. Its Boolean reports a
+promise transition. A failed workflow can accept that transition without a
+journal entry.
+
+Call `reviewAwakeable name wid generation (StepName "approval") aid` with the
+allocation label and the opaque ID returned by the workflow. A successful
+`ReviewedAwakeable` contains a `WorkflowExpectation` (coordinates, generation
+and incarnation UUID), the label and the ID. Compare any previously bound
+incarnation. Save the entire JSON value in trusted storage with the request.
+Review can fail between allocation and actual suspension, or when the workflow
+is waiting on a different promise. Retry an early review. Never replace a
+submitted target with a newer review.
+
+### Committing and confirming a decision
+
+The application owns the grant, deadline and receipt tables in the same
+PostgreSQL database. Give each request a stable, globally unique operation key
+and each call a fresh attempt UUID outside any transaction retry. Bind the
+actor, immutable inputs, decision and exact target to the operation. Retain
+receipts independently of workflow collection through the retry and timer
+recovery windows. Enforce uniqueness on both the operation and the tuple
+of incarnation, generation and awakeable ID.
+
+Prepare `prepareGuardedAwakeableSignal tracer reviewed answer reserve finalCheck`
+once. Run the returned transaction with `Kiroku.Store.Transaction.runTransaction`
+at Read Committed. The following order keeps competing submissions consistent.
+
+1. Lock the application decision row even when no receipt exists. Protect
+   mutable authority inputs in the same order on every path. Check receipts
+   by operation and by target before testing whether the promise is pending.
+   An existing decision goes straight to confirmation.
+2. For fresh work, execute the prepared action inside that transaction. Enter
+   without holding a workflow row lock. Keiro locks the generation, result
+   step and promise, then rechecks the reviewed suspension, allocation,
+   lifecycle and index. On `PromiseBusy`, retry the operation after the
+   competing writer finishes.
+3. In `reserve`, verify the `WakeCandidate` against the bound request and
+   current permissions. Use PostgreSQL `clock_timestamp()` after lock waits.
+   Insert the receipt with the attempt UUID and candidate event ID only on
+   acceptance. Never overwrite a winner. Keiro completes the promise, appends
+   the ordinary result, inserts a fresh index entry and changes that exact
+   suspended owner to running. In `finalCheck`, recheck the deadline on the
+   locked facts. Return `Left` to veto either callback. Both callbacks must
+   contain only short, retry-safe SQL. Any refusal rolls back the transaction.
+4. **Confirm on the primary in a new transaction.** Even a returned
+   `Right eventId` can accompany a rollback if any code called `Tx.condemn`.
+   Recheck read authority. Read the winning receipt by both keys and verify
+   the same row, actor, inputs, decision, exact target and event ID. Only a
+   matching attempt UUID proves this call won. Defer notifications until
+   confirmation.
+
+A matching operation with another attempt is a replay, even after completion
+or rotation. Changed inputs, actor or coordinates under that key are a
+conflict. A different operation for the same target lost. Verify the winner's
+own bound request before disclosing it. Equal answers and deterministic event
+IDs cannot identify the actor. An ordinary settlement without a receipt is
+unattributed. Never create a receipt during repair. After an uncertain commit
+or failed confirmation, withhold success and retry the lookup with the saved
+key. Retry delivery only after a successful read finds no receipt and the
+same wait still qualifies. A wake makes the owner discoverable. Later actions
+can still fail or run more than once.
+
+### Timeouts and deployment
+
+For an application decision timer, persist its ID, owner, deadline and private
+payload token with the request. Verify all four against the claimed row in
+`runTimerWorkerWith`. Use a stable timeout operation. Admit a human decision
+before the deadline and a timeout at or after it. Return `Just` the confirmed
+winner's event ID for this wait, including a replay or another winner.
+Return `Nothing` for an early or unconfirmed fire. A stale firing can be
+requeued and recover the receipt without appending again. Cancel an abandoned
+timer. If cleanup after consumption cancels first, the timer stays `Cancelled`
+without a fired event ID. If acknowledgement wins, it stays `Fired` with the
+receipt ID and cancellation returns `False`. Read `lookupTimer` for final
+state. The worker returns the row as claimed.
+
+Apply migrations 0036 and 0037 first. Budget for 0036's exclusive table
+rewrite. Drain old collectors and upgrade all collection, resurrection and
+workflow writers before enabling guarded admissions. Version legacy waits
+explicitly. Older waits start with unknown suspension evidence. A missing
+binding on a new wait always fails closed. Route all resolvers for bound
+waits through the guard, including timeouts.
+
+To roll back, stop new admissions and drain writers. Keep the schema and
+receipts. Finish reserved collections with a compatible collector. After
+running older writers, stop writers and clear stale `awaiting_awakeable_id`
+values before re-enabling the feature. Require fresh suspension and review.
+Never downgrade a bound wait to ordinary signaling.
+
+The [PostgreSQL example](../../keiro/test/GuardedAwakeableSpec.hs) demonstrates
+receipt reservation, confirmation, timer recovery and the two cleanup orders.
 
 
 ## Journal stream and tables

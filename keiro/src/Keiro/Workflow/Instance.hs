@@ -268,17 +268,22 @@ markInstanceSuspendedAwaiting = markInstanceSuspendedAwaitingTraced False
 
 -- | The hint is attribution only, including when a wake won the step lock.
 markInstanceSuspendedAwaitingTraced :: (Store :> es) => Bool -> WorkflowName -> WorkflowId -> Int -> Text -> Eff es ()
-markInstanceSuspendedAwaitingTraced traced (WorkflowName nameText) (WorkflowId widText) gen awaitedStep =
-  runTransaction $ do
-    lockWorkflowStepTx (workflowStepLockKey widText nameText gen awaitedStep)
-    resolved <- lookupStepResultTx widText nameText gen awaitedStep
-    let promise = awakeableUuidFromStep awaitedStep
-    observed <- case (resolved, promise) of
-      (Nothing, Just aid) -> lookupAwakeableStatusTx aid
-      _ -> pure Nothing
-    let status = if isJust resolved || maybe False (/= Pending) observed then WfRunning else WfSuspended
-        awaiting = if observed == Just Pending then promise else Nothing
-    recordSuspensionTx widText nameText (fromIntegral gen) status (if traced then Just awaitedStep else Nothing) awaiting
+markInstanceSuspendedAwaitingTraced traced (WorkflowName nameText) (WorkflowId widText) gen awaitedStep
+  | gen < 0 || gen > fromIntegral (maxBound :: Int32) = pure ()
+  | otherwise = runTransaction $ do
+      lockWorkflowStepTx (workflowStepLockKey widText nameText gen awaitedStep)
+      resolved <- lookupStepResultTx widText nameText gen awaitedStep
+      let promise = awakeableUuidFromStep awaitedStep
+      observed <- case (resolved, promise) of
+        (Nothing, Just aid) -> lookupAwakeableStatusTx aid
+        _ -> pure Nothing
+      let status = if isJust resolved || maybe False (/= Pending) observed then WfRunning else WfSuspended
+          -- A UUID parser can accept spellings that name a different step
+          -- and lock. Only the exact result key can authorize a guarded wake.
+          awaiting = case promise of
+            Just aid | observed == Just Pending, awaitedStep == awakeableStepPrefix <> UUID.toText aid -> Just aid
+            _ -> Nothing
+      recordSuspensionTx widText nameText (fromIntegral gen) status (if traced then Just awaitedStep else Nothing) awaiting
 
 -- | Read a generation-qualified attribution hint without loading the instance.
 lookupTraceAwaitedStep :: (Store :> es) => WorkflowName -> WorkflowId -> Int -> Eff es (Maybe Text)

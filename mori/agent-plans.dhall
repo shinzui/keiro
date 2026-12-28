@@ -168,7 +168,7 @@ in  AgentPlans.AgentPlansCatalog::{
       , AgentPlans.ExposedPlan::{
         , kind = AgentPlans.PlanKind.ExecPlan
         , file = "docs/plans/371-resolve-a-pending-awakeable-under-its-reviewed-workflow-guard.md"
-        , status = AgentPlans.PlanStatus.NotStarted
+        , status = AgentPlans.PlanStatus.Complete
         , owner = None Text
         , summary = Some
             "Bind a winning operation receipt to the reviewed awakeable and its journal wake for IR-78"

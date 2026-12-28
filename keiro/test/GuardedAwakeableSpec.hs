@@ -15,6 +15,7 @@ import Data.Text qualified as T
 import Data.Time (addUTCTime, getCurrentTime)
 import Data.UUID qualified as UUID
 import Data.UUID.V4 qualified as V4
+import Data.Vector qualified as Vector
 import Effectful (Eff, IOE, (:>))
 import Effectful.Dispatch.Dynamic (interpose, passthrough)
 import GHC.Generics (Generic)
@@ -22,17 +23,20 @@ import GuardedCatalogSpec (awaitWorker, script, waitSql)
 import Hasql.Decoders qualified as D
 import Hasql.Encoders qualified as E
 import Hasql.Statement (preparable)
-import Keiro.Prelude (liftIO)
+import Keiro.Codec (decodeRecorded)
+import Keiro.Prelude (liftIO, (&), (.~))
 import Keiro.Test.Postgres
+import Keiro.Timer qualified as Timer
 import Keiro.Workflow hiding (owner)
 import Keiro.Workflow.Awakeable
+import Keiro.Workflow.Awakeable.Schema qualified as Awk
 import Keiro.Workflow.Child (awaitChild, spawnChild)
 import Keiro.Workflow.Gc qualified as GC
 import Keiro.Workflow.Instance qualified as I
 import Keiro.Workflow.Schema qualified as S
 import Kiroku.Store qualified as Store
 import Kiroku.Store.Effect qualified as StoreEffect
-import Kiroku.Store.Types (EventData (..), EventId (..), EventType (..), ExpectedVersion (..), StreamName (..))
+import Kiroku.Store.Types (EventData (..), EventId (..), EventType (..), ExpectedVersion (..), StreamName (..), StreamVersion (..))
 import OpenTelemetry.Trace qualified as Trace
 import ReviewedCancellationSpec (afterTransaction, blocked, bounded, collect, competing, failCleanup, instanceStatus, journal, ordered, orderedOn, rotate, run, sql, stepIs, terminate, worker)
 import Test.Hspec
@@ -57,6 +61,13 @@ spec fixture = describe "guarded awakeable" do
         Right t <- observe s 0 b
         observe s 0 b `shouldReturn` Right t
         A.eitherDecode (A.encode t) `shouldBe` Right t
+        run s (I.markInstanceSuspendedAwaiting name wid 4294967296 (resultKey a))
+        observe s 0 b `shouldReturn` Right t
+        let alternate = awakeableStepPrefix <> T.toUpper (awakeableIdText b)
+        when (alternate /= resultKey b) do
+          run s (I.markInstanceSuspendedAwaiting name wid 0 alternate)
+          observe s 0 b `shouldReturn` Left WrongWait
+          run s (I.markInstanceSuspendedAwaiting name wid 0 (resultKey b))
         forM_ [-1, maxBound, 1] \gen -> observe s gen b `shouldReturn` Left StaleGeneration
         run s (reviewAwakeable name wid 0 (StepName "other") b) `shouldReturn` Left InconsistentIndex
         run s (I.markInstanceSuspendedAwaiting name wid 0 (resultKey a))
@@ -123,7 +134,7 @@ spec fixture = describe "guarded awakeable" do
       ("existing result", "INSERT INTO keiro.keiro_workflow_steps(workflow_id,workflow_name,generation,step_name,result,recorded_at) SELECT workflow_id,workflow_name,generation,'awk:'||awaiting_awakeable_id,'null'::jsonb,now() FROM keiro.keiro_workflows", InconsistentIndex)
     ]
     \(label, change, why) ->
-      it ("refuses a " <> label <> " after review") do
+      it ("refuses " <> label <> " after review") do
         competing fixture \_ a b -> do
           t <- suspend a
           setup a t
@@ -192,9 +203,9 @@ spec fixture = describe "guarded awakeable" do
         done <-
           ( do
               waitSql controller blocked
-              pending <- worker (submit a (approval t))
+              pendingCall <- worker (submit a (approval t))
               waitSql controller chain
-              pure pending
+              pure pendingCall
           )
             `finally` script controller "SELECT pg_advisory_unlock(371)"
         awaitWorker insert
@@ -283,6 +294,139 @@ spec fixture = describe "guarded awakeable" do
               when (peer == Rotate) do
                 run b (runWorkflow name wid body) `shouldReturn` Suspended
                 unchanged a b t (Refused (GuardRejected StaleGeneration))
+
+  forM_ [("A", False), ("B", True), ("C", False), ("T", False), ("T", True)] \(leader, cleanupFirst) ->
+    it ("attributes four contenders to " <> T.unpack leader <> ", cleanup first = " <> show cleanupFirst) do
+      competing fixture \controller a b -> do
+        t <- suspend a
+        setup a t
+        let contenders = requests t
+            humans = filter ((/= "T") . operation) contenders
+        [winner] <- pure (filter ((== leader) . operation) contenders)
+        script controller "CREATE FUNCTION hold_winner() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_advisory_xact_lock(371); RETURN NEW; END $$; CREATE TRIGGER hold_winner BEFORE INSERT ON app.receipts FOR EACH ROW EXECUTE FUNCTION hold_winner(); SELECT pg_advisory_lock(371)"
+        timer <- arm a t (if leader == "T" then "-1 second" else "2 seconds")
+        confirmed <- newEmptyMVar
+        release <- newEmptyMVar
+        let human req = worker (submit (if req.operation == "A" then a else b) req)
+            timeoutWorker = worker $ runTimer b timer \row -> do
+              waitSql controller "SELECT clock_timestamp() >= deadline FROM app.decisions"
+              result@(_, ack) <- fire b t Normal row
+              putMVar confirmed result
+              bounded (takeMVar release)
+              pure ack
+        (timerDone, humanDone) <-
+          ( do
+              started <- if leader == "T" then Left <$> timeoutWorker else Right <$> human winner
+              waitSql controller blocked
+              others <- traverse human (filter ((/= leader) . operation) humans)
+              jobs <- case started of
+                Left due -> pure (due, others)
+                Right chosen -> do
+                  due <- timeoutWorker
+                  pure (due, chosen : others)
+              waitSql controller chain
+              pure jobs
+          )
+            `finally` script controller "SELECT pg_advisory_unlock(371)"
+        outcomes <- traverse awaitWorker humanDone
+        (timerResult, ack) <- bounded (takeMVar confirmed)
+        let results = timerResult : outcomes
+        [r] <- pure [receipt | Won receipt <- results]
+        r.request `shouldBe` winner
+        [receipt | Lost receipt <- results] `shouldBe` replicate 3 r
+        ack `shouldBe` Just r.event
+        assertWake a r
+        now <- getCurrentTime
+        run a (findUnfinishedWorkflowIds now) `shouldReturn` [("one", "decision")]
+        let cleanup = do
+              run a (runWorkflow name wid body) `shouldReturn` Completed winner.decision
+              run a (Timer.cancelTimer timer.timerId) `shouldReturn` cleanupFirst
+            finish = putMVar release () >> awaitWorker timerDone
+        if cleanupFirst then cleanup `finally` finish else finish >> cleanup
+        if cleanupFirst
+          then do
+            assertTimer a timer Timer.Cancelled Nothing
+            run b (Timer.requeueStuckTimer timer.timerId) `shouldReturn` False
+          else assertTimer a timer Timer.Fired (Just r.event)
+        assertWake b r
+        submit a winner `shouldReturn` Replayed r
+        forM_ [winner {input = "v2"}, winner {actor = "different"}, winner {decision = "different"}, winner {binding = t {allocationLabel = StepName "other"}}] \bad ->
+          submit b bad `shouldReturn` KeyConflict
+        sql a "UPDATE app.decisions SET can_read=false"
+        submit b winner `shouldReturn` Unconfirmed
+
+  it "serializes a reused operation key across two different live targets" do
+    competing fixture \controller a b -> do
+      t <- suspend a
+      setup a t
+      let otherId = either (error . show) id (mkWorkflowId "two")
+      run b (runWorkflow name otherId body) `shouldReturn` Suspended
+      Just value <- run b (S.lookupStepResult name otherId 0 "awkid:approval")
+      A.Success aid <- pure (A.fromJSON value)
+      Right other <- run b (reviewAwakeable name otherId 0 (StepName "approval") aid)
+      bindTarget b other
+      (Won r, KeyConflict) <- ordered controller "keiro_workflow_steps" (stepIs (resultKey t.promiseId)) (submit a (approval t)) (submit b (approval other))
+      assertWake a r
+      run b (reviewAwakeable name otherId 0 (StepName "approval") aid) `shouldReturn` Right other
+
+  forM_ [CondemnFirst, CondemnFinal, CondemnOuter] \mode ->
+    it ("withholds timer acknowledgement after " <> show mode) do
+      competing fixture \_ a b -> do
+        t <- suspend a
+        setup a t
+        timer <- arm a t "-1 second"
+        reply <- newEmptyMVar
+        runTimer a timer \row -> do
+          result <- fire a t mode row
+          putMVar reply result
+          pure (snd result)
+        bounded (takeMVar reply) `shouldReturn` (Unconfirmed, Nothing)
+        assertTimer b timer Timer.Firing Nothing
+        noWake b t
+        run b (Timer.requeueStuckTimer timer.timerId) `shouldReturn` True
+        runTimer b timer (fmap snd . fire b t Normal)
+        assertTimer a timer Timer.Fired (Just (eventFor t))
+
+  it "refuses early and mismatched timer claims and retires an abandoned binding" do
+    competing fixture \_ a b -> do
+      t <- suspend a
+      setup a t
+      timer <- arm a t "1 hour"
+      Just row <- run a (Timer.claimDueTimer timer.fireAt)
+      fire b t Normal row `shouldReturn` (Unconfirmed, Nothing)
+      sql a "UPDATE app.decisions SET deadline=clock_timestamp() - interval '1 hour'"
+      current <- boundTimer b t
+      let claim = row & #fireAt .~ current.fireAt
+      forM_ [row, claim & #timerId .~ Timer.TimerId UUID.nil, claim & #processManagerName .~ "different", claim & #correlationId .~ "different", claim & #payload .~ A.Null] \bad ->
+        fire b t Normal bad `shouldReturn` (Unconfirmed, Nothing)
+      noWake b t
+      run b (Timer.cancelTimer timer.timerId) `shouldReturn` True
+
+  it "recovers a lost timeout reply after rotation, store restart and stale firing requeue" do
+    withFreshDatabase fixture \connection -> do
+      let open :: (Store.KirokuStore -> IO a) -> IO a
+          open action = Store.withStore (Store.defaultConnectionSettings connection) action
+      bytes <- open \s -> do
+        t <- suspend s
+        setup s t
+        timer <- arm s t "-1 second"
+        runTimer s timer \row -> do
+          (Won _, Just _) <- fire s t Normal row
+          fail "interrupted before acknowledgement"
+        assertTimer s timer Timer.Firing Nothing
+        Just _ <- run s (Store.runTransaction (byTarget t))
+        run s (runWorkflow name wid (body >> continueAsNew () >> pure ())) `shouldReturn` ContinuedAsNew
+        pure (A.encode (Request "T" "timer" "v1" "timeout" t))
+      open \s -> do
+        req <- either fail pure (A.eitherDecode bytes)
+        Replayed r <- submit s req
+        timer <- boundTimer s req.binding
+        now <- getCurrentTime
+        run s (Timer.requeueStuckTimers 300 (addUTCTime 600 now)) `shouldReturn` 1
+        runTimer s timer (fmap snd . fire s req.binding Normal)
+        assertTimer s timer Timer.Fired (Just r.event)
+        assertWake s r
+        run s (stepExists name wid 1 (resultKey req.binding.promiseId)) `shouldReturn` False
 
   it "preserves the revived suspension against a stale collection pass" do
     competing fixture \_ a b -> do
@@ -585,3 +729,78 @@ peerTrigger = \case
   _ -> marker cancelledStepName
   where
     marker key = ("INSERT ON keiro.keiro_workflow_steps", stepIs key)
+
+-- The worker reads the durable binding again. The timer payload contains
+-- only a private token, never the decision or the application receipt.
+boundTimer :: Store.KirokuStore -> ReviewedAwakeable -> IO Timer.TimerRequest
+boundTimer s t = do
+  (tid, deadline, secret) <-
+    run s $
+      Store.runTransaction $
+        Tx.statement (A.toJSON t) $
+          preparable
+            "SELECT timer,deadline,private_id FROM app.decisions WHERE target=$1"
+            (param E.jsonb)
+            (D.singleRow ((,,) <$> col D.uuid <*> col D.timestamptz <*> col D.uuid))
+  pure (Timer.TimerRequest (Timer.TimerId tid) "approval" (awakeableIdText t.promiseId) deadline (A.toJSON secret) Nothing)
+
+arm :: Store.KirokuStore -> ReviewedAwakeable -> Text -> IO Timer.TimerRequest
+arm s t offset = do
+  sql s ("UPDATE app.decisions SET deadline=clock_timestamp() + interval '" <> offset <> "'")
+  expected <- boundTimer s t
+  run s (Store.runTransaction (Timer.scheduleTimerTx expected))
+  pure expected
+
+fire :: Store.KirokuStore -> ReviewedAwakeable -> Mode -> Timer.TimerRow -> IO (Outcome, Maybe EventId)
+fire s t mode row = do
+  expected <- boundTimer s t
+  now <-
+    run s $
+      Store.runTransaction $
+        Tx.statement () $
+          preparable "SELECT clock_timestamp()" E.noParams (D.singleRow (col D.timestamptz))
+  let valid =
+        row.timerId == expected.timerId
+          && row.processManagerName == expected.processManagerName
+          && row.correlationId == expected.correlationId
+          && row.fireAt == expected.fireAt
+          && row.payload == expected.payload
+          && row.fireAt <= now
+          && row.status == Timer.Firing
+  if not valid
+    then pure (Unconfirmed, Nothing)
+    else do
+      outcome <- submitWith s (Request "T" "timer" "v1" "timeout" t) mode (pure ())
+      pure
+        ( outcome,
+          case outcome of
+            Won r -> Just r.event
+            Replayed r -> Just r.event
+            Lost r -> Just r.event
+            _ -> Nothing
+        )
+
+runTimer :: Store.KirokuStore -> Timer.TimerRequest -> (Timer.TimerRow -> IO (Maybe EventId)) -> IO ()
+runTimer s expected callback = do
+  Just claimed <- run s (Timer.runTimerWorkerWith Nothing Timer.defaultTimerWorkerOptions expected.fireAt (liftIO . callback))
+  claimed.timerId `shouldBe` expected.timerId
+
+assertTimer :: Store.KirokuStore -> Timer.TimerRequest -> Timer.TimerStatus -> Maybe EventId -> IO ()
+assertTimer s expected state eid = do
+  Just row <- run s (Timer.lookupTimer expected.timerId)
+  (row.status, row.firedEventId) `shouldBe` (state, eid)
+
+assertWake :: Store.KirokuStore -> Receipt -> IO ()
+assertWake s r = do
+  let t = r.request.binding
+      value = A.toJSON r.request.decision
+      key = resultKey t.promiseId
+  run s (Store.runTransaction (byTarget t)) `shouldReturn` Just r
+  run s (Store.runTransaction (byOperation r.request.operation)) `shouldReturn` Just r
+  r.event `shouldBe` eventFor t
+  Just promise <- run s (Awk.lookupAwakeable (awakeableIdToUuid t.promiseId))
+  (promise.status, promise.payload) `shouldBe` (Awk.Completed, Just value)
+  run s (S.lookupStepResult name wid 0 key) `shouldReturn` Just value
+  raw <- run s (Store.readStreamForward (workflowGenerationStreamName name wid 0) (StreamVersion 0) 100)
+  decoded <- traverse (either (fail . show) pure . decodeRecorded workflowJournalCodec) (Vector.toList raw)
+  [(ev.eventId, v) | (ev, StepRecorded k v _) <- zip (Vector.toList raw) decoded, k == key] `shouldBe` [(r.event, value)]
