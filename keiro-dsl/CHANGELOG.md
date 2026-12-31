@@ -6,6 +6,14 @@ All notable changes to `keiro-dsl` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Generated conformance runners group mapped changes by declaration while
+  comparing every fact exactly. After review, use
+  `keiro-dsl accept-conformance FILE --out DIR` with the scaffold overrides
+  to update an existing literal expectations list. Scaffold and tests leave
+  accepted facts untouched.
+
 ## 0.29.0.0 — 2026-12-27
 
 ### Breaking Changes

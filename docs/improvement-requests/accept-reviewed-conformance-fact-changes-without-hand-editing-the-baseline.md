@@ -4,12 +4,20 @@ title: Accept reviewed conformance fact changes without hand-editing the baselin
 description: >-
   One new use of a shared mapped type can change hundreds of long expectation rows. Report
   such a change compactly and provide an explicit way to accept it after review.
-timestamp: 2026-12-31T05:12:38Z
+timestamp: 2026-12-31T06:03:11Z
 generated:
   by: claude-code/claude-opus-5-6
   at: 2026-12-31T05:12:38Z
 requestId: IR-79
-status: proposed
+status: completed
+completedAt: 2026-12-31T06:03:11Z
+plan: docs/plans/383-review-and-accept-conformance-fact-changes-without-hand-editing-the-baseline.md
+resolution: >-
+  Implemented under Plan 383 and awaiting release. The generated runner groups
+  changed mapped facts by declaration while retaining exact comparisons.
+  The explicit accept-conformance command edits only the reviewed literal list.
+  The compiled service proof verified additions, removals, byte preservation,
+  a no-op second acceptance and an unchanged upgrade from both historical inputs.
 origin: mori://shinzui/daidokoro
 relatedPlans:
   - mori://shinzui/daidokoro/plans/13-record-product-verdicts-producers-and-tea-brewing-settings
@@ -51,7 +59,7 @@ reviews:
   - kind: model
     reviewer: claude-code
     reviewed_at: 2026-12-31T05:12:38Z
-    document_timestamp: 2026-12-31T05:12:38Z
+    document_timestamp: 2026-12-31T06:03:11Z
     scope: technical-accuracy
     outcome: commented
     provider: anthropic
@@ -125,3 +133,15 @@ record may need an update.
 
 Daidokoro is not blocked. Its script works, but every service that shares
 mapped types has to write its own.
+
+
+## Resolution
+
+[Plan 383](../plans/383-review-and-accept-conformance-fact-changes-without-hand-editing-the-baseline.md) implemented the
+[review and acceptance workflow](../user/keiro-dsl-workspaces-and-generated-code.md#review-and-accept-a-fact-change).
+The service proof showed two new consequences once and eight new paths.
+Both scaffold modes and both runner modes left the reviewed module untouched.
+Explicit acceptance added eight rows and changed 17 values. Reversing the
+change restored the original bytes. The same frozen baseline from 0.28.0.0
+and 0.29.0.0 passed unchanged. This records implementation in Keiro.
+Release and adoption by consumers are separate.

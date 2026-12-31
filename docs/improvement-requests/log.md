@@ -1,6 +1,9 @@
 # Bundle Update Log
 
 ## 2026-12-31
+
+* **Completion**: Close IR-79 under Plan 383 with compiled service evidence for explicit acceptance, strict comparisons and unchanged upgrades.
+
 * **Addition**: IR-79 requests a compact report and an explicit acceptance step for changed conformance facts, after one new aggregate changed 416 expectation rows in Daidokoro.
 
 ## 2026-12-28

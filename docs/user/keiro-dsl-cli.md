@@ -1,13 +1,13 @@
 ---
 type: Reference
 title: Keiro DSL Command Reference
-description: Run the keiro-dsl new, parse, pretty, check, inspect, topology, behavior-obligations, scaffold, and diff commands.
+description: Run the keiro-dsl new, parse, pretty, check, inspect, topology, behavior-obligations, scaffold, accept-conformance, and diff commands.
 docId: DOC-33
 tags: [keiro, dsl, cli, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5
   at: 2026-09-28T00:00:00Z
-timestamp: 2026-12-13T04:10:00Z
+timestamp: 2026-12-31T05:57:49Z
 ---
 
 # Keiro DSL Command Reference
@@ -344,6 +344,24 @@ headline `error: invalid generated conformance package record -- refusing to
 scaffold; nothing was written`, followed by its path, the reason and the same
 hint. [Workspaces and Generated Code](keiro-dsl-workspaces-and-generated-code.md#scaffold-sidecars)
 lists the retired names.
+
+### `accept-conformance`
+
+```text
+keiro-dsl accept-conformance FILE --out DIR [--runtime-package PACKAGE] [--module-root PREFIX] [--collocate]
+```
+
+After [reviewing a failing test](keiro-dsl-workspaces-and-generated-code.md#review-and-accept-a-fact-change),
+accept all current fact changes in one service's existing literal
+`KeiroConformance.Expectations` list. Use the same source or workspace,
+output root and overrides as for scaffold. A standalone file requires
+`--runtime-package`. A workspace can supply it in its manifest.
+
+The command prints the path and counts of added, changed and removed facts,
+or `unchanged` for a no-op. Missing ownership evidence, stale generated fact
+sources, duplicate keys and unsafe edits cause a nonzero exit without writing.
+Inspect the diff and rerun the target. Acceptance leaves witnesses and
+generated files untouched.
 
 ### `diff`
 

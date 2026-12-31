@@ -7,7 +7,7 @@ tags: [keiro, dsl, workspaces, scaffold, reference]
 generated:
   by: anthropic-claude-code/claude-opus-5
   at: 2026-10-13T23:30:33Z
-timestamp: 2026-12-13T04:10:00Z
+timestamp: 2026-12-31T05:56:52Z
 ---
 
 # Keiro DSL Workspaces and Generated Code
@@ -95,12 +95,46 @@ That default run is not a complete behavior-witness gate; see
 
 The runner executes the service structural checks once under the `structural/`
 prefix, followed by every aggregate and read-model self-check. Process, router,
-and workflow facts are compared by qualified key with the create-once
-`KeiroConformance.Expectations` module. Keiro populates that module only on the
-first scaffold. Later scaffolds never overwrite it, including under
-`--force-generated-overwrite`; review and edit it to accept an intentional fact
-change. Added, removed, duplicate, or changed facts make the generated target
-fail until reviewed.
+workflow and mapped-surface facts are compared by qualified key with the
+application's `KeiroConformance.Expectations` module. The first scaffold
+creates it. Later scaffolds, even with `--force-generated-overwrite`, and both
+runner modes leave it alone. Duplicate keys fail on either side.
+
+#### Review and accept a fact change
+
+Scaffold the changed service, reconcile the runtime library with the generated
+Cabal fragment, then run the target with direct output.
+
+```bash
+keiro-dsl scaffold service.keiro-workspace --out service-runtime/src
+cabal test keiro-demo-project-conformance --test-show-details=direct
+```
+
+Read the whole failure report. For example, a new consumer of a shared type
+can change dozens of values. A single `FAIL  mapped-surface/PropertyValues`
+group shows the added and removed consequences once, then the affected paths
+with their consumers and any projection operation changes. Check that every
+change follows from your intended edit. Unexplained differences retain their
+exact keys and values. Fix unintended changes before proceeding.
+
+After review, accept **all** current fact differences for this service together.
+Repeat the review if the inputs change. Use the same output root and overrides
+(`--runtime-package`, `--module-root`, `--collocate`) as for scaffold.
+A standalone `.keiro` file always needs `--runtime-package PACKAGE`.
+
+```bash
+keiro-dsl accept-conformance service.keiro-workspace --out service-runtime/src
+git diff -- service-runtime/src/keiro-dsl-conformance.workspace.demo-project/src/KeiroConformance/Expectations.hs
+cabal test keiro-demo-project-conformance --test-show-details=direct
+```
+
+Check the added, changed and removed counts against the diff. Each path still
+has its own row. A second acceptance reports `unchanged` without writing.
+The command never updates executable checks or behavior witnesses. If generated
+fact sources or the ledger are stale, scaffold and review again. For a computed
+binding or a comment the editor cannot preserve safely, edit the application
+module by hand, inspect the diff and rerun the test. Keep the existing baseline
+throughout. To undo acceptance, restore only the accepted hunks.
 
 The package ledger makes repeat runs observable: byte-identical generated files
 are reported `unchanged`, Expectations is reported `skipped: already present`,

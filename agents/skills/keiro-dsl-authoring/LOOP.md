@@ -258,12 +258,21 @@ disposition/time-injection/id decisions, and behavioural acceptance across the
 complete service. A wrong source lowering or hole fill turns a **specific**
 qualified test red.
 
-Process, router, and workflow values are pinned in the create-once
-`KeiroConformance.Expectations` module. Re-scaffolding never overwrites it. When
-an intentional fact changes, inspect the focused expected/actual failure and
-edit that one hand-owned baseline; do not copy the generated actual value
-without review. Missing and unexpected keys fail too, so deleting or adding a
-node cannot silently reduce coverage.
+Process, router, workflow and mapped-surface values are pinned in the create-once
+`KeiroConformance.Expectations` module. Scaffold and both runner modes leave an
+existing baseline alone. Run the target with `--test-show-details=direct` and
+review every failure. A mapped declaration groups shared consequences once.
+Check the added and removed paths, typed consumers and projection operations
+too. Fix unintended changes and repeat the review if any inputs change.
+
+Only after reviewing the entire service delta, run
+`keiro-dsl accept-conformance service.keiro-workspace --out src` with the same
+input, output root and overrides used for scaffold. Supply `--runtime-package`
+for a standalone file. Inspect `git diff` for the reported additions, value
+edits and removals in Expectations.hs, then rerun the target. Acceptance
+leaves witnesses alone. Stale generation requires another scaffold and review.
+For a computed list or an unsafe comment splice, edit the reviewed facts
+manually. Never delete the baseline or copy actual values without review.
 
 The runtime `keiro-dsl-cabal-fragment.*` still needs reconciliation when generated
 modules or dependencies change. The runnable package removes the manual driver

@@ -1,5 +1,11 @@
 # Keiro User Documentation Log
 
+## 2026-12-31
+
+* **Update**: Add accept-conformance arguments and refusal behavior to the DOC-33 command reference.
+
+* **Update**: Explain the conformance review, acceptance, diff and rerun workflow in DOC-32.
+
 ## 2026-12-28
 
 * **Update**: Document guarded workflow publication in DOC-8 and abandoned collector recovery in DOC-14.

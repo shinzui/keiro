@@ -48,7 +48,7 @@ and make the report and the edit manageable.
 
 - [x] 2026-12-31 UTC. M1. A compiled generated runner shows one precise change per mapped declaration and still fails on every unequal fact. The focused test compiled the emitted Main with only base and ran the differential cases (1 example, 0 failures). Corpus regeneration changed only Main, the historical blob stayed identical and the default workspace target passed before and after.
 - [x] 2026-12-31 UTC. M2. A separate command updates just the reviewed literal facts in an existing application module and refuses unsafe edits without writing. All five focused examples passed, including CLI byte comparisons, unchanged timestamps and refusal cases. Help lists the input, output root, overrides and ownership limit.
-- [ ] M3. A real service passes after explicit acceptance, stays red under either scaffold mode alone, and upgrades unchanged from both supported examples. Publish the workflow and record the proof.
+- [x] 2026-12-31 UTC. M3. The locked proof passed all five criteria, including both release inputs, both runner modes and the restored service. All 36 DSL suites passed (1,076 examples in the main suite, zero failures). The corpus, API boundary, ADR, user documentation and strict request checks passed. The guides, changelog, ADR-20 and IR-79 record the workflow and evidence.
 
 
 ## Surprises & Discoveries
@@ -101,6 +101,31 @@ the command must explain why it refused. There is no destructive fallback.
 
 ## Outcomes & Retrospective
 
+
+The generated runner now reports one declaration change while the test still
+compares each path and its exact value. The locked service proof ran against
+193 external units matching the active plan. The historical module passed
+unchanged and explicit acceptance left it untouched. The original workflow
+diagnostic survived. Wrong consumer, stale key and operation-only mutations
+failed at runtime.
+
+Adding Gamma to 17 paths produced one group with two new consequences and
+eight paths under both scaffold modes. Full mode retained its independent
+witness failures. Acceptance produced the exact expected Git diff, changing
+17 values and adding eight rows. The rebuilt service passed and a second
+acceptance preserved the modification time. Reversing the change reported
+both removals and all eight retired paths. Reverse acceptance recovered the
+original bytes and the restored fixture passed. This implements IR-79 in the
+working repository. No release or downstream migration was performed.
+
+[FRIC-1](../friction-log/1-existing-request-diagnostics-obscure-the-native-validation-result.md)
+remains logged. Native Mori validation reported the same missing
+`supersededBy` on IR-5 and unresolved origin on IR-41 before and after the
+IR-79 update. Repair those records separately. Strict OKF validation passed
+for all 79 requests.
+[FRIC-2](../friction-log/2-the-remote-friction-profile-failed-to-load-at-bootstrap.md)
+was resolved by pinning the published profile using the verified tag after
+the remote registry failed to load. Strict validation passed for both entries.
 
 ## Context and Orientation
 
