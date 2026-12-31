@@ -1,5 +1,8 @@
 # Bundle Update Log
 
+## 2026-12-31
+* **Addition**: IR-79 requests a compact report and an explicit acceptance step for changed conformance facts, after one new aggregate changed 416 expectation rows in Daidokoro.
+
 ## 2026-12-28
 
 * **Completion**: Close IR-76 with the transaction and collector race evidence from Plan 372.
