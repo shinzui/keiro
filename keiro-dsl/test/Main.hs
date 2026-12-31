@@ -11735,6 +11735,65 @@ main = hspec $ do
         unknownCode `shouldNotBe` ExitSuccess
         (unknownOut <> unknownErr) `shouldSatisfy` isInfixOfString "unrecognized arguments: --behavior-completed"
 
+  describe "IR-79 generated conformance diagnostics" $ do
+    it "compares every row exactly and groups only explainable mapped changes" $
+      withTempDirectory "keiro-dsl-fact-report" $ \out -> do
+        service <- checkedSource <$> parsedSourceOf "test/fixtures/contract-v4.keiro"
+        plan <- either (fail . show) pure (planConformancePackage (StandaloneConformanceService "probe") (RuntimePackageName "probe-runtime") "Probe" service)
+        let executable = out </> "runner"
+            source = out </> "Main.hs"
+            -- Read fixture data once per process so every case exercises the
+            -- same compiled Main, with both imports at their real pure types.
+            fixture name binding =
+              T.unlines
+                [ "module " <> name <> " where",
+                  "import System.IO.Unsafe (unsafePerformIO)",
+                  binding <> " :: [(String, String)]",
+                  binding <> " = unsafePerformIO (read <$> readFile " <> T.pack (show (out </> T.unpack name)) <> ")"
+                ]
+        [mainText] <- pure [file.text | file <- plan.files, file.path == "src/Main.hs"]
+        TIO.writeFile source mainText
+        writeFileWithParents (out </> "KeiroConformance/Expectations.hs") (fixture "KeiroConformance.Expectations" "expectedServiceConformanceFacts")
+        TIO.writeFile (out </> "Probe.hs") $
+          fixture "Probe" "serviceConformanceFacts"
+            <> "runServiceBehaviorChecks, runServiceConformanceChecks :: IO [(String,Bool)]\nrunServiceBehaviorChecks = pure []\nrunServiceConformanceChecks = pure []\n"
+        (built, logs, errors) <- readProcessWithExitCode "ghc" ["-hide-all-packages", "-package", "base", "-XGHC2024", "-XOverloadedStrings", "-Wall", "-Werror", "-i" <> out, source, "-o", executable] ""
+        unless (built == ExitSuccess) (expectationFailure (logs <> errors))
+        let check expected actual = do
+              writeFile (out </> "KeiroConformance.Expectations") (show expected)
+              writeFile (out </> "Probe") (show actual)
+              (status, report, err) <- readProcessWithExitCode executable [] ""
+              let matches ConformanceFactMatch {} = True
+                  matches _ = False
+              status `shouldBe` if either (const False) (all matches) (compareConformanceFacts expected actual) then ExitSuccess else ExitFailure 1
+              err `shouldBe` ""
+              pure report
+            key owner name path = "mapped-surface/register/" <> owner <> "/" <> name <> "/" <> path
+            k = key "A" "Name" "one/nested"
+            other = key "A" "Name" "two"
+            v = "consumer-build:A,snapshot-hydration:A"
+            more = v <> ",consumer-build:B"
+            op = ";projection-operation:readers:A,B;targets:X,Y"
+            oldRows = [(k, v), (other, v), (key "A" "Code" "one", v)]
+            newRows = [(a, more) | (a, _) <- oldRows] <> [(key "B" "Name" "three", more <> op)]
+        check oldRows (reverse oldRows) `shouldReturn` unlines ["PASS  " <> a | (a, _) <- sort oldRows]
+        grouped <- check oldRows newRows
+        grouped `shouldBe` unlines ["FAIL  mapped-surface/Code", "  + consequence consumer-build:B", "FAIL  mapped-surface/Name", "  + consequence consumer-build:B", "  + path register/B/three" <> op]
+        check (reverse oldRows) (reverse newRows) `shouldReturn` grouped
+        check [(k, v)] [(key "B" "Name" "one/nested", v)] `shouldReturn` unlines ["FAIL  mapped-surface/Name", "  - path register/A/one/nested", "  + path register/B/one/nested"]
+        check [(k, v <> op)] [(k, v <> op <> ",Z")] `shouldReturn` unlines ["FAIL  mapped-surface/Name", "  ~ path register/A/one/nested expected=" <> show op <> " actual=" <> show (op <> ",Z")]
+        check [] [(k, v)] `shouldReturn` unlines ["FAIL  mapped-surface/Name", "  + consequence consumer-build:A", "  + consequence snapshot-hydration:A", "  + path register/A/one/nested"]
+        check [(k, v <> op)] [] `shouldReturn` unlines ["FAIL  mapped-surface/Name", "  - consequence consumer-build:A", "  - consequence snapshot-hydration:A", "  - path register/A/one/nested" <> op]
+        forM_ ["snapshot-hydration:A,consumer-build:A", v <> ",consumer-build:A", "bad", more] $ \bad -> do
+          let peers = [(other, v) | bad == more]
+          report <- check ((k, bad) : peers) ((k, v) : peers)
+          report `shouldContain` ("FAIL  " <> k <> " expected=" <> show bad <> " actual=" <> show v)
+          report `shouldNotContain` other
+        forM_ ["workflow/stale", "mapped-surface/broken"] $ \stale ->
+          check [(stale, "old")] [] `shouldReturn` ("FAIL  " <> stale <> " expected=\"old\" actual=<missing>\n")
+        check [(k, v), (k, v)] [] `shouldReturn` ("FAIL  duplicate conformance fact key: expected/" <> k <> "\n")
+        check [] [(k, v), (k, v)] `shouldReturn` ("FAIL  duplicate conformance fact key: actual/" <> k <> "\n")
+
   describe "new <kind> skeletons (M5)" $ do
     forM_ skeletonKinds $ \skeletonKind ->
       it ("the " <> T.unpack skeletonKind <> " skeleton selects and preserves the stable language") $

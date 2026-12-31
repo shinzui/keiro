@@ -10,6 +10,12 @@ provenance:
     model: "gpt-6.3-astra"
     harness: "codex-cli"
     at: 2026-12-31T05:29:55Z
+  revisions:
+    - model: "gpt-6.3-astra"
+      harness: "codex-cli"
+      at: 2026-12-31T05:51:40Z
+      mode: "implement"
+      note: "Implement grouped diagnostics, reviewed literal edits and the service upgrade proof."
 ---
 
 # Review and accept conformance fact changes without hand-editing the baseline
@@ -40,7 +46,7 @@ and make the report and the edit manageable.
 
 ## Progress
 
-- [ ] M1. A compiled generated runner shows one precise change per mapped declaration and still fails on every unequal fact.
+- [x] 2026-12-31 UTC. M1. A compiled generated runner shows one precise change per mapped declaration and still fails on every unequal fact. The focused test compiled the emitted Main with only base and ran the differential cases (1 example, 0 failures). Corpus regeneration changed only Main, the historical blob stayed identical and the default workspace target passed before and after.
 - [ ] M2. A separate command updates just the reviewed literal facts in an existing application module and refuses unsafe edits without writing.
 - [ ] M3. A real service passes after explicit acceptance, stays red under either scaffold mode alone, and upgrades unchanged from both supported examples. Publish the workflow and record the proof.
 
