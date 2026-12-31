@@ -2,7 +2,7 @@
 type: Architecture Decision Record
 title: Service conformance packages import one runtime-owned facade
 description: A configured Keiro service generates at most one local conformance package whose runner imports one generated facade from an explicitly named runtime package while create-once expectations remain application-owned.
-timestamp: 2026-11-18T16:09:00Z
+timestamp: 2026-12-31T05:56:52Z
 docId: ADR-20
 status: Accepted
 date: 2026-08-03
@@ -65,12 +65,24 @@ scaffold modules, manifests, records, and reports remain unchanged. Configuring
 a runtime package adds the facade and the service package under deterministic
 service-keyed paths.
 
-The generated package owns its runner and a create-once service expectations
+The generated package contains its runner and a create-once service expectations
 module. Aggregate assertions and read-model derivation checks are self-checking
-and need no copied baseline. Process, router, and workflow facts are compared
-with the create-once expectation module, which Keiro creates on first adoption
-and never overwrites. This makes a changed fact fail until an application owner
-reviews and accepts it instead of generating both sides of a tautological test.
+and need no copied baseline. Process, router, workflow and mapped-surface
+facts are compared with the application-owned expectations module. Scaffold
+creates that module once. Neither scaffold nor either runner mode can update it.
+
+**Amendment (2026-12-31).** [Plan 383](../plans/383-review-and-accept-conformance-fact-changes-without-hand-editing-the-baseline.md)
+preserves exact per-path keys and ordered values across upgrades. Only the
+failure report groups shared consequences by declaration. It retains consumer,
+path and operation changes, with exact evidence for unexplained differences.
+
+After review, `keiro-dsl accept-conformance` is the sole explicit exception to
+create-once ownership. It accepts all current facts of one checked service
+using the same inventory as first adoption. It checks the service ledger,
+runtime package, facade and generated fact sources, then edits only the
+existing literal list. Ambiguous or unsafe edits require manual review.
+Equal facts cause no write. Executable assertions, witnesses, generated
+sources and ledgers remain outside the edit.
 
 Mapped declaration laws are another self-checking source, but their owner is the
 service rather than any aggregate. Whenever the checked mapped inventory is
@@ -141,8 +153,8 @@ distinct history slots.
 - Existing unconfigured consumers retain byte-for-byte scaffold compatibility.
 - Runtime package renames require an explicit workspace or CLI update and are
   visible in generated package provenance rather than silently rediscovered.
-- Process, router, and workflow expectation changes are reviewable application
-  decisions because the generator never replaces their accepted baseline.
+- Process, router, workflow and mapped-surface expectation changes require
+  explicit application review and acceptance.
 - A mapped declaration change updates one context conformance module and only
   the aggregate harnesses whose checked use closure reaches that declaration.
 - Locality claims are limited to mapped roots represented by the checked graph;

@@ -5,6 +5,7 @@
 module Keiro.Dsl.ServiceHarness
   ( DuplicateServiceFactKey (..),
     serviceConformanceModuleName,
+    serviceFactModuleNames,
     serviceConformanceFactKeys,
     serviceConformanceFactValues,
     serviceHarnessModule,
@@ -34,6 +35,11 @@ newtype DuplicateServiceFactKey = DuplicateServiceFactKey
 -- | The stable context-level facade module imported by the generated package.
 serviceConformanceModuleName :: Context -> Text
 serviceConformanceModuleName ctx = contextGeneratedPrefix ctx <> ".Conformance"
+
+-- | The generated sources that supply actual facts to the runner.
+serviceFactModuleNames :: Context -> CheckedService -> [Text]
+serviceFactModuleNames ctx service =
+  serviceConformanceModuleName ctx : [harnessModuleName ctx node | node <- serviceHarnessNodes service, producesFacts node]
 
 -- | Every normalized expectation key in stable node-identity order.
 serviceConformanceFactKeys :: CheckedService -> [Text]

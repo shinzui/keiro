@@ -25,6 +25,7 @@ import Keiro.Dsl.BehaviorCoverage qualified as Behavior
 import Keiro.Dsl.BehaviorSourceMap qualified as BehaviorSource
 import Keiro.Dsl.CheckReport qualified as CheckReport
 import Keiro.Dsl.Composition qualified as Composition
+import Keiro.Dsl.ConformancePackage qualified as Conformance
 import Keiro.Dsl.CoordinationImpact (CoordinationImpact (..), CoordinationSeverity (..), coordinationImpact)
 import Keiro.Dsl.Coverage qualified as Coverage
 import Keiro.Dsl.Diff (Change (..), CompatibilitySurface, diffSources, gateWith, gatedBreaking)
@@ -42,6 +43,7 @@ import Keiro.Dsl.RuntimePackage (RuntimePackageName, mkRuntimePackageName)
 import Keiro.Dsl.Scaffold (Context (..), ScaffoldModule (..), codecComparisonBanner, codecComparisonModule)
 import Keiro.Dsl.ScaffoldRun (checkIndexedServiceDiagnostics, executeServiceScaffoldWithRuntimePackage, planIndexedServiceScaffoldWithRuntimePackageAndGoldens, renderRefusals, renderScaffoldReport)
 import Keiro.Dsl.SemanticContract (CheckedService, checkedLanguageContract, checkedSource, checkedSpec, contractLanguageVersion)
+import Keiro.Dsl.ServiceHarness (serviceConformanceModuleName)
 import Keiro.Dsl.Skeleton (skeletonFor)
 import Keiro.Dsl.SourceIndex (ParsedSourceDocument (..), SemanticSourceIndex)
 import Keiro.Dsl.Topology (TopologySourceKind (..), buildServiceTopology, encodeServiceTopology, memberDigest, renderTopologyError)
@@ -66,6 +68,7 @@ data Command
   | Inspect FilePath InspectionFormat
   | Topology FilePath TopologyFormat (Maybe FilePath)
   | BehaviorObligations FilePath BehaviorFormat
+  | AcceptConformance FilePath FilePath (Maybe String) (Maybe RuntimePackageName) Bool
   | Scaffold FilePath FilePath (Maybe String) (Maybe RuntimePackageName) Bool Bool (Maybe FilePath) (Maybe (String, FilePath)) (Maybe FilePath)
   | Diff FilePath String (Maybe FilePath) (Maybe FilePath) [CompatibilitySurface] Bool (Maybe FilePath) (Maybe DiffCoverageOptions) [DiagnosticCode] [RetiredDenyCode]
   | New String
@@ -141,6 +144,12 @@ commands =
         <> command
           "behavior-obligations"
           (info (BehaviorObligations <$> fileArg <*> behaviorFormatOpt <**> helper) (progDesc "List static aggregate behavior obligations for a .keiro file or workspace"))
+        <> command
+          "accept-conformance"
+          ( info
+              (AcceptConformance <$> fileArg <*> outOpt <*> optional moduleRootOpt <*> optional runtimePackageOpt <*> collocateSwitch <**> helper)
+              (progDesc "Accept all reviewed service fact changes in the existing application-owned literal Expectations.hs under --out. Does not scaffold or update witnesses.")
+          )
         <> command
           "scaffold"
           (info (Scaffold <$> fileArg <*> outOpt <*> optional moduleRootOpt <*> optional runtimePackageOpt <*> collocateSwitch <*> forceGeneratedOverwriteSwitch <*> optional goldensOpt <*> codecComparisonOpts <*> optional topologyOutOpt <**> helper) (progDesc "Emit the generated layer + typed holes from a .keiro file"))
@@ -626,6 +635,27 @@ run (Inspect fp format)
   | isWorkspacePath fp = runWorkspaceInspect fp format
 run (BehaviorObligations fp format)
   | isWorkspacePath fp = runWorkspaceBehaviorObligations fp format
+run (AcceptConformance fp out cliRoot runtime collocate) = do
+  let missing :: IO a
+      missing = hPutStrLn stderr "accept-conformance needs --runtime-package or a workspace runtime-package" >> exitFailure
+      accept ctx service modules package = do
+        result <- tryIOError (Conformance.acceptConformance out ctx service modules package)
+        either (\err -> hPutStrLn stderr ("accept-conformance: " <> show err) >> exitFailure) TIO.putStrLn result
+      planned result = either (\errors -> mapM_ (TIO.hPutStrLn stderr) (renderRefusals errors) >> exitFailure) pure result
+  if isWorkspacePath fp
+    then do
+      (workspace, ctx, effective) <- workspaceInput fp cliRoot runtime collocate
+      packageName <- maybe missing pure effective
+      plan <- planned (planWorkspaceScaffoldWithRuntimePackageAndGoldens [] (Just packageName) (takeDirectory fp </> "golden-payloads") ctx workspace)
+      package <- maybe missing pure plan.conformancePackage
+      accept ctx plan.checkedService (map fst plan.modules) package
+    else do
+      packageName <- maybe missing pure runtime
+      (_, sourceIndex, service, ctx) <- standaloneInput fp cliRoot collocate
+      modules <- planned (planIndexedServiceScaffoldWithRuntimePackageAndGoldens [] (Just packageName) sourceIndex ctx service)
+      case Conformance.planConformancePackage (Conformance.StandaloneConformanceService ctx.name) packageName (serviceConformanceModuleName ctx) service of
+        Left failures -> mapM_ (TIO.hPutStrLn stderr) (concatMap Conformance.renderConformancePackageFailure failures) >> exitFailure
+        Right package -> accept ctx service modules package
 run (Scaffold fp out cliRoot cliRuntimePackage cliCollocate forceGeneratedOverwrite cliGoldens comparisonRequest topologyOut)
   | isWorkspacePath fp = runWorkspaceScaffold fp out cliRoot cliRuntimePackage cliCollocate forceGeneratedOverwrite cliGoldens comparisonRequest topologyOut
 run (Diff fp ref emitGoldensRoot replayImpactOut gatedSurfaces explain reportOut coverageOptions denyCodes _)
@@ -681,44 +711,32 @@ run (Check fp options) = do
             else pure ()
           when (not ((.checkEmit) options) && not ((.checkExplainBindings) options)) (putStrLn "OK")
 run (Scaffold fp out cliRoot cliRuntimePackage cliCollocate forceGeneratedOverwrite cliGoldens comparisonRequest topologyOut) = do
-  input <- TIO.readFile fp
-  case parseSourceDocument fp input of
-    Left failure -> do
-      hPutStrLn stderr (T.unpack (renderParseFailure failure))
+  (parsedSource, sourceIndex, service, ctx) <- standaloneInput fp cliRoot cliCollocate
+  let spec = checkedSpec service
+      goldenRoot = fromMaybe (takeDirectory fp </> "golden-payloads") cliGoldens
+  goldens <- loadGoldenPayloads goldenRoot spec
+  case (planIndexedServiceScaffoldWithRuntimePackageAndGoldens goldens cliRuntimePackage sourceIndex ctx service, traverse (\(name, _) -> codecComparisonModule ctx service (T.pack name)) comparisonRequest) of
+    (Left refusals, _) -> do
+      mapM_ (TIO.hPutStrLn stderr) (renderRefusals refusals)
       exitFailure
-    Right ParsedSourceDocument {parsedSource = parsedSource, sourceIndex = sourceIndex} -> do
-      let service = checkedSource parsedSource
-          spec = checkedSpec service
-      -- Validation gate: never scaffold an invalid spec. Abort on any
-      -- error-severity diagnostic before writing a single module.
-      let diags = validateService service
-      mapM_ (TIO.hPutStrLn stderr . renderDiagnostic fp) diags
-      when (any ((== Error) . (.severity)) diags) exitFailure
-      let ctx = mkContext cliRoot cliCollocate spec
-          goldenRoot = fromMaybe (takeDirectory fp </> "golden-payloads") cliGoldens
-      goldens <- loadGoldenPayloads goldenRoot spec
-      case (planIndexedServiceScaffoldWithRuntimePackageAndGoldens goldens cliRuntimePackage sourceIndex ctx service, traverse (\(name, _) -> codecComparisonModule ctx service (T.pack name)) comparisonRequest) of
-        (Left refusals, _) -> do
-          mapM_ (TIO.hPutStrLn stderr) (renderRefusals refusals)
-          exitFailure
-        (_, Left comparisonError) -> TIO.hPutStrLn stderr comparisonError >> exitFailure
-        (Right modules, Right comparisonModule) -> do
-          -- The comparison preflight writes nothing and may throw, so it runs
-          -- before the topology's temporary file exists (plan 358, F9).
-          comparisonReady <- preflightComparison out comparisonRequest comparisonModule
-          topologyExport <- prepareTopologyOut fp out [fp] (map (.path) modules) (snd <$> comparisonRequest) topologyOut
-          discardTopologyOutOnFailure topologyExport $ case comparisonReady of
-            Left comparisonError -> TIO.hPutStrLn stderr comparisonError >> exitFailure
-            Right () -> do
-              result <- executeServiceScaffoldWithRuntimePackage cliRuntimePackage out forceGeneratedOverwrite fp ((.sourceLanguage) parsedSource) ctx service modules
-              case result of
-                Left refusals -> do
-                  mapM_ (TIO.hPutStrLn stderr) (renderRefusals refusals)
-                  exitFailure
-                Right report -> do
-                  mapM_ (TIO.hPutStrLn stderr) (renderScaffoldReport report)
-                  writeComparison comparisonRequest comparisonModule
-                  writeTopologyOut topologyExport
+    (_, Left comparisonError) -> TIO.hPutStrLn stderr comparisonError >> exitFailure
+    (Right modules, Right comparisonModule) -> do
+      -- The comparison preflight writes nothing and may throw, so it runs
+      -- before the topology's temporary file exists (plan 358, F9).
+      comparisonReady <- preflightComparison out comparisonRequest comparisonModule
+      topologyExport <- prepareTopologyOut fp out [fp] (map (.path) modules) (snd <$> comparisonRequest) topologyOut
+      discardTopologyOutOnFailure topologyExport $ case comparisonReady of
+        Left comparisonError -> TIO.hPutStrLn stderr comparisonError >> exitFailure
+        Right () -> do
+          result <- executeServiceScaffoldWithRuntimePackage cliRuntimePackage out forceGeneratedOverwrite fp ((.sourceLanguage) parsedSource) ctx service modules
+          case result of
+            Left refusals -> do
+              mapM_ (TIO.hPutStrLn stderr) (renderRefusals refusals)
+              exitFailure
+            Right report -> do
+              mapM_ (TIO.hPutStrLn stderr) (renderScaffoldReport report)
+              writeComparison comparisonRequest comparisonModule
+              writeTopologyOut topologyExport
 run (New kind) =
   case skeletonFor (T.pack kind) of
     Left err -> hPutStrLn stderr (T.unpack err) >> exitFailure
@@ -1242,6 +1260,54 @@ runWorkspaceScaffold ::
   Maybe FilePath ->
   IO ()
 runWorkspaceScaffold fp out cliRoot cliRuntimePackage cliCollocate forceGeneratedOverwrite cliGoldens comparisonRequest topologyOut = do
+  (workspace, ctx, effectiveRuntimePackage) <- workspaceInput fp cliRoot cliRuntimePackage cliCollocate
+  let service = checkedWorkspace workspace
+      spec = checkedSpec service
+      goldenRoot = fromMaybe (takeDirectory fp </> "golden-payloads") cliGoldens
+  goldens <- loadGoldenPayloads goldenRoot spec
+  case ( planWorkspaceScaffoldWithRuntimePackageAndGoldens goldens effectiveRuntimePackage goldenRoot ctx workspace,
+         traverse (\(name, _) -> codecComparisonModule ctx service (T.pack name)) comparisonRequest
+       ) of
+    (Left refusals, _) -> do
+      mapM_ (TIO.hPutStrLn stderr) (renderRefusals refusals)
+      exitFailure
+    (_, Left comparisonError) -> TIO.hPutStrLn stderr comparisonError >> exitFailure
+    (Right plan, Right comparisonModule) -> do
+      let memberInputs = [workspaceDisplayPath fp (WorkspaceMemberFile ((.path) member)) | member <- (.members) workspace]
+      comparisonReady <- preflightComparison out comparisonRequest comparisonModule
+      topologyExport <- prepareTopologyOut fp out (fp : memberInputs) (map ((.path) . fst) ((.modules) plan)) (snd <$> comparisonRequest) topologyOut
+      discardTopologyOutOnFailure topologyExport $ case comparisonReady of
+        Left comparisonError -> TIO.hPutStrLn stderr comparisonError >> exitFailure
+        Right () -> do
+          result <- executeWorkspaceScaffold out forceGeneratedOverwrite plan
+          case result of
+            Left refusals -> do
+              mapM_ (TIO.hPutStrLn stderr) (renderRefusals refusals)
+              exitFailure
+            Right report -> do
+              mapM_ (TIO.hPutStrLn stderr) (renderWorkspaceScaffoldReport report)
+              writeComparison comparisonRequest comparisonModule
+              writeTopologyOut topologyExport
+
+standaloneInput :: FilePath -> Maybe String -> Bool -> IO (ParsedSource, SemanticSourceIndex, CheckedService, Context)
+standaloneInput fp cliRoot cliCollocate = do
+  input <- TIO.readFile fp
+  case parseSourceDocument fp input of
+    Left failure -> do
+      hPutStrLn stderr (T.unpack (renderParseFailure failure))
+      exitFailure
+    Right ParsedSourceDocument {parsedSource = parsedSource, sourceIndex = sourceIndex} -> do
+      let service = checkedSource parsedSource
+      -- Validation gate: never scaffold an invalid spec. Abort on any
+      -- error-severity diagnostic before writing a single module.
+      let diags = validateService service
+      mapM_ (TIO.hPutStrLn stderr . renderDiagnostic fp) diags
+      when (any ((== Error) . (.severity)) diags) exitFailure
+      let ctx = mkContext cliRoot cliCollocate (checkedSpec service)
+      pure (parsedSource, sourceIndex, service, ctx)
+
+workspaceInput :: FilePath -> Maybe String -> Maybe RuntimePackageName -> Bool -> IO (WorkspaceSpec, Context, Maybe RuntimePackageName)
+workspaceInput fp cliRoot cliRuntimePackage cliCollocate = do
   loaded <- loadWorkspace (fileContentSource (takeDirectory fp)) fp
   case loaded of
     Left failure -> do
@@ -1253,37 +1319,11 @@ runWorkspaceScaffold fp out cliRoot cliRuntimePackage cliCollocate forceGenerate
       let diags = checkWorkspace workspace
       mapM_ (TIO.hPutStrLn stderr . renderWorkspaceDiagnostic fp) diags
       when (any ((== Error) . (.severity)) diags) exitFailure
-      let service = checkedWorkspace workspace
-          spec = checkedSpec service
-          ctx = workspaceContext cliRoot cliCollocate workspace
+      let ctx = workspaceContext cliRoot cliCollocate workspace
           effectiveRuntimePackage = case cliRuntimePackage of
             Just packageName -> Just packageName
             Nothing -> (.runtimePackage) workspace
-          goldenRoot = fromMaybe (takeDirectory fp </> "golden-payloads") cliGoldens
-      goldens <- loadGoldenPayloads goldenRoot spec
-      case ( planWorkspaceScaffoldWithRuntimePackageAndGoldens goldens effectiveRuntimePackage goldenRoot ctx workspace,
-             traverse (\(name, _) -> codecComparisonModule ctx service (T.pack name)) comparisonRequest
-           ) of
-        (Left refusals, _) -> do
-          mapM_ (TIO.hPutStrLn stderr) (renderRefusals refusals)
-          exitFailure
-        (_, Left comparisonError) -> TIO.hPutStrLn stderr comparisonError >> exitFailure
-        (Right plan, Right comparisonModule) -> do
-          let memberInputs = [workspaceDisplayPath fp (WorkspaceMemberFile ((.path) member)) | member <- (.members) workspace]
-          comparisonReady <- preflightComparison out comparisonRequest comparisonModule
-          topologyExport <- prepareTopologyOut fp out (fp : memberInputs) (map ((.path) . fst) ((.modules) plan)) (snd <$> comparisonRequest) topologyOut
-          discardTopologyOutOnFailure topologyExport $ case comparisonReady of
-            Left comparisonError -> TIO.hPutStrLn stderr comparisonError >> exitFailure
-            Right () -> do
-              result <- executeWorkspaceScaffold out forceGeneratedOverwrite plan
-              case result of
-                Left refusals -> do
-                  mapM_ (TIO.hPutStrLn stderr) (renderRefusals refusals)
-                  exitFailure
-                Right report -> do
-                  mapM_ (TIO.hPutStrLn stderr) (renderWorkspaceScaffoldReport report)
-                  writeComparison comparisonRequest comparisonModule
-                  writeTopologyOut topologyExport
+      pure (workspace, ctx, effectiveRuntimePackage)
 
 -- | @diff@ on a workspace manifest: compose the working-tree service and the
 -- service described by the manifest and member blobs at @--since@, then feed both
@@ -1450,6 +1490,7 @@ compositionInput = \case
   Inspect fp _ -> Just fp
   Topology fp _ _ -> Just fp
   BehaviorObligations fp _ -> Just fp
+  AcceptConformance fp _ _ _ _ -> Just fp
   Scaffold fp _ _ _ _ _ _ _ _ -> Just fp
   _ -> Nothing
 

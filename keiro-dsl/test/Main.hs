@@ -128,7 +128,7 @@ import Keiro.Dsl.WorkspaceRecord
 import Keiro.Dsl.WorkspaceRecord qualified as WorkspaceRecord
 import Keiro.Dsl.WorkspaceScaffold
 import Paths_keiro_dsl qualified as Package
-import System.Directory (canonicalizePath, createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getTemporaryDirectory, listDirectory, removeFile, removePathForcibly, renameFile, withCurrentDirectory)
+import System.Directory (canonicalizePath, createDirectory, createDirectoryIfMissing, createFileLink, doesDirectoryExist, doesFileExist, getModificationTime, getPermissions, getTemporaryDirectory, listDirectory, removeFile, removePathForcibly, renameFile, withCurrentDirectory)
 import System.Environment (lookupEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, takeExtension, takeFileName, (</>))
@@ -11793,6 +11793,136 @@ main = hspec $ do
           check [(stale, "old")] [] `shouldReturn` ("FAIL  " <> stale <> " expected=\"old\" actual=<missing>\n")
         check [(k, v), (k, v)] [] `shouldReturn` ("FAIL  duplicate conformance fact key: expected/" <> k <> "\n")
         check [] [(k, v), (k, v)] `shouldReturn` ("FAIL  duplicate conformance fact key: actual/" <> k <> "\n")
+
+  describe "IR-79 accept-conformance" $ do
+    let success args = do
+          (code, output, errors) <- runKeiroDsl args
+          unless (code == ExitSuccess) (expectationFailure (show args <> output <> errors))
+          pure output
+        refused args reason = do
+          (code, _, errors) <- runKeiroDsl args
+          code `shouldNotBe` ExitSuccess
+          errors `shouldContain` reason
+        modulePath = "src/KeiroConformance/Expectations.hs"
+        standalone = "test/fixtures/contract-v4.keiro"
+        options out = ["--out", out, "--runtime-package", "probe-runtime", "--module-root", "Test", "--collocate"]
+        binding = "expectedServiceConformanceFacts"
+        header = "-- λ reviewed\r\n{- outer {- nested -}\r\n" <> binding <> " = []\r\n-}\r\nmodule KeiroConformance.Expectations where\r\n" <> binding <> " :: [(String,String)]\r\n" <> binding <> " = "
+        footer = "\r\n-- keep\r\nowner = \"expectedServiceConformanceFacts = []\"\r\n"
+        retired = "(\"mapped-surface/x/y/z/arm \\\"雪\\\"\\\\path\", \"one,two\")"
+    it "preserves CRLF, escaped literals, comments and unsorted survivors in either comma layout" $
+      withTempDirectory "keiro-accept-workspace" $ \out -> do
+        manifest <- resolveTestPath "test/conformance-service-package/service.keiro-workspace" >>= canonicalizePath
+        let args = [manifest, "--out", out, "--runtime-package", "override-runtime"]
+            relative = conformancePackageDirectory (WorkspaceConformanceService "workspace-proof") </> modulePath
+            path = out </> relative
+        _ <- success ("scaffold" : args)
+        generated <- TIO.readFile path
+        let rows = [T.drop 4 line | line <- T.lines generated, "  [ (" `T.isPrefixOf` line || "  , (" `T.isPrefixOf` line]
+            preserve = T.replace "PingAlpha" "\\x50\\&ingAlpha" (rows !! 1)
+            changed = T.replace "consumer-build:Assignment" "stale" (rows !! 0)
+            original = [preserve, changed, retired]
+            expected = preserve : (rows !! 0) : drop 2 rows
+        preserve `shouldNotBe` (rows !! 1)
+        forM_ ["\r\n  , ", ",\r\n    "] $ \separator -> do
+          let render pairs = TextEncoding.encodeUtf8 (header <> "[ " <> T.intercalate separator pairs <> "\r\n  ]" <> footer)
+          BS.writeFile path (render original)
+          snapshot <- treeSnapshot out
+          permissions <- getPermissions path
+          report <- success ("accept-conformance" : args)
+          report `shouldContain` ("added=" <> show (length rows - 2) <> " changed=1 removed=1")
+          getPermissions path `shouldReturn` permissions
+          BS.readFile path `shouldReturn` render expected
+          let others = filter ((/= relative) . fst)
+          (others <$> treeSnapshot out) `shouldReturn` others snapshot
+          stamp <- getModificationTime path
+          repeated <- success ("accept-conformance" : args)
+          repeated `shouldContain` "unchanged"
+          getModificationTime path `shouldReturn` stamp
+          BS.readFile path `shouldReturn` render expected
+    it "updates an inline value without changing adjacent comments and inserts into a sorted list" $
+      withTempDirectory "keiro-accept-process" $ \out -> do
+        let args = "test/fixtures/process-reactions-minimal.keiro" : options out
+            path = out </> conformancePackageDirectory (StandaloneConformanceService "process-reactions-minimal") </> modulePath
+        _ <- success ("scaffold" : args)
+        generated <- TIO.readFile path
+        let annotated = T.replace "\"generated-declarative\"" "{- keep -} \"generated-declarative\"" generated
+        annotated `shouldNotBe` generated
+        TIO.writeFile path (T.replace "\"generated-declarative\"" "\"stale\"" annotated)
+        _ <- success ("accept-conformance" : args)
+        TIO.readFile path `shouldReturn` annotated
+        let pairs = [T.drop 4 line | line <- T.lines generated, "  [ (" `T.isPrefixOf` line || "  , (" `T.isPrefixOf` line]
+            render xs = header <> "[ " <> T.intercalate ",\r\n  " xs <> "\r\n  ]" <> footer
+        TIO.writeFile path (render ["(\"a\",\"old\")", pairs !! 1, pairs !! 3, "(\"z\",\"gone\")"])
+        _ <- success ("accept-conformance" : args)
+        TIO.readFile path `shouldReturn` render pairs
+        TIO.writeFile path (header <> "[]" <> footer)
+        _ <- success ("accept-conformance" : args)
+        TIO.readFile path `shouldReturn` (header <> "[" <> T.intercalate ", " pairs <> "]" <> footer)
+    it "empties a literal list and refuses unsafe, partial or ambiguous edits without writing" $
+      withTempDirectory "keiro-accept-refusal" $ \base -> do
+        let out = base </> "out"
+            args = standalone : options out
+            accept = "accept-conformance" : args
+            root = out </> conformancePackageDirectory (StandaloneConformanceService "hospital-capacity")
+            path = root </> modulePath
+            ledger = root </> conformanceRecordFileName
+            reject reason = do
+              original <- treeSnapshot out
+              refused accept reason
+              treeSnapshot out `shouldReturn` original
+        _ <- success ("scaffold" : args)
+        TIO.writeFile path (header <> "[ " <> retired <> " ]" <> footer)
+        report <- success accept
+        report `shouldContain` "added=0 changed=0 removed=1"
+        TIO.readFile path `shouldReturn` (header <> "[]" <> footer)
+        forM_ [("xs", "literal list"), ("[] ++ more", "computed"), ("[]\n  ++ more", "computed"), ("[]\n" <> binding <> " = []", "unambiguous"), ("[(" <> binding <> ",\"v\")]", "unambiguous"), ("[(\"k\",x)]", "literal"), ("[" <> retired <> "," <> retired <> "]", "duplicate"), ("[ -- keep\n" <> retired <> "]", "comment"), ("[", "literal")] $ \(rhs, reason) -> do
+          TIO.writeFile path (header <> rhs <> footer)
+          reject reason
+        TIO.writeFile path "module Other where\nexpectedServiceConformanceFacts = []\n"
+        reject "KeiroConformance.Expectations"
+        BS.writeFile path (BS.pack [255])
+        refused accept "UTF-8"
+        BS.readFile path `shouldReturn` BS.pack [255]
+        TIO.writeFile path (header <> "[" <> retired <> "]" <> footer)
+        record <- TIO.readFile ledger
+        forM_ [("standalone hospital-capacity", "workspace hospital-capacity"), ("create-once", "generated"), ("probe-runtime", "other-runtime"), ("Test.HospitalCapacity", "Different"), ("ledger v1", "ledger v0")] $ \(from, to) -> do
+          TIO.writeFile ledger (T.replace from to record)
+          reject "ledger"
+        TIO.writeFile ledger record
+        refused ["accept-conformance", standalone, "--out", out] "runtime-package"
+        refused (accept <> ["--force-generated-overwrite"]) "force-generated-overwrite"
+        refused ("accept-conformance" : "x.keiro-composition" : options out) "individual unit"
+        let invalid = base </> "invalid.keiro"
+        TIO.writeFile invalid "invalid source"
+        (invalidCode, _, _) <- runKeiroDsl ("accept-conformance" : invalid : options out)
+        invalidCode `shouldNotBe` ExitSuccess
+        removeFile ledger
+        reject "ledger"
+        TIO.writeFile ledger record
+        let outside = base </> "outside"
+        renameFile path outside
+        reject "Expectations.hs"
+        createFileLink outside path
+        reject "symlink"
+        removeFile path
+        renameFile outside path
+        let facade = out </> "Test/HospitalCapacity/Generated/Conformance.hs"
+        TIO.appendFile facade "-- stale\n"
+        reject "scaffold and review"
+    it "rejects stale generated fact producers independently of the facade" $
+      withTempDirectory "keiro-accept-stale" $ \out -> do
+        manifest <- resolveTestPath "test/conformance-service-package/service.keiro-workspace" >>= canonicalizePath
+        let args = [manifest, "--out", out]
+        _ <- success ("scaffold" : args)
+        forM_ ["WorkspaceProofRouter/Generated/RouterHarness.hs", "WorkspaceProofWorkflow/Generated/WorkflowFacts.hs"] $ \relative -> do
+          let source = out </> "Proof/WorkspaceProof" </> relative
+          original <- BS.readFile source
+          BS.appendFile source "-- stale"
+          snapshot <- treeSnapshot out
+          refused ("accept-conformance" : args) "scaffold and review"
+          treeSnapshot out `shouldReturn` snapshot
+          BS.writeFile source original
 
   describe "new <kind> skeletons (M5)" $ do
     forM_ skeletonKinds $ \skeletonKind ->

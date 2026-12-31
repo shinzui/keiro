@@ -188,6 +188,7 @@ library
 
   other-modules:
     Keiro.Dsl.AggregateGenerationPlan
+    Keiro.Dsl.ConformanceExpectations
     Keiro.Dsl.FieldIdentity
     Keiro.Dsl.FoldEvidence
     Keiro.Dsl.Frontend.Internal

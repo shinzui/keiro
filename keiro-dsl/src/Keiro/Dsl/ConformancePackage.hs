@@ -23,15 +23,17 @@ module Keiro.Dsl.ConformancePackage
     renderConformancePackageRecord,
     preflightConformancePackage,
     executePreparedConformancePackage,
+    acceptConformance,
     compareConformanceFacts,
     renderConformancePackageFailure,
     renderConformancePackageReport,
   )
 where
 
-import Control.Monad (forM)
+import Control.Monad (forM, forM_, unless, when)
 import Data.Aeson (FromJSON (..), ToJSON (..), object, withObject, (.:), (.=))
 import Data.Aeson qualified as Aeson
+import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isAlphaNum, isAscii, ord)
 import Data.List (groupBy, sortOn)
@@ -41,14 +43,15 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as Text
 import Data.Text.IO qualified as TIO
+import Keiro.Dsl.ConformanceExpectations qualified as Expectations
 import Keiro.Dsl.LedgerFailure (LedgerFailure (..), LedgerRow, decodeRowAt, exactlyOneRow, firstDuplicate, ledgerFailureHint, ledgerMalformedAt, ledgerRows, rowsWithPrefix)
 import Keiro.Dsl.RuntimePackage (RuntimePackageName (..), isCabalPackageName, mkRuntimePackageName)
-import Keiro.Dsl.Scaffold (ModuleKind (..), generatedBannerFor, isGeneratedBannerLine)
+import Keiro.Dsl.Scaffold (Context, ModuleKind (..), ScaffoldModule (..), generatedBannerFor, isGeneratedBannerLine)
 import Keiro.Dsl.SemanticContract (CheckedService, checkedLanguageContract)
-import Keiro.Dsl.ServiceHarness (serviceConformanceFactValues)
+import Keiro.Dsl.ServiceHarness (serviceConformanceFactValues, serviceFactModuleNames)
 import Keiro.Dsl.SidecarNames (conformanceLedgerFileName)
 import Numeric (showHex)
-import System.Directory (createDirectoryIfMissing, doesFileExist)
+import System.Directory (createDirectoryIfMissing, doesFileExist, pathIsSymbolicLink)
 import System.FilePath (isAbsolute, splitDirectories, takeDirectory, (</>))
 
 data ConformanceServiceKey
@@ -627,6 +630,67 @@ writeConformanceFile root file = do
       createDirectoryIfMissing True (takeDirectory path)
       TIO.writeFile path ((.text) file)
       pure (file, disposition)
+
+-- | The only write allowed here is a reviewed edit of the existing literal
+-- baseline. Use the same pure plans as scaffold, without running its writers.
+acceptConformance :: FilePath -> Context -> CheckedService -> [ScaffoldModule] -> ConformancePackagePlan -> IO Text
+acceptConformance out ctx service modules plan = do
+  let package = conformancePackageDirectory plan.serviceKey
+      refuse = ioError . userError
+      checkPath relative = do
+        unless (safeRelativePath relative) (refuse ("unsafe path: " <> relative))
+        let paths = scanl (</>) out (splitDirectories relative)
+        forM_ paths $ \path -> do
+          linked <- pathIsSymbolicLink path
+          when linked (refuse ("refusing symlink: " <> path))
+        pure (out </> relative)
+      decode path = either (const (refuse ("invalid UTF-8: " <> path))) pure . Text.decodeUtf8'
+      stale path = refuse ("missing or stale generated fact source: " <> path <> ". Run scaffold and review the test again.")
+  ledger <- checkPath (package </> conformanceRecordFileName)
+  contents <- BS.readFile ledger >>= decode ledger
+  record <- either (\failure -> refuse (ledger <> ": " <> T.unpack failure.reason)) pure (parseConformancePackageRecord contents)
+  unless
+    ( record.serviceKey == plan.serviceKey
+        && record.runtimePackage == plan.runtimePackage
+        && record.facadeModule == plan.facadeModule
+        && sortOn snd record.files == sortOn snd [(f.kind, f.path) | f <- plan.files]
+    )
+    $ refuse ("conformance ledger does not match service, runtime, facade or create-once ownership: " <> ledger)
+  relative <- case [f.path | f <- plan.files, f.kind == HoleStub] of
+    [path] -> pure (package </> path)
+    _ -> refuse "ambiguous expectations ownership"
+  path <- checkPath relative
+  forM_ (serviceFactModuleNames ctx service) $ \name -> do
+    let file = T.unpack (T.replace "." "/" name) <> ".hs"
+    case [m.text | m <- modules, m.kind == Generated, m.path == file] of
+      [planned] -> do
+        exists <- doesFileExist (out </> file)
+        unless exists (stale file)
+        actual <- checkPath file >>= BS.readFile
+        unless (actual == Text.encodeUtf8 planned) (stale file)
+      _ -> stale file
+  bytes <- BS.readFile path
+  source <- decode path bytes
+  let manual :: String -> IO a
+      manual reason = refuse (path <> ": " <> reason <> ". Review and edit the application module manually.")
+      intended = [(T.unpack k, T.unpack v) | (k, v) <- serviceConformanceFactValues service]
+  baseline <- either manual pure (Expectations.parseExpectations source)
+  delta <-
+    either
+      (\duplicates -> manual ("duplicate conformance fact keys: " <> show duplicates))
+      pure
+      (compareConformanceFacts (Expectations.facts baseline) intended)
+  let added = length [() | ConformanceFactUnexpected {} <- delta]
+      changed = length [() | ConformanceFactMismatch {} <- delta]
+      removed = length [() | ConformanceFactMissing {} <- delta]
+      report = "expectations: " <> T.pack path
+  if added + changed + removed == 0
+    then pure (report <> " unchanged")
+    else do
+      candidate <- either manual pure (Expectations.splice baseline intended)
+      _ <- checkPath relative
+      Expectations.replaceFile path bytes candidate
+      pure (report <> " added=" <> tshow added <> " changed=" <> tshow changed <> " removed=" <> tshow removed)
 
 compareConformanceFacts :: [(String, String)] -> [(String, String)] -> Either [DuplicateFactKey] [ConformanceFactResult]
 compareConformanceFacts expected actual =

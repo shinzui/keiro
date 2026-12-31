@@ -1,5 +1,8 @@
 # Bundle Update Log
 
+## 2026-12-31
+* **Update**: Record exact mapped facts and explicit application-owned baseline edits in ADR-20.
+
 ## 2026-12-28
 
 * **Update**: Record shared workflow locks through application commit and the collection boundary in ADR-73.
