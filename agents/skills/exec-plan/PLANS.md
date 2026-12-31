@@ -1,17 +1,17 @@
 # ExecPlan Specification
 
-This document defines the requirements for an execution plan ("ExecPlan"), a design document that a coding agent can follow to deliver a working feature or system change. Treat the reader as a complete beginner to this repository: they have only the current working tree and the single ExecPlan file you provide. There is no memory of prior plans and no external context.
+This document defines the requirements for an execution plan ("ExecPlan"), a design document that a coding agent can follow to deliver a working feature or system change. Write for a capable implementer, human or agent, who has never seen this repository or the conversation that produced the plan: they have only the current working tree and the single ExecPlan file you provide. They bring general engineering knowledge; the plan supplies everything specific to this project and this change. There is no memory of prior plans and no external context.
 
 
 ## How to Use ExecPlans and This Specification
 
-When authoring an ExecPlan, use this specification to keep the document implementable and verifiable. Inspect the source material relevant to the design, and expand research where an assumption or interface needs confirmation. Start from the skeleton and replace its guidance with task-specific content.
+When authoring an ExecPlan, use this specification to keep the document implementable and verifiable. Inspect the source material relevant to the design, and expand research where an assumption or interface needs confirmation. Start from the skeleton and replace its guidance with task-specific content. Settle the decisions the work depends on while planning, when a question to the user is cheap, so the implementer is not left to stop on them.
 
-When implementing an ExecPlan, continue through the work the user authorized without prompting for routine "next steps." Keep the plan useful for a contributor resuming later: update it when a milestone is accepted, a material blocker or change of course appears, or work is handed off. Resolve routine ambiguities autonomously and make working commits at meaningful boundaries.
+When implementing an ExecPlan, carry it through every milestone to completion. A request to implement a plan covers the whole plan, so moving from one milestone to the next needs no confirmation, and neither does a commit, a passing check, or a plan update. Resolve routine ambiguities yourself, work through ordinary obstacles, and pause only when the work needs the user's judgment: a material deviation from the plan, evidence that contradicts a premise the design rests on, an open decision that changes what the user gets and that nothing in the plan or the repository settles, a destructive step the plan does not call for, or something only the user can supply. The skill's Carrying a Plan Through section states the full rule. Keep the plan useful for whoever resumes it: update it when a milestone is accepted or a material blocker or change of course appears, and make working commits at meaningful boundaries.
 
 When discussing an ExecPlan, record material changes to its scope or approach in the Decision Log so the reason remains clear. ExecPlans are living documents, and it should be possible to restart from the plan and working tree without the prior conversation.
 
-When a significant unknown could change the design, research the relevant source and use a bounded prototype if it will answer that question. Make its acceptance or discard criterion explicit. Do not add exploratory milestones solely to show activity.
+When a significant unknown could change the design, research the relevant source and use a bounded prototype if it will answer that question. Make its acceptance or discard criterion explicit, and order it before the work that depends on its answer. Do not add exploratory milestones solely to show activity.
 
 
 ## Relationship to ADRs
@@ -21,6 +21,13 @@ Architecture Decision Records (ADRs) are durable project memory: architectural d
 An ExecPlan is active execution memory. It must contain enough context to restart and finish the work, including relevant ADR context, but it should not become the long-term home for durable project judgment. During plan creation, follow `ADR.md`: inspect the local corpus when it exists, scan filenames and headings, and read only ADRs relevant to the work. In Context and Orientation, cite local ADRs by repository-relative path and cross-repository ADRs by Mori's exact project-and-bundle-scoped handle, or state that no relevant ADR was found.
 
 During implementation, update or create ADRs whenever the work changes durable project context. Honor the repository's existing ADR convention; when `docs/adr/` is a profile-governed OKF bundle, preserve or allocate its stable handle and run strict profile enforcement as specified in `ADR.md`. At completion, distill the plan: review Decision Log, Surprises & Discoveries, and Outcomes & Retrospective, then promote project-level decisions, constraints, gotchas, and architectural lessons into `docs/adr/`. Leave task-local execution notes and transient details in the plan.
+
+
+## Relationship to the Friction Log
+
+Friction is the cost of doing the work: a document, interface, tool, environment, or house process that cost the implementer material effort. It is not a section of the plan. It is recorded as it occurs in the repository's friction-log bundle, one OKF concept per occurrence with a stable `FRIC-N` handle, following `FRICTION.md` beside this specification, so that it can be queried across plans and repositories and promoted to a bug report or an improvement request at triage.
+
+Surprises & Discoveries holds only findings that changed the plan or explain a non-obvious result. When one event is both, record both and cite the friction entry's handle from the plan. Defects in the thing the plan is building are ordinary implementation work, not friction. At completion, triage the entries recorded under the plan and cite each in Outcomes & Retrospective with its triage outcome.
 
 
 ## Provenance
@@ -38,15 +45,17 @@ Provenance records authorship, not reasoning. It never substitutes for material 
 
 ## Non-Negotiable Requirements
 
-Every ExecPlan must be fully self-contained. Self-contained means that in its current form it contains all knowledge and instructions needed for a novice to succeed.
+Every ExecPlan must be fully self-contained. Self-contained means that in its current form it contains all the knowledge, decisions, and instructions an implementer needs to succeed without the conversation that produced it.
 
 Every ExecPlan is a living document. Contributors are required to revise it as progress is made, as discoveries occur, and as design decisions are finalized. Each revision must remain fully self-contained.
 
-Every ExecPlan must enable a complete novice to implement the feature end-to-end without prior knowledge of this repo.
+Every ExecPlan must enable an implementer with no prior knowledge of this repository to deliver the feature end-to-end.
+
+Every ExecPlan must be executable without supervision. It settles the decisions the work depends on and gives each milestone acceptance criteria the implementer can check alone, so the work can run from the first milestone to the last without a stop for confirmation. A point where the user must act or decide is the exception: mark it explicitly and say why it cannot be settled in the plan.
 
 Every ExecPlan must produce a demonstrably working behavior, not merely code changes to "meet a definition".
 
-Every ExecPlan must define every term of art in plain language or do not use it.
+Every ExecPlan must define the terms that are specific to this project, and any term it uses in a sense particular to this project, in plain language. Standard engineering vocabulary needs no definition.
 
 
 ## Writing Style
@@ -65,13 +74,13 @@ Each ExecPlan is written as a standard Markdown file. When you need to show comm
 
 ## Content Guidelines
 
-Self-containment and plain language are paramount. If you introduce a phrase that is not ordinary English ("daemon", "middleware", "RPC gateway", "filter graph"), define it immediately and remind the reader how it manifests in this repository (for example, by naming the files or commands where it appears). Do not say "as defined previously" or "according to the architecture doc." Include the needed explanation here, even if you repeat yourself.
+Self-containment and plain language are paramount. When you use a term that is specific to this project, or a general term in a sense particular to it, define it where it first appears and say how it manifests in this repository (for example, by naming the files or commands where it appears). The reader knows what a daemon or a middleware is; they do not know what this project calls its own parts. Do not say "as defined previously" or "according to the architecture doc." Include the needed explanation here, even if you repeat yourself.
 
 Avoid common failure modes. Do not rely on undefined jargon. Do not describe "the letter of a feature" so narrowly that the resulting code compiles but does nothing meaningful. Do not outsource key decisions to the reader. When ambiguity exists, resolve it in the plan itself and explain why you chose that path. Err on the side of over-explaining user-visible effects and under-specifying incidental implementation details.
 
 Anchor the plan with observable outcomes. State what the user can do after implementation, the commands to run, and the outputs they should see. Acceptance should be phrased as behavior a human can verify ("after starting the server, navigating to http://localhost:8080/health returns HTTP 200 with body OK") rather than internal attributes ("added a HealthCheck struct"). If a change is internal, explain how its impact can still be demonstrated (for example, by running tests that fail before and pass after, and by showing a scenario that uses the new behavior).
 
-Specify repository context explicitly. Name files with full repository-relative paths, name functions and modules precisely, and describe where new files should be created. If touching multiple areas, include a short orientation paragraph that explains how those parts fit together so a novice can navigate confidently. When running commands, show the working directory and exact command line. When outcomes depend on environment, state the assumptions and provide alternatives when reasonable.
+Specify repository context explicitly. Name files with full repository-relative paths, name functions and modules precisely, and describe where new files should be created. If touching multiple areas, include a short orientation paragraph that explains how those parts fit together so a reader new to the repository can navigate confidently. When running commands, show the working directory and exact command line. When outcomes depend on environment, state the assumptions and provide alternatives when reasonable.
 
 If relevant local ADRs exist under `docs/adr/`, summarize the parts that matter and link each by repository-relative path. Cite cross-repository ADRs with an exact canonical Mori handle discovered through the registry. If no relevant ADR exists, say so. Do not require the implementer to read unrelated ADRs to understand the plan.
 
@@ -90,22 +99,24 @@ Milestones are narrative, not bureaucracy. If you break the work into milestones
 
 Each milestone must be independently verifiable and incrementally implement the overall goal of the execution plan.
 
-Keep acceptance tied to the authorized outcome. A discovered defect or missing integration needed to meet an existing criterion remains implementation work. A new capability or guarantee is a proposed scope change and needs a scope decision before becoming required acceptance. Splitting or reordering work preserves the existing acceptance obligations unless the user changes them.
+Milestones are points of verification, not points of permission. Do not write a plan that asks the implementer to stop for review between milestones; an implementer carries the plan from the first milestone to the last. When a step truly needs the user, such as an action outside the repository or a decision that cannot be made until earlier results are known, mark that point explicitly, say what is needed and why, and order the work so that as much as possible is done before it.
+
+Keep acceptance tied to the accepted outcome. A discovered defect or missing integration needed to meet an existing criterion remains implementation work. A new capability or guarantee is a proposed scope change and needs the user's decision before becoming required acceptance; until then, record the proposal and continue with the accepted scope. Splitting or reordering work preserves the existing acceptance obligations unless the user changes them.
 
 
 ## Living Plan Sections
 
 ExecPlans must contain and maintain a Progress section, a Surprises & Discoveries section, a Decision Log, and an Outcomes & Retrospective section. These are not optional.
 
-Use Progress checkboxes only for milestones or substantial deliverables with an observable completion condition. A completed item states the result, completion date, and concise evidence; an unfinished item states the remaining outcome. Do not create checkboxes for reading files, running a command, editing an individual file, committing, writing an ADR, or other routine actions unless one is itself the requested deliverable. During unfinished work, add a short prose handoff note only when another contributor needs it. Do not split an item into "done" and "remaining" checkboxes merely because a session or tool call ended. Keep existing plans at their useful level of detail; consolidate noisy entries when updating a plan, preserving material evidence and unresolved work.
+Use Progress checkboxes only for milestones or substantial deliverables with an observable completion condition. A completed item states the result, completion date, and concise evidence; an unfinished item states the remaining outcome. Do not create checkboxes for reading files, running a command, editing an individual file, committing, writing an ADR, or other routine actions unless one is itself the requested deliverable. If work is interrupted in the middle of a milestone, or pauses for the user, add a short prose note stating the remaining outcome so the next session can resume. Do not split an item into "done" and "remaining" checkboxes merely because a session or tool call ended. Keep existing plans at their useful level of detail; consolidate noisy entries when updating a plan, preserving material evidence and unresolved work.
 
-Record only decisions that change scope, architecture, interfaces, acceptance, or the path a future contributor should follow. Routine implementation choices do not need Decision Log entries. Likewise, Surprises & Discoveries holds findings that change the plan or explain a non-obvious result, not a transcript of ordinary work.
+Record only decisions that change scope, architecture, interfaces, acceptance, or the path a future contributor should follow. Routine implementation choices do not need Decision Log entries. Likewise, Surprises & Discoveries holds findings that change the plan or explain a non-obvious result, not a transcript of ordinary work. Friction with the surfaces used to do the work belongs in the friction-log bundle, cited here only when it also changed the plan.
 
 When you discover optimizer behavior, performance tradeoffs, unexpected bugs, or inverse/unapply semantics that shaped your approach, capture those observations in the Surprises & Discoveries section with short evidence snippets (test output is ideal).
 
 If you change course mid-implementation, document why in the Decision Log and reflect the implications in Progress. Plans are guides for the next contributor as much as checklists for you.
 
-At completion of a major task or the full plan, write an Outcomes & Retrospective entry summarizing what was achieved, what remains, and lessons learned.
+At completion of a major task or the full plan, write an Outcomes & Retrospective entry summarizing what was achieved, what remains, lessons learned, and the friction entries recorded under the plan with their triage outcomes.
 
 Before marking the full plan complete, perform the ADR distillation pass: promote durable project context from the Decision Log, Surprises & Discoveries, and Outcomes & Retrospective into `docs/adr/`, updating existing ADRs when they already cover the topic and creating a new ADR when the topic is new.
 

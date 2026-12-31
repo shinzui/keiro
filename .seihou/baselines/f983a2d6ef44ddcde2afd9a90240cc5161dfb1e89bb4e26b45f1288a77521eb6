@@ -122,6 +122,9 @@ const skeleton = `# ${title}
 This MasterPlan is a living document. The sections Progress, Surprises & Discoveries,
 Decision Log, and Outcomes & Retrospective must be kept up to date as work proceeds.
 If durable project context changes, update or create ADRs in docs/adr/ in the same change.
+Implement the child plans in the order the Dependency Graph gives, without stopping for
+confirmation between them. Pause only for something that needs the user's judgment, such as
+a change to the scope of the initiative.
 
 
 ## Vision & Scope
@@ -191,7 +194,9 @@ Use a checkbox only for a cross-plan gate that has its own observable acceptance
 ## Surprises & Discoveries
 
 Document cross-plan insights, dependency changes, scope adjustments, or unexpected
-interactions between child plans. Provide concise evidence.
+interactions between child plans. Provide concise evidence. Friction recurring across child
+plans belongs here by FRIC-N handle; single occurrences stay in the friction log (see the
+exec-plan skill's FRICTION.md).
 
 (None yet.)
 

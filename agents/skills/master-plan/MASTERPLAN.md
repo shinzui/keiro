@@ -1,6 +1,6 @@
 # MasterPlan Specification
 
-This document defines the requirements for a master plan ("MasterPlan"), a coordination document that decomposes a large initiative into multiple ExecPlans and manages their dependencies, ordering, and integration. Treat the reader as a complete beginner: they have only the current working tree, the MasterPlan file, and the child ExecPlan files it references.
+This document defines the requirements for a master plan ("MasterPlan"), a coordination document that decomposes a large initiative into multiple ExecPlans and manages their dependencies, ordering, and integration. Write for a capable reader, human or agent, who has never seen this repository or the conversation that produced the plan: they have only the current working tree, the MasterPlan file, and the child ExecPlan files it references.
 
 
 ## When to Use a MasterPlan
@@ -21,6 +21,8 @@ Every MasterPlan is a living document. Contributors must revise it as child plan
 Every MasterPlan must produce child ExecPlans that each conform to the ExecPlan specification in `agents/skills/exec-plan/PLANS.md`. The MasterPlan governs coordination; each child plan governs its own implementation.
 
 Every child ExecPlan must be independently implementable. A contributor should be able to pick up any child plan whose dependencies are satisfied and implement it without reading the other child plans. The MasterPlan itself provides the coordination context, but a child plan must stand alone for implementation purposes.
+
+Every MasterPlan must be executable without supervision. It settles the cross-plan decisions the initiative depends on, so an implementer can carry the initiative from the first child plan to the last without a stop for confirmation. Completing a child plan is a registry update, not a point of permission. A point where the user must act or decide is the exception: mark it explicitly and say why it cannot be settled in the plan.
 
 
 ## Relationship to ADRs
@@ -76,11 +78,13 @@ When a shared interface or behavior is uncertain, name a representative producer
 
 The MasterPlan must maintain and keep current the following sections: a Progress section summarizing initiative state and remaining integration work, a Surprises & Discoveries section for findings that affect more than one child plan, a Decision Log for material decomposition or coordination decisions with rationale and date, and an Outcomes & Retrospective section filled during and after the initiative.
 
-The Exec-Plan Registry is the source of truth for child-plan status; each child ExecPlan owns its milestone progress. Do not copy child milestones or routine tasks into MasterPlan checkboxes. In Progress, identify the current phase, blocked plans, and any cross-plan integration or acceptance gate not represented by a child plan. Use a checklist for those gates only if checking them off makes the initiative easier to manage. Update the snapshot on child-plan status changes, material blockers, integration results, or handoff, not after every action.
+The Exec-Plan Registry is the source of truth for child-plan status; each child ExecPlan owns its milestone progress. Do not copy child milestones or routine tasks into MasterPlan checkboxes. In Progress, identify the current phase, blocked plans, and any cross-plan integration or acceptance gate not represented by a child plan. Use a checklist for those gates only if checking them off makes the initiative easier to manage. Update the snapshot on child-plan status changes, material blockers, or integration results, not after every action.
 
-When a child plan's implementation reveals that the decomposition was wrong (a plan should be split, merged, reordered, or cancelled), update the MasterPlan first, then cascade the changes to affected child plans. Record the change in the Decision Log with rationale.
+When a child plan's implementation reveals that the decomposition was wrong (a plan should be split, merged, reordered, or cancelled), update the MasterPlan first, then cascade the changes to affected child plans. Record the change in the Decision Log with rationale. Splitting, merging, or reordering that preserves every acceptance obligation is coordination work and proceeds without a pause. Dropping a child plan's work without a replacement, or adding, dropping, or weakening an outcome of the initiative, changes its scope and needs the user's decision.
 
 When a living-document entry captures durable project context, update `docs/adr/` in the same change. This is especially important for cross-plan discoveries that alter shared interfaces, architectural boundaries, integration constraints, or deliberate exclusions.
+
+Friction met while implementing is recorded in the repository's friction-log bundle under the child plan being implemented, following `agents/skills/exec-plan/FRICTION.md`, not in MasterPlan sections. The MasterPlan's Surprises & Discoveries records friction with the same surface recurring across child plans, by `FRIC-N` handle, because recurrence is a coordination signal and the strongest case for promotion to a bug report or an improvement request.
 
 
 ## Writing Style and Formatting

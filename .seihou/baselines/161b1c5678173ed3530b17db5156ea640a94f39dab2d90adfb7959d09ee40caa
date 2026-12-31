@@ -38,10 +38,11 @@ the same `provenance-model.ts` helper.
    the same plan, append its own entry despite the usual once-per-session rule.
 5. Only when these checks cannot supply an exact identifier, use
    `--model unknown --allow-unknown --unknown-reason "<checks attempted and why unavailable>"`.
-   The helper records the reason in the entry's `note`. Tell the user about the
-   unresolved attribution; never silently omit provenance or invent an identifier.
+   The helper records the reason in the entry's `note`. Mention the unresolved
+   attribution in your report to the user, without pausing the work for it; never
+   silently omit provenance or invent an identifier.
 
-All three writing scripts accept the same identity options. For example, from the
+All the writing scripts accept the same identity options. For example, from the
 installed exec-plan skill directory:
 
 ```bash
